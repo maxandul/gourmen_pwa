@@ -67,3 +67,43 @@ def test_failure_evidence_keeps_both_complete_snapshots_and_exact_differences(tm
     assert json.loads((tmp_path/'schema-model.json').read_text())==catalog
     assert json.loads((tmp_path/'schema-migrated.json').read_text())==actual
     assert json.loads((tmp_path/'schema-comparison.json').read_text())==report
+
+
+def test_name_and_layout_review_never_turns_exact_drift_into_green(catalog):
+    actual=deepcopy(catalog)
+    actual['objects']['columns']['members.id']['position']=8
+    actual['objects']['constraints']['members.renamed']=actual['objects']['constraints'].pop('members.members_pkey')
+    report=compare_schemas(catalog,actual)
+    assert not report['passed'] and report['difference_count']==3
+    assert report['review']['column_positions']==1
+    assert report['review']['definition_equal_name_pairs']['constraints']==[
+        {'model':'members.members_pkey','migration':'members.renamed'}]
+
+
+def test_sequence_default_is_name_only_only_if_owned_definition_is_equal(catalog):
+    row={'owned_by_table':'members','owned_by_column':'id','increment':1}
+    catalog['objects']['sequences']={'members_id_seq':row}
+    actual=deepcopy(catalog)
+    actual['objects']['sequences']={'old_id_seq':deepcopy(row)}
+    actual['objects']['columns']['members.id']['default_expression']="nextval('old_id_seq'::regclass)"
+    report=compare_schemas(catalog,actual)
+    assert len(report['review']['sequence_reference_names'])==1 and not report['passed']
+    actual['objects']['sequences']['old_id_seq']['owned_by_table']='other'
+    report=compare_schemas(catalog,actual)
+    assert not report['review']['sequence_reference_names']
+    assert len(report['review']['other_server_defaults'])==1
+
+
+def test_index_name_review_preserves_the_actual_definition(catalog):
+    catalog['objects']['indexes']['members_pkey']['definition']='CREATE UNIQUE INDEX "old name" ON public.members USING btree (id)'
+    actual=deepcopy(catalog)
+    row=actual['objects']['indexes'].pop('members_pkey')
+    row['definition']='CREATE UNIQUE INDEX new_name ON public.members USING btree (id)'
+    actual['objects']['indexes']['new_name']=row
+    report=compare_schemas(catalog,actual)
+    assert report['review']['definition_equal_name_pairs']['indexes']==[
+        {'model':'members_pkey','migration':'new_name'}]
+    assert not report['passed']
+    actual['objects']['indexes']['new_name']['definition']+=' WHERE id > 0'
+    report=compare_schemas(catalog,actual)
+    assert not report['review']['definition_equal_name_pairs']['indexes']
