@@ -12,6 +12,7 @@ fuer die folgenden Aussagen nicht aus.
 | Push | ersetzte Transporte, Fehler-/Subscription-Proben | reale Plattformzustellung und installierte Bibliothek | spaeter vereinbarter Testempfaenger; kein unaufgeforderter Versand |
 | Mail | U1y/R05c: persistierte Ausgabe, kontrollierte Annahme-/Fehlerstatus | Providerannahme, Zustellung, Neustart bei Hintergrundversand | redigierte Statusbelege; Shutdown-Szenario auf isolierter Testumgebung |
 | Datenbank | SQLite-Reproduktionen | PostgreSQL-Plaene, Indizes, realistische Laufzeiten, Schema-Head | separate Testbasis; aktuelle Migrationsrevision read-only |
+| Isolierte PostgreSQL-Abnahme ABS-12 | 13/13 vorbereitete Faelle auf PG16.16; Originalkette bis d0120261206 und acht echte Konkurrenzfaelle, Artefakte gesichert | PG17, volle Modell-/Migrationskongruenz, Altbestand, weitere PG-03–06-Faelle | [echter Teilnachweis](ABS_12_POSTGRES_AUSFUEHRUNG.md); produktive Deployments unveraendert |
 | Backup/Restore | noch kein gepruefter Betriebsbeleg | Umfang, Aufbewahrung, letzte erfolgreiche Wiederherstellung | vorhandene Metadaten; Restore nur in separater Testumgebung |
 | Monitoring | /health und /health/db getrennt | externe Alarme, Empfaenger, Ausfallnachweis | Konfiguration und redigiertes Alarmprotokoll |
 | Drive/Zugriff | U1s/R04c: lokale Rechte-/Fehlerproben, Altbestand admin-only | reale Freigaben, Quoten, Retry-/Timeout-Budget | gezielte Metadaten ohne Dateien oder private Inhalte auszulesen |

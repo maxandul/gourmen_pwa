@@ -1,5 +1,14 @@
 # Agenteneinstieg nach Rekonstruktion
 
+Aktuell nach ABS-12: [13 echte PostgreSQL-Faelle bestanden](ABS_12_POSTGRES_AUSFUEHRUNG.md)
+auf PostgreSQL 16.16/Python 3.11.9, ohne Skips. Historischen Bootstrapfehler
+separat in 3f8dcb0 korrigiert, 28 lokale Zusatztests bestanden. Isolierter
+Testbetrieb bedingt freigegeben; aktuelle App blieb unveraendert (Web/Cron master,
+identische Deployment-IDs). Snapshots auf origin/ci/gourmen-pg-acceptance sind
+inhaltsgleich, ersetzen nicht die lokale Historie. Aeltere Aussagen zu fehlender
+Freigabe/Ausfuehrung unten sind Verlauf. Naechstes Paket PG-01: volle Schema-/
+Enumkongruenz und passende isolierte Testversion PostgreSQL 17. Keine Produktion.
+
 Stand 06.12.2026. **U1 und Gesamtinitiative bleiben offen.**
 Aktuelle Branch recovery/app-audit-20261206 auf Basis 1bda9a5, Vorfahr 5b6d28d
 bewahrt. Ursprüngliche Branch unverändert. Kein Reset/Neustart von master.
@@ -71,7 +80,8 @@ Keine erneute Socketprobe hier, keine externe Bestands-DB als Workaround.
 
 Nur synthetische Daten, kein dotenv/ausgehendes App-Netz. Keine normalen Appstarts,
 Produktions-/vorhandenen DB-Migrationen, Nachrichten, Secrets, Schlüsselrotation,
-Push/Merge/Deploy oder automatisch neue Agenten. Lokale Commits, getrennte
+Push ausserhalb des freigegebenen isolierten Testbetriebs, Merge/Deploy oder
+automatisch neue Agenten. Lokale Commits, getrennte
 Migrationen und dauerhafte Sicherung der neuen unpublizierten Rekonstruktion.
 
 Letzte volle ABS-09-Auswahl auf **Python 3.11.9: 2925 bestanden, keine Fehler, acht

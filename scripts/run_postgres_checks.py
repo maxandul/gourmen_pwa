@@ -66,8 +66,9 @@ class PrivateCluster:
 
 
 class ClusterPlugin:
-    def __init__(self,cluster):self.cluster=cluster;self.skipped=0
+    def __init__(self,cluster,evidence_dir=None):self.cluster=cluster;self.evidence_dir=evidence_dir;self.skipped=0
     def pytest_configure(self,config):
+        config._gourmen_pg_evidence_dir=self.evidence_dir
         if self.cluster.standalone:config._gourmen_pg_standalone=self.cluster
         else:config._gourmen_pg_socket=self.cluster.socket_dir
     def pytest_runtest_logreport(self,report):
@@ -90,7 +91,10 @@ def main(argv=None):
     parser.add_argument('--pg-bin',required=True,type=Path)
     parser.add_argument('--pg-share',type=Path)
     parser.add_argument('--single-user',action='store_true')
+    parser.add_argument('--evidence-dir',type=Path)
     args=parser.parse_args(argv)
+    evidence_dir=args.evidence_dir.resolve() if args.evidence_dir else None
+    if evidence_dir:evidence_dir.mkdir(parents=True,exist_ok=True)
     os.chdir(ROOT);sys.path.insert(0,str(ROOT))
     for name in list(os.environ):del os.environ[name]
     os.environ.update(clean_environment())
@@ -102,7 +106,7 @@ def main(argv=None):
     try:
         with PrivateCluster(args.pg_bin,args.pg_share,standalone=args.single_user) as cluster:
             return pytest.main(test_paths(args.single_user)+['-q','--tb=short','--disable-warnings','-p','no:cacheprovider'],
-                               plugins=[ClusterPlugin(cluster)])
+                               plugins=[ClusterPlugin(cluster,evidence_dir)])
     except (RuntimeError,OSError,subprocess.SubprocessError) as exc:
         print('Private PostgreSQL checks could not run: '+type(exc).__name__,file=sys.stderr)
         return 2

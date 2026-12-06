@@ -38,6 +38,14 @@ jobs:
           python-version: '3.11.9'
       - name: Prepare evidence directory
         run: mkdir -p "$CI_EVIDENCE_DIR"
+      - name: Install PostgreSQL 17 on the disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only this fresh GitHub-hosted VM; never a production machine.
+          printf 'create_main_cluster = false\nstart_conf = disabled\n' | sudo tee /etc/postgresql-common/createcluster.conf >/dev/null
+          sudo apt-get update 2>&1 | tee "$CI_EVIDENCE_DIR/apt-update.log"
+          sudo apt-get install -y --no-install-recommends postgresql-17 2>&1 | tee "$CI_EVIDENCE_DIR/pg17-install.log"
       - name: Install project dependencies
         run: |
           set -euo pipefail
@@ -48,8 +56,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pg_bin="$(pg_config --bindir)"
-          pg_share="$(pg_config --sharedir)"
+          pg_bin=/usr/lib/postgresql/17/bin
+          pg_share=/usr/share/postgresql/17
           export CI_PG_BIN="$pg_bin" CI_PG_SHARE="$pg_share"
           python - <<'PY'
           from pathlib import Path
@@ -68,6 +76,7 @@ jobs:
               assert (binary / name).is_file(), 'Missing PostgreSQL executable: ' + name
           assert (share / 'postgres.bki').is_file(), 'Missing PostgreSQL share files'
           version = subprocess.check_output([str(binary / 'postgres'), '--version'], text=True).strip()
+          assert version.startswith('postgres (PostgreSQL) 17.'), 'PostgreSQL 17 is required'
           report = {
               'commit': commit, 'python': platform.python_version(), 'postgres': version,
               'mode': os.environ['PG_CHECK_MODE'], 'expected_schema_heads': ScriptDirectory('migrations').get_heads(),
@@ -76,7 +85,7 @@ jobs:
           }
           (Path(os.environ['CI_EVIDENCE_DIR']) / 'metadata.json').write_text(json.dumps(report, indent=2) + '\n')
           PY
-          args=(--pg-bin "$pg_bin" --pg-share "$pg_share")
+          args=(--pg-bin "$pg_bin" --pg-share "$pg_share" --evidence-dir "$CI_EVIDENCE_DIR")
           if [[ "$PG_CHECK_MODE" == single-user ]]; then
             args+=(--single-user)
           fi

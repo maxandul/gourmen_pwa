@@ -2,6 +2,12 @@
 
 Stand 06.12.2026. **Nicht veröffentlicht und nicht zur Veröffentlichung freigegeben.**
 
+Aktuell [ABS-12](ABS_12_POSTGRES_AUSFUEHRUNG.md): isolierter Testbetrieb vom
+Benutzer bedingt freigegeben, 13/13 vorbereitete PG-Faelle nach separater
+historischer Enum-Korrektur auf PostgreSQL 16.16 bestanden. Produktive Dienste
+unveraendert; keine Release-/Merge-/Deployfreigabe. Aeltere Nichtausfuehrungs-
+angaben unten sind Verlauf. PG17 und volle Schema-/Altbestandkongruenz offen.
+
 Nachtrag: [ABS-09](ABS_09_RUNTIME_DEPLOY.md) belegt separat Installation/SSR
 auf Python 3.11.9 und korrigiert den Pre-Deploy-Lock-Connectionvertrag.
 Das ersetzt weder den PostgreSQL-Lauf noch den Nachweis im Railway-Buildimage.
@@ -25,7 +31,7 @@ Aktuelle Branch recovery/app-audit-20261206 auf erhaltener Basis 1bda9a5.
 | ABS-02 Oberfläche | A-019 rekonstruiert; vorhandene Tab-, Fokus-, Fehler-, Filter- und Layoutverträge erhalten | Konkrete Desktop-/Phone-/Tablet-Versionen; lange/leere/Fehlerdaten, Tastatur, Screenreader, 200 % Zoom und Rotation |
 | ABS-03 PWA/Versand/Laufzeit | PWA 3.16.93, 247 JS-Prüfungen grün. Bestehende Reminder-Reservation und Fehlerstatus erhalten. Bisherige Zeitfenster für diesen Release bestätigt | Echter Workerwechsel/Offline/Kontowechsel/Mehrtab, Scheduler/Zeitzone, Transportannahme und Zustellung getrennt |
 | ABS-04 Altwege/Dokumente | Aktiven Test-Push-Link und aktuelle Einstiegsbehauptungen korrigiert; alte Clients/Dateien erhalten. Dokumentregister bleibt partiell | Neuinstallation auf Zielruntime, aktuelle Deploymentmetadaten und verbleibende Detailaussagen; kein pauschales Dokument-Grün |
-| ABS-05 PostgreSQL/Migrationen | Privater Runner mit 13 vorbereiteten nativen/Onlineproben seit ABS-10; Graph inventarisiert | Alle 13 tatsaechlich ausfuehren; volle Schemakongruenz, Altbestand, Sperren, weitere Einmalverbrauchsfaelle, letzter Admin, Finanz- und Adressrennen |
+| ABS-05 PostgreSQL/Migrationen | 13/13 vorbereitete native/Onlinefaelle nach Bootstrapkorrektur auf PostgreSQL 16.16 bestanden (ABS-12) | PG17 passend zur Produktion, volle Schemakongruenz, Altbestand, weitere Einmalverbrauchsfaelle, letzter Admin, Finanzsperren und Reminderreservation |
 | ABS-06 Browser/Geräte | Lokale SSR-/VM-/Controllerverträge; kein neuer realer Browsernachweis | Versionierte Geräte-/Browser-/PWA-Matrix mit Soll/Ist und redigiertem Beleg |
 | ABS-07 Dienste/Recovery | Bestehende lokale Fehler-/Rollback-/Widerrufsfälle; keine realen Serviceaufrufe | Nur vereinbarte Testempfänger/Drive-Testrechte; Monitoring, Backup-/Restore und Hosting-Adminnotfall in eigener Umgebung |
 | ABS-08 Freigabe | Dieses Dossier, Migrations-/Rückfallgrenzen und frische Regression; Teilgrenzen ausdrücklich erhalten | Finalen Commit und tatsächliche Ausgangsrevision bestimmen; relevante externe Gruppen belegen oder ausdrücklich begründet ausnehmen; konkrete Veröffentlichung beauftragen |

@@ -1,5 +1,9 @@
 # ABS-05 – Rekonstruierte private PostgreSQL-Prüfbasis
 
+Aktuelle Ausfuehrung siehe [ABS-12](ABS_12_POSTGRES_AUSFUEHRUNG.md): neun Online-
+und vier native Faelle auf PostgreSQL 16.16 erfolgreich. Die folgenden aelteren
+Vorbereitungs-/Nichtausfuehrungsangaben sind Verlauf; volle Kongruenz/PG17 offen.
+
 Stand 06.12.2026. Neue Vorbereitung, kein aktueller nativer oder Online-Erfolgsbeleg.
 Frühere 17.12-Ergebnisse vom verlorenen Stand werden nicht übernommen.
 

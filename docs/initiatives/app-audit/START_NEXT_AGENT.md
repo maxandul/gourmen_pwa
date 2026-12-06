@@ -1,5 +1,21 @@
 # Reproduzierbarer Einstieg nach Rekonstruktion
 
+## Aktuelle Fortsetzung ABS-12
+
+[Echter PostgreSQL-Nachweis](ABS_12_POSTGRES_AUSFUEHRUNG.md): 13/13 vorbereitete
+Faelle auf PostgreSQL 16.16 bestanden, ohne Skips. Fehlende historische Enum-
+Anlage separat in 3f8dcb0 korrigiert. 28 lokale Zusatztests bestanden.
+User hat isolierten Testbetrieb unter Bedingung unveraenderter aktueller App
+freigegeben; Web/Cron bleiben master, produktive Deployment-IDs unveraendert.
+CI-Snapshots 62db3a5/2f835e6 haben exakt denselben Dateibaum wie die jeweiligen
+lokalen Quellen f5361e2/3f8dcb0; lokale Historie nicht auf Snapshots umstellen.
+Der Freigabe-/Nichtausfuehrungsstand der aelteren ABS-10/11-Absaetze unten ist
+damit Geschichte. Kein Merge/Deploy/Produktionsdatenbankzugriff beauftragt.
+Naechstes begrenztes Paket PG-01: volle Modell-/Migrationskongruenz inklusive
+Enumwerten und passende isolierte Testversion PostgreSQL 17, siehe ABS-12.
+
+## Bewahrter Ausgang und bisherige Pakete
+
 Stand 06.12.2026. Repository maxandul/gourmen_pwa.
 Aktuelle Arbeitsbranch **recovery/app-audit-20261206**, Basis 1bda9a5 mit Vorfahr
 5b6d28d. Die ursprüngliche codex/app-audit-implementation-plan bleibt erhalten.
@@ -47,7 +63,8 @@ ist Benutzerfreigabe fuer einmaligen Testzweigpush und dadurch gestarteten Lauf;
 die bisherige Pushsperre gilt bis dahin. Keine weitere Simulationsfolge.
 
 Nur synthetische Daten, kein dotenv/ausgehendes App-Netz. App nicht normal starten,
-keine vorhandene DB migrieren oder Secrets beschaffen. Kein Push/Merge/Deploy,
+keine vorhandene DB migrieren oder Secrets beschaffen. Kein Push ausserhalb des
+freigegebenen isolierten Testbetriebs; kein Merge/Deploy,
 Produktionszugriff, echter Versand, Schlüsselwechsel oder Start weiterer Agenten.
 U1 und Gesamtinitiative bleiben bis relevanter externer Abnahme offen.
 

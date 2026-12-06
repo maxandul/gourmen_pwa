@@ -1,0 +1,13 @@
+{
+  "commit": "62db3a5feb70b1c7323062a629ec5233680beea3",
+  "python": "3.11.9",
+  "postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+  "mode": "online",
+  "expected_schema_heads": [
+    "d0120261206"
+  ],
+  "runner_os": "Linux",
+  "image_version": "20261129.29.1",
+  "pg_bin": "/usr/lib/postgresql/16/bin",
+  "pg_share": "/usr/share/postgresql/16"
+}

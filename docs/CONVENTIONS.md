@@ -369,6 +369,12 @@ den konkreten blockierenden Backend-PID bestaetigen und Worker-Verbindungen
 mit DB-seitigen Verbindungs-/Statement-/Lockzeitlimits begrenzen. Thread- und
 SQL-Simulationen separat als Steuerungspruefung dokumentieren.
 
+Historische PostgreSQL-Typumwandlungen beim kalten Neuaufbau: einen benannten
+Enum vor ALTER COLUMN explizit/checkfirst anlegen und den Text-/Enum-Cast
+angeben. Revisionsgraph erhalten; keine automatische Altwertbereinigung oder
+erneute Anwendung einer bereits vermerkten Revision. Solche Korrekturen bleiben
+separate Migrationscommits und brauchen echte isolierte Bootstrappruefung.
+
 ## Forms (WTForms / Flask-WTF)
 
 ```python

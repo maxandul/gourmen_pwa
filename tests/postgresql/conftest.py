@@ -1,4 +1,5 @@
 """Private runner-only databases; never accept an inherited DATABASE_URL."""
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 import pytest
@@ -11,10 +12,8 @@ from backend.extensions import db
 import backend.models
 
 
-@pytest.fixture
-def pgapp(request):
-    socket_dir=getattr(request.config,'_gourmen_pg_socket',None)
-    if socket_dir is None:pytest.skip('Requires disposable private PostgreSQL runner')
+@contextmanager
+def private_app(socket_dir):
     name='audit_'+uuid4().hex
     connection=dict(host=str(socket_dir),user='audit_owner',port=5432,connect_timeout=3,
                     options='-c statement_timeout=15000 -c lock_timeout=10000')
@@ -35,6 +34,25 @@ def pgapp(request):
         with psycopg.connect(dbname='postgres',autocommit=True,**connection) as admin:
             admin.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=%s',(name,))
             admin.execute(sql.SQL('DROP DATABASE {}').format(sql.Identifier(name)))
+
+
+def required_socket(request):
+    socket_dir=getattr(request.config,'_gourmen_pg_socket',None)
+    if socket_dir is None:pytest.skip('Requires disposable private PostgreSQL runner')
+    return socket_dir
+
+
+@pytest.fixture
+def pgapp(request):
+    with private_app(required_socket(request)) as app:
+        yield app
+
+
+@pytest.fixture
+def pgmodel_reference(request):
+    with private_app(required_socket(request)) as app:
+        with app.app_context():db.create_all()
+        yield app
 
 
 @pytest.fixture

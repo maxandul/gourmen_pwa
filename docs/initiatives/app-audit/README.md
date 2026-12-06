@@ -16,6 +16,7 @@ Veröffentlichung oder externe Ausführung ist damit freigegeben.
 
 | Paket | Status | Branch und Nachweis |
 |---|---|---|
+| ABS-12 PostgreSQL-Ausfuehrung | 13/13 auf PostgreSQL 16.16 bestanden; weiterfuehrende Abnahmen offen | Erster echter Lauf fand fehlende historische Enum-Anlage; separat in 3f8dcb0 korrigiert. Zweiter Lauf neun Online-/vier native Faelle erfolgreich, Produktionsdeployments unveraendert. [Nachweis und Protokolle](ABS_12_POSTGRES_AUSFUEHRUNG.md). |
 | ABS-11 separate PostgreSQL-CI | lokal vorbereitet; Push-/Lauffreigabe fehlt | Zwei frische GitHub-hosted Testjobs fuer neun Online-/vier native Faelle mit Commit-/Runtimeprotokoll. YAML/Bash lokal geprueft, kein PostgreSQL-Lauf. [Konkreter Freigabeumfang](ABS_11_POSTGRES_CI.md). |
 | ABS-10 PostgreSQL-Konkurrenzabnahmen | vorbereitet; lokal gepruefte Steuerung, kein PostgreSQL-Lauf | Fuenf neue Adress-/Einmalcode-/Deployrennen, genaue Blockiererbeobachtung, Workerzeitlimits und Fehlerexit bei Pflicht-Skip. 67 lokale Tests bestanden, 13 PG-Skips; [Nachweis](ABS_10_POSTGRES_KONKURRENZ.md). |
 | ABS-09 Zielruntime und Migrationssperre | lokal geprueft; PostgreSQL/Betrieb offen | Neuinstallation auf Python 3.11.9, Requests-/ReportLab-Abhaengigkeit gebunden, Migrationslock-Verbindung bis Upgrade-Ende gehalten, authentifizierter Runtimecheck mit Soll/Ist und Exitstatus. 2925 Python bestanden, acht PG-Skips, 247 JS und Assetcheck gruen, 19 Runtime-GETs bestanden. [Nachweis](ABS_09_RUNTIME_DEPLOY.md). |

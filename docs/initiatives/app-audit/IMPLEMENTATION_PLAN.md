@@ -38,6 +38,15 @@ ci/gourmen-pg-acceptance, zwei frische Jobs mit privatem Cluster und Artefakten.
 noch kein Push/Lauf. Jetzt Benutzerfreigabe fuer den einmaligen Testzweigpush
 und dadurch ausgeloesten Lauf einholen; keine weiteren Ersatzpruefungen hier.
 
+ABS-12: Benutzer hat isolierten Testbetrieb freigegeben, sofern die aktuelle App
+nicht beeintraechtigt wird. Web/Cron auf master und identische Produktions-
+Deployment-IDs vor/nach beiden Testlaeufen bestaetigt. [Echter Nachweis](ABS_12_POSTGRES_AUSFUEHRUNG.md):
+13/13 vorbereitete Faelle auf PostgreSQL 16.16 bestanden, historische Enum-
+Anlage separat korrigiert (3f8dcb0). Isolierter Testzweig ueber API-Snapshots mit
+identischem Git-Dateibaum; lokale Commitkette erhalten. Keine Produktionsfreigabe.
+Naechstes Paket ist PG-01: volle Modell-/Migrationskongruenz einschliesslich
+Enumwerten und Testversion PostgreSQL 17. Weitere PG-/BR-/OP-Abnahmen offen.
+
 ## Zuständigkeit der Dokumente
 
 | Dokument | Verbindliche Aufgabe |
