@@ -1,85 +1,79 @@
-# Agenteneinstieg: App-Audit-Umsetzung
+# Agenteneinstieg nach Rekonstruktion
 
-Stand: 10.11.2026. B02-Anwendungsabschluss: `4bc210e`; separate Migration: `b9727e4`. **U1 ist insgesamt offen.**
+Stand 06.12.2026. **U1 und Gesamtinitiative bleiben offen.**
+Aktuelle Branch recovery/app-audit-20261206 auf Basis 1bda9a5, Vorfahr 5b6d28d
+bewahrt. Ursprüngliche Branch unverändert. Kein Reset/Neustart von master.
 
-1. AGENTS.md, [README](README.md) und [Umsetzungsplan](IMPLEMENTATION_PLAN.md)
-   lesen. Plan steuert die aktuelle Paketfolge, README ist das Nachweisregister.
-2. Bestehende Kette auf codex/app-audit-implementation-plan erhalten. Einstieg
-   war 5b6d28d; Branch/HEAD/Status pruefen, nicht zuruecksetzen oder von master starten.
-3. Naechstes Paket: **U3-02 – GGL-Dashboard-Rangabgleich**.
-   U3-01/B02 sowie U1z bis R08 und U2-01 bis U2-17c1b2 sind im dokumentierten Umfang lokal
-   geprueft. U1 bleibt offen; Vereinskorrektur C1 lokal, private F3/F4/G1-Faelle noch offen.
-4. Relevante Anchor-Docs und Paketquellen vor Code lesen. Konkreter Vertrag:
-   [Zahlungserhalt](U2_17C_ZAHLUNGSERHALT.md), c1b2-Nachweis; fuer U3-02 DOMAIN und U2_17B_BILLBRO_KORREKTUR.md lesen.
-5. [Isolierter Runner](run_existing_tests.py): synthetische Daten, kein dotenv
-   oder ausgehendes Netz. Versionierte Login-Identitaeten verwenden.
-6. Jedes Paket mit Tests, Dokumentation, Plan/Handoff und lokalen Commits
-   abschliessen, Migrationen separat. Danach naechstes bereites Paket fortsetzen.
+Lies [Startauftrag](START_NEXT_AGENT.md), [Rekonstruktionsnachweis](RECOVERY_2026_12_06.md),
+[Plan](IMPLEMENTATION_PLAN.md), [Release-Entwurf](ABS_08_RELEASE_ENTWURF.md) und
+[141-Zeilen-Abgleich](ABS_08_ABNAHMEABGLEICH.csv). AGENTS/Anchor-Docs vor Code.
+Verlorene Commits bis f66f064 nicht als verfügbar oder bytegleich rekonstruiert
+behaupten. Neue lokale Commits und frische Prüfungen verwenden.
 
-Einmalige GitHub-Veroeffentlichung der bestehenden Kette fuer die Uebergabe am
-10.11.2026 beauftragt. Danach ohne neuen Auftrag kein Push. Kein Merge, Deploy,
-Produktionszugriff, Schluesselwechsel oder automatisches
-Starten von Chats/Agenten. Fremde unversionierte Dateien bewahren:
-build_logs.txt, docs/GDD_FOOD_POKEMON.md, docs/GDD_FOOD_POKEMON_REVIEW.md,
-docs/capabilities/game.md, static/js/pwa.6af171c6.js, static/js/pwa.fa8699c7.js.
-Zusaetzlich jeweils aktuellen Status pruefen.
+Fortsetzung nach bb6d2d4: [ABS-09 Zielruntime/Migrationssperre](ABS_09_RUNTIME_DEPLOY.md).
+Python 3.11.9 separat installiert; chardet fuer Requests/ReportLab festgelegt,
+Deploylock auf derselben ausgecheckten Verbindung bis Upgrade-Ende gehalten,
+Runtimecheck mit gueltiger Loginidentitaet und bewerteten Sollantworten. Frische
+Pruefungen dort; PostgreSQL-Sperrwirkung weiterhin extern offen.
 
-## Bestaetigte Regeln
+ABS-10: [fuenf weitere Konkurrenzfaelle und Pruefsteuerung](ABS_10_POSTGRES_KONKURRENZ.md).
+Neun Online-/vier native Pflichtfaelle, exakter Blockierer-PID, Workerzeitlimits,
+Skip im privaten Modus bedeutet Fehlerexit. 67 lokale Pruefungen bestanden,
+13 PG-Skips; keine PostgreSQL-Ausfuehrung. Naechster Schritt ist diese Ausfuehrung
+in separater geeigneter Umgebung, keine erneute Socketprobe oder weitere
+ersatzweise Simulationsfolge hier.
 
-- Interne Einzelbewertungen: alle Mitglieder mit Eventzugriff.
-- Unklassifizierte Drive-Dateien: nur Systemadmin in der App; direkte Drive-
-  Rechte unveraendert bis separat erlaubter Abnahme.
-- Bestaetigter Eingangsueberschuss 3620, tatsaechliche Rueckzahlung 6710;
-  keine automatische Ueberweisung. Senkung eines bereits verbuchten Anteils
-  erzeugt keine neue 3620-Einnahme. Originalbankbewegungen erhalten.
-- BillBro rappengenau/summengleich, Restrappen nach groesstem Rechenrest,
-  Gleichstand nach Mitglied-ID; keine automatische historische Neuberechnung.
-- Tatsaechliche Anwesenheit getrennt vom urspruenglichen RSVP; keine erfundene
-  Zusage/Absage. Organisation bereitet bezahlte Korrektur nur vor, Finanzrolle
-  bestaetigt. Bezahlter Glaeubigerwechsel bleibt getrenntes G1-Folgepaket.
-- B01/B02/G1 ersetzt private Zahlungsbestaetigung als Ziel: private Zahlungen
-  unbekannt, paid=0 kein Unbezahlt-Beweis. C0 verlangt Erklaerung nach Klaerung
-  und Vermerk fuer unbezahlte Privatkorrektur. Legacy-Privatbestaetigungsroute
-  seit B02 stillgelegt (410); nur eigene Anzeige, keine Zahlungskontrolle.
-- F1/F2/R13, F3/F4, G1-G3/K1 und weitere bestaetigte Entwuerfe gelten weiterhin.
-  Keine bestaetigten Regeln erneut abstimmen.
+ABS-11: [ausfuehrbarer CI-Weg](ABS_11_POSTGRES_CI.md) mit zwei GitHub-hosted
+Jobs lokal vorbereitet. Einmaliger Push auf ci/gourmen-pg-acceptance wuerde den
+Lauf ausloesen; Benutzerfreigabe dafuer steht aus. Kein Push/Lauf erfolgt.
 
-## Aktueller lokaler Nachweis und Grenzen
+## Aktueller Umfang
 
-Gesamte Python-Regression zum c1b1-Anwendungsstand: **1510 bestanden,
-24300 Warnungen, Exit 0**. Gemeldete 261968.09 s enthalten mehrtaegige
-Unterbrechung 18.-21.10.2026 und sind kein Performance-Nachweis.
-Gezielt c1b1: 64 Tests; erweitert 9 Bilanztests (zwei neue Faelle ausserhalb
-der bereits gestarteten Gesamtsammlung), 24 JavaScript-Tests bestanden.
-Migration **16d8f3d** (u217c1b120261018) separat, SQLite-Zyklus/FK/Unique/
-Historien-Downgrade-Sperre geprueft. Danach c1b2: **196 Tests bestanden**, erweitert 2; 24 JS.
-PWA **3.16.44 / pwa.e8bff355.js**. Gesamtbasis 1510 war vor c1b2.
-C1a davor **3ec23f8**, Migration **0856609**; 138 Tests, erweitert 22, 24 JS.
-Weitere konkrete Nachweise im README und den Paketvertraegen.
+Bestellversuche A-052 atomar/mitgliedgebunden mit Replay statt Duplikat;
+A-011 Testnotification zum registrierten Technikziel; A-012/A-013 aktuelle
+Einstiegs-/Regressionstexte; A-019 erlaubte Hauptaktionen ausserhalb der Filter;
+A-040 gemeinsame gültige GGL-Ergebnisse und ausgeschiedene Spieler mit eigenen
+Ergebnissen auch aktuell; bedingte feste Iconzweige im Sprite-Sammler;
+privater PostgreSQL-Runner seit ABS-10 mit vier nativen/neun Onlinefaellen vorbereitet.
 
-C1a speichert Entwuerfe ohne Finanzmutation, c1b1 liefert ClaimRefundPayment
-und Nettobilanz (Anwendung be9d133). C1b2 bestaetigt aktuelle Vereinsentwuerfe
-finanziell mit erhaltenen Claim-IDs und gleicht reale Ausgaenge auf 6710 ab.
-MemberClaim.paid_rappen bleibt Brutto; aktive Rueckfluesse separat, Netto fuer
-Offen/Status. BankRefundConfirmation bleibt gesondert fuer Eingangsueberschuss.
-Persoenliche Zahlungsansicht filtert Mitglied; alle Eventposten nur Organisation/
-Finanz, Banklinks nur Finanz-Leserecht. Private und Glaeubigerwechsel-Faelle offen.
+D-01 bestätigt/umgesetzt: pro normalisierter nichtleerer Google-Adresse nur ein
+Konto einschliesslich inaktiver/unverifizierter Konten. Keine automatische
+Adress-/Dublettenbereinigung. D-02 bestätigt: bestehende Reminder-Zeitfenster für
+diesen Release; kein automatisches Nachholen. Nicht nochmals pauschal abstimmen.
 
-B02 ist lokal abgeschlossen: Migration b9727e4 separat; 122 Python-Tests
-(5444 Warnungen, 305.27 s, Exit 0) und 24 JS am 10.11.2026 bestanden.
-PWA aktuell 3.16.45 / pwa.9af46541.js. Kein neuer Gesamtsuite-Nachweis.
-Details/Fehlerkorrektur: [B02](U3_01_PRIVATE_ERINNERUNG.md).
+PWA 3.16.93 / pwa.6a906ba6.js. Head d0120261206, 64 Revisionen mit zwei Basen/Merge.
+Migrationen separat 7536f3f / 819c028, nicht live angewandt. Exakte frische
+Testauswahl und Einschränkungen im Rekonstruktionsnachweis.
 
-Naechstes U3-02: Dashboard berechnet GGL-Rang derzeit als Listenposition.
-Berechneten Saisonrang verwenden und Gleichstand regressiv pruefen, ohne
-historische Neuberechnung. Auftrag und Abschlusskriterien stehen im Plan.
-Reproduzierbarer Einstieg: [START_NEXT_AGENT.md](START_NEXT_AGENT.md).
+## Erhaltene Fachverträge
 
-Echte PostgreSQL-Sperren/Migrationen, Browser/Geraete, Mail, Drive und Hosting-
-Recovery bleiben externe Abnahmen. D-01 Google-Mehrfachzuordnung offen;
-unabhaengige lokale Arbeit fortsetzen. Keine pauschale Produktionsfreigabe.
-Merch-Runden-/Zuschuss-/Korrekturmodell und bezahlter Glaeubigerwechsel
-bleiben Folgearbeit; anschliessend weitere U2-U6-Pakete nach Plan ableiten.
+- F1/F2/R13: aktive Serverrechte/Step-Up, interne Bewertungen bei Eventzugriff;
+  unklassifizierte Dokumente nur Systemadmin, reale Drive-Rechte separat.
+- BillBro rappengenau, grösster Rest und Mitglied-ID bei Gleichstand; RSVP und
+  effektive Anwesenheit getrennt, bezahlte Korrektur mit Finanzfreigabe.
+- Originalbankbewegungen/Claims erhalten, Rückzahlungen gesondert; 3620 Überschuss,
+  6710 Mitgliederrückzahlung, keine Überweisung und keine private Zahlungsbehauptung.
+- G1-Aktivierung/Rücknahme mit Auslagen-/Anrechnungshistorie, Folgekorrekturen
+  anhand tatsächlicher offener Gegenposten; keine automatische Bestandsneuberechnung.
+- Merch Zuschuss einmal pro Mitglied/Runde, gedeckelt am Restwarenwert. Eigene
+  konkrete Ersatzzustimmung, Lieferantenklärung und separate Finanzübernahme;
+  veränderte Basis braucht neue Zustimmung. Originale/Claims/Cash erhalten.
+- Runde erst nach Waren-/Rechnungs-/Zahlungsabgleich ohne offene Ersatzfälle
+  schliessen. Retoure/Bankrücknahme öffnet Nachbearbeitung, niemals OPEN.
+- Banksperrfolge Zahlungsjahr → Runde → Rechnungen → Claims. Neue Aktions-/Link-
+  historien vor Abschlussableitung füllen; JSON nach Flush als neues Dict zuweisen.
 
-Aeltere U1-Uebergabe: [Verlauf](AGENT_HANDOFF_HISTORY_20261016.md).
-Datierte alte Naechstes-Absaetze sind Verlauf, keine aktuelle Warteschlange.
+## Fortsetzung und Grenzen
+
+Reale Abnahmen PG-01–06/BR-01–05/OP-01–06 konkret belegen; SQLite und VM sind
+kein PostgreSQL-/Geräte-/Betriebsnachweis. Kein weiterer generischer Gesamtaudit.
+Keine erneute Socketprobe hier, keine externe Bestands-DB als Workaround.
+
+Nur synthetische Daten, kein dotenv/ausgehendes App-Netz. Keine normalen Appstarts,
+Produktions-/vorhandenen DB-Migrationen, Nachrichten, Secrets, Schlüsselrotation,
+Push/Merge/Deploy oder automatisch neue Agenten. Lokale Commits, getrennte
+Migrationen und dauerhafte Sicherung der neuen unpublizierten Rekonstruktion.
+
+Letzte volle ABS-09-Auswahl auf **Python 3.11.9: 2925 bestanden, keine Fehler, acht
+PG-Skips** (197 disjunkte Dateien, vier Prozesse), 247 JS und Assetcheck gruen.
+19 Runtime-GETs bestanden; aktueller Nachweis in ABS_09_RUNTIME_DEPLOY.md.

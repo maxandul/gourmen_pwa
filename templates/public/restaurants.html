@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro restaurants_page_url(page_num) -%}
 {%- set params = {'page': page_num} -%}
@@ -18,7 +14,7 @@
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/public.604da1b3.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/public.b8e67142.css') }}">
 {% endblock %}
 
 {% block title %}Gourmen-Hitlist – bewertete Restaurants in Zürich{% endblock %}
@@ -66,6 +62,12 @@
             </div>
         </div>
         <div id="landing-hitlist-block" class="landing-hitlist-block">
+        {% if data_unavailable %}
+        <div class="alert alert--warning" role="alert">
+            <p>Die Gourmen-Hitlist ist derzeit nicht verfügbar.</p>
+            <a href="{{ restaurants_page_url(table_page) }}" class="btn btn--outline btn--sm">Erneut laden</a>
+        </div>
+        {% else %}
         <p id="landing-hitlist-meta" class="landing-hitlist-meta" role="status" aria-live="polite">
             {% if table_query %}
                 {% if table_total == 1 %}1 Treffer{% else %}{{ table_total }} Treffer{% endif %}
@@ -116,8 +118,16 @@
                                 {{ lucide_icon('star') }}
                                 {{ '%.1f'|format(row.overall_avg)|replace('.', ',') }}
                             </span>
+                            <details class="disclosure">
+                                <summary>{{ row.count }} Bewertung{% if row.count != 1 %}en{% endif %} · Kategorien</summary>
+                                <div class="disclosure__content">
+                                    {% for category, label in [('food', 'Essen'), ('drinks', 'Getränke'), ('service', 'Service')] %}
+                                    <p>{{ label }}: {% if row[category ~ '_avg'] is not none %}{{ '%.1f'|format(row[category ~ '_avg'])|replace('.', ',') }}/5{% else %}Noch nicht bewertet{% endif %} · {{ row.category_counts[category] }} Angabe{% if row.category_counts[category] != 1 %}n{% endif %}</p>
+                                    {% endfor %}
+                                </div>
+                            </details>
                             {% else %}
-                            <span class="text-secondary">—</span>
+                            <span class="text-secondary">Noch nicht bewertet</span>
                             {% endif %}
                         </td>
                         <td class="landing-restaurants-table__col-home">
@@ -147,6 +157,7 @@
             <a href="{{ restaurants_page_url(table_page + 1) }}" class="btn btn--outline btn--sm">Weiter</a>
             {% endif %}
         </nav>
+        {% endif %}
         {% endif %}
         {% endif %}
         </div>
@@ -199,17 +210,21 @@
     window.scrollBy(0, afterTop - beforeTop);
   };
 
+  let latestRequest = 0;
   const loadTablePage = async (url) => {
+    const currentRequest = ++latestRequest;
     try {
       const response = await fetch(url, {
         headers: { 'X-Requested-With': 'fetch' },
         credentials: 'same-origin',
       });
-      if (!response.ok) {
+      if (currentRequest !== latestRequest) return;
+      if (!response.ok && response.status !== 503) {
         window.location.href = url;
         return;
       }
       const html = await response.text();
+      if (currentRequest !== latestRequest) return;
       const doc = new DOMParser().parseFromString(html, 'text/html');
       const nextBlock = doc.getElementById('landing-hitlist-block');
       if (!nextBlock) {
@@ -243,7 +258,7 @@
         window.gourmenInitRestaurantsTableScroll(block);
       }
     } catch (error) {
-      window.location.href = url;
+      if (currentRequest === latestRequest) window.location.href = url;
     }
   };
 

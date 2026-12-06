@@ -18,13 +18,13 @@ class PrivateReminderService:
     def query(actor):
         if not actor or not actor.is_active:
             raise ReminderError('Aktiver eigener Zugang erforderlich.')
-        return MemberClaim.query.filter(MemberClaim.member_id==actor.id,
+        return MemberClaim.query.filter(MemberClaim.is_current, MemberClaim.member_id==actor.id,
             MemberClaim.creditor_member_id.isnot(None),MemberClaim.claim_type==ClaimType.ESSENSANTEIL,
-            MemberClaim.expected_rappen>0,MemberClaim.status!=ClaimStatus.ERLASSEN)
+            MemberClaim.expected_rappen>MemberClaim.settlement_credit_rappen,MemberClaim.status!=ClaimStatus.ERLASSEN)
 
     @staticmethod
     def state(claim):
-        return dict(amount=claim.expected_rappen,creditor=claim.creditor_member_id)
+        return dict(amount=claim.private_due_rappen,creditor=claim.creditor_member_id)
 
     @classmethod
     def token(cls,claim,actor):
@@ -84,7 +84,7 @@ class PrivateReminderService:
         """Copy only unchanged personal choices; never infer a private payment."""
         if new.creditor_member_id is None or old is None:
             return
-        same=(old.creditor_member_id,old.expected_rappen)==(new.creditor_member_id,new.expected_rappen)
+        same=(old.creditor_member_id,old.expected_rappen-(old.settlement_credit_rappen or 0))==(new.creditor_member_id,new.expected_rappen-(new.settlement_credit_rappen or 0))
         new.private_reminder_hidden=bool(old.private_reminder_hidden) if same else False
         new.private_reminder_changed=bool(old.private_reminder_changed) if same else True
         new.private_reminder_version=0

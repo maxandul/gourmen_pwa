@@ -2,7 +2,6 @@ from backend.routes.billbro_guard import before_billbro_finalization
 from backend.services.area_permissions import AreaPermissionService
 import json
 from datetime import datetime, date, timedelta
-from dateutil.relativedelta import relativedelta
 import calendar
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app, session, abort
 from flask_login import login_required, current_user
@@ -12,14 +11,19 @@ from wtforms.validators import DataRequired, NumberRange
 from sqlalchemy import or_, func, cast, String
 from werkzeug.exceptions import HTTPException
 from backend.extensions import db
+from backend.forms.event_location import EventLocationForm
+from backend.services.event_location import EventLocationService
+from backend.services.year_planning import YearPlanningService
 from backend.models.event import Event, EventType, EventAudience
 from backend.models.participation import Participation, Esstyp
 from backend.routes.billbro import BillBroForm
 from backend.models.member import Member, Role
-from backend.services.places import PlacesService
+from backend.services.places import PlacesService, PlacesUnavailable
 from backend.services.notifier import NotifierService
 from backend.services.push_notifications import PushNotificationService
 from backend.services.retro_cleanup import RetroCleanupService
+from backend.services.rating_prompt import can_rate_event
+from backend.services.ggl_rules import GGLService
 from backend.services.monatsessen_stats import get_monatsessen_statistics
 from backend.forms.rating import EventRatingForm
 
@@ -138,7 +142,7 @@ def send_organizer_reminder(event_id):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-class EventForm(FlaskForm):
+class EventForm(EventLocationForm):
     datum = DateField('Datum', validators=[DataRequired()])
     event_typ = SelectField('Event-Typ', choices=[
         (EventType.MONATSESSEN.value, 'Monatsessen'),
@@ -153,28 +157,6 @@ class EventForm(FlaskForm):
     ], validators=[DataRequired()], default=EventAudience.ALL.value)
     organisator_id = SelectField('Organisator', coerce=int, validators=[DataRequired()])
     
-    # Restaurant fields
-    restaurant = StringField('Restaurant/Location')
-    kueche = StringField('Küche/Beschreibung')
-    website = StringField('Website')
-    
-    # Google Places fields (hidden, populated by JavaScript)
-    place_id = StringField('Place ID')
-    place_name = StringField('Place Name')
-    place_address = StringField('Place Address')
-    place_lat = StringField('Place Latitude')
-    place_lng = StringField('Place Longitude')
-    place_types = StringField('Place Types')
-    place_website = StringField('Place Website')
-    place_maps_url = StringField('Place Maps URL')
-    place_price_level = StringField('Place Price Level')
-    place_street_number = StringField('Place Street Number')
-    place_route = StringField('Place Route')
-    place_postal_code = StringField('Place Postal Code')
-    place_locality = StringField('Place Locality')
-    place_country = StringField('Place Country')
-    
-    notizen = StringField('Notizen/Reservationsdetails')
     submit = SubmitField('Speichern')
 
 class YearPlanningForm(FlaskForm):
@@ -182,53 +164,14 @@ class YearPlanningForm(FlaskForm):
     submit = SubmitField('Jahresplanung erstellen')
 
 def get_second_friday_of_month(year, month):
-    """Calculate second Friday of the month"""
-    # Find first day of month
-    first_day = date(year, month, 1)
-    
-    # Find first Friday (weekday() returns 0-6, where 4 is Friday)
-    days_to_friday = (4 - first_day.weekday()) % 7
-    first_friday = first_day + relativedelta(days=days_to_friday)
-    
-    # Second Friday is one week later
-    second_friday = first_friday + relativedelta(days=7)
-    
-    return second_friday
+    """Compatibility helper for the existing planning date API."""
+    return YearPlanningService.second_friday(year, month)
+
 
 def create_monthly_events(year):
-    """Create monthly dinner events for the year"""
-    # Get all active members for organizer assignment
-    active_members = Member.query.filter_by(is_active=True).all()
-    if not active_members:
-        return []
-    
-    events = []
-    organizer_index = 0
-    
-    for month in range(1, 13):
-        event_date = get_second_friday_of_month(year, month)
-        
-        # Skip if event already exists
-        existing = Event.query.filter(
-            Event.datum == event_date,
-            Event.event_typ == EventType.MONATSESSEN
-        ).first()
-        
-        if not existing:
-            # Assign organizer in round-robin fashion
-            organizer = active_members[organizer_index % len(active_members)]
-            organizer_index += 1
-            
-            event = Event(
-                datum=event_date,
-                event_typ=EventType.MONATSESSEN,
-                organisator_id=organizer.id,
-                season=year,
-                published=True
-            )
-            events.append(event)
-    
-    return events
+    """Return missing events; the caller owns the transaction and commit."""
+    return YearPlanningService.build(year)
+
 
 @bp.route('/')
 @login_required
@@ -265,7 +208,7 @@ def index():
 
     # Default-Tab: am Event-Tag automatisch auf "heute" springen, sonst "kommend".
     # Expliziter ?tab=... in der URL hat immer Vorrang.
-    if tab_explicit:
+    if tab_explicit in ('heute','kommend','archiv','stats') and (tab_explicit!='heute' or today_events):
         tab = tab_explicit
     else:
         tab = 'heute' if today_events else 'kommend'
@@ -429,19 +372,21 @@ def create_year_planning():
     if form.validate_on_submit():
         year = form.year.data
         
-        # Create monthly events
-        monthly_events = create_monthly_events(year)
-        
-        if monthly_events:
-            for event in monthly_events:
-                db.session.add(event)
-            
+        try:
+            monthly_events = create_monthly_events(year)
+            db.session.add_all(monthly_events)
             db.session.commit()
-            
+        except Exception:
+            db.session.rollback()
+            current_app.logger.error('Jahresplanung %s konnte nicht gespeichert werden', year)
+            flash('Die Jahresplanung konnte nicht gespeichert werden. Bitte erneut versuchen.', 'error')
+            return render_template('events/year_planning.html', form=form)
+
+        if monthly_events:
             flash(f'Jahresplanung {year} erfolgreich erstellt: {len(monthly_events)} Monatsessen geplant', 'success')
         else:
             flash(f'Keine neuen Events erstellt - Jahresplanung {year} bereits vorhanden', 'info')
-        
+
         return redirect(url_for('events.index'))
     
     return render_template('events/year_planning.html', form=form)
@@ -473,9 +418,18 @@ def hamburg2026():
 @login_required
 def cleanup():
     """Nur vergangene Events: fehlende Zu-/Absage und/oder Bewertung; Reihenfolge jüngstes zuerst; Navigation per ?i=."""
-    progress = RetroCleanupService.get_progress(current_user.id)
-    open_events = RetroCleanupService.list_open_cleanup_events(current_user.id)
+    return _render_cleanup()
+
+
+def _render_cleanup(rating_form=None, rating_event=None, rating_next=None):
+    """Shared GET/error rendering; a rejected rating stays on its event."""
+    cleanup_state = RetroCleanupService.get_cleanup_state(current_user.id)
+    progress = cleanup_state['progress']
+    open_events = cleanup_state['open_events']
     focus = request.args.get('focus')
+
+    if rating_event is not None and not any(e.id == rating_event.id for e in open_events):
+        return _render_event_detail(rating_event, rating_form, rating_next=rating_next)
 
     if not open_events:
         return render_template(
@@ -488,23 +442,22 @@ def cleanup():
     raw_i = request.args.get('i', default=0, type=int)
     if raw_i is None:
         raw_i = 0
-    idx = max(0, min(raw_i, len(open_events) - 1))
+    target_id = rating_event.id if rating_event is not None else request.args.get('event_id', type=int)
+    idx = next((i for i, e in enumerate(open_events) if e.id == target_id),
+               max(0, min(raw_i, len(open_events) - 1)))
     event = open_events[idx]
-    participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event.id,
-    ).first()
-    has_rating = RetroCleanupService._has_rating(event.id, current_user.id)
+    participation = cleanup_state['participations'].get(event.id)
+    has_rating = event.id in cleanup_state['rated_event_ids']
 
     can_rate = (
-        event.allow_ratings
-        and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id)
+        can_rate_event(event, current_user.id, participation)
         and not has_rating
     )
-    rating_form = EventRatingForm()
+    rating_form = rating_form if rating_form is not None else EventRatingForm(formdata=None)
 
     return render_template(
         'events/cleanup.html',
+        rating_next=rating_next,
         event=event,
         participation=participation,
         has_rating=has_rating,
@@ -571,7 +524,7 @@ def cleanup_rsvp(event_id):
         if (status == 'yes' and event.allow_ratings)
         else None
     )
-    return redirect(url_for('events.cleanup', focus=focus))
+    return redirect(url_for('events.cleanup', event_id=event_id, focus=focus))
 
 @bp.route('/<int:event_id>/ratings/enable', methods=['POST'])
 @login_required
@@ -608,8 +561,14 @@ def disable_event_ratings(event_id):
 def detail(event_id):
     """Event detail"""
     event = _get_visible_event_or_404(event_id)
-    active_tab = request.args.get('tab', 'info')
-    if not event.allow_ratings and active_tab == 'ratings':
+    return _render_event_detail(event)
+
+
+def _render_event_detail(event, rating_form=None, rating_edit=False, rating_next=None):
+    """Reuse the original page context with a bound rating form on failure."""
+    event_id = event.id
+    active_tab = 'ratings' if rating_form is not None else request.args.get('tab', 'info')
+    if active_tab not in ('info','billbro','ratings') or (not event.allow_ratings and active_tab == 'ratings'):
         active_tab = 'info'
     
     # Get user's participation
@@ -637,9 +596,10 @@ def detail(event_id):
     ratings_sorted = sorted(ratings, key=lambda r: r.created_at or datetime.min, reverse=True)
     user_rating = next((r for r in ratings_sorted if r.participant_id == current_user.id), None)
     average_ratings = event.get_average_ratings()
-    # Bewertungen nur wenn erlaubt und für bestätigte Teilnehmende oder den tatsächlichen Organisator
-    can_rate = (event.allow_ratings and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id))
-    rating_edit_mode = request.args.get('edit_rating') == '1' if (user_rating and can_rate) else False
+    # F8: past event and actual attendance, independent of organizer/RSVP.
+    can_rate = can_rate_event(event, current_user.id, participation)
+    rating_edit_mode = (rating_edit or request.args.get('edit_rating') == '1') if (user_rating and can_rate) else False
+    rating_form = rating_form if rating_form is not None else EventRatingForm(formdata=None, obj=user_rating)
 
     # Navigation: vorheriges/nächstes Event (stabile Sortierung: datum, id)
     prev_event = (
@@ -691,6 +651,8 @@ def detail(event_id):
                          event_ratings=ratings_sorted,
                          can_rate=can_rate,
                          rating_edit_mode=rating_edit_mode,
+                         rating_form=rating_form,
+                         rating_next=rating_next,
                          prev_event=prev_event,
                          next_event=next_event)
 
@@ -776,7 +738,7 @@ def edit(event_id):
             old_organizer_id = event.organisator_id
             new_organizer_id = form.organisator_id.data
             
-            event.datum = form.datum.data
+            event.datum = datetime.combine(form.datum.data, event.datum.time())
             event.event_typ = EventType(form.event_typ.data)
             event.audience = Event.resolve_audience_for_type(
                 event.event_typ, form.audience.data
@@ -784,55 +746,8 @@ def edit(event_id):
             event.organisator_id = new_organizer_id
             event.season = event.datum.year
             
-            # Set restaurant details
-            if form.restaurant.data:
-                event.restaurant = form.restaurant.data
-            if form.kueche.data:
-                event.kueche = form.kueche.data
-            if form.website.data:
-                event.website = form.website.data
-            _notizen = (form.notizen.data or '').strip()
-            event.notizen = _notizen if _notizen else None
-            
-            # Set Google Places data if available
-            if form.place_id.data or form.place_name.data or form.place_address.data:
-                event.place_id = form.place_id.data
-                event.place_name = form.place_name.data
-                event.place_address = form.place_address.data
-                
-                # Safe conversion for latitude
-                try:
-                    event.place_lat = float(form.place_lat.data) if form.place_lat.data else None
-                except (ValueError, TypeError):
-                    event.place_lat = None
-                
-                # Safe conversion for longitude
-                try:
-                    event.place_lng = float(form.place_lng.data) if form.place_lng.data else None
-                except (ValueError, TypeError):
-                    event.place_lng = None
-                
-                # Safe JSON parsing for place types
-                try:
-                    event.place_types = json.loads(form.place_types.data) if form.place_types.data else None
-                except (json.JSONDecodeError, TypeError):
-                    event.place_types = None
-                
-                event.place_website = form.place_website.data
-                event.place_maps_url = form.place_maps_url.data
-                
-                # Safe conversion for price level
-                try:
-                    event.place_price_level = int(form.place_price_level.data) if form.place_price_level.data else None
-                except (ValueError, TypeError):
-                    event.place_price_level = None
-                
-                event.place_street_number = form.place_street_number.data
-                event.place_route = form.place_route.data
-                event.place_postal_code = form.place_postal_code.data
-                event.place_locality = form.place_locality.data
-                event.place_country = form.place_country.data
-            
+            EventLocationService.apply(event, form.validated_location)
+
             # Organizational responsibility does not imply an attendance change.
             # Preserve both members' participation, guesses and financial history.
 
@@ -908,39 +823,40 @@ def delete(event_id):
 @login_required
 @before_billbro_finalization
 def rsvp(event_id):
-    """RSVP for event - simple toggle"""
+    """Set the explicit RSVP choice; replaying the same answer is a no-op."""
     event = _get_visible_event_or_404(event_id)
-    
-    # Get or create participation
+    values = request.form.getlist('teilnahme')
+    if len(values) != 1 or values[0] not in ('true', 'false'):
+        message = 'Bitte wähle eine gültige Zu- oder Absage.'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify(success=False, error=message), 400
+        abort(400, description=message)
+    desired = values[0] == 'true'
     participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event_id
+        member_id=current_user.id, event_id=event_id
     ).first()
-    
-    if not participation:
-        participation = Participation(
-            member_id=current_user.id,
-            event_id=event_id,
-            teilnahme=False
+    changed = (participation is None or participation.teilnahme is not desired
+               or participation.responded_at is None)
+    if changed:
+        try:
+            if participation is None:
+                participation = Participation(member_id=current_user.id, event_id=event_id)
+                db.session.add(participation)
+            participation.teilnahme = desired
+            participation.responded_at = datetime.utcnow()
+            if event.supports_ggl and event.rechnungsbetrag_rappen is not None:
+                GGLService.refresh_event_points(event)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+        from backend.services.security import SecurityService, AuditAction
+        SecurityService.log_audit_event(
+            AuditAction.RSVP_UPDATE, 'participation', participation.id,
+            extra_data={'event_id': event_id, 'action': 'set', 'teilnahme': desired},
         )
-        db.session.add(participation)
-    
-    # Simple toggle
-    participation.teilnahme = not participation.teilnahme
-    participation.responded_at = datetime.utcnow()
-    
-    db.session.commit()
-    
-    # Log audit event
-    from backend.services.security import SecurityService, AuditAction
-    SecurityService.log_audit_event(
-        AuditAction.RSVP_UPDATE, 'participation', participation.id,
-        extra_data={
-            'event_id': event_id,
-            'action': 'toggle'
-        }
-    )
-    
+
     message = 'Teilnahme bestätigt' if participation.teilnahme else 'Teilnahme abgesagt'
     
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -985,12 +901,8 @@ def send_rsvp_reminder(event_id):
     )
     
     if result.get('success'):
-        sent_count = result.get('sent_count', 0)
-        members_count = result.get('members_count', 0)
-        if sent_count > 0:
-            flash(f'Push-Benachrichtigung an {sent_count} Geräte von {members_count} Mitgliedern gesendet.', 'success')
-        else:
-            flash(f'{members_count} Mitglied(er) haben noch nicht geantwortet, aber keine Push-Subscriptions.', 'info')
+        category = 'warning' if result.get('failed_count', 0) else ('success' if result.get('sent_count', 0) else 'info')
+        flash(result.get('message', 'Versand verarbeitet.'), category)
     else:
         flash(f'Fehler: {result.get("message", "Unbekannter Fehler")}', 'warning')
     
@@ -1003,14 +915,16 @@ def places_autocomplete():
     query = request.args.get('query', '').strip()
     session_token = request.args.get('session_token')
     
-    current_app.logger.info(f"Places autocomplete endpoint called with query: '{query}'")
-    current_app.logger.info(f"Session token: {session_token}")
+    current_app.logger.info('Places autocomplete endpoint called')
     
     if not query:
         current_app.logger.info("Empty query, returning empty results")
         return jsonify([])
     
-    predictions = PlacesService.autocomplete(query, session_token)
+    try:
+        predictions = PlacesService.autocomplete(query, session_token, raise_on_error=True)
+    except PlacesUnavailable as error:
+        return jsonify({'error': error.code}), 504 if error.code == 'places_timeout' else 503
     current_app.logger.info(f"Returning {len(predictions)} predictions")
     return jsonify(predictions)
 
@@ -1024,7 +938,10 @@ def places_details():
     if not place_id:
         return jsonify({'error': 'Place ID is required'}), 400
     
-    details = PlacesService.get_place_details(place_id, session_token)
+    try:
+        details = PlacesService.get_place_details(place_id, session_token, raise_on_error=True)
+    except PlacesUnavailable as error:
+        return jsonify({'error': error.code}), 504 if error.code == 'places_timeout' else 503
     if not details:
         return jsonify({'error': 'Place not found'}), 404
     

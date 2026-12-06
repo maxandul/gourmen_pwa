@@ -9,7 +9,8 @@ ein Manifest unter static/asset-manifest.json mit Mapping:
 }
 
 Hinweise:
-- Original-Dateien bleiben unverändert.
+- Original-Dateien bleiben unverändert. CSS/JS/HTML/SVG-Kopien verwenden LF
+  statt CRLF, alle anderen Bytes bleiben erhalten. Binärdateien bytegetreu.
 - Script überschreibt vorhandene Hash-Kopien bei erneutem Lauf.
 - Passe die FILES-Liste an, wenn weitere Assets gehasht werden sollen.
 """
@@ -18,22 +19,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 from pathlib import Path
+try:
+    from .asset_bytes import canonical_bytes
+except ImportError:
+    from asset_bytes import canonical_bytes
 
 ROOT = Path(__file__).resolve().parent.parent
-STATIC = ROOT / "static"
-MANIFEST_OUT = STATIC / "asset-manifest.json"
 
 # Liste der zu hashenden Dateien (relativ zu /static)
 #
 # NICHT aufnehmen: Assets, die ein eigenes Build-Script erzeugt - css/main-v2.css
 # (build_css.py) und icons/lucide-sprite.svg (build_icon_sprite.py). Diese
 # Scripts schreiben Artefakt, Hash-Kopie und Manifest-Eintrag in einem Zug.
-# Wuerde dieses Script sie noch einmal hashen, kaeme unter Windows ein anderer
-# Hash heraus: die Build-Scripts schreiben mit LF (und git speichert LF), im
-# Arbeitsverzeichnis liegt die Datei mit core.autocrlf aber als CRLF. Das
-# Manifest zeigte dann auf eine Hash-Kopie, die kein Template referenziert.
+# Diese Assets bleiben in der Verantwortung ihrer jeweiligen Builder; der
+# allgemeine Fingerprinter darf deren Manifest-Eintraege nicht neu erzeugen.
 FILES = [
     "css/public.css",
     "css/v2/components.css",
@@ -76,11 +76,7 @@ HASH_LEN = 8
 
 
 def hash_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(8192), b""):
-            h.update(chunk)
-    return h.hexdigest()[:HASH_LEN]
+    return hashlib.sha256(canonical_bytes(path, path.read_bytes())).hexdigest()[:HASH_LEN]
 
 
 def add_hash_to_name(path: Path, hash_part: str) -> Path:
@@ -89,7 +85,9 @@ def add_hash_to_name(path: Path, hash_part: str) -> Path:
     return path.with_name(f"{stem}.{hash_part}{suffix}")
 
 
-def main() -> None:
+def main(root: Path = ROOT, files: list[str] | None = None) -> None:
+    static = root / "static"
+    manifest_out = static / "asset-manifest.json"
     # Bestehendes Manifest einlesen und nur die FILES-Eintraege aktualisieren.
     # Frueher wurde die Datei komplett neu geschrieben - damit verschwanden bei
     # jedem Lauf die Eintraege der anderen Build-Scripts (build_web_logo.py,
@@ -97,33 +95,40 @@ def main() -> None:
     # gefaehrlich, weil prune_orphan_fingerprints.py das Manifest als
     # Keep-Liste liest: ein verlorener Eintrag heisst geloeschte Live-Datei.
     mapping: dict[str, str] = (
-        json.loads(MANIFEST_OUT.read_text(encoding="utf-8"))
-        if MANIFEST_OUT.exists()
+        json.loads(manifest_out.read_text(encoding="utf-8"))
+        if manifest_out.exists()
         else {}
     )
 
-    for rel in FILES:
-        src = STATIC / rel
+    if not isinstance(mapping, dict) or any(
+        not isinstance(key, str) or not isinstance(value, str)
+        for key, value in mapping.items()
+    ):
+        raise ValueError(f"Ungültiges Asset-Manifest: {manifest_out}")
+
+    for rel in FILES if files is None else files:
+        src = static / rel
         if not src.exists():
             print(f"⚠️  Übersprungen (nicht gefunden): {rel}")
             continue
-        digest = hash_file(src)
+        data = canonical_bytes(src, src.read_bytes())
+        digest = hashlib.sha256(data).hexdigest()[:HASH_LEN]
         dst = add_hash_to_name(src, digest)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        mapping[str(src.relative_to(ROOT)).replace("\\", "/")] = str(dst.relative_to(ROOT)).replace("\\", "/")
+        dst.write_bytes(data)
+        mapping[str(src.relative_to(root)).replace("\\", "/")] = str(dst.relative_to(root)).replace("\\", "/")
         print(f"[ok] {rel} -> {dst.name}")
 
     # Eintraege, deren Ziel es nicht mehr gibt, sind Karteileichen: sie liefern
     # 404 aus, sobald jemand sie referenziert, und verstecken sich sonst still
     # im Manifest. Nur melden, nicht entfernen - fremde Build-Scripts laufen
     # womoeglich erst spaeter.
-    verwaist = sorted(dst for dst in mapping.values() if not (ROOT / dst).exists())
+    verwaist = sorted(dst for dst in mapping.values() if not (root / dst).exists())
     for dst in verwaist:
         print(f"⚠️  Manifest zeigt auf eine fehlende Datei: {dst}")
 
-    MANIFEST_OUT.write_text(json.dumps(mapping, indent=2), encoding="utf-8")
-    print(f"\nManifest geschrieben: {MANIFEST_OUT} ({len(mapping)} Einträge)")
+    manifest_out.write_text(json.dumps(mapping, indent=2), encoding="utf-8", newline="\n")
+    print(f"\nManifest geschrieben: {manifest_out} ({len(mapping)} Einträge)")
 
 
 if __name__ == "__main__":

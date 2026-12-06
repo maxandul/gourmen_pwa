@@ -6,7 +6,7 @@ from markupsafe import Markup, escape
 from sqlalchemy.orm import joinedload
 
 from backend.models.participation import Participation
-from backend.models.event import Event
+from backend.models.event import Event, GGL_EVENT_TYPES
 from backend.models.member import Member
 from backend.extensions import db
 
@@ -42,45 +42,55 @@ class GGLService:
         return result
 
     @classmethod
-    def calculate_event_points(cls, event_id):
-        """Legacy first-invoice caller; correction applies the pure projection itself."""
-        event = db.session.get(Event, event_id)
-        parts = Participation.query.filter_by(event_id=event_id).all()
-        projected = cls.project_points(parts, event.rechnungsbetrag_rappen)
+    def refresh_event_points(cls, event):
+        """Refresh all derived results in the caller's transaction; never commit."""
+        parts = Participation.query.filter_by(event_id=event.id).all()
+        if event.supports_ggl and event.rechnungsbetrag_rappen is not None:
+            projected = cls.project_points(parts, event.rechnungsbetrag_rappen)
+        else:
+            projected = {p.id: dict(diff_amount_rappen=None, rank=None, points=None)
+                         for p in parts}
         for part in parts:
             for field, value in projected[part.id].items():
                 setattr(part, field, value)
-        db.session.commit()
         return sorted((p for p in parts if p.rank is not None), key=lambda p: (p.rank, p.member_id))
+
+    @classmethod
+    def calculate_event_points(cls, event_id):
+        """Legacy first-invoice caller; correction applies the pure projection itself."""
+        results = cls.refresh_event_points(db.session.get(Event, event_id))
+        db.session.commit()
+        return results
+
+    @staticmethod
+    def evaluated_results(season_year):
+        """Shared read-only result basis; no recalculation of retained history."""
+        return Participation.query.join(Event).filter(
+            Event.season == season_year, Event.event_typ.in_(GGL_EVENT_TYPES),
+            Event.rechnungsbetrag_rappen > 0,
+            Participation.billbro_attending.is_(True),
+            Participation.guess_bill_amount_rappen > 0,
+            Participation.points.isnot(None), Participation.points >= 0,
+            Participation.diff_amount_rappen.isnot(None), Participation.diff_amount_rappen >= 0,
+        )
 
     @staticmethod
     def get_season_ranking(season_year):
         """Saison-Rangliste (Tab Tabelle): Sortierung nach Gesamtpunkten, bei Gleichstand nach ØPkt (beides absteigend)."""
-        # Get all events in the season
-        events = Event.query.filter_by(season=season_year).all()
-        
-        # Collect all participations with valid guesses
+        # A single season join replaces one participation query per event.
+        participations = GGLService.evaluated_results(season_year).order_by(Participation.event_id, Participation.id).all()
         member_points = defaultdict(list)
         member_diffs = defaultdict(list)
         member_participation_count = defaultdict(int)
-        
-        for event in events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            for participation in participations:
-                if participation.points is not None:
-                    member_points[participation.member_id].append(participation.points)
-                    member_participation_count[participation.member_id] += 1
-                if participation.diff_amount_rappen is not None:
-                    member_diffs[participation.member_id].append(participation.diff_amount_rappen)
-        
+        for participation in participations:
+            if participation.points is not None:
+                member_points[participation.member_id].append(participation.points)
+                member_participation_count[participation.member_id] += 1
+            if participation.diff_amount_rappen is not None:
+                member_diffs[participation.member_id].append(participation.diff_amount_rappen)
+
         # Alle aktiven Spieler aufführen (auch ohne Teilnahme = 0 Punkte / 0 Events)
-        active_members = Member.query.filter_by(is_active=True).all()
+        active_members = Member.query.filter(db.or_(Member.is_active.is_(True), Member.id.in_(list(member_points)))).order_by(Member.id).all()
         season_stats = []
         for member in active_members:
             member_id = member.id
@@ -151,16 +161,12 @@ class GGLService:
     def get_member_season_stats(member_id, season_year):
         """Get season statistics for a specific member"""
         # Get all events in the season where member participated
-        participations = db.session.query(Participation).join(Event).filter(
-            Participation.member_id == member_id,
-            Participation.billbro_attending == True,
-            Participation.guess_bill_amount_rappen.isnot(None),
-            Event.season == season_year
-        ).all()
-        
+        participations = GGLService.evaluated_results(season_year).filter(Participation.member_id == member_id).all()
+
         if not participations:
             total_events_in_season = Event.query.filter(
                 Event.season == season_year,
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.published == True
             ).count()
             return {
@@ -189,6 +195,7 @@ class GGLService:
         # Get total number of events in the season
         total_events_in_season = Event.query.filter(
             Event.season == season_year,
+            Event.event_typ.in_(GGL_EVENT_TYPES),
             Event.published == True
         ).count()
         
@@ -211,14 +218,14 @@ class GGLService:
     @staticmethod
     def get_available_seasons():
         """Get list of available seasons"""
-        seasons = db.session.query(Event.season).distinct().order_by(Event.season.desc()).all()
+        seasons = db.session.query(Event.season).filter(Event.event_typ.in_(GGL_EVENT_TYPES), Event.season.isnot(None)).distinct().order_by(Event.season.desc()).all()
         return [season[0] for season in seasons]
     
     @staticmethod
     def get_season_progression_data(season_year):
         """Get season progression data for chart visualization"""
         # Get all events in the season, ordered by date
-        all_events = Event.query.filter_by(season=season_year).order_by(Event.datum).all()
+        all_events = Event.query.filter(Event.season == season_year, Event.event_typ.in_(GGL_EVENT_TYPES)).order_by(Event.datum, Event.id).all()
         
         if not all_events:
             return {
@@ -227,15 +234,14 @@ class GGLService:
                 'progression_data': {}
             }
         
+        parts_by_event = defaultdict(list)
+        for part in GGLService.evaluated_results(season_year).order_by(Participation.id).all():
+            parts_by_event[part.event_id].append(part)
+
         # Filter events that have points awarded
         events_with_points = []
         for event in all_events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
+            participations = parts_by_event[event.id]
             
             valid_participations = [p for p in participations if p.points is not None]
             if valid_participations:
@@ -251,12 +257,7 @@ class GGLService:
         # Get all members who participated in at least one event with points
         member_ids = set()
         for event in events_with_points:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
+            participations = parts_by_event[event.id]
             
             for participation in participations:
                 if participation.points is not None:
@@ -279,12 +280,7 @@ class GGLService:
         # Calculate cumulative points and ranks for each event with points
         for event in events_with_points:
             # Get participations for this event
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
+            participations = parts_by_event[event.id]
             
             # Filter participations with points
             valid_participations = [p for p in participations if p.points is not None]
@@ -469,18 +465,7 @@ class GGLService:
     @staticmethod
     def _season_abs_diff_rows(season_year: int) -> list[Participation]:
         """Alle Saison-Teilnahmen mit gültiger Schätzung und Rechnungsbetrag."""
-        return (
-            db.session.query(Participation)
-            .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Event.season == season_year,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.rechnungsbetrag_rappen.isnot(None),
-            )
-            .all()
-        )
+        return GGLService.evaluated_results(season_year).options(joinedload(Participation.event)).all()
 
     @staticmethod
     def _abs_diff_rappen(p: Participation) -> int | None:
@@ -492,29 +477,22 @@ class GGLService:
         return abs(p.guess_bill_amount_rappen - ev.rechnungsbetrag_rappen)
 
     @staticmethod
-    def get_member_performance_view_context(member_id: int, season_year: int) -> dict:
+    def get_member_performance_view_context(member_id: int, season_year: int, *,
+                                            ranking=None, member_stats=None, members_by_id=None) -> dict:
         """
         Kontext für die persönliche Performance-Ansicht (Rang, Abstände, Schätzungen).
         Nutzt dieselbe Sortierung wie get_season_ranking / Tab Tabelle: Punkte ↓, bei Gleichstand ØPkt ↓.
         """
-        ranking = GGLService.get_season_ranking(season_year)
+        if ranking is None:
+            ranking = GGLService.get_season_ranking(season_year)
         leading = GGLService._ggl_leading_tie_group(ranking)
         leading_ids = {r['member_id'] for r in leading}
 
-        member_stats = GGLService.get_member_season_stats(member_id, season_year)
+        if member_stats is None:
+            member_stats = GGLService.get_member_season_stats(member_id, season_year)
 
-        participations = (
-            db.session.query(Participation)
-            .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Participation.member_id == member_id,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.season == season_year,
-            )
-            .all()
-        )
+        participations = GGLService.evaluated_results(season_year).options(
+            joinedload(Participation.event)).filter(Participation.member_id == member_id).all()
 
         if member_stats is None:
             user_points = 0
@@ -534,10 +512,8 @@ class GGLService:
         )
 
         member_ids = {row['member_id'] for row in ranking}
-        members_by_id = {}
-        if member_ids:
-            for m in Member.query.filter(Member.id.in_(member_ids)).all():
-                members_by_id[m.id] = m
+        if members_by_id is None:
+            members_by_id = {m.id: m for m in Member.query.filter(Member.id.in_(member_ids)).all()} if member_ids else {}
 
         def _label(mid: int) -> str:
             m = members_by_id.get(mid)
@@ -769,6 +745,7 @@ class GGLService:
         pub_events = (
             Event.query.filter(
                 Event.season == season_year,
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.published == True,  # noqa: E712
                 Event.datum < now,
             )
@@ -784,6 +761,7 @@ class GGLService:
         upcoming_events = (
             Event.query.filter(
                 Event.season == season_year,
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.published == True,  # noqa: E712
                 Event.datum >= today_start,
             )

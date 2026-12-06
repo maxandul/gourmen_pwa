@@ -1,0 +1,18 @@
+{% macro money(value) %}{% if value is none %}Unbekannt{% else %}{{ '%.2f'|format(value / 100) }} CHF{% endif %}{% endmacro %}
+{% macro summary(view) %}
+<p>Geplanter Wechsel: {{ view.old_creditor }} → {{ view.target_creditor }}. Gesamtbetrag unverändert: {{ money(view.total) }}.</p>
+<p>Grund: {{ view.proposed.reason }}</p>
+<p>Tatsächliche Restaurantzahlung: {{ view.restaurant_payer }} · {{ money(view.proposed.restaurant_amount) }}. {{ view.proposed.restaurant_note }}</p>
+<p>Vereinbarter Ausgleich zwischen den Empfängern: {{ view.proposed.intercreditor_note or 'Noch nicht geklärt' }}</p>
+{% if view.private_outlay is not none %}<p>Private Restaurantauslage von {{ money(view.private_outlay) }} gesondert mit dem Verein klären; hier wird noch kein Erstattungsposten erzeugt. Eigenanteil unten berücksichtigen.</p>{% endif %}
+{% for row in view.rows %}<section><h3>{{ row.name }}</h3>
+<div class="info-row"><span class="info-row__label">Anteil / bisheriger Forderungsbetrag</span><span class="info-row__value">{{ money(row.nominal) }} / {{ money(row.before_claim) }}</span></div>
+{% if row.bank %}<div class="info-row"><span class="info-row__label">Vereinszahlung · {{ 'belegt' if row.bank.verified else 'Nachweis klären' }}</span><span class="info-row__value">Brutto {{ money(row.bank.gross) }}, zurück {{ money(row.bank.refunded) }}, netto {{ money(row.bank.net) }}</span></div>{% endif %}
+{% if row.private_unknown %}<p>Private Zahlungen unbekannt.{% if row.legacy_private_counter %} Historischer Zähler {{ money(row.legacy_private_counter) }} ist kein aktueller Zahlungsnachweis.{% endif %}</p>{% endif %}
+{% if row.own_share %}<p>Eigenanteil der neuen auslegenden Person: {{ money(row.nominal) }}; keine Forderung an sich selbst. Frühere Zahlungen bleiben gesondert auszugleichen.</p>{% endif %}
+<div class="info-row"><span class="info-row__label">Geplanter Forderungsbetrag / Empfänger</span><span class="info-row__value">{{ money(row.target_claim) }} / {{ view.target_creditor }}</span></div>
+<div class="info-row"><span class="info-row__label">Nach Klärung vorgeschlagene Anrechnung / verbleibend</span><span class="info-row__value">{{ money(row.covered) }} / {{ money(row.remaining) }}</span></div>
+<p>Klärungsvermerk: {{ row.note or 'Noch nicht geklärt' }}</p></section>{% endfor %}
+{% if view.issues %}<h3>Vor Finanzbestätigung noch klären</h3><ul>{% for issue in view.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+<p>Diese Übersicht ist ein Ausgleichsvorschlag. Bisheriger Zahlweg, Forderungen und Bankbewegungen bleiben wirksam. Keine neue Zahlungsaufforderung oder Überweisung.</p>
+{% endmacro %}

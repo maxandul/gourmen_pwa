@@ -3,13 +3,22 @@ import json
 from typing import Dict, List, Optional
 from flask import current_app
 
+class PlacesUnavailable(Exception):
+    """Safe transport result; never expose provider bodies or exception text."""
+    def __init__(self, code='places_unavailable'):
+        self.code = code
+        super().__init__(code)
+
+
 class PlacesService:
     """Google Places API service for establishment autocomplete and place details"""
     
+    REQUEST_TIMEOUT = (3.05, 8)
+
     BASE_URL = "https://maps.googleapis.com/maps/api/place"
     
     @classmethod
-    def autocomplete(cls, query: str, session_token: str = None) -> List[Dict]:
+    def autocomplete(cls, query: str, session_token: str = None, *, raise_on_error: bool = False) -> List[Dict]:
         """
         Get autocomplete suggestions for establishments (business POIs)
         
@@ -47,7 +56,7 @@ class PlacesService:
         
         
         try:
-            response = requests.get(f"{cls.BASE_URL}/autocomplete/json", params=params)
+            response = requests.get(f"{cls.BASE_URL}/autocomplete/json", params=params, timeout=cls.REQUEST_TIMEOUT)
             current_app.logger.info(f"Places API response status: {response.status_code}")
             
             response.raise_for_status()
@@ -56,19 +65,29 @@ class PlacesService:
             
             if data.get('status') == 'OK':
                 predictions = data.get('predictions', [])
+                if not isinstance(predictions, list):
+                    raise ValueError('Invalid predictions')
                 current_app.logger.info(f"Found {len(predictions)} predictions")
                 return predictions
-            else:
-                current_app.logger.warning('Places autocomplete API returned a non-success result')
+            elif data.get('status') == 'ZERO_RESULTS':
                 return []
+            else:
+                raise ValueError('Places autocomplete unavailable')
                 
+        except requests.Timeout:
+            current_app.logger.warning('Places autocomplete timed out')
+            if raise_on_error:
+                raise PlacesUnavailable('places_timeout') from None
+            return []
         except Exception:
             # HTTP exceptions and response bodies can echo the URL, key or session token.
             current_app.logger.error('Places autocomplete request or response processing failed')
+            if raise_on_error:
+                raise PlacesUnavailable() from None
             return []
     
     @classmethod
-    def get_place_details(cls, place_id: str, session_token: str = None) -> Optional[Dict]:
+    def get_place_details(cls, place_id: str, session_token: str = None, *, raise_on_error: bool = False) -> Optional[Dict]:
         """
         Get detailed information about a place
         
@@ -101,7 +120,7 @@ class PlacesService:
         
         
         try:
-            response = requests.get(f"{cls.BASE_URL}/details/json", params=params)
+            response = requests.get(f"{cls.BASE_URL}/details/json", params=params, timeout=cls.REQUEST_TIMEOUT)
             current_app.logger.info(f"Places Details API response status: {response.status_code}")
             
             response.raise_for_status()
@@ -109,13 +128,24 @@ class PlacesService:
             
             
             if data.get('status') == 'OK':
-                return data.get('result')
-            else:
-                current_app.logger.warning('Places details API returned a non-success result')
+                result = data.get('result')
+                if not isinstance(result, dict) or not result.get('name'):
+                    raise ValueError('Invalid place result')
+                return result
+            elif data.get('status') in ('ZERO_RESULTS', 'NOT_FOUND'):
                 return None
+            else:
+                raise ValueError('Places details unavailable')
                 
+        except requests.Timeout:
+            current_app.logger.warning('Places details timed out')
+            if raise_on_error:
+                raise PlacesUnavailable('places_timeout') from None
+            return None
         except Exception:
             current_app.logger.error('Places details request or response processing failed')
+            if raise_on_error:
+                raise PlacesUnavailable() from None
             return None
     
     @classmethod

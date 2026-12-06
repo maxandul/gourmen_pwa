@@ -15,12 +15,18 @@
 
   <div class="page-content docs-browser">
     {% if current_user.is_admin() %}<a class="btn btn--outline" href="{{ url_for('docs.classify', drive_id=root_folder_id) }}">Root-Zuordnung</a> <a class="btn btn--outline" href="{{ url_for('docs.deletion_requests') }}">Loeschauftraege</a>{% endif %}
+              <div class="docs-browser__upload-slot">
+                {% if can_upload %}<button type="button" class="btn btn--primary docs-browser__upload-btn" data-docs-upload-trigger>
+                  {{ lucide_icon('upload') }}
+                  <span>Hochladen</span>
+                </button>{% endif %}
+              </div>
     <div class="card card--filter tool-surface docs-browser__toolbar-card">
       <div class="card__body">
         <details id="docs-browser-toolbar" class="disclosure" {% if search_query %}open{% endif %}>
           <summary class="disclosure__summary">
             {{ lucide_icon('chevron-down') }}
-            <span>Suchen &amp; Hochladen</span>
+            <span>Suchen</span>
             {% if search_query %}
               <span class="chip chip--info">{{ search_query|truncate(32, True, '…') }}</span>
             {% endif %}
@@ -53,20 +59,16 @@
                   </div>
                 </div>
               </form>
-              <div class="docs-browser__upload-slot">
-                {% if can_upload %}<button type="button" class="btn btn--primary docs-browser__upload-btn" data-docs-upload-trigger>
-                  {{ lucide_icon('upload') }}
-                  <span>Hochladen</span>
-                </button>{% endif %}
-              </div>
+
             </div>
           </div>
         </details>
       </div>
     </div>
 
-    {% if search_query and search_query|length >= 2 %}
+    {% if search_query %}
       <section class="docs-browser__section" aria-label="Suchtreffer">
+        {% include 'docs/_search_status.html' %}
         {% if search_hits %}
           <ul class="docs-browser__search-list">
             {% for hit in search_hits %}
@@ -89,7 +91,7 @@
               </li>
             {% endfor %}
           </ul>
-        {% else %}
+        {% elif search_state == 'ready' and not search_limited %}
           <div class="empty-state empty-state--filtered">
             <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('search-x', 'icon icon--lg') }}</div>
             <p class="empty-state__message">Keine Treffer für «{{ search_query }}».</p>
@@ -121,6 +123,7 @@
 </div>
 
 {% set upload_folder_id = root_folder_id %}
+{% set upload_folder_label = "Dokumente" %}
 {% if can_upload %}{% include 'docs/_upload_modal.html' %}{% endif %}
 
 {% include 'docs/_folder_picker_modal.html' %}
@@ -128,6 +131,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/v2/docs-folder-picker.js') }}?v=3.16.15" defer></script>
-<script src="{{ url_for('static', filename='js/v2/docs-upload-modal.js') }}?v=3.12.0" defer></script>
+<script src="{{ url_for('static', filename='js/v2/docs-folder-picker.js') }}?v=3.16.85" defer></script>
+<script src="{{ url_for('static', filename='js/v2/docs-upload-modal.js') }}?v=3.16.86" defer></script>
 {% endblock %}

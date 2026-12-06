@@ -40,6 +40,7 @@ from backend.models.accounting import (
     FiscalYearStatus,
     MemberClaim,
     Receipt,
+    BankTransaction, BankTransactionStatus,
 )
 from backend.models.event import Event
 from backend.models.member import Funktion, Member
@@ -48,6 +49,7 @@ from backend.services.accounting import (
     AccountingService,
     AccountingValidationError,
 )
+from backend.services.accounting_index import AccountingIndexService
 from backend.services.bank_import import BankImportService
 from backend.services.area_permissions import AreaPermissionService
 from backend.services.accounting_pdf import AccountingPdfService
@@ -130,7 +132,7 @@ def _truncate_label(text: str, max_len: int = 36) -> str:
     return text[: max_len - 1] + '…'
 
 
-def _build_stats_context(fy: FiscalYear, is_treasurer: bool) -> dict:
+def _build_stats_context(fy: FiscalYear, is_treasurer: bool, *, contributions=None) -> dict:
     timeline = AccountingService.get_saldo_timeline(fy.id)
     comparison = AccountingService.get_year_comparison()
     budget_groups = AccountingService.get_budget_grouped(fy.id)
@@ -169,7 +171,7 @@ def _build_stats_context(fy: FiscalYear, is_treasurer: bool) -> dict:
         'budget_usage': budget_usage,
         'comparison': comparison,
         'contributions': (
-            AccountingService.get_member_contributions(fy.id) if is_treasurer else []
+            (AccountingService.get_member_contributions(fy.id) if contributions is None else contributions) if is_treasurer else []
         ),
     }
 
@@ -214,7 +216,11 @@ def _booking_form_with_choices(fy: FiscalYear, obj=None) -> BookingForm:
 @login_required
 def index():
     _require_funktion('SCHATZMEISTER', 'RECHNUNGSPRUEFER')
+    return _render_index()
 
+
+def _render_index(*, account_form=None, active_tab=None):
+    """Shared page context, also retaining a rejected account-creation form."""
     fiscal_years = AccountingService.get_all_fiscal_years()
     accounts = AccountingService.get_active_accounts()
     fy = _resolve_fiscal_year()
@@ -230,7 +236,7 @@ def index():
             is_reviewer=_is_reviewer(),
         )
 
-    active_tab = request.args.get('tab', 'uebersicht')
+    active_tab = active_tab or request.args.get('tab', 'uebersicht')
     if active_tab not in VALID_TABS:
         active_tab = 'uebersicht'
     if active_tab == 'kontenplan' and not _is_treasurer():
@@ -247,9 +253,9 @@ def index():
     filter_direction = request.args.get('richtung') or None
     if filter_direction not in ('in', 'out'):
         filter_direction = None
-    bookings = AccountingService.get_journal(
-        fy.id, account_id=filter_account_id, direction=filter_direction
-    )
+    journal_page = AccountingIndexService.journal(fy.id, request.args.get('journal_page'),
+        account_id=filter_account_id, direction=filter_direction)
+    bookings = journal_page.items
 
     # Belege-Filter
     filter_receipt_status = request.args.get('status') or None
@@ -261,13 +267,14 @@ def index():
         booked = False
     elif filter_receipt_status == 'verbucht':
         booked = True
-    receipts = AccountingService.get_receipts_with_filters(
-        booked=booked, event_id=filter_event_id
-    )
+    receipts_page = AccountingIndexService.receipts(request.args.get('receipts_page'),
+        booked=booked, event_id=filter_event_id)
+    receipts = receipts_page.items
 
     budget_groups = AccountingService.get_budget_grouped(fy.id)
 
-    comments = AccountingService.get_comments_for_year(fy.id)
+    comments_page = AccountingIndexService.comments(fy.id, request.args.get('comments_page'))
+    comments = comments_page.items
     comment_form = RevisionCommentForm()
 
     filter_account = (
@@ -277,17 +284,21 @@ def index():
         db.session.get(Event, filter_event_id) if filter_event_id else None
     )
 
-    stats_ctx = _build_stats_context(fy, is_treasurer)
+    contributions_page = AccountingIndexService.contributions(fy.id, request.args.get('contributions_page')) if is_treasurer else None
+    stats_ctx = _build_stats_context(fy, is_treasurer,
+        contributions=contributions_page.items if contributions_page else [])
 
     # Import-Tab (Schatzmeister): Import-Historie + offene Transaktionen
-    bank_imports = BankImportService.get_imports() if is_treasurer else []
+    imports_page = AccountingIndexService.imports(request.args.get('imports_page')) if is_treasurer else None
+    bank_imports = imports_page.items if imports_page else []
     pending_tx_count = (
-        len(BankImportService.get_pending_transactions()) if is_treasurer else 0
+        BankTransaction.query.filter_by(status=BankTransactionStatus.PENDING).count() if is_treasurer else 0
     )
     import_form = BankImportForm() if is_treasurer else None
 
     # Offene-Posten-Tab: Übersicht pro Mitglied
-    claims_overview = AccountingService.get_claims_overview()
+    claims_page = AccountingIndexService.claims(request.args.get('claims_page'))
+    claims_overview = claims_page.items
     membership_claims_missing = bool(
         is_treasurer
         and fy.membership_fee_rappen
@@ -296,7 +307,8 @@ def index():
         ).first()
     )
 
-    account_form = AccountForm()
+    if account_form is None:
+        account_form = AccountForm()
     all_accounts = []
     next_fiscal_year = None
     if is_treasurer:
@@ -306,6 +318,16 @@ def index():
         if not FiscalYear.query.filter_by(year=candidate).first():
             next_fiscal_year = candidate
 
+    list_pages = dict(journal_page=journal_page, receipts_page=receipts_page,
+        comments_page=comments_page, contributions_page=contributions_page,
+        imports_page=imports_page, claims_page=claims_page)
+    def accounting_list_url(tab, key=None, page=None):
+        allowed = {'konto', 'richtung', 'status', 'event', *list_pages}
+        params = {key: value for key, value in request.args.items() if key in allowed}
+        params.update(year=fy.id, tab=tab)
+        if key is not None: params[key] = page
+        return url_for('accounting.index', **params, _anchor='gourmen-tabs')
+
     return render_template(
         'accounting/index.html',
         fiscal_year=fy,
@@ -313,7 +335,8 @@ def index():
         needs_seed=False,
         active_tab=active_tab,
         summary=summary,
-        bookings=bookings,
+        list_pages=list_pages, accounting_list_url=accounting_list_url,
+        bookings=bookings, booking_receipt_ids=journal_page.receipt_booking_ids,
         receipts=receipts,
         budget_groups=budget_groups,
         comments=comments,
@@ -755,7 +778,7 @@ def accounts():
             flash(str(exc), 'error')
     else:
         flash('Bitte Eingaben prüfen.', 'error')
-    return redirect(url_for('accounting.index', **redirect_kwargs))
+    return _render_index(account_form=form, active_tab='kontenplan')
 
 
 @bp.route('/accounts/<int:account_id>/edit', methods=['GET', 'POST'])
@@ -952,6 +975,7 @@ def _review_context(pending):
     open_claims = (
         MemberClaim.query.filter(
             MemberClaim.creditor_member_id.is_(None),
+                MemberClaim.is_current,
             MemberClaim.status.in_((ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)),
         )
         .order_by(MemberClaim.created_at)
@@ -986,7 +1010,11 @@ def _review_context(pending):
                 allocation_claims[row.claim.id] = row.claim
     from backend.services.refund_payment import RefundPaymentService
     from backend.services.claim_refunds import ClaimRefundService
+    from backend.services.billbro_settlement_payments import BillBroSettlementPaymentService
+    from backend.services.merch_finance import MerchFinanceService
     return {
+        'merch_finance_options': {tx.id:MerchFinanceService.options(current_user,tx) for tx in pending},
+        'settlement_obligations': BillBroSettlementPaymentService.available(current_user) if any(not tx.is_income and tx.is_pending for tx in pending) else [],
         'claim_refund_options': ClaimRefundService.available(current_user) if any(not tx.is_income and tx.is_pending for tx in pending) else [],
         'refund_options': RefundPaymentService.available() if any(not tx.is_income and tx.is_pending for tx in pending) else [],
         'allocation_summaries': allocation_summaries,
@@ -1326,4 +1354,56 @@ def claim_refund_payment(tx_id):
         return render_template('accounting/payment_allocations.html',tx=tx,
             submitted_claim_refund=request.form,**_review_context([tx])),400
     flash('Tatsaechlichen Ausgang auf 6710 abgeglichen. Keine Ueberweisung ausgeloest.','success')
+    return redirect(url_for('accounting.payment_allocations',tx_id=tx_id))
+
+
+@bp.route('/import/tx/<int:tx_id>/settlement-payment', methods=['POST'])
+@login_required
+def settlement_payment(tx_id):
+    _require_funktion('SCHATZMEISTER')
+    _validate_csrf_or_403()
+    from backend.services.billbro_settlement_payments import BillBroSettlementPaymentService
+    from backend.forms.accounting import chf_to_rappen
+    try:
+        BillBroSettlementPaymentService.allocate(tx_id, request.form.get('obligation_id', type=int), current_user,
+            expected_version=request.form.get('version', type=int), amount_rappen=chf_to_rappen(request.form.get('amount_chf','')))
+    except (AccountingError, ValueError) as exc:
+        flash(str(exc), 'error')
+        tx = BankImportService.get_transaction(tx_id)
+        return render_template('accounting/payment_allocations.html', tx=tx,
+            submitted_settlement=request.form, **_review_context([tx])), 400
+    flash('Tatsächlichen Auslagen-Ausgang auf 6100 abgeglichen. Keine Überweisung ausgelöst.', 'success')
+    return redirect(url_for('accounting.payment_allocations', tx_id=tx_id))
+
+
+@bp.route('/import/tx/<int:tx_id>/merch-finance',methods=['POST'])
+@login_required
+def merch_finance_payment(tx_id):
+    _require_funktion('SCHATZMEISTER')
+    _validate_csrf_or_403()
+    from backend.services.merch_finance import MerchFinanceService,MerchFinanceError
+    from backend.forms.accounting import chf_to_rappen
+    try:
+        token=request.form.get('finance_token')
+        kind=request.form.get('kind')
+        payload=MerchFinanceService.decode(current_user,kind,token)
+        if not payload.get('tx') or payload['tx']['id']!=tx_id:
+            raise MerchFinanceError('Banknachweis gehört nicht zu dieser Bewegung.')
+        MerchFinanceService.cash(current_user,token,kind,chf_to_rappen(request.form.get('amount_chf','')))
+    except (MerchFinanceError,ValueError) as exc:
+        tx=BankImportService.get_transaction(tx_id)
+        context=_review_context([tx])
+        try:
+            original=MerchFinanceService.decode(current_user,request.form.get('kind'),request.form.get('finance_token'))
+            r=MerchFinanceService.load(original['round'],current_user)
+            from backend.services.billbro_correction import digest,record
+            if (original['tx']['id']==tx_id and (MerchFinanceService.existing(request.form.get('finance_token')) or
+                    (original['before']==digest(MerchFinanceService.snapshot(r)) and original['tx']==record(tx)))):
+                context['merch_finance_options'].setdefault(tx_id,{}).setdefault(original['action'],[]).insert(0,
+                    dict(label='Zuvor geprüfte Zuordnung erneut bestätigen',token=request.form['finance_token']))
+        except (MerchFinanceError,KeyError,TypeError):
+            pass
+        return render_template('accounting/payment_allocations.html',tx=tx,merch_finance_error=str(exc),
+            submitted_merch_finance=request.form,**context),400
+    flash('Merch-Bankbewegung abgeglichen. Keine Überweisung ausgelöst.','success')
     return redirect(url_for('accounting.payment_allocations',tx_id=tx_id))

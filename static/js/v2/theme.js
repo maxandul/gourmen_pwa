@@ -24,7 +24,7 @@ class ThemeManager {
    * Must run BEFORE CSS loads to prevent FOUC
    */
   init() {
-    // Get theme from localStorage or system preference
+    // Startup preference: saved choice or existing light default.
     const theme = this.getTheme();
     
     // Apply immediately (before CSS loads)
@@ -39,7 +39,7 @@ class ThemeManager {
   }
 
   /**
-   * Get current theme
+   * Get startup preference (separate from the currently applied theme).
    * Priority: localStorage > Standard (Hell), solange keine gespeicherte Wahl
    */
   getTheme() {
@@ -83,7 +83,7 @@ class ThemeManager {
    * Toggle between light and dark
    */
   toggle() {
-    const current = this.getTheme();
+    const current = this.getCurrentTheme();
     const newTheme = current === 'dark' ? 'light' : 'dark';
     this.setTheme(newTheme);
     return newTheme;
@@ -147,7 +147,8 @@ class ThemeManager {
    * Get current theme
    */
   getCurrentTheme() {
-    return this.getTheme();
+    const applied = this.html.getAttribute('data-theme');
+    return applied === 'light' || applied === 'dark' ? applied : this.getTheme();
   }
 }
 

@@ -17,6 +17,18 @@ Stabile High-Level-Übersicht zur Gourmen PWA. Bei substantiellen Architektur-Ä
 - **PWA**: Service Worker (`static/sw.js`), Web Manifest, Push API mit VAPID
 - **Hosting**: Railway (Web + Cron)
 
+Pre-Deploy: `scripts/migrate_deploy.py` haelt eine eigene ausgecheckte Verbindung
+mit sessiongebundenem Advisory-Lock ueber die gesamte Alembic-Ausfuehrung und
+gibt ihn auf derselben Verbindung frei. PostgreSQL-Parallelitaetsabnahme offen.
+Zielruntime-/Installationsnachweis: [ABS-09](initiatives/app-audit/ABS_09_RUNTIME_DEPLOY.md).
+`chardet` ist wegen der unbeschraenkten ReportLab-Abhaengigkeit explizit auf
+eine von Requests unterstuetzte Version festgelegt.
+
+Separate PostgreSQL-Abnahme: `.github/workflows/postgres-acceptance.yml` enthaelt
+zwei GitHub-hosted Jobs mit privaten temporaeren Clustern und Protokollartefakten.
+Ausloeser nur Testzweig ci/gourmen-pg-acceptance; Push-/Lauffreigabe vor erster
+Ausfuehrung erforderlich, siehe [ABS-11](initiatives/app-audit/ABS_11_POSTGRES_CI.md).
+
 ## Modul-Struktur
 
 ```
@@ -68,6 +80,7 @@ Registrierung in `backend/app.py`:
 | `admin` | `/admin` | Vereinsverwaltung: Dashboard `admin/index` mit **`.admin-hub`** (Hero-Kacheln, siehe `docs/UI.md`); Mitgliederliste und Merch-Übersicht **lesend** für alle aktiven Mitglieder (`verein_member_required`); Bearbeiten, sensible Daten, Security, Mail-Test und Merch-Mutationen nur `Role.ADMIN` (`admin_required`) |
 | `docs` | `/docs` | **Phase 03 + 09:** Vereinsdokumente im Google Shared Drive – Drive-Browser (Ordner-Tiles, Breadcrumb, Dateiliste), Detail, Upload, Rename, Move, Archive, Restore, Hard-Delete, Download, Admin-Re-Sync. Sichtbar nur bei `DRIVE_FEATURE_ENABLED=true`. Spec: `docs/capabilities/drive.md`. |
 | `calendar_feed` | (root) | **Phase 05:** Öffentlicher ICS-Feed pro Mitglied – `GET /calendar/<token>.ics` (ohne Login), Rate-Limit pro Token, `ETag`/`Cache-Control`. Spec: `docs/capabilities/calendar.md`. |
+| `merch_rounds` | `/merch/rounds` | Merch-v2-Runden: Katalog/Ausführungen, Vorbereitung, verbindliche eigene Bestellung, Sperren und definitive Preis-/Zuschussvorschau mit MemberClaim-Anbindung. Separater Einstieg bis zum Cutover. |
 | `accounting` | `/accounting` | **Phase 04 + 04b:** Buchhaltung – Tab-Index (Journal/Import/Offene Posten/Belege/Budget/Abschluss), ZKB-CSV-Import mit Review-Screen (Dedup, Sammelbuchungs-Splitting, Auto-Vorschläge), Offene Posten (`MemberClaim`), Buchungsworkflow, Beleg-Upload (alle aktiven Mitglieder, Ablage in Drive `Buchhaltung/{Jahr}/`), Revisions-Workflow (submit/approve + Revisorenbericht-PDF), Statistik, CSV/PDF-Export, Kontenplan-Verwaltung (Admin). Zugriff: `SCHATZMEISTER`/`RECHNUNGSPRUEFER`/`ADMIN` (Beleg-Upload: aktives Mitglied). Spec: `docs/capabilities/accounting.md`. |
 | `notifications` | `/notifications` | **Legacy:** VAPID/Subscribe/Unsubscribe/Test (NotifierService); aktuelle Clients nutzen `push_notifications` unter `/api/...`. |
 | `ratings` | `/ratings` | Event-Ratings |
@@ -81,7 +94,7 @@ Registrierung in `backend/app.py`:
 - **`MemberMFA`** + **`MFABackupCode`** – 2FA-Konfiguration
 - **`Event`** – Vereinsevents (Monatsessen, Ausflug, Generalversammlung, Vorstandssitzung, Essen (Buchhaltung)) mit Google-Places-Daten, BillBro-Kalkulationsfeldern, `audience` (`all`/`board`) für Vorstands-only-Sichtbarkeit und `bill_paid_by`/`bill_payer_member_id` (Zahlweg der Rechnung, **Phase 04b**); „Kuche“ ist Freitext mit Vorschlagsliste (HTML `datalist`) aus bereits gespeicherten Werten — Google Places befuellt das Feld nicht (Place-Typen liefern keine verlaessliche Kulinarik-Lesart).
 - **`Participation`** – Teilnahme an Event mit Rolle (sparsam/normal/allin), Schätzbetrag (für GGL), Punkten
-- **`Document`** – schlanker DB-Cache zu einer Drive-Datei (**Phase 09**): `drive_file_id`, `drive_parent_id`, optional `uploader_id`/`event_id`, `last_seen_at`, `created_at`. Metadaten (Name, MIME, Groesse) kommen von der Drive-API; Archiv ist ein Ordner (`DRIVE_ARCHIVE_FOLDER_ID`), kein DB-Status mehr. Spec: `docs/capabilities/drive.md`.
+- **`Document`** – schlanker DB-Cache zu einer Drive-Datei (**Phase 09**): `drive_file_id`, `drive_parent_id`, optional `uploader_id`/`event_id`, `last_seen_at`, `unavailable_since`, `created_at`. Der Abgleich erhält lokale Zuordnungen bei vorübergehender Abwesenheit. Metadaten (Name, MIME, Groesse) kommen von der Drive-API; Archiv ist ein Ordner (`DRIVE_ARCHIVE_FOLDER_ID`), kein DB-Status mehr. Spec: `docs/capabilities/drive.md`.
 - **`EventRating`** – Bewertung eines Events (Food/Drinks/Service)
 - **`MerchArticle/Variant/Order/OrderItem`** – Vereins-Merchandise-Shop
 - **`PushSubscription`** – Web-Push-Subscriptions pro Member+Gerät
@@ -97,7 +110,7 @@ Services in `backend/services/` sind die einzige Stelle für:
 
 - Komplexe Business-Logik (BillBro-Kalkulation, GGL-Punkte)
 - Verschlüsselung und 2FA (`SecurityService`)
-- Externe Integrationen (Google Places, Web-Push, Resend/SMTP-Mail, Infomaniak Storage, Stripe, Meta)
+- Externe Integrationen (Google Places, Google Drive, Web-Push, Resend/SMTP-Mail; weitere Anbieter sind nicht implementiert)
 
 **Routes** rufen Services, **Services** rufen Models. Routes enthalten keine Geschäftslogik außer Permission-Checks und Form-Handling.
 
@@ -105,6 +118,9 @@ Aktuelle Services:
 
 | Service | Zweck |
 |---|---|
+| `EventRsvpService` | Gemeinsamer aktiver/audiencegeprüfter Antwortbestand für Reminder, Teilnahmezahlen und fehlende Antwortaufforderungen; ursprüngliche Antwort getrennt von BillBro-Anwesenheit/-Angaben. |
+| `YearPlanningService` | Fehlende Monatsessen im Tagesbereich erkennen, stabile Organisatorrotation und transaktionale Sperre aktiver Mitglieder; Route committet/rollt die gesamte Planung zurück. |
+| `EventLocationService` / `EventLocationForm` | Gemeinsame reine Ortsdatenprüfung für Eventanlage/-bearbeitung, konsistente Entfernung/Ersetzung, Feldfehler vor ORM-Mutation; keine Places-Netzaufrufe beim Speichern. |
 | `AreaPermissionService` | Explizite Bereichsfreigaben mit vorhandenen Funktionsrechten; persistente Vergabe-/Widerrufshistorie in MemberAreaGrant, aktionsgebundene Adminbestaetigung und atomarer Sitzungswiderruf. |
 | `MemberSensitiveService` | Zweckgebundene lesende Pass-/ID-Ansicht fuer Reisekommissar/Admin; Rollen- und Step-Up-Pruefung vor Entschluesselung, sechs Feldwerte statt Gesamtpayload (U1-R04a). |
 | `OnboardingService` | Aktivierungstoken mit Empfänger-/Zugangsversion-Snapshot vor Versand sichern, Versandresultat am Token festhalten und ausdrücklich bestätigte neue Einladung ermöglichen (U1y). Keine automatische Mail-Outbox. |
@@ -118,27 +134,35 @@ Aktuelle Services:
 | `BillBroAttendanceService` | Tatsaechliche Anwesenheit vor Abschluss mit erhaltenem RSVP, berechtigter Mitgliederauswahl und atomarer GGL-Anpassung. |
 | `BillBroFinanceService` | Finanzielle Pruefansicht/Freigabe oder begruendete Rueckgabe von Vereinsentwuerfen; bestehende Forderungs-IDs und Banknachweise erhalten. |
 | `ClaimRefundService` / `ClaimPaymentEvidence` | Belegten Forderungsrueckzahlungsbedarf mit realem 6710-Ausgang abgleichen; Banknachweise vor Freigabe/Abgleich konsistent pruefen. |
+| `BillBroCreditorReversalService` / `BillBroCreditorLifecycle` | Finanzielle Rücknahme einer aktiven G1-Aktivierung mit eigener unverlierbarer BillBroCreditorReversal-Verknüpfung, reaktivierten Originalanteilen und neuen 3620-/6710-Gegenposten. Lebenszyklus sperrt Folgekorrektur bis zur tatsächlichen Erledigung. |
+| `BillBroCreditorActivationService` | G1-Umstellung aus reviewed-Entwurf, auch nach erledigter Rücknahme; ersetzt aktive Forderungen bei erhaltenen Claim-/Bank-IDs, getrennte Anrechnung und signierte Finanzhistorie; atomar und wiederholbar. |
+| `BillBroSettlementPaymentService` | G1-Auslagenverpflichtungen und reale 6100-Bankausgänge mit BillBroSettlementObligation/Payment verbinden; Rücknahme erhält die Evidenz. Keine Überweisung. |
+| `BillBroCreditorChangeService` | G1-Ausnahmevergleich und versionierte creditor_change-Entwuerfe in bestehender Draft-Ablage; getrennte Finanz-Klaerungsbestaetigung mit erhaltenem Reviewnachweis. Aktivierung getrennt im nachfolgenden Service. |
 | `BillBroDraftService` | Zahlungsgebundene Vereinskorrekturentwuerfe mit BillBroCorrectionDraft-Historie; Vorbereitung/Rueckzug ohne finanzielle Wirkung (U2-17c1a). |
 | `BillBroCorrectionService` | Signierte Vorschau, unveraenderter Ausgangsstand und atomare unbezahlte Rechnungs-/Gesamtbetrag-/Zahlweg-/Ess-Typ-/Anwesenheitskorrektur mit GGL-Vorschau und BillBroCorrection-Historie (U2-17b1/b2). |
 | `BillBroStateService` | Erkennt Abschluss-/Anteils-/Forderungshistorie; gemeinsamer Route-Guard sperrt direkte Mutationen nach Abschluss (U2-17a). |
 | `BillBroShareService` | Exakte gewichtete Restverteilung, gespeicherte Einzelanteile und atomarer Erstabschluss mit Forderungen (U2-12). |
 | `merch_catalogue.catalogue_context` | Gebuendelter lesender Artikel-/Variantenkontext ohne ORM-Relationsmutation (U2-13). |
+| `MerchFinanceService` | Klassifiziert v2-Lieferantenrechnungen nach Positionen, berechnet einmalige Zuschussanteile und kommerzielle Gutschriften; echte 6650/6660-Teilzahlungen und unabhängige 3620-/6710-Rückflüsse mit erhaltener Bankhistorie. |
+| `merch_rounds.MerchRoundService` | Versionierte v2-Rundenaktionen mit MerchRoundAction-Historie, fester gedeckelter Subvention und exakter Preisfreigabe; echte Mitgliederzahlungen über bestehende 3400-Bankzuordnung. |
 | `MerchOrderStatusService` | Gemeinsame atomare Vorwaertswechsel mit Forderung und stabilem Lieferzeitpunkt, keine implizite Finanzkorrektur (U2-16a). |
+| `MerchOrderCreateService` | Vollständige Legacy-Neubestellvalidierung vor Schreibzugriff: geformte Arrays, aktive eindeutige Varianten, aggregierte Mengen/Rappensummen; ein Commit, gebundene Snapshots und korrigierbarer Fehlerkontext (A-048). |
 | `MerchOrderEditService` | Gebundene Positionspreise, unveraenderte Wiederholung, Versionsvergleich und atomare Mengenbearbeitung ohne Forderungskorrektur (U2-15). |
 | `MerchVariantService` | Normalisierte Auswahl, stabile IDs/Preise, Deaktivierung und gesicherte Bestellbezeichnungen bei Artikelpflege (U2-14). |
 | `MerchPriceService` | Exakte nichtnegative Katalogpreise vor Artikel-/Variantenmutation (U2-11). |
 | `MoneyService` | Beträge in Rappen rechnen, Rundung, Trinkgeld-Regeln |
-| `PlacesService` | Google-Places-Lookup für Restaurant-Daten |
+| `PlacesService` | Google-Places-Lookup mit Connect-/Readlimit 3.05/8 s; aktive JSON-Routen unterscheiden Timeout (504), Dienst-/Formatfehler (503), keine Treffer (200/[]) und fehlende Details (404). Manuelle Ortsvalidierung bleibt netzfrei. |
 | `MailService` | Transaktionale E-Mails (Resend HTTPS oder SMTP) |
 | `PushNotificationService` | Web-Push-Versand via pywebpush, Subscription-Mgmt |
 | `VAPIDService` | VAPID-Key-Bereitstellung für Push |
 | `CronService` | Reminder-Trigger (3-Wochen, Montag, Rating-Tag) |
-| `NotifierService` | In-App-Notifications |
+| `NotifierService` | Kompatible boolesche Push-Einstiege und BillBro-Detailresultate über gemeinsamen aktuellen Gerätesender/Cleanup; kein Log-/Mailfallback als Erfolg. |
 | `MonatsessenStatsService` | Statistiken über Monatsessen |
+| `RatingSummaryService` | Reine gemeinsame F8-Auswertung fuer Event/API und oeffentliche/interne Restaurantaggregate; Kategorie-NULLs auslassen, Mittel je Bewertung vor Aggregation nicht runden, Kategorieanzahlen getrennt. |
 | `RatingPromptService` | Logik wann Rating angezeigt wird |
 | `RetroCleanupService` | Datenbereinigungs-Workflow für Member |
 | `DriveStorageService` | Google Shared Drive – Drive-Browser (**Phase 09**): `list_folder`, Breadcrumb, Volltextsuche, Upload mit Zielordner, Move/Archive/Restore, Auto-Sync/Resync, Member-Invite/Removal. Sanitization (`sanitize_drive_filename`, `sanitize_svg_bytes`), MIME-Allowlist, 100 MB Limit, transientes Retry mit `tenacity`. Spec: `docs/capabilities/drive.md`. |
-| `CalendarFeedService` | **Phase 05:** RFC-5545-iCal-Feed aus veröffentlichten Zukunfts-Events (`icalendar`), Token-Lifecycle (`Member.ical_token`), `ical_sequence`-Bump bei kalender-relevanten Feldänderungen. Spec: `docs/capabilities/calendar.md`. |
+| `CalendarFeedService` | **Phase 05:** RFC-5545-iCal-Feed aus veröffentlichten Zukunfts-Events (`icalendar`), Token-Lifecycle (`Member.ical_token`), `ical_sequence`-Bump bei kalender-relevanten Feldänderungen und abhängigen Organisator-Anzeigenamen über Profil-/Admin-Speicherwege; stabile gespeicherte Feedzeitstempel, kein Abrufzeitstempel. Spec: `docs/capabilities/calendar.md`. |
 | `AccountingService` | **Phase 04 + 04b:** Buchhaltung – Konten, Geschäftsjahre (Status-Lifecycle, Budget-Vorschlag bei Jahreseröffnung), Buchungen, Budget vs. Ist, Belege (Drive-Upload via `DriveStorageService` nach `Buchhaltung/{Jahr}/`), Offene Posten (`MemberClaim`: Erzeugung für Beiträge/BillBro/Merch, Begleichen, Eingangs-Bestätigung), Revisions-Kommentare, Statistik-Auswertungen, CSV-Export. Spec: `docs/capabilities/accounting.md`. |
 | `AccountingPdfService` | **Phase 04:** Revisorenbericht und Jahresabschluss als PDF (`reportlab`, pure Python). Saemtlicher PDF-Code isoliert in `backend/services/accounting_pdf.py`. |
 | `BankImportService` | **Phase 04b:** ZKB-CSV-Import – Parsing (UTF-8/CP1252, Sammelbuchungs-Splitting, EUR→CHF-Verteilung), Dedup (ZKB-Referenz/Content-Hash), Auto-Vorschläge (Konto/Mitglied/Posten/Event), Verbuchen inkl. Claim-Abgleich und Aufrundungs-Split, Alias-Lernen. Code: `backend/services/bank_import.py`. Spec: `docs/capabilities/accounting.md` Sektion 11. |
@@ -236,7 +260,7 @@ entfernt. Die MFA-Anfrage kann es nicht mit einem eigenen Query-Parameter ersetz
 | **HTML / Navigation** | Netz mit `cache: 'no-store'` | kein | Bei Netzfehler nur neutrale statische Offline-Seite |
 | **Zugelassene Static Assets** | Fingerprint: cache-first; sonst stale-while-revalidate mit `event.waitUntil` | aktueller STATIC_CACHE | Same-Origin, statische Pfade/Endungen, Query nur `v`, keine Authorization/Range |
 | **API / sonstige GETs** | network-only mit `cache: 'no-store'` | kein | Keine privaten Offline-Antworten, kein dynamischer Cache |
-| **Offline-Fallback** | aktueller STATIC_CACHE, kein globales `caches.match` | STATIC_CACHE | JSON/503 fuer APIs, Text/503 fuer andere GETs; HTML kann neutrale Offline-Seite zeigen |
+| **Offline-Fallback** | aktueller STATIC_CACHE, kein globales `caches.match` | STATIC_CACHE | JSON/503 fuer APIs bzw. application/json-Accept (auch bei zusätzlichem HTML-Accept); JSON hat Vorrang vor HTML-Fallback. Text/503 fuer andere GETs; übriges HTML kann neutrale Offline-Seite zeigen; manueller Retry der aktuellen URL, kein navigator.onLine-Redirect oder behaupteter Sync (A-107) |
 
 Lesen und Schreiben verlangen HTTP 200, explizites `public`, kein `private` oder
 `no-store`, keine Weiterleitung oder Content-Disposition. Installation verwendet
@@ -253,10 +277,10 @@ asynchronen Cache-Clear. Regression: `tests/js/sw_cache_isolation.test.cjs`.
    - `self.clients.claim()` → der neue SW kontrolliert sofort alle offenen Tabs;
    - alle Clients erhalten `postMessage({ type: 'SW_ACTIVATED', ... })`.
 3. **Client** (`static/js/pwa.js`):
-   - `controllerchange`-Listener triggert genau **einmal** ein `window.location.reload()` (Reload-Guard `_reloadingForUpdate`);
+   - `controllerchange` führt durch requestUpdateReload: ohne Formular/Editor/Bearbeitung einmal reloaden; sonst dauerhaftes status-Banner mit explizitem Neuladen. Der gemeinsame Guard deckt auch beide manuellen Timerwege ab;
    - die allererste Aktivierung (vorher kein Controller) reloadet **nicht**, weil die Page bereits korrekt laeuft.
 
-Praktische Konsequenz: Ein neuer Deploy braucht keinen manuellen Cache-Clear mehr. Tab offen lassen → spaetestens beim naechsten Update-Check (alle 5 min oder beim Fokus) installiert sich der neue SW, claimt die Page und reloadet einmal.
+Praktische Konsequenz: Kein manueller Cache-Clear nötig. Workerchecks laufen alle fünf Minuten und beim Fokus (ohne Garantie bei inaktiven/offline Tabs). Workerübernahme allein lädt Formulare nicht neu: vorhandene Eingabeflächen oder input/change/submit-Aktivität im Tab verschieben den Reload. Auch leere/abgewiesene/vorbefüllte Formulare sind konservativ geschützt. Aktivität bleibt nur als Boolean im Speicher, keine privaten Werte/Dateien. Explizites Neuladen prüft zur tatsächlichen Reloadzeit und fragt bei geschützter Seite nativ nach; Abbruch bleibt wirksam. Keine automatische Freigabe bei submit/reset oder Fokus, kein tabübergreifender Reloadauftrag. Reale PWA-/Datei-/Mehrtababnahme bleibt offen.
 
 ## Cron-Jobs
 
@@ -281,7 +305,7 @@ Drei Reminder-Typen:
 | **Railway** | App-Hosting (Web + Cron + Postgres + Redis-Plugin) | aktiv |
 | **Google Places API** | Place-Suche und -Details beim Event (Autocomplete: `establishment`, nicht nur `restaurant`) | aktiv |
 | **Google Maps API** | Karten-Anzeige im Frontend | aktiv |
-| **Infomaniak** | Domain/DNS, Object Storage | aktiv |
+| **Infomaniak** | Domain/DNS | aktiv |
 | **Resend (HTTPS)** | Transaktionale E-Mails aus der App (Production, empfohlen) | aktiv (Phase 2) |
 | **SMTP (Infomaniak / sonst)** | Transaktionale E-Mails lokal oder mit SMTP-faehigem Hosting | optional |
 | **Google Workspace** | Vereins-Mail-Domain (`@gourmen.ch`), Shared Drive fuer Dokumente | aktiv (Phase 02/03) |
@@ -327,15 +351,15 @@ Nach Event (Rechnungsbetrag eingetragen):
 Cron-Trigger → run_cron_reminders.py
   → CronService.run_3_week_reminders()
     → Events 3 Wochen in Zukunft finden
-    → für jeden Member mit Push-Subscription:
-        → PushNotificationService.send_push_notification(...)
-    → Audit-Log
+    → pro berechtigtem Push-Gerät Reservation im ReminderDelivery-Register
+    → frische oder wiederholbare Reservation an den Push-Transport übergeben
+    → Transportausgang speichern und im Batch-Ergebnis ausweisen
 ```
 
 ## Bekannte Schwächen
 
 - **Drei Hilfs-Routes** (`init_db`, `migrate`, `test_migrate`): einmalige Migration-Helper, sollten bei Cleanup entfernt werden.
-- **Tests**: aktuell kein automatisches Test-Setup. Manuell + Production-Smoke-Testing.
+- **Tests**: pytest und isolierter Auditstarter vorhanden; PostgreSQL-/Browser-/Betriebsabnahmen separat.
 
 ## Lokale Dokumentrechte (App-Audit R04c)
 
@@ -440,3 +464,186 @@ U3-01/B02: `PrivateReminderService` verwaltet ausschliesslich eigene private
 Anzeige-Praeferenzen auf MemberClaim. Dashboard, Eventdetail und eigene Liste
 verwenden denselben Service. Keine Zahlungsbestaetigung, Buchung oder Nachricht.
 Migration u30120261021 ist additiv; verwendete Praeferenzen sperren Downgrade.
+
+
+### Merch-Zielbasis und Legacy-Abgrenzung (U2-18a)
+
+Die v2-Modellbasis stammt aus dem dokumentierten Commit c90082e. Lokale Integration
+verwendet kanonische Tabellen merch_articles/variants/orders/order_items sowie
+merch_rounds/items, suppliers/colors/sizes und supplier_invoices. Python-Klassen der
+vier v2-Artikel-/Bestellmodelle tragen V2-Suffix, damit bestehende Legacy-Imports und
+Routes unverändert arbeiten können. Die bisherigen Tabellen liegen nach Migration
+u218a20261110 unter *_legacy, ihre IDs und MemberClaim.merch_order_id bleiben erhalten.
+MemberClaim.merch_v2_order_id bindet neue Forderungen eindeutig an v2-Bestellungen.
+Kein automatisches Kopieren oder Gruppieren von Altbestellungen; kein Cutover.
+
+MerchRoundAction protokolliert Akteur, Requesthash, Eingaben und Vorher/Nachher atomar.
+U2-18b ergänzt die vorhandenen Lieferantenrechnungstabellen um finanzielle
+Positionszuordnung, unveränderliche Originalkosten, aktuelle Restbudgets und
+MerchInvoiceCredit/MerchFinanceAllocation. Echte Zuordnungen bleiben im bestehenden
+BankPaymentAllocation-/Booking-Journal; MemberClaim.refunded_rappen berücksichtigt
+aktive v2-Rückflüsse. U2-18c1 ergänzt Wareneingang/Übergabe; Ersatz und Abschluss
+folgen in U2-18c2.
+
+
+MerchFulfillmentService führt echte Warenbewegungen getrennt vom Geldjournal.
+MerchFulfillmentMovement referenziert definitive Bestellposition, Akteur und
+MerchRoundAction. Gegenkorrektur über eindeutige void_of_id, Originale erhalten;
+keine automatische Erzeugung aus Altflags. Der Finanzsnapshot enthält auch dieses
+Journal, damit physische Änderungen alte Gutschrift-/Bankvorschauen invalidieren.
+MerchFinanceService prüft Mengen-/Historienkonsistenz und verhindert Gutschriften
+unter noch vorhandenem physischem Bestand. Aktueller Erfüllungsstand ist aus
+verbleibenden Mengen und belegtem Claim-Netto abgeleitet; keine stale Statusflags.
+Migration u218c120261110 ausschliesslich additiv, keine Datenübernahme/Cutover.
+
+MerchReplacementService ergänzt U2-18c2: unveränderliches konkretes Ersatzangebot,
+eigene Mitgliederzustimmung, tatsächliche Lieferantenklärung der Verwaltung und
+getrennte Finanzübernahme. MerchReplacement verknüpft Original-Rechnungsposition,
+konkrete Variante, Mitglied und erzeugte Ersatzposition mit MerchRoundAction.
+Originalpositionen, Forderungs-IDs und Cashjournal bleiben erhalten. Wiederholte
+Ausführung in einer Bestellung ist für nachvollziehbare Ersatzpositionen möglich;
+die OPEN-Bestellung erzeugt weiterhin höchstens eine Zeile je Sortimentseintrag.
+
+MerchLifecycleService prüft Abschluss/Nachbearbeitung innerhalb der bestehenden
+Mutationstransaktion. Alle normalen v2-Claim-Eingänge (Teilzuordnung und Einzelimport),
+beide Rückflusswege, Lieferantenzahlungen, Waren- und Ersatzaktionen sowie Bankrücknahmen
+werden berücksichtigt. Bankwege sperren nach Zahlungsjahr zuerst die Runde und
+Rechnungen, danach Claims. Neue Linkhistorie vor Abschlussvalidierung ausfüllen.
+GET schreibt keinen Abschluss. Keine produktiven Zugriffe oder Überweisungen.
+
+MerchSupplierFailureService ergänzt U2-18d: signierte Folgenvorschau je betroffenem
+Mitglied/Rechnung, gesamter Lieferantenstorno über mehrere Rechnungen einer Runde
+in einer Transaktion. Parent-Aktion supplier_failure verbindet bestehende credit-
+Gutschriftnachweise; vorhandene Bank-/Refundwege und Lifecycle bleiben massgeblich.
+Keine zusätzliche Datenstruktur oder automatische Zahlung.
+
+MerchInvoiceClassificationService ergänzt U2-18e: reiner Vergleich und separat
+bestätigte einmalige finanzielle Zuordnung eines vorhandenen Lieferantenbelegs.
+MerchFinanceService.invoice_projection/stage_invoice werden mit Neuanlagen geteilt;
+Budgets können hypothetische Rechnungszeilen ohne ORM-Mutation projizieren.
+Vorhandene ID/Drive-Referenz/Dateiname/Erfassungszeit bleiben. Kein neues Schema,
+kein Zugriff auf Dateiinhalt und keine Änderung an DocumentPolicy oder Drive.
+
+NavigationService liefert ein gemeinsames, rein darstellendes Navigationsmodell
+(Dashboard/Events/GGL/Verein) und Aufgabenbereich für jeden bekannten Blueprint.
+Exakte Endpunktausnahmen vor Blueprintzuordnung, Kontokontext getrennt. Globaler
+Context-Processor und _primary_nav_links.html versorgen Sidebar/Bottom-Nav mit
+identischen Links/Icons/ARIA-Zuständen. Keine DB-, Session- oder Rechteprüfung
+ersetzt; öffentliche Seiten verwenden weiterhin ihren eigenen Rahmen.
+
+Der gemeinsame Tabs-Controller enthält URL-/Historyauflösung (U4-02) und Tastatur-/
+Semantiklogik (U4-03) für explizit gepaarte lokale Widgets. Servergeladene Leisten
+bleiben echte Seitennavigation. Die eigenständige Hamburg-Seite lädt denselben
+Controller für ihre lokalen Tagesbuttons; deren Programminhalt/URL bleiben unverändert.
+Der Versionshelfer berücksichtigt neben base.html nun auch dieses Standalone-Template.
+
+Der kleine native Disclosure-Controller (U4-04) wird über base.html versioniert
+geladen und ersetzt die fünf Inline-Steuerungen in Events/GGL/Buchhaltung.
+Acht Details-Instanzen einschliesslich des Kontenplan-Partials deklarieren vorhandene
+Session-Keys und explizite GET-/Link-Schliessaktionen. Idempotentes init(root) wird
+am bestehenden Events-AJAX-Mount aufgerufen; delegierte Aktionen erfassen neue
+Nachkommen. Keine neue Abhängigkeit, kein Backend-/Rechte-/DB-Verhalten.
+Die Legacy-Statistikvorlage ist kompatibel migriert; /accounting/stats leitet
+weiterhin zum aktiven Statistik-Reiter um und rendert diese Vorlage nicht.
+
+U4-05 entfernt 42 identische lokale lucide_icon-Definitionen; die vorhandene
+Quelle partials/_lucide_icon.html versorgt nun auch Dashboard, Events/GGL,
+Mitglied/Admin/Merch/Buchhaltung sowie öffentliche/Fehlerseiten. Auth/Docs
+verwendeten diesen Import bereits. Bestehende fachliche Eventtyp-Wrapper bleiben
+in ihren Templates und rufen das importierte dekorative SVG-Makro auf.
+
+U4-06 ergänzt scripts/check_assets.py als unabhängigen read-only Offline-Preflight.
+Es importiert nur Standardbibliothek und den bestehenden CSS-Builder, keine App/
+Konfiguration. Manifestpfade bleiben innerhalb static, Hash-/Quellbytes, kanonisches
+CSS-Bundle, PWA-Konstanten, versionsgebundene Shell-/Hamburg-URLs sowie konkrete
+HTML-/SW-/Offline-/Webmanifest-Verweise werden geprüft. Keine Datei wird verändert.
+Build-/Fingerprint-/Sprite-Zuständigkeiten bleiben getrennt; ein automatisierter
+Gesamtbuild und dynamische Referenzauflösung sind weiterhin nicht implementiert.
+
+U4-07 teilt die reine Standardbibliothek-Bytefunktion asset_bytes.canonical_bytes
+zwischen Fingerprinter und Prüfer. Fingerprinter kann mit expliziter Repositorywurzel
+in isolierten temporären Bäumen laufen, Standard-CLI bleibt unverändert. CSS-/JS-/
+HTML-/SVG-Kopien werden mit LF statt CRLF gehasht/geschrieben, Quellen und andere
+Dateitypen unverändert. Builderzuständigkeiten/Manifestfremdeinträge erhalten;
+kein automatischer Gesamtbuild oder Rollback aller Dateiausgaben zugesichert.
+
+U4-08 ergänzt build_assets.py als lokalen Ein-Befehl-Workflow. Static/Templates
+werden ohne App/ENV in temporärem Baum gebaut. build_css.main(root),
+update_pwa_version(version,root) und fingerprint_assets.main(root,files) erhalten
+explizite Wurzeln/Dateigruppen bei unverändertem Einzel-CLI. Konkrete Abhängigkeiten
+(etwa JS -> Push-Icons, Offline -> CSS/PWA) werden als DAG sortiert, Quellreferenzen
+vor Hashgenerierung aktualisiert; gemeinsame Abschlussprüfung vor Ausgabe.
+Keine Logo-/Sprite-Generatoren/Altdateilöschung oder Veröffentlichung. Übernahme
+ist kein atomarer Deploy; Versionsänderungen bleiben explizit.
+
+### GGL-Aufbereitung pro angeforderter Ansicht (A-104)
+
+Native Tablinks zu ggl.index bereiten Tabelle, Performance oder Rennen separat
+auf. Rangliste/Statistik je tatsächlich benötigter Saison einmal im Request;
+keine Vorberechnung aller historischen Saisons. Ranglisten und Rennverlauf laden
+Teilnahmen gesammelt, Personen werden im Batch zugeordnet. Performancehelper
+bleibt auch ohne vorbereitete Daten eigenständig nutzbar. Gespeicherte Punkte/
+Ränge bleiben unangetastet. Globaler Bereinigungskontext A-030 ist hiervon getrennt.
+
+### Bereinigungsfortschritt bedarfsabhängig (A-030)
+
+RetroCleanupService.get_cleanup_state bündelt Kandidaten, eigene Teilnahme und
+eigene Bewertungs-IDs und liefert offene Queue/Fortschritt für den Cleanup-
+Renderer. Bestehende Wrapper laden frisch; keine Privatdaten im globalen Cache.
+Der Templatecontext fordert Fortschritt ausschliesslich im Dashboard an.
+SQL-Abfragezahl wächst nicht je vergangenem Event; vollständige Kandidaten bleiben
+im Speicher, keine neue Historybegrenzung oder PostgreSQL-Abnahme daraus ableiten.
+
+### Begrenzte Buchhaltungs-Widgetlisten (A-105)
+
+AccountingIndexService liefert read-only Seiten für Journal, Belege, aktuelle
+Vereinsclaims, Importe, Kommentare und Beitragsbuchungen (25 Zeilen je Liste).
+Alle freigegebenen Widgetpanels bleiben sofort vorhanden. Listenlinks erhalten
+Jahr/Filter/andere Pageparameter; Finanzsummen und bestehende Voll-APIs/Exporte
+bleiben vollständig. Journalbelege sind eine skalare Existenzmenge statt
+Belegobjektladung je Buchung. Zeitreihe aggregiert Buchungstag/Richtung in SQL.
+Claims verwenden vollständige skalare Gruppensummen und aktive Refundbatches,
+aber nur 25 Detailmodelle; ClaimListItem delegiert Betragsproperties an die
+bestehenden MemberClaim-Implementierungen ohne ORM-Cache oder Finanzmutation.
+Vollständige skalare Claims-/Konfigurationsdaten bleiben grössenabhängig.
+
+
+### Requestlokale Docs-Uploadkorrektur
+
+POST /docs/upload rendert bei Validierungs-/bekannten Drivefehlern die schlanke
+Vorlage docs/upload.html mit dem bestehenden Uploaddialog. Keine zusätzliche
+Listing-/Breadcrumb-Driveabfrage für die Fehlerdarstellung; Formularkontext lebt
+nur in dieser Antwort. Sicherheitsgates bleiben vor Rendering/Transport. Keine
+neue Service-API, Schemaänderung, Sessionablage oder Hintergrundwiederholung.
+
+
+### Dokumentensuche mit Requestgrenzen
+
+DriveStorageService.search_files liefert SearchResults (listkompatibel, limited).
+Scope und vom DocumentBrowserService bereitgestelltes Rechteprädikat liegen vor
+dem Trefferlimit. Lokaler Pfadcache teilt Vorfahren; feste Seiten-/Metadaten-/
+Tiefenlimits verhindern unbegrenzten Walk. Kein Cache/Index/Job über Requests.
+Routes übernehmen explizite Suchzustände und Begrenzung in beide Suchtemplates;
+kein Schema, neuer Transport oder neue Abhängigkeit. Details in CONVENTIONS.md.
+
+
+### Live-Abgleich bei Dateiaktionen
+
+DriveStorageService.restore_document hat zusätzlich einen eigenen begrenzten
+Live-Zielpfadcheck ausserhalb des Archivs; keine Änderung der allgemeinen
+Ancestryhelper anderer Verbraucher. move_document gleicht beim bereits erreichten
+Live-Ziel abweichende lokale Parents ohne externen Move mit bestehendem
+DOCUMENT_AUTO_SYNCED-Audit ab. Keine neue Tabelle/API oder gemeinsame Drive-/DB-
+Transaktion; Rechte und Dokumentklassifikation bleiben getrennt erhalten.
+
+
+## Rekonstruktion 06.12.2026
+
+MerchOrderAttempt speichert nur Token-/Auswahlhash, Mitglied und gespeicherte
+Legacy-Order. MerchOrderCreateService serialisiert Wiederholungen unter der
+Mitgliedssperre und committet den Ergebnisnachweis atomar mit Order/Positionen.
+GoogleEmailVerificationService prüft Adresskonflikte vor Nebenwirkungen; der
+normalisierte Unique-Index schützt alle Konten. Private PostgreSQL-Prüfbasis in
+scripts/run_postgres_checks.py ohne externe URL oder normalen Appstart.
+Blueprintquellen demo.py/stats.py bleiben inaktiv; aktuelle und Legacy-Push-API
+bleiben registriert, Testnotification führt zu member.technical.

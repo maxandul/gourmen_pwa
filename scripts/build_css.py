@@ -44,10 +44,11 @@ HEADER = """/* ================================================================
 """
 
 
-def build() -> str:
+def build(css_root: Path | None = None) -> str:
+    css_root = CSS if css_root is None else css_root
     parts = [HEADER.format(sources=", ".join("css/" + s for s in SOURCES))]
     for rel in SOURCES:
-        src = CSS / rel
+        src = css_root / rel
         if not src.exists():
             raise SystemExit(f"Quelldatei fehlt: {src}")
         parts.append(f"\n/* ---- {rel} ---- */\n")
@@ -55,18 +56,20 @@ def build() -> str:
     return "".join(parts)
 
 
-def main() -> None:
-    content = build()
-    bundle_path = CSS / BUNDLE
+def main(root: Path = ROOT) -> None:
+    css = root / "static/css"
+    manifest_path = root / "static/asset-manifest.json"
+    content = build(css)
+    bundle_path = css / BUNDLE
     bundle_path.write_text(content, encoding="utf-8", newline="\n")
 
     digest = hashlib.sha256(bundle_path.read_bytes()).hexdigest()[:HASH_LEN]
     hashed = bundle_path.with_name(f"{bundle_path.stem}.{digest}{bundle_path.suffix}")
     hashed.write_bytes(bundle_path.read_bytes())
 
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     manifest["static/css/main-v2.css"] = f"static/css/{hashed.name}"
-    MANIFEST.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     size_kb = bundle_path.stat().st_size / 1024
     print(f"[ok] {BUNDLE} gebaut aus {len(SOURCES)} Quellen ({size_kb:.1f} KB)")

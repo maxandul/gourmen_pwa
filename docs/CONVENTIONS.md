@@ -117,6 +117,81 @@ def webhook():
   Vereinsfunktion allein gewähren kein Versandrecht. Ablehnung erreicht den
   Versandservice nicht; API antwortet 403, Formularroute leitet mit Fehlermeldung
   zum Event zurück. Login und CSRF bleiben erforderlich.
+- **Legacy-Push-Registrierung (A-118)**: alte und aktuelle Subscribe-API nutzen
+  denselben Endpoint-Upsert. Ein neues Gerät ersetzt keine anderen Geräte; derselbe
+  Endpoint behält seine ID, aktualisiert Schlüssel und wird reaktiviert. Fehlende
+  keys/Commitfehler rollen zurück. Keine neue Eigentums-/Abmeldepolitik daraus
+  ableiten; parallele Endpointanlage benötigt getrennten PostgreSQL-Nachweis.
+- **Legacy-Push/BillBro (A-116/A-117)**: NotifierService bleibt für bestehende
+  Aufrufer boolesch, zusätzliche Detailresultate bedienen BillBro-Anzeige und Audit.
+  Gemeinsamer aktiver Gerätesender/Cleanup statt eigener Webpush-/Löschschleife.
+  Temporäre Fehler erhalten die Subscription; nur 410 deaktiviert, ohne Löschung.
+  Kein Logfallback oder fehlendes Gerät als Versand bestätigen. BillBro wählt
+  tatsächliche aktive Audience-Mitglieder, Reminder nur ohne Tipp; geschlossene
+  bzw. finanziell abgeschlossene Schätzrunden werden nicht erneut beworben.
+  Zahlen zeigen Transportannahmen/Fehler und Personen mit mindestens einer Annahme;
+  keine Phasen-/Zahlungsänderung und keine automatische Ersatzmail.
+- **Reminder-Ergebnisse/Timeout (A-112/A-115)**: Sender-success beschreibt
+  Verarbeitung; status sent/partial/failed/skipped und genaue Gerätezähler sind
+  separat. Cron-Batch-success verlangt keine Sender-/Gerätefehler; processing_success
+  unterscheidet Gerätefehler von Verarbeitungsfehlern. HTTP-Cron/CLI reichen Fehler
+  als 500/Exit 1 weiter, normale Skips als Erfolg. Org-Detailresultat zusätzlich zum
+  kompatiblen booleschen Einstieg. Zehn Sekunden am aktiven und alten webpush-Aufruf
+  explizit übergeben; Connect-/Read-Timeout, kein hartes Gesamtjobbudget.
+  Geplante Reminder reservieren pro Event, Art, Mitglied und Subscription
+  vor Transport. Nur eindeutige Ablehnungen sind bei erneuter Auswahl wiederholbar.
+  Unbestätigte Ergebnisse blockieren weitere Versuche und bleiben sichtbar.
+  Transportannahme ist keine Zustellung.
+- **RSVP-Auswahl (A-044)**: `EventRsvpService` prüft explizites teilnahme=True/False
+  mit responded_at als Antwort. Kein Datensatz/NULL-Antwort/fehlende Zeit bleibt
+  offen; keine historische Antwort erfinden. Reminder und Statistik verwenden
+  denselben aktiven Audience-Bestand, Wochenreminder nur ursprüngliche Zusagen.
+  BillBro compute/record_guess/update_guess erhalten die ursprüngliche Antwortzeit.
+  Gerätezählung trennt Versuche, Annahmen, Fehler und Personen mit mindestens einer
+  Transportannahme; keine Zustellung behaupten. Verarbeitung-success allein ist
+  kein Beleg fehlerfreier Geräteversuche. Keine neue automatische Wiederholung.
+- **Jahresplanung (A-034)**: `YearPlanningService.build(year)` erzeugt nur
+  fehlende Monatsessen, prüft DateTime im Tagesbereich [00:00, Folgetag 00:00)
+  und hält aktive Mitglieder in ID-Reihenfolge mit `FOR UPDATE` bis zum Commit.
+  Keine Terminkorrektur/-löschung; neue Zeit 23:59:59 wie manuelle Anlage.
+  Route speichert alle Termine gemeinsam, Rollback und gebundenes Jahr bei Fehler.
+  Serielle Wiederholung muss leer bleiben; echte PostgreSQL-Rennen separat prüfen,
+  insbesondere konkurrierende manuelle Anlage ausserhalb der Planungssperre.
+- **Event-Ortsdaten (A-027/A-039)**: beide EventForm-Klassen erben die Ortsfelder
+  und Prüfung von `EventLocationForm`. Erst nach vollständiger Validierung
+  `EventLocationService.apply(event, form.validated_location)` aufrufen. Explizit
+  leere Felder werden None, entfernte/manuell ersetzte Orte behalten keine alte
+  Places-Identität. Sichtbare Website hat Vorrang, ein vorhandener Google-Fallback
+  ist auf GET im Feld vorbefüllt und kann ausdrücklich entfernt werden. Koordinaten
+  endlich/in Grenzen und paarweise, Preislevel Integer 0..4, Kategorien JSON-Liste
+  von Texten, Links HTTP(S) mit Host, Textlängen gemäss Modell. Fehlerwerte behalten.
+- **Eventdatum beim Bearbeiten (A-038)**: DateField mit bisheriger Uhrzeit inklusive
+  Mikrosekunden kombinieren. Erstellung behält 23:59:59; keine Neudeutung alter
+  Zeitwerte oder iCal-Zeitzonen. Kalendersequenz weiter nur über vorhandenen
+  Zustandsvergleich ändern.
+- **Bereinigungs-Rückkehr (A-028)**: Zu-/Absage führt `event_id` im internen
+  Cleanupziel mit. GET löst diese nur innerhalb der berechtigten offenen Queue
+  auf; ungültige/abgeschlossene Ziele fallen auf den begrenzten `i`-Index zurück.
+  Gebundene Bewertungsfehler behalten Vorrang, bestehende Zurück-/Weiter-/Undowege
+  bleiben erhalten. Querykontext allein gibt keinen Eventzugriff.
+- **Bewertungen (F8 / U3-03a)**: `rating_prompt.can_rate_event(event, member_id,
+  participation)` prueft fuer Neuanlage/Bearbeiten, Eventdetail/Cleanup und
+  Bewertungs-Prompt gemeinsam `allow_ratings`, vergangenen Eventzeitpunkt
+  (naives UTC wie bestehende Event-/Promptkonvention) und effektive
+  BillBro-Anwesenheit. Keine Organisatorausnahme und keine Frist nach hinten.
+  Event-Sichtbarkeit weiter vorab pruefen; erhaltene Einzelbewertungen bleiben
+  gemaess Event-Leserecht sichtbar. Eigene Loeschroute unveraendert.
+- **BillBro-Altlinks (A-001)**: `/billbro/?event_id=…` und der alte Rechner
+  bleiben als login-/sichtbarkeitsgeprüfte Redirects zum Event-Tab erhalten.
+  Teilnahme-/Organisationsprüfung bleibt am jeweiligen Einstieg bestehen; keine
+  unkontrollierten Query-Rückkehrziele übernehmen. Der PDF-Platzhalter erzeugt
+  kein PDF und kehrt mit entsprechendem Hinweis zum Event-Tab zurück.
+- **GGL-Ableitungen (A-022)**: `GGLService.refresh_event_points(event)`
+  aktualisiert die gesamte Eventrangliste ohne eigenen Commit; direkte erlaubte
+  Tippänderung/-rücknahme und RSVP mit Rechnung speichern Angaben und Ableitungen
+  gemeinsam. Ohne Rechnung keine Punkte/Ränge/Abweichungen; Rechnungsreset löscht
+  sie vollständig. Geschlossene Runde sperrt auch `record_guess`; nach finanziellem
+  Abschluss bleiben ausschliesslich die vorhandenen Korrekturwege zulässig.
 - **BillBro / GGL**: `event.supports_ggl` (nur `MONATSESSEN`) steuert Schätzung, Rangliste und `GGLService.calculate_event_points`. Ohne GGL (z.B. Vorstandssitzung): nur Ess-Typ + Rechnungssplit.
 - **CSRF**: standardmässig an. `@csrf.exempt` nur für externe Webhooks **mit** Signature-Check
 - **Rate-Limit**: für Login, Reset, Upload, sensitive Endpoints, **öffentlicher iCal-Feed** (`60/min` pro Feed-Token via `key_func` auf den URL-Token)
@@ -191,6 +266,29 @@ ebenfalls mit `local_return_target()`. Ungültige Ziele nutzen den bestehenden
 internen Fallback. Feste Erfolgsziele nach Archivieren/Wiederherstellen bleiben
 unverändert; der Prüfer ersetzt keine Zugriffsprüfung der Zielroute.
 
+### Bewertungsreminder (U3-03c)
+
+Cron nutzt weiterhin UTC-Vortag und MONATSESSEN; Auswahl und direkter Sender
+pruefen allow_ratings/published. Empfaenger benoetigen aktive Mitgliedschaft,
+Eventzugriff und effektive Anwesenheit nach can_rate_event, keine eigene
+Bewertung und aktive Subscription. Relative Formularlinks ueber registrierte
+Routes bauen: url_map-Adapter mit APPLICATION_ROOT funktioniert auch ohne
+HTTP-Request im Cron-App-Kontext. Kein synthetischer Host im Payload.
+Der gemeinsame Wiederholungsschutz für geplante Reminder gilt auch für
+Bewertungsreminder. sent_count/Einzelergebnis von Batch-Erfolg und echter
+Zustellung unterscheiden.
+
+### Bewertungsfehler ohne Eingabeverlust (U3-03b)
+
+Ungueltige Bewertungs-POSTs rendern die gebundene EventRatingForm mit HTTP 422
+und Cache-Control no-store direkt; Erfolg bleibt PRG. Keine Formulardaten in
+Session, URL oder Logs. `_render_event_detail`/`_render_cleanup` verwenden die
+vorher geprueften Sichtbarkeits-/Schreibrechte; Bereinigung bindet den Fehler an
+die Event-ID statt an den ersten offenen Eintrag. Neue GET-Formulare immer mit
+formdata=None, Edit-POST ohne obj-Fallback (fehlende Pflichtwerte nicht aus der
+DB ergaenzen). Gemeinsame `_rating_fields.html` zeigt raw_data bei Fehlern
+escaped an, einschliesslich ungueltiger Auswahl, Feldmeldungen und Fokus.
+
 ## Models
 
 ### Vorlage
@@ -258,6 +356,18 @@ class Item(db.Model):
 - **Reversibel** (downgrade-Funktion ausfüllen)
 - **Lokal getestet** vor Push (lokales `flask db upgrade && flask db downgrade && flask db upgrade`)
 - **Major Schema-Änderungen**: vorher Backup, mit User absprechen
+
+Pre-Deploy verwendet einen sessiongebundenen PostgreSQL-Advisory-Lock. Dessen
+Verbindung bis zum Ende von `upgrade()` ausgecheckt halten; Freigabe auf genau
+derselben Verbindung bestaetigen. Erwerbs-/Freigabefehler invalidieren die
+Verbindung, damit kein unklarer Session-Lock in den Pool zurueckkommt. Ein
+Controller-Test ersetzt nicht den PostgreSQL-Nachweis konkurrierender Deploys.
+
+Private PostgreSQL-Abnahmen verwenden Modusauswahl ohne beabsichtigte Skips;
+ein uebersprungener Pflichtfall ist ein Fehlerexit. Konkurrenznachweise muessen
+den konkreten blockierenden Backend-PID bestaetigen und Worker-Verbindungen
+mit DB-seitigen Verbindungs-/Statement-/Lockzeitlimits begrenzen. Thread- und
+SQL-Simulationen separat als Steuerungspruefung dokumentieren.
 
 ## Forms (WTForms / Flask-WTF)
 
@@ -1181,3 +1291,680 @@ Korrektur kopiert Ausblenden nur bei gleichem Betrag/Empfaenger; ansonsten
 zuruecksetzen und Aenderung markieren. Legacy-Zahlungswerte unveraendert lassen.
 Vereins-Postenansichten filtern creditor_member_id IS NULL. Private Bestaetigung
 liefert HTTP 410; auch manuelles Begleichen privater Posten ist gesperrt.
+
+### Optionale Bewertungskategorien (U3-03d1/F8)
+
+EventRating.mean_rating ist das ungerundete Mittel vorhandener Kategorien;
+average_rating bleibt die gerundete persoenliche Anzeige. Aggregationen ueber
+RatingSummaryService verwenden mean_rating, jede Bewertung mit gleichem Gewicht.
+Kategorie-NULL ist fehlend, kein Nullsternwert; summary liefert None bei leerem
+Nenner und category_counts getrennt von count. Oeffentliche/interne Restaurant-
+und Eventaggregate teilen diese Logik. Bestehende Filter bleiben unveraendert;
+Formularfreigabe folgt d2. Downgrade bei NULL ohne erfundene Ersatzwerte sperren.
+
+U3-03d2 schaltet optionale Formulare frei: Optional vor NumberRange fuer
+Getraenke/Service, leer/fehlend/Whitespace → None. Nichtleere ungueltige Werte
+weiter als Fehler behandeln. Makro bietet Nicht bewertet auch bei vorhandenem
+Zahlenwert immer als Reset an; required ausschliesslich am Essenfeld. Counts
+je Kategorie sichtbar, oeffentliche Disclosure nur mit Aggregaten. D1-Migration
+vor jedem spaeteren Rollout Voraussetzung; keine Live-Migration hier.
+
+### G1-Ausgleichsentwuerfe und Finanz-Klaerung (c2a–b)
+
+BillBroCorrectionDraft.workflow trennt club_amount von creditor_change.
+Alle Listings, Ersetzungen, Rueckzuege und Freigabeeinstiege nach Workflow
+filtern. G1 darf nicht als bestehende Vereinskorrektur finanziell freigegeben werden.
+reviewed ist nur fuer creditor_change erlaubt. Seit c2c darf auch dieser Workflow
+ueber seinen eigenen Aktivierungsservice applied werden; review allein ist
+ausdruecklich noch keine Aktivierung.
+Review-Akteur/Zeit/Vermerk/Hash separat erhalten, auch nach Ersetzung.
+
+Ausgleich je Person: leer bleibt unbekannt; bekannte Anrechnung inklusive 0
+braucht ausdrueckliche Klaerung und Vermerk. Keine privaten Eingangszaehler
+fortschreiben. Vereins-Brutto/Rueckfluss/Netto mit ClaimPaymentEvidence pruefen;
+Legacy-Privatwerte nie als Beleg verwenden. MoneyService.parse_nonnegative_rappen
+verwendet denselben exakten/endlich begrenzten CHF-Vertrag wie positive Betraege,
+mit explizitem Nullwert. Ziel, tatsaechliche Restaurantzahlung und interner
+Empfaengerausgleich sind getrennte Angaben, Eigenanteil bleibt sichtbar.
+
+Neue Vorschau/Speichern/Review bindet Akteur/Zugangsversion/Event/Snapshot und
+aktuellen Entwurfsstand. Reviewwiederholung anhand review_hash idempotent,
+Akteur und Finanzrecht zuerst pruefen. Commit-/ORM-Fehler vollstaendig rueckrollen;
+unveraenderte signierte Vorschau im Fehlerfall ueber retry_preview wieder
+anzeigen, ohne Textdaten in Session/URL abzulegen. Bei Stalezustand neu vorbereiten.
+
+
+### G1-Erstaktivierung und Auslagenabgleich (c2c)
+
+Ersetzte Forderungen behalten ID, nominales Soll, Brutto und ursprünglichen Status;
+`is_current` steuert alle aktiven Listen, Erinnerungen und Bankzuordnungen.
+`settlement_credit_rappen` mindert den Rest, niemals als neuer Bankeingang buchen.
+`retained_rappen` ist ausschliesslich der bestätigte behaltene Teil eines belegten
+alten Vereinsnettoeingangs; übriges Netto bleibt auf der alten Forderung erstattbar.
+Neue Forderungen verweisen mit source_correction_id auf die Aktivierung; zusätzliche
+Restaurant-Ausgleichsforderung hat billbro_component=settlement, getrennt vom Anteil.
+
+Aktivierung signiert Akteur/Zugangsversion/Event/Entwurf/Snapshot und Finanzzuordnung;
+vor Schreiben alles unter Event-/Jahres-/Claim-Sperren neu lesen. Derselbe Token
+wiederholbar, andere Vorschau nach Anwendung stale. Rollback vollständig, unveränderte
+signierte Vorschau und Eingaben nach ORM-/Commitfehler wieder anzeigen. Ersetzung, Korrektur und automatischer Reset sind bei aktiver G1-Aktivierung
+oder offenen Gegenposten gesperrt; Rücknahme und erneute Vorbereitung folgen c2d.
+
+BillBroSettlementObligation ist keine Buchung; nur echte OUT-Zuordnung auf 6100
+mit BillBroSettlementPayment mindert die Verpflichtung. Rest/Version/Jahr/Datum,
+Berechtigung und vorhandene Zahlungsevidenz prüfen. Zurückgenommene Zuordnungen
+bleiben historisch und öffnen den Rest erneut. G1-Quellbelege und behaltene alte
+Eingänge sind gegen gewöhnliche Rücknahme gesperrt. Alte Mitgliederrückzahlungen
+bleiben getrennt auf 6710. Keine automatischen Überweisungen oder Nachrichten.
+
+
+### G1-Rücknahme und Folgewechsel (c2d)
+
+BillBroCreditorReversal verknüpft Aktivierungs-/Rücknahmehistorie eindeutig und
+schützt ihren Downgrade nach Verwendung. Original-Review/applied-Status bleibt
+historisch; aktuelle Wirkung aus der Rücknahmeverknüpfung ableiten, nicht allein
+aus dem Draftstatus. BillBroCreditorLifecycle ist gemeinsame Quelle für aktive
+Aktivierungen, offene Gegenposten und Struktur-/Bankrücknahmegrenzen.
+
+Rücknahme reaktiviert Originalanteile und archiviert neue Anteil-/Restaurant-
+Ausgleichsclaims, jeweils mit vorhandenen IDs. Brutto und reale Rückflüsse bleiben.
+Alte behaltene Vereinsanteile freigeben; bei privaten Originalanteilen Anrechnung
+neu mit Vermerk/Bestätigung erfassen. Privaten Legacycounter nie interpretieren.
+Private Erinnerung bei geändertem Rest/Empfänger wieder anzeigen, auch wenn das
+nominale Soll gleich bleibt. Neue Erinnerungstokens brauchen monotone Version.
+
+Zurückgenommene Auslagen haben offenen Rest 0; nominales Soll und ausgezahltes Ist
+bleiben sichtbar. Für tatsächlich ausgezahltes Ist einen getrennten SONSTIGES-
+Claim auf 3620 an den Empfänger erzeugen. Archivierte neue Vereinseingänge bleiben
+auf 6710 zurückzuzahlen. Kein gegenseitiges Aufrechnen oder automatischer Transfer.
+Alle Gegenposten müssen durch echte Bankbewegungen erledigt sein, bevor ein weiterer
+G1-Entwurf möglich wird. Ursprüngliche Anteilforderungen dürfen offen bleiben.
+
+Strukturkorrektur verlangt offene betroffene Jahre; neue Gegenbewegung nur offenes
+Zahlungsjahr (G3). G1-Quell-/Kompensationsschutz bei Bankrücknahme nach Jahreslocks
+neu lesen. Zurückgenommene G1-Quellen sind nach normalen Regeln wieder korrigierbar;
+Auszahlungen als Grundlage einer Rückforderung bleiben geschützt. Snapshot bindet
+alle Event-Claims, Jahres-/Bank-/Auslagen-/Rücknahme-/Draftstände und Klärung je
+Beteiligtem. Rechte vor Idempotenz; Event/Jahre/Claims/Auslagen sperren; Fehler mit
+vollständigem Rollback und erhaltenem Originaltoken/Formwerten beantworten.
+
+
+### Merch-v2-Runden (U2-18a)
+
+Zielbasis c90082e wiederverwenden; Legacy-Modelle bleiben unter ihren bestehenden
+Python-Imports und *_legacy-Tabellen les-/bearbeitbar, bis der Cutover beauftragt ist.
+Neue Rundenbestellungen verwenden MerchOrderV2/MerchOrderItemV2 und kanonische
+v2-Tabellen. Kein v2-Claim über das Legacy-FK merch_order_id; stattdessen eindeutiges
+merch_v2_order_id, ClaimType.MERCH, Einnahme über vorhandenes 3400-Bankjournal.
+Bank-/Jahresregeln und echte Teilzahlungen bleiben im Accounting-Service.
+
+Während OPEN genau eine verbindliche Bestellung pro Member/Runde; Änderungen und
+eigener Rückzug mit Historie, erneute Einreichung ohne neuen Zuschuss. Sperren vor
+effektiven Preisen. Endpreis je Ausführung = tatsächlicher Einkaufspreis, keine
+freie Marge. Zuschuss einmal pro Member/Runde = min(festgelegter Betrag, Warenwert).
+Nullwarenwert/Nullanteil zulässig, dann keinen künstlichen Nullclaim erzeugen.
+Gesamt/Warenwert, geschuldeter Anteil, Zuschuss und echter Zahlungseingang getrennt.
+
+Formtoken bindet Akteur/Zugang/Runde/Aktion/Version und Nonce (30 Minuten). Eigene
+Bestellung serverseitig auf actor.id begrenzen; fremdes member_id hat keine Wirkung.
+Aktionshistorie bindet Eingabepayload an Requesthash: gleicher Request idempotent,
+andere Eingaben mit altem Nachweis ablehnen. Staleversion verlangt erneute Prüfung;
+Formwerte erhalten. Nach Datenbankfehler Originaltoken erneut anzeigen, solange sein
+Stand noch gilt oder der Request schon protokolliert ist. Finanzpreisvorschau bindet
+den vollständigen Runden-/Katalog-/Bestell-/Claim-/Jahresstand und konkrete Preise.
+Ein Commit für Preise, Claims, Status und Historie. Neue Claims bezahlt=0, niemals
+manuelles v2-PAID als Bankbeweis. Nach Festschreiben keine einfache Preis-/Status-
+rücknahme; Gegenposten/Lieferausnahmen separat mit Belegen abarbeiten.
+
+DRAFT nur Merch-Verwaltung und Finanz-Leserecht; aktive Mitglieder sehen geöffnete
+Runden und eigene Bestellbeträge. Nur merch_manage (inkl. bestehender Delegation)
+verwaltet Katalog/Runde/Preise, accounting_read allein darf nicht festschreiben.
+Rundentitel bei v2-Forderungen im Dashboard/Bankarbeitsplatz anzeigen, damit gleiche
+Merchbeträge aus mehreren Runden bzw. Legacy nicht verwechselt werden.
+
+
+### Merch-Rechnungen, Gutschriften und Bankabgleich (U2-18b)
+
+Vorhandenes MerchRoundSupplierInvoice um finanzielle Klassifikation erweitern;
+Originalbeleg ohne Beträge bleibt unklassifiziert. Konkrete MerchInvoiceLine bindet
+Menge einer definitiven Bestellposition desselben Lieferanten. Keine doppelten
+Rechnungsmengen oder automatische Altbelegklassifikation. Rechnungssumme folgt
+gebundenen Warenpreisen; Nebenkosten-/Preisabweichungen nicht still zuordnen.
+
+Zuschuss einmal pro Member/Runde auf verbleibende Positionswerte verteilen:
+grösster Rest, Gleichstand Positions-ID. Auf mehrere Rechnungen verteilte Mengen
+kumulativ rappengetreu, unberechnete Mengen behalten ihren Anteil. Originalmenge,
+Ausführungspreis und Rechnungsbrutto unverändert; cancelled_quantity ist separat.
+Kommerzielle Lieferanten-Gutschrift mit echter Zustimmung und Finanzfreigabe senkt
+aktuellen Warenwert, Zuschuss und Claimsoll, ohne bezahlte Bruttowerte zu ändern.
+Sie erzeugt keine Bankbuchung und öffnet keine geschlossenen Zahlungsjahre.
+
+6650/6660-Aufteilung ist Teil derselben realen Ausgangsbewegung. Pro unveränderter
+Finanzrevision kumulativ ganzzahlig aufteilen, keine Null-/Negativbuchungen; historische
+Zuordnungen erhalten. Explizite Rechnungsposition verwendet eigene Anteile, nicht
+Rechnungsdurchschnitt; differenzierte und undifferenzierte aktive Ausgänge nicht
+ungeprüft mischen. Nach Gutschrift neue Zahlungen mit neuer Budgetbasis. Aktuelle
+Nettosicht und historische Bruttokonten können deshalb abweichen, sichtbar erklären.
+
+Lieferantenrückfluss 3620 und Mitgliederrückzahlung 6710 jeweils unabhängig nur durch
+echte Bankbewegung vermindern. Teilbeträge bis Bankrest und zugehörigem Restposten,
+nur offenes Zahlungsjahr. Ungenutzten Zuschuss nie auszahlen. Merkbare Ein-/Ausgänge,
+Versionen, Buchungskern, Person, Rechnung und Aktionshistorie prüfen. Bankrücknahme
+unter Jahr/Runde/Rechnung/Claim-Sperren validiert Quelle und darf keinen negativen
+Lieferanten-Nettoausgang unter verbleibenden Rückflüssen erzeugen. V2-Claims weder
+manuell als bezahlt markieren noch ohne Bankevidenz fortschreiben.
+
+Finanzsignatur bindet Akteur/Zugang, Runde/Quelle/Position, kompletten Finanzsnapshot
+und Bankbewegung/-version. Rechte vor Idempotenz; anderer Betrag mit altem Request
+ablehnen. Ein Commit für Teilausgaben, Links, Claims und Historie. ORM-/Commitfehler
+vollständig rückrollen und gültigen Originalnachweis/Eingaben erneut anzeigen.
+Merch-Verwaltung oder Finanz-Schreibrecht darf Rechnungen zuordnen; Gutschrift und
+Bankabgleich ausschliesslich accounting_write. Finanzleserecht liest, aber mutiert
+nicht. Normale Mitglieder sehen keine fremden Finanzansichten oder Banklinks.
+
+
+### Merch-Warenjournal (U2-18c1)
+
+Nur merch_manage erfasst tatsächliche Mengenbewegungen nach definitiver Bestellung.
+Originalmenge/Preis, Zahlung und physische Menge getrennt bewahren. Journal append-only
+mit gegenbuchender void-Zeile für Erfassungsfehler, tatsächliche Retouren separat.
+0 <= übergeben <= erhalten <= Original minus Storno. Gutschrift darf erhaltenen
+Bestand nicht unterschreiten: zuerst nötige Mitglieder-/Lieferantenretoure erfassen.
+Physische Mutation unter Rundensperre mit vollständigem Finanz-/Mengenfingerabdruck,
+Akteur/Zugang, Zeitgrenze und Idempotenz. Kein finanzieller Zwischencommit; ein Commit
+für Bewegung, Rundenversion und Audit. Änderung und Gegenkorrektur invalidieren
+alte Finanznachweise. Fehler halten gültigen Originaltoken/Rohwerte ohne Session
+oder URL vor. Beide Warenrichtungen dürfen nicht aus Zahlungsflags abgeleitet werden.
+Aktuelle Erfüllung separat aus vollständiger Übergabe und belegtem ausgeglichenem
+Claim-Netto; Bankrücknahme wirkt sofort in der Anzeige. Kein vorzeitiger Rundenschluss.
+
+### Merch-Ersatzzustimmung und Rundenschluss (U2-18c2)
+
+MerchReplacement enthält unveränderlichen Angebotsinhalt und Basis-Hash sowie
+monotone Übergangsversion/History-IDs. offered -> accepted/declined, accepted -> managed,
+managed -> applied; offene Zustände können durch Verwaltung mit Grund withdrawn werden.
+Nur betroffenes aktives Mitglied stimmt zu, auch Admin nicht stellvertretend. Verwaltung
+bestätigt reale Lieferantenklärung mit Datum/Vermerk; nur accounting_write übernimmt
+finanziell. Jede Aktion bindet Zugang/Runde/Art/Snapshot/Version/Nonce für 30 Minuten.
+Veränderte Ware, Zahlungen oder Katalogdaten verlangen neues Angebot und neue Zustimmung;
+Rückzug bleibt bei veraltetem Angebot möglich. Keine parallelen offenen Rundenangebote.
+Komplette Zustimmungsübergangskette prüfen, nicht nur zuletzt gespeicherten Status.
+
+Ersatzübernahme storniert die vereinbarte Original-Rechnungsmenge und ergänzt eine
+neue Bestellposition zum zugestimmten Stückpreis in einem Commit. Originalpreis und
+Originalmenge bleiben, stornierte Menge separat. Alte Bank-/Claim-IDs erhalten; kein
+zwischenzeitlicher Rückzahlungsnachweis aus dem technischen Storno. Einmaliger Zuschuss
+auf gesamte Restbestellung, erforderlichen neuen Claim bei vorherigem Nullanteil anlegen.
+Für JSON-Historie neue Dicts zuweisen: nach Flush kein in-place-Mutieren derselben
+Payloadreferenz, da SQLAlchemy dies nicht zuverlässig als Änderung erkennt.
+
+MerchLifecycleService.sync läuft nur im Schreibvorgang, nach gefüllter neuer Aktions-
+historie. Abschluss braucht vollständige Rechnungsmengen, Übergaben und belegten
+Nettoausgleich aller Mitglieder/Lieferanten, keine offenen Ersatz-/Erstattungsfälle.
+Spätere Retouren/Korrekturen bleiben Verwaltung vorbehalten und führen nur zu
+ORDERED_AT_SUPPLIER/DELIVERED zurück, nie zu OPEN. Erster closed_at bleibt historisch,
+round_complete/round_followup zeichnen Übergänge auf. Ein Commit mit dem Auslöser;
+Fehler im Abschluss rollen auch Cash-/Warenmutation zurück. Datei nicht verpflichtend.
+SQLite-Batchänderung der Positions-Unique-Constraint benötigt vor Transaktionsbeginn
+ausgeschaltete FK-Erzwingung und anschliessenden foreign_key_check; PostgreSQL ändert
+Constraint ohne Tabellenkopie. Keine lokale oder produktive Datenbank hier migriert.
+
+U2-18d: Gesamtausfall eines Lieferanten braucht vollständige Rechnungszuordnung,
+wirkliche Retouren über sämtliche betroffenen Rechnungen zusammen und keine offenen
+Ersatzangebote. Nur accounting_write darf echte Lieferantenzustimmung bestätigen.
+Parent supplier_failure plus eigene credit-Aktion/Beleg je Rechnung atomar sichern;
+gemeinsame finale Budgets und unabhängige Refundreste, keine Rechnung zwischencommitten.
+Originaltoken nach Speicherfehler wiederverwendbar, aktuelles Recht vor Replay.
+
+### Vorhandene Merch-Lieferantenbelege (U2-18e)
+
+invoice_projection teilt Header-, Lieferanten-, Restmengen- und exakte Zuschussregeln
+zwischen Neuanlage/Klassifikation. pending_invoice liefert reine hypothetische Zeilen,
+keine ORM-Beziehung oder Schreiboperation in der Vorschau. Bekannte Lieferanten-/
+Referenz-/Datumswerte erhalten, Rechnungsreferenzen innerhalb Runde/Lieferant eindeutig.
+
+Klassifikation nur bei sämtlich NULLen Finanzfeldern und ohne Positions-, Gutschrift-,
+Bank- oder frühere Zuordnungshistorie. Finanzielle Nullwerte sind bereits Nutzung.
+Vorschau bindet Zugang/Generation/Runde/Beleg/Snapshot/konkrete Eingaben für 30 Minuten;
+Bestätigung ignoriert unsignierte Betrag-/Mengenüberschreibungen. Rechte vor Replay.
+Runde -> Rechnungen -> Claims sperren, aktuelles Original erneut prüfen, ein Commit
+mit Positionen, Version und invoice_classify-Historie sowie Abschlussableitung.
+Rollback erhält unveränderte Originalvorschau und Rohwerte. Keine Bank-/Claimmutation.
+
+Finanzielle Belegklassifikation gewährt keine Dateirechte: in Auswahl/Vorschau nur
+finanzielle Beleg-ID, keine geschützten Dateinamen/Drive-IDs oder signierten Client-
+Snapshots mit solchen Metadaten. Dateizugriff verbleibt im vorhandenen Dokumentbereich.
+
+### Hauptbereichsnavigation (U4-01 / A-002)
+
+Keine eigenen request.endpoint-Prefix-Bedingungen je Navigationsfläche. Reihenfolge,
+Linkziele und Aufgabenbereiche zentral in NavigationService; genaue Endpunktausnahmen
+vor Blueprint-Regel. Events umfasst BillBro/Bewertungen und admin.create_event;
+Verein umfasst Dokumente, Buchhaltung und Merch-Runden. Kontoseiten und Authwege
+bewusst ohne aktiven Hauptbereich, unbekannte Endpunkte ebenfalls. Neue Blueprints
+brauchen eine ausdrückliche Politik; registrierte Blueprints im Regressionstest erfassen.
+
+Sidebar und Bottom-Nav teilen _primary_nav_links.html mit bestehenden Klassen/Icons.
+Aktiver Link aria-current=page beim tatsächlichen Einstieg, location auf Unterseiten;
+keine URL-/next-/Queryheuristik und keine Berechtigungsableitung aus Navigation.
+Öffentlich/anonym keine App-Navigation. Keine Kontextmutation oder Datenbankabfrage
+im Navigationsservice; Aufrufer darf das konstante Modell nicht verändern.
+
+### Tab-URL und Verlauf (U4-02 / A-003)
+
+Standardtabs verbinden Links/Panels über explizite data-tab-Schlüssel und erhalten
+data-default-tab unabhängig von der aktuellen Auswahl. Keine Positionspaarung;
+Legacy-supplier-Panel ohne Link bleibt serverseitig. Server normalisiert unbekannte/
+leere Tabwerte, Events ohne heutigen Anlass auch tab=heute auf echten Standard.
+Initiale gebundene Fehlerformulare nicht anhand der Request-URL überschreiben.
+
+Clientwechsel nur bei gleichem Origin/Pfad/Nicht-Tab-Querykontext und ohne forceNavigation,
+Modifier, Download oder anderes Fensterziel. Vor erfolgreichem history.pushState
+keine UI-Mutation; vorhandenen history.state erhalten. popstate ohne neue Historie,
+Fokusübertragung oder Dokument-Scrolling; fehlende/unbekannte Tabs auf echten Standard.
+Veränderter Kontext und sensible forceNavigation-Ziele verlangen Serverprüfung.
+Reine Serverleisten Events/GGL bleiben nativ, Hamburg-Tagesauswahl bleibt lokal ohne URL.
+
+Abhängige Links/GET-Filter ausserhalb des Widgets nur explizit über
+`data-tab-context-for="<eindeutige Widget-ID>"` binden (A-015). Aktivierung inklusive
+servergewählter Fehleransicht und History synchronisiert nur markierte gleich-
+ursprüngliche HTTP(S)-Links und versteckte `tab`-Felder in GET-Formularen.
+Zielpfad/übrige Querywerte/Fragment erhalten; POST-Identitäten, Jahresauswahl und
+feste Filter einzelner Panels bleiben unabhängig. Reine Serverleisten nicht binden.
+
+### Tab-Semantik/Tastatur (U4-03 / A-004)
+
+Events-/GGL- und Legacy-Merch-Verwaltungsleisten sind echte Seitennavigation mit
+aria-current: deren Daten werden je Zielserverseite geladen. Keine tablist/tab-Rollen
+oder Pfeiltastenübernahme bei diesen Links. Lokale Widgets haben beschriftete tablist,
+eindeutige IDs, reziproke aria-controls/aria-labelledby und serverseitiges hidden auf
+inaktiven Panels; Standardlinks bleiben ohne JS nativ erreichbar. Roving tabindex
+und gemeinsame manuelle Tastaturaktivierung erst nach gültiger JS-Initialisierung.
+
+Pfeile/Home/End verändern nur Fokus und Tab-Einstieg; Enter/Leertaste nutzt denselben
+Klick-/History- oder forceNavigation-Weg, einmal pro Tastendruck. Modifier/ungeeignete
+Tasten nativ, deaktivierte Ziele überspringen, bei horizontalen Leisten Auf/Ab nicht
+abfangen. History übernimmt keinen Fokus. Beim Verlassen der Liste den aktiven Tab
+als Tab-Einstieg setzen. Hamburg nutzt dieselbe Logik lokal ohne URL-Verlauf; eigenen
+doppelten Klickcontroller nicht beibehalten. Bestehende IDs/Anker und Formwerte erhalten.
+
+Standalone-Hamburg lädt tabs.js separat; update_pwa_version.py führt deshalb auch
+seine versionierten Script-URLs nach. Bestehendes Zeit-/Zugriffsgate unverändert,
+kein implizites Wiederöffnen der abgelaufenen Reiseansicht.
+
+### Native Filter-/Bearbeitungs-Disclosures (U4-04 / A-005)
+
+Gemeinsames static/js/v2/disclosures.js steuert ausschliesslich native
+details[data-disclosure-key]. Bestehende sessionStorage-Keys/1-0-Werte erhalten;
+Standard aus ursprünglichem open-Markup, Lese-/Schreib-/Getterfehler abgefangen.
+Auf gescheitertes Lesen bei bfcache-Rückkehr den aktuellen Zustand behalten.
+Nur explizite data-disclosure-close auf GET-Filterformular oder Reset-/Aktionslink
+schliesst; POST, abgebrochene Ereignisse, Modifier, Download/andere Fenster bleiben
+unberührt. Kein preventDefault, keine Speicherung von Filter-/Formularwerten.
+
+window.GourmenDisclosures.init(root) initialisiert Details und Nachkommen einmalig,
+ohne bestehende Interaktion zurückzusetzen. Aktionen delegiert mit nächstem
+verwaltetem Details als Owner; AJAX-Mounts rufen init nach DOM-Einfügung explizit auf.
+Persisted pageshow gleicht gespeicherte Zustände ab; kein globaler DOM-Observer.
+Nicht markierte Details bleiben nativ ohne zusätzliche Listener oder Storage.
+
+### Gemeinsame dekorative Lucide-Icons (U4-05 / A-006)
+
+Templates importieren lucide_icon ausschliesslich aus partials/_lucide_icon.html.
+Keine lokalen Makrokopien. Signatur symbol_id, icon_class='icon'; zweites Argument
+positions- oder keywordgebunden. Bestehende CSS-Klassen und Sprite-ID erhalten.
+SVG bleibt aria-hidden=true; sichtbare Texte/ARIA-Namen am umgebenden Bedienelement
+beibehalten. Das Makro ist keine API für alleinstehende benannte SVG-Grafiken.
+Keine safe-Filter für Parameter, keine Inline-Styles/zusätzlichen Icon-Varianten.
+Auch fachliche Wrapper wie event_type_icon verwenden den Import.
+
+### Offline-Assetprüfung (U4-06 / A-008)
+
+Nach Änderungen am Asset-Workflow bzw. auslieferungsrelevanten statischen Quellen
+python scripts/check_assets.py ausführen. Standardbibliothek, kein Appimport,
+Build oder Reparieren; Exit 1 bei Inkonsistenz. Tatsächliche Hashbytes und kanonisch identische
+Quellkopie verlangen (Textvertrag U4-07 unten), keine Ausnahme für falsche Zielbytes. CSS-Kaskade/Freshness über vorhandenen
+build_css.build(css_root) prüfen; optionaler Pfad ermöglicht isolierte Prüfungen
+ohne Änderung der Builderglobals. Konkrete statische Referenzen prüfen, dynamische
+Jinja-/JS-URLs nicht als vollständig abgedeckt behaupten. Alte Fingerprints nicht
+automatisch löschen; eine Hashkorrektur verlangt nachvollziehbare Bytegleichheit
+und synchronisierte Manifest-/Auslieferungsverweise.
+
+### Kanonische Text-Fingerprints (U4-07 / A-008)
+
+scripts/asset_bytes.py definiert die begrenzte Textgruppe .css/.js/.html/.svg
+(case-insensitiv): nur CRLF-Bytepaare zu LF ersetzen. Einzelnes CR, BOM, sonstige
+Bytes/Whitespace/Schlussnewline unverändert; alle übrigen Suffixe bytegetreu.
+Fingerprinter hasht und schreibt denselben einmal gelesenen kanonischen Snapshot.
+Quellen bleiben unverändert, Manifest fremder Builder und alte Kopien erhalten.
+Prüfer normalisiert nur die Vergleichsquelle; Hashkopien selbst müssen kanonisch
+sein und den tatsächlichen Bytehash tragen. Ungültiges Manifest vor Kopieschreiben
+ablehnen. Keine universelle Textdekodierung oder stille Ausnahme für CRLF-Zielkopien.
+
+### Gemeinsamer Asset-Build (U4-08)
+
+Standardworkflow python scripts/build_assets.py [--version X.Y.Z], optional --root.
+Staging nur aus static/Templates, bestehende Builder/Versionshelfer/Fingerprinter
+wiederverwenden. Konkrete Referenzen ergeben deterministisch topologisch sortierte
+Abhängigkeiten, Inhalte vor ihrem Hash aktualisieren. Zyklen und neue referenztragende
+CSS-Bundlequellen ablehnen statt Wiederholungsschleifen zu erraten. Bestehende
+unversionierte URLs und Query-/Fragmentteile erhalten. Kein automatischer
+Versionsbump, Pruning oder Veröffentlichung. Erst nach erfolgreichem Assetcheck
+geänderte Outputs übernehmen, Inputs vorher erneut auf Änderungen vergleichen.
+Validierungsfehler unverändert, Kopierfehler bei Übernahme können Teilstand
+hinterlassen; keine Dateisystemtransaktion oder durchgehende Sperre zusichern.
+
+### Desktop-Shellbreite (A-014)
+
+Sidebar und Desktop-Inhaltsabzug verwenden gemeinsam --sidebar-width. Ab 1024px
+reserviert nur body[data-authenticated=true] ohne data-layout=public den Platz:
+main-content width:calc(100% - var(--sidebar-width)) und gleicher linker Abstand.
+Prozentbasis des Body-Inhalts statt 100vw erhält Platz für Scrollbars/Safe Areas.
+Anonyme/Public-Seiten bleiben zentriert; mobile Navigation und Maximalbreite bleiben
+bestehen. overflow-x:clip ersetzt keine korrekte Shellgeometrie.
+
+### Public-Drawer am Desktopbreakpoint (A-100)
+
+Visuelles Ausblenden eines nativen modalen Dialogs beendet dessen Modalität nicht.
+public-drawer.js beobachtet deshalb denselben Desktopbreakpoint wie CSS (1024px),
+schliesst den offenen Dialog und synchronisiert aria-expanded. Fokus mobil zum
+sichtbaren Trigger, nach Desktopwechsel zum sichtbaren aktiven/ersten Desktoplink.
+Geschlossener Resize verschiebt keinen Fokus und öffnet nicht automatisch wieder.
+Verspätete close-Events lesen den aktuellen open-Zustand statt neuerliche Öffnung
+als geschlossen zu markieren; native Navigationslinks bleiben unverändert.
+
+### Angewendetes Theme und Startpräferenz (A-098)
+
+ThemeManager.getTheme liefert die bestehende Startpräferenz (gültig gespeichert,
+sonst hell). getCurrentTheme liest dagegen den gültigen angewendeten data-theme-
+Zustand, mit Startpräferenz als Fallback. Toggle/Schalter verwenden diesen wirksamen
+Zustand; Systemwechsel und resetToSystem dürfen keine abweichende Schalteranzeige
+oder erneutes Setzen desselben Themes beim nächsten Klick bewirken.
+
+### Sichtbare Feldlabels und Merch-Zeilen (A-017)
+
+WTForms-Labels bei überschriebenen Input-/Select-IDs mit demselben expliziten
+for-Ziel rendern. Bestehende JS-IDs erhalten. Aktive Merchformulare und dynamische
+Zeilen nutzen merch-<color|size|quantity>-<Artikel-ID>-<Zeilenindex> mit sichtbarem
+Label-for. Bei entfernbaren Zeilen neue Indizes aus maximalem vorhandenem Index
+statt Anzahl ableiten; Artikel-/Zeilenzuordnung bleibt eindeutig. POST-Namen und
+vorgefüllte Auswahl-/Preiswerte dafür nicht ändern.
+
+### Gemeinsame Feldfehler (A-018a)
+
+`partials/_form_macros.html`: field_input(field, describedby='', **kwargs) verwendet
+das vorhandene WTForms-Widget und ergänzt bei Fehler aria-invalid=true sowie
+<echte ID>-error in aria-describedby. Bestehende Render-/Aufrufer-/Hilfereferenzen
+kombinieren, eindeutige IDs gross-/kleinschreibungssensitiv erhalten. field_errors
+rendert passende ID; bei eigener Input-ID dieselbe als input_id übergeben. Beispiele:
+field_input(form.name) plus field_errors(form.name), bzw.
+field_input(form.name, id='custom') plus field_errors(form.name, input_id='custom').
+Gültige Felder ohne verwaiste Fehlerreferenz, Prefixe und Escaping bei WTForms/Jinja.
+
+Gebundene Fehlerantworten dürfen nicht durch Redirect oder gespeicherten
+Disclosurezustand verborgen werden. Kontoformular: Fehlerantwort offen ohne
+Persistenzkey, normaler GET mit bestehendem Key. Buchungsformular zeigt den ersten
+fehlerhaften Schritt serverseitig und initialisiert JS aus demselben Zustand.
+Keine automatische Fokusübernahme oder neue Berechtigung aus UI-Zustand ableiten.
+
+### Profil-/Eventfeldfehler (A-018b)
+
+Profil-/Sensitive-Formulare verwenden den gemeinsamen field_input/field_errors-
+Vertrag mit unveränderten WTForms-Prefixen und active_tab-Identität. Custom-IDs
+von Event-Selects auch an field_errors(input_id=...) übergeben. Hinweise über
+aria-describedby referenzieren; bei fehlerhaften hidden-Places-Daten das sichtbare
+Restaurantfeld mit der vorhandenen alert-Liste als Korrektureinstieg verbinden.
+Step-Up-/Speicher-/Validierungspolitik dafür nicht ändern.
+
+### Gemeinsame Seitennavigation (A-122)
+
+Vorhandene landing-pagination-/Statusregeln liegen in v2/components.css im
+main-v2-Bundle; öffentliche und interne Consumer verwenden dieselben Klassen.
+Kein ausschliesslich öffentliches Stylesheet als Voraussetzung für interne
+Archivnavigation. Native Link-/Query-/Filter-/Fragmentverträge dabei erhalten.
+
+### Legacy-Merch-Gruppierung (A-056)
+
+Im Bestellungen-Tab von admin.merch gruppiert sort=member/article denselben
+explizit gefilterten Bestand. Fehlender/ungültiger Status bedeutet alle Status,
+auch zusammen mit Mitglied-ID/Textsuche; kein implizites BESTELLT bei Gruppierung.
+Der separate Lieferanten-Tab bleibt ausdrücklich auf ausstehende BESTELLT begrenzt.
+Keine Status-/Preis-/Forderungsmutation durch GET oder Gruppierungswechsel.
+
+### Kalendercache und abhängige Anzeigenamen (A-124/A-125)
+
+Kalendersnapshot und RELEVANT_FIELDS enthalten dieselben Schlüssel inklusive audience
+und getrimmter Notizen. Aktives Event-Edit erhöht bei mehreren Änderungen einmal.
+Profil-/Adminbearbeitung erfasst vor Namensmutation display_spirit_rufname und ruft
+refresh_organizer_events im selben Speichervorgang auf; kein eigener Commit. Nur bei
+geändertem effektivem Namen zugeordnete Eventversionen erhöhen. Fehler rollen beides
+zurück. Keine automatische Versionierung beliebiger direkter SQL-/ORM-Schreibzugriffe.
+DTSTAMP/LAST-MODIFIED aus gespeichertem Event.updated_at/created_at, fehlende Altwerte
+mit UTC-Epoche; Abrufuhrzeit bleibt ausserhalb der Feedbytes. Datum/ID als stabile
+Reihenfolge. ETag über ganze Bytes und Werkzeugs schwacher If-None-Match-Vergleich,
+Token-/Aktivitätsprüfung vor 304. Kein Ersatz für echte Kalender-/PostgreSQL-Abnahme.
+
+### Offline-JSON und Hintergrundrefresh (A-101/A-102)
+
+Im Worker bestimmt expectsJson gemeinsam den Fehlerbody und den Vorrang vor der
+neutralen HTML-Ersatzseite: /api/-Pfad oder application/json-Accept erhält bei
+Netzfehler JSON/503/no-store, auch mit zusätzlichem HTML-Accept. Statische mutable
+Assets aktualisieren im Hintergrund mit event.waitUntil; Transportfehler erhalten
+den bestehenden Cacheinhalt und erlauben den nächsten Refresh. VM-Nachweise
+ersetzen keine echte Worker-Lebensdauer-/PWA-/Mehrtababnahme.
+
+### PWA-Reload und laufende Formulare (A-103)
+
+Alle pwa.js-Reloads durch requestUpdateReload führen, auch manuelle Timer.
+Erstübernahme ohne Reload; Formular/Editor oder input/change/submit-Aktivität
+verhindert automatische Wiederladung. Konservativer Schutz auch leerer und
+servervorbefüllter Formulare; kein Wertvergleich oder private Entwurfsspeicherung.
+Expliziter Reload fragt bei geschützter Seite zur Reloadzeit nativ nach. submit/
+reset/Fokus sind keine Freigabe; Fehlerformulare behalten Schutz. Jeder Tab
+entscheidet unabhängig. Hinweis nutzt bestehende alert-/btn-Klassen ohne Fokus-
+oder Timeoutübernahme. Workeraktivierung und Cachegrenzen bleiben unverändert.
+
+### Kontrollierte Offline-Rückkehr (A-107)
+
+Statischer Offlinefallback und erhaltene Templatekopie zeigen den Browser-Netzstatus
+ohne App-Erreichbarkeits-/Syncbehauptung. Keine Timer/automatischen Redirects.
+Manueller nativer Reload erhält aktuelle URL, Startseite bleibt eigene Linkwahl.
+Keine privaten Seiten-/Daten-Caches behaupten; U1z bleibt massgeblich.
+
+### Places-Zeitlimits und Fehlervertrag (A-108)
+
+PlacesService verwendet für beide GETs timeout=(3.05, 8), keine automatischen
+Retries. Connect-/Read-/Inaktivitätslimit, kein hartes Gesamtjobbudget. Bestehende
+Listen-/None-APIs bleiben kompatibel; raise_on_error=True für aktive JSON-Routen
+wirft ausschliesslich PlacesUnavailable mit festem code. Timeout → 504, sonstige
+Provider-/HTTP-/Transport-/Formatfehler → 503; ZERO_RESULTS/NOT_FOUND bleiben
+Leer-/Nichtgefundenzustände. Keine Exception-/Providertexte/Keys/Sessiontoken/
+Suchwerte loggen oder zurückgeben. Vorhandenen fehlenden-Key-Mockmodus erhalten.
+Beide aktiven Inlinecontroller prüfen HTTP/JSON und aborten Fetch/Body nach 12 s.
+Veraltete Such-/Auswahlantworten ignorieren, Detailfehler überschreiben keine
+Formfelder. Fehlerhinweis nennt manuelle Eingabe/erneuten Versuch; POST bleibt
+netzfrei. Legacydatei ohne Templateconsumer nicht als aktive Implementierung zählen.
+
+### Legacy-Bestellkarten und Mengenzähler (A-106)
+
+admin.merch begrenzt sort=member auf 25 Karten/Seite, Positionen mit selectinload
+je Page laden und get_item_count weiter als Summe quantity verwenden. Stabile
+Sortierung created_at/ID absteigend. Paging/Status-Rückkehr erhält Filter und
+aktuelle Seite; Filter-Submit/Reset startet neu. Jenseits letzter Page auf letzten
+gültigen Bestand umleiten, leere Filtermenge auf erste Page. Artikel-/Lieferanten-
+aggregate weiterhin über ihren gesamten gefilterten Bestand berechnen, keine
+Finanz-/Statusänderung durch GET. Memberauswahl bleibt bestehender Dropdownbestand.
+
+### GGL-Lesepfade ohne Einzelabfragen (A-104)
+
+Saisonrangliste lädt gültige Teilnahmeauswahl über einen Season-Join, Rennen
+gruppiert dieselbe Filterart einmal nach Event. Keine Punkte-/Durchschnitts-/
+Gleichstands-/Publikations-/Mitgliedschaftsregeln dabei ändern. Memberattachment
+gesammelt; Performancehelper kann ranking/member_stats/members_by_id vorbereitet
+übernehmen (None bedeutet selbst laden, leere Daten nicht erneut laden).
+ggl.index bereitet ausschliesslich den nativen angeforderten Tab vor und nutzt
+requestlokale Ranglisten-/Statistikdicts je benötigter Saison. Kein prozessweiter
+Privatdatencache; Saison-/Altlink-/Fallbackkontext erhalten. Nicht benötigte
+Paneldaten werden nicht berechnet; Tablinks navigieren nativ zum Server.
+
+### Gemeinsamer Bereinigungsbestand (A-030)
+
+get_cleanup_state lädt Kandidaten, eigene Teilnahmen und Bewertungs-IDs in Batches
+und leitet Fortschritt/offene Liste aus denselben Daten mit bestehenden Regeln ab.
+_render_cleanup verwendet auch ausgewählte Teilnahme/Bewertungsstatus daraus.
+get_progress/list_open_cleanup_events bleiben eigenständig nutzbare Wrapper,
+kein Cache über Mutationen/Requests. Sichtbarkeit, Beitritt, heutige Zeitgrenze und
+RSVP-/Bewertungs-/BillBro-Regeln nicht verändern. Gemeinsamer Contextprocessor
+fordert Fortschritt nur für dashboard.index an, den einzigen Templateconsumer;
+andere Templates erhalten Defaultwerte ohne Historienabfragen. Keine neue
+Historienfrist, Löschung oder Snapshot-Isolationsgarantie für parallele DB-Schreiber.
+
+### Accounting-Listen und vollständige Finanzwerte (A-105)
+
+Indexlisten ausschliesslich über AccountingIndexService begrenzen, bestehende
+AccountingService-Voll-APIs/Exporte nicht versehentlich paginieren. Jede Liste hat
+eigenen journal/receipts/claims/imports/comments/contributions_page-Schlüssel,
+25 Zeilen und vor SQL-OFFSET geklemmte Seitenzahl (auch übergrosse Eingaben).
+Tablinks müssen denselben Whitelist-Kontext wie das gerenderte Widget tragen;
+Paging verändert nur eigene Page und Zieltab. Keine fremden Queryziele übernehmen.
+Finanz-/Gruppensummen vollständig, nicht aus sichtbaren 25 Zeilen ableiten.
+ClaimListItem nutzt originale net/open/is_open/status_display-Properties mit
+batchweise ermittelten aktiven Rückflüssen, nie Cacheattribute an ORM-Claims setzen.
+Vereins-/aktuelle-Claimfilter, Erlass/Anrechnung und beide Rückflussarten bewahren.
+Importlöschbarkeit behält auch bestehende zurückgenommene Allocation als Sperre.
+Saldo-Zeitreihe summiert alle Buchungen als skalare SQL-Tagesgruppen. Keine
+Schreib-/Commitlogik im Readservice; keine neue Historien- oder Rechtepolitik.
+
+
+### Asynchrone Docs-Ordnerauswahl
+
+Jedes Öffnen/Root-Retry entwertet alte Requests und löscht Auswahl/Applyzustand;
+AbortController beendet offene Fetches. Zusätzlich Öffnungsgeneration und lokaler
+Kindladeversuch prüfen, weil Antworten trotz Abort eintreffen können. Zuklappen
+entwertet einen noch laufenden Kindversuch; vollständig geladene Zweige nur
+verbergen. Alte Close-Events dürfen eine bereits neue offene Instanz nicht leeren.
+Nie aktuelle Zielinputs aus einem alten Antwortcallback beschreiben. Erst bewusstes
+Übernehmen schreibt die Auswahl; Abbruch verändert keine Zielwerte. Ordnernamen
+über textContent, IDs nicht in CSS-Selektoren interpolieren. can_select nur exakt
+true aktiviert Auswahl; serverseitige Rechte bleiben massgebend. Root-/Kindfehler
+und ungültige JSON-Struktur sichtbar mit Retry, keine stillen falschen Leerlisten.
+
+
+### Docs-Uploadfehler ohne verlorene Formularwerte (A-127)
+
+Login/Feature/CSRF zuerst, nichtleeres Ziel mit require_folder(write=True) und
+Eventzugriff vor jeder Fehleranzeige prüfen. Fehlende Datei/fehlendes Ziel und
+bekannte Drivefehler rendern docs/upload.html mit demselben Dialog statt Redirect.
+Validierung 422, Kontingent-/Dienstfehler 503; Erfolg bleibt nativer Ordnerredirect.
+Werte nur requestlokal, Jinja escaped, keine Datei-/Formulardaten in Session/URL.
+Ausgewähltes sichtbares Event nötigenfalls an normale 50er-Optionsliste anhängen.
+Ordnerlabel aus dem Submit ist ausschliesslich ein escaped Anzeigehinweis (max.
+200 Zeichen), niemals Autorisierung/Driveidentität; nur die ID ist das geprüfte Ziel.
+Ungültige oder ausserhalb des DB-Integerbereichs liegende Eventwerte vor SQL ablehnen.
+Keine automatische Wiederholung von Uploads/Exactly-once-Zusage daraus ableiten.
+
+
+### Begrenzte Dokumentensuche (A-131/A-132/A-133)
+
+search_files liefert listkompatible SearchResults mit limited statt stillem
+Abschneiden. 50 Treffer erst nach Scope und optionalem can_read-Prädikat; der
+Browser-Service übergibt unveränderte Dateirechte samt Event-/Receiptgrenzen und
+filtert ausgegebene Pfadsegmente weiter nach Leserecht. Kein Zähler versteckter
+Treffer an Templates. Pro Suchlauf maximal zehn Seiten zu 50 Kandidaten, 200
+Ordner-Metadatenlesungen, Pfadtiefe 80; Scope Root umfasst verschachtelte Ordner.
+Ordnerpfade inklusive gemeinsamer Vorfahren nur requestlokal speichern, Listen
+je Treffer kopieren; kein globaler Cache über Mitglieder/Mutationen. Datei-IDs
+entdoppeln. Grenzen bedeuten limited, auch bei null Treffern. Zyklus, wiederholtes
+Pagetoken, ungültige Daten oder Transportfehler bedeuten DriveError, kein falsempty.
+Routes trennen idle/short/error/ready und limited; nicht anhand leerer Liste allein
+einen erfolgreichen Suchlauf behaupten. Bestehenden vollständigen Pfadhelper für
+andere Verbraucher erhalten. Keine konstante Laufzeit-/SQL-/Exactly-once-Zusage.
+
+
+### Dateiaktionen: Kontext, Restoregrenze und Live-No-op (A-134/A-135/A-136)
+
+Alle vier Quick-Action-Trigger tragen den vollständigen Dateinamen, Dialogöffnung
+setzt nur textContent und bindet die eindeutige Beschreibung per aria-describedby.
+Formaction weiterhin aus encodeURIComponent(Dokument-ID), keine Dateinamen als
+Identitäts-/Rechtequelle. Move/Restore löschen die alte Zielauswahl pro Öffnung.
+Restore prüft nach bisherigen Rechten/Drivevalidierung zusätzlich den Live-Zielpfad
+bis zur Drivewurzel (höchstens 80 Ebenen); Archiv/Nachkommen oder unsichere Kette
+brechen vor Move/DB/Audit ab. Kein globaler Cache der Archivzuordnung.
+Bereits erreichtes Live-Moveziel darf einen abweichenden App-Parent samt last_seen_at
+abgleichen: lokaler Commit mit Rollback bei Fehler, DOCUMENT_AUTO_SYNCED mit
+parent_updated statt erfundenem DOCUMENT_MOVED. Konsistenter No-op schreibt nichts.
+Bestehende normale Moves, Klassifikation und optionale Auditgrenze bleiben erhalten;
+keine gemeinsame Drive-/DB-Transaktion oder parallele Exactly-once-Garantie.
+
+
+### Explizite RSVP-Ziele und serielle Wiederholung (A-138)
+
+events.rsvp akzeptiert genau einen Formwert teilnahme=true/false. Fehlende,
+mehrdeutige oder andere Werte mit 400 ohne Mutation; kein Legacy-Toggle-Fallback.
+AJAX verwendet denselben Formvertrag mit JSON-Fehler/-Erfolg, nicht einen neuen
+JSON-Bodyvertrag. Neuer/geänderter Zustand oder fehlende Antwortzeit setzt Antwort
+und responded_at einmal; bestätigtes gleiches Ziel schreibt, berechnet und auditiert
+nichts. Nicht nur den Boolwert vergleichen: Legacy-Bool ohne Zeit darf erstmals
+bestätigt werden. Bei fachlicher/GGL-/Commitexception Rollback und Fehler weitergeben.
+Audit nach Fachcommit beschreibt action=set und Ziel; optionales fehlendes Audit
+niemals durch erneuten Fachaufruf nachholen. Bestehende Guard-/Sichtbarkeits-/
+BillBro-, native Rückkehr- und GGL-Regeln erhalten. Der vorhandene Eventlock bleibt,
+keine neue Versionskontrolle für alte abweichende Requests/PG-Gesamtgarantie.
+
+
+### Deaktivierte Bewertungen in Statistikaggregaten (A-047)
+
+get_monatsessen_statistics begrenzt die Ratingabfrage per Event-Join auf
+allow_ratings=True *nach* dem bestehenden Jahres-/Organisator-/Sichtbarkeitsbestand.
+Den Eventbestand selbst nicht auf Ratingsfreigabe filtern: Besuche, Teilnahme,
+BillBro-/Kosten-/Trinkgeld-/Küchenstatistiken bleiben vollständig. Restaurantwerte,
+Organisator-Bewertungen, Best-/Schlechtestrekord und Ratingannotation beim höchsten
+Trinkgeld müssen dieselbe freigegebene Bewertungsmenge verwenden. Keine Ratings
+löschen oder Modellhelper global leeren; Wiederaktivierung bezieht Altwerte wieder
+ein. F8-Mittel/optionale Kategorien und bestehende API-/Ratingtab-Gates erhalten.
+
+
+### Vollständige Legacy-Neubestellungen (A-048)
+
+MerchOrderCreateService prüft alle übermittelten Zeilen vor dem ersten INSERT.
+Kanonische positive Artikel-IDs, passende Farb-/Grössen-/Mengenarrays, ganze
+nichtnegative Mengen, aktive eindeutige Varianten und gültige aktuelle Preise
+sind Pflicht. Mengen derselben Variante aggregieren, auch kostenlose Mengen;
+Mengen und beide Gesamtsummen auf MoneyService.MAX_RAPPEN begrenzen. Leere oder
+teilweise ungültige Auswahl wird vollständig abgelehnt, keine Teilbestellung.
+Leere Farbzeilen ohne weitere Controls sind normale unbestückte Katalogzeilen.
+Neuanlage aktiviert beim Submit alle Zeilencontrols für stabile Arrayzuordnung.
+Das gemeinsame Bearbeitungsformular erhält Fehlereingaben escaped und zeigt
+nicht mehr verfügbare Auswahl ohne verborgene Katalogmetadaten. HTTP 400 nach
+Rollback, Erfolg Redirect; vorhandene Edit-Preisbindung/Versionierung erhalten.
+Keine neue Idempotenz für wiederholte erfolgreiche Neuanlage-POSTs.
+
+
+## Rekonstruierte Bestellversuche und Google-Adresszuordnung (06.12.2026)
+
+Legacy-Merch: GET erzeugt nur einen signierten Mitglied-/Nonce-Nachweis, keine DB-
+Reservation. Nachweis vor Anlage prüfen, positive Auswahl normalisiert hashen.
+Mitgliedszeile FOR NO KEY UPDATE vor Ergebnislesen sperren. Order, Positionen und
+MerchOrderAttempt in einem Commit; gleicher Versuch/gleiche Auswahl öffnet dieselbe
+Order unabhängig vom späteren Katalog-/Orderstatus. Abweichende Auswahl abweisen,
+neues Formular ist neuer Versuch. Kein Rücksetzen nachgelagerter Finanzzustände.
+Ungültige Auswahl und Speicherfehler erhalten korrigierbaren Formular-/Versuchskontext.
+
+Google-Adresse: normalisierte nichtleere Adresse exklusiv für ein Konto,
+einschliesslich inaktiver/unverifizierter Konten. Case/ASCII-Randwhitespace wie im
+Unique-Ausdrucksindex behandeln, keine Provider-Aliasregeln. Konflikt vor Token-
+Ersetzung/Widerruf prüfen, DB-Unique-Rennen vollständig rückrollen; keine fremden
+Kontodetails anzeigen. Migration stoppt bei vorhandenen Dubletten ohne Änderungen.
+D-01 ist entschieden; direkter Drive-/PostgreSQL-Betriebsnachweis bleibt separat.
+
+GGL: evaluated_results verbindet GGL-Eventtyp, positive Rechnung/Schätzung,
+effektive Anwesenheit und gespeicherte nichtnegative Punkte/Differenz. Lesende
+Ansichten verwenden dieselbe Basis; keine Neuberechnung. Aktive Mitglieder ohne
+Ergebnisse plus ausgeschiedene mit eigenen Ergebnissen in der Saisontabelle,
+auch laufende Saison. Keine zusätzlichen Zugriffsrechte aus Ergebnisanzeige.
+
+Der Sprite-Sammler liest feste Ergebnisstrings aller Jinja-Bedingungszweige,
+ohne Bedingungen auszuwerten. Dynamische/unvollständige Zweige weiterhin ablehnen.
+PostgreSQL-Prüfungen ausschliesslich in eigenem privatem Cluster; acht vorbereitete
+native/Onlinefälle bleiben ohne Ausführung offen. Niemals alte Prüfergebnisse des
+verlorenen Standes als Ergebnisse der Rekonstruktion übernehmen.

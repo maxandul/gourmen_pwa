@@ -69,7 +69,7 @@ def create_app(config_name=None):
 
         # Register blueprints
         from backend.routes import public, auth, dashboard, events, billbro, ggl, member, admin, notifications, ratings
-        from backend.routes import push_notifications, cron, docs, calendar_feed, accounting
+        from backend.routes import push_notifications, cron, docs, calendar_feed, accounting, merch_rounds
 
         app.register_blueprint(public.bp)
         app.register_blueprint(auth.bp, url_prefix='/auth')
@@ -86,6 +86,7 @@ def create_app(config_name=None):
         app.register_blueprint(docs.bp, url_prefix='/docs')
         app.register_blueprint(calendar_feed.bp)
         app.register_blueprint(accounting.bp, url_prefix='/accounting')
+        app.register_blueprint(merch_rounds.bp, url_prefix='/merch/rounds')
         app.logger.info("Push notifications and cron jobs registered")
         
         # Register error handlers
@@ -205,6 +206,12 @@ def register_context_processors(app):
         return dict(current_user=current_user)
     
     @app.context_processor
+    def inject_navigation():
+        from flask import has_request_context
+        from backend.services.navigation import NavigationService
+        return NavigationService.context(request.endpoint if has_request_context() else None)
+
+    @app.context_processor
     def inject_config():
         return dict(config=app.config)
 
@@ -241,7 +248,7 @@ def register_context_processors(app):
         from flask_login import current_user
         from backend.services.retro_cleanup import RetroCleanupService
 
-        if current_user.is_authenticated:
+        if current_user.is_authenticated and request.endpoint == 'dashboard.index':
             progress = RetroCleanupService.get_progress(current_user.id)
             return dict(retro_cleanup_progress=progress)
 

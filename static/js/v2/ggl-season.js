@@ -380,72 +380,92 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('ggl-chart-fullscreen-modal');
   const modalBody = modal ? modal.querySelector('[data-ggl-modal-body]') : null;
   const expandButtons = Array.from(document.querySelectorAll('.ggl-chart-expand-btn'));
+  const supportsModal = modal && typeof modal.showModal === 'function' && typeof modal.close === 'function';
   let activeChartNode = null;
   let activePlaceholder = null;
   let activeChartInstance = null;
+  let activeOpener = null;
   let previousBodyOverflow = '';
+  let previousViewport = null;
 
-  function closeFullscreenModal() {
-    if (!modal || !modalBody) return;
-    if (activeChartNode && activePlaceholder && activePlaceholder.parentNode) {
+  function finishFullscreenClose() {
+    if (!activeChartNode) return;
+    if (activePlaceholder && activePlaceholder.parentNode) {
       activePlaceholder.parentNode.insertBefore(activeChartNode, activePlaceholder);
       activePlaceholder.remove();
-      activeChartNode.classList.remove('ggl-chart--fullscreen');
     }
+    activeChartNode.classList.remove('ggl-chart--fullscreen');
     modal.setAttribute('data-open', 'false');
     modal.hidden = true;
     document.body.style.overflow = previousBodyOverflow;
-
-    if (activeChartInstance) {
-      setTimeout(() => activeChartInstance.resize(), 60);
-    }
-
+    const chart = activeChartInstance;
+    const opener = activeOpener;
     activeChartNode = null;
     activePlaceholder = null;
     activeChartInstance = null;
+    activeOpener = null;
+    if (chart) setTimeout(() => chart.resize(), 60);
+    const target = opener && opener.isConnected && !opener.disabled && !opener.hidden
+      ? opener : expandButtons.find(button => button.isConnected && !button.disabled && !button.hidden);
+    target?.focus({ preventScroll: true });
+    if (previousViewport) window.scrollTo(previousViewport.x, previousViewport.y);
+    previousViewport = null;
+  }
+
+  function closeFullscreenModal() {
+    if (!activeChartNode) return;
+    if (modal.open) modal.close();
+    finishFullscreenClose();
   }
 
   function openFullscreenModal(button) {
-    if (!modal || !modalBody) return;
+    if (!supportsModal || !modalBody) return;
     const chartTarget = button.getAttribute('data-chart-target');
     const chartCanvasId = button.getAttribute('data-chart-canvas-id');
     const chartNode = chartTarget ? document.getElementById(chartTarget) : null;
     if (!chartNode || !chartNode.parentNode) return;
-
-    if (activeChartNode) {
-      closeFullscreenModal();
-    }
-
+    if (activeChartNode) closeFullscreenModal();
     activePlaceholder = document.createElement('div');
     activePlaceholder.className = 'ggl-chart-placeholder';
     chartNode.parentNode.insertBefore(activePlaceholder, chartNode);
     modalBody.appendChild(chartNode);
     chartNode.classList.add('ggl-chart--fullscreen');
-
     activeChartNode = chartNode;
     activeChartInstance = chartCanvasId ? chartInstances.get(chartCanvasId) || null : null;
+    activeOpener = button;
     previousBodyOverflow = document.body.style.overflow || '';
-
+    previousViewport = { x: window.scrollX, y: window.scrollY };
+    document.body.style.overflow = 'hidden';
     modal.hidden = false;
     modal.setAttribute('data-open', 'true');
-    if (activeChartInstance) {
-      setTimeout(() => activeChartInstance.resize(), 60);
+    try {
+      modal.showModal();
+    } catch (error) {
+      finishFullscreenClose();
+      return;
     }
+    modal.querySelector('button[data-ggl-chart-modal-close]')?.focus({ preventScroll: true });
+    const chart = activeChartInstance;
+    if (chart) setTimeout(() => chart.resize(), 60);
   }
 
-  expandButtons.forEach((button) => {
+  expandButtons.forEach(button => {
+    if (!supportsModal) button.hidden = true;
     button.addEventListener('click', () => openFullscreenModal(button));
   });
-
   if (modal) {
-    modal.querySelectorAll('[data-ggl-chart-modal-close]').forEach((el) => {
-      el.addEventListener('click', closeFullscreenModal);
+    modal.querySelectorAll('[data-ggl-chart-modal-close]').forEach(element => {
+      element.addEventListener('click', closeFullscreenModal);
+    });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeFullscreenModal();
+    });
+    modal.addEventListener('close', () => {
+      // A queued close from the previous chart must not close a reopened dialog.
+      if (!modal.open) finishFullscreenClose();
     });
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && modal && modal.getAttribute('data-open') === 'true') {
-      closeFullscreenModal();
-    }
-  });
+
 });

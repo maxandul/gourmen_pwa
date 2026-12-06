@@ -6,13 +6,14 @@ from datetime import datetime
 from statistics import mean
 from typing import Any
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, or_
 
-from backend.models.event import Event, EventType, EventAudience
+from backend.models.event import Event, EventType, EventAudience, event_day_start
 from backend.extensions import db
 from backend.models.member import Member
 from backend.models.participation import Participation, Esstyp
 from backend.models.rating import EventRating
+from backend.services.rating_summary import RatingSummaryService
 
 _SHORT_MONTHS_DE = (
     'Jan', 'Feb', 'Mrz', 'Apr', 'Mai', 'Jun',
@@ -32,34 +33,16 @@ def _event_restaurant_label(event: Event) -> str:
     return (event.restaurant or event.place_name or '').strip() or '—'
 
 
-def _homepage_for_restaurant_label(past_ms: list[Event], label: str) -> str | None:
-    """Neuestes Event mit gleichem Restaurant-Label: Website bevorzugt `place_website`, sonst `website`."""
-    matching = [e for e in past_ms if _event_restaurant_label(e) == label]
-    matching.sort(key=lambda e: e.datum, reverse=True)
-    for e in matching:
-        u = (e.place_website or e.website or '').strip()
-        if u:
-            return u
-    return None
-
-
-def _meta_for_restaurant_label(past_ms: list[Event], label: str) -> tuple[str | None, str | None]:
-    """Nimmt das neueste Event je Restaurant-Label und liefert Küche + Adresse für Suche/Anzeige."""
-    matching = [e for e in past_ms if _event_restaurant_label(e) == label]
-    matching.sort(key=lambda e: e.datum, reverse=True)
-    if not matching:
-        return None, None
-    ev = matching[0]
-    cuisine = (ev.kueche or '').strip() or None
-    address = (ev.place_address or '').strip() or None
-    return cuisine, address
-
-
-def _latest_event_for_restaurant_label(past_ms: list[Event], label: str) -> Event | None:
-    matching = [e for e in past_ms if _event_restaurant_label(e) == label]
-    if not matching:
-        return None
-    return max(matching, key=lambda e: e.datum)
+def _public_restaurant_key(event: Event) -> tuple[str, ...]:
+    place_id = (event.place_id or '').strip()
+    if place_id:
+        return ('place', place_id)
+    name = ' '.join(_event_restaurant_label(event).casefold().split())
+    address = ' '.join((event.place_address or '').casefold().split())
+    locality = ' '.join((event.place_locality or '').casefold().split())
+    if address:
+        return ('address', name, address, locality)
+    return ('manual', name, locality)
 
 
 def _landing_hitlist_sort_key(row: dict[str, Any]) -> tuple:
@@ -75,12 +58,13 @@ def _landing_hitlist_sort_key(row: dict[str, Any]) -> tuple:
 
 def get_landing_extras(now: datetime) -> dict[str, Any]:
     """Letztes besuchtes Restaurant (Monatsessen) und Datum des nächsten Monatsessens für die Landingpage."""
+    today = event_day_start(now)
     last_ev = (
         Event.query.filter(
             Event.published.is_(True),
             Event.audience == EventAudience.ALL,
             Event.event_typ == EventType.MONATSESSEN,
-            Event.datum < now,
+            Event.datum < today,
             or_(
                 and_(Event.restaurant.isnot(None), Event.restaurant != ''),
                 and_(Event.place_name.isnot(None), Event.place_name != ''),
@@ -96,7 +80,7 @@ def get_landing_extras(now: datetime) -> dict[str, Any]:
             Event.published.is_(True),
             Event.audience == EventAudience.ALL,
             Event.event_typ == EventType.MONATSESSEN,
-            Event.datum >= now,
+            Event.datum >= today,
         )
         .order_by(Event.datum.asc())
         .first()
@@ -127,7 +111,7 @@ def get_landing_restaurant_table(
     sort: str | None = None,
 ) -> tuple[list[dict[str, Any]], int, int, int, int]:
     """
-    Öffentliche Landing-Hitlist: alle Monatsessen-Restaurants bis einschliesslich heute,
+    Öffentliche Landing-Hitlist: alle Monatsessen-Restaurants vor dem aktuellen Zürcher Kalendertag,
     ausser Events mit deaktivierten Bewertungen (allow_ratings=False).
 
     Rückgabe: (page_rows, filtered_total, total_pages, page, baseline_total)
@@ -135,20 +119,20 @@ def get_landing_restaurant_table(
 
     ``sort``: ``rating`` (Standard, Ø absteigend), ``recent`` (zuletzt besucht zuerst), ``name`` (A-Z).
     """
-    today = now.date()
+    today = event_day_start(now)
     past_ms: list[Event] = (
         Event.query.filter(
             Event.published.is_(True),
             Event.audience == EventAudience.ALL,
             Event.event_typ == EventType.MONATSESSEN,
             Event.allow_ratings.is_(True),
-            func.date(Event.datum) <= today,
+            Event.datum < today,
             or_(
                 and_(Event.restaurant.isnot(None), Event.restaurant != ''),
                 and_(Event.place_name.isnot(None), Event.place_name != ''),
             ),
         )
-        .order_by(Event.datum.asc())
+        .order_by(Event.datum.desc(), Event.id.desc())
         .all()
     )
     if not past_ms:
@@ -158,34 +142,35 @@ def get_landing_restaurant_table(
     ratings_rows: list[EventRating] = EventRating.query.filter(
         EventRating.event_id.in_(event_ids)
     ).all()
-    event_to_restaurant_label: dict[int, str] = {
-        ev.id: _event_restaurant_label(ev) for ev in past_ms
-    }
-    restaurant_rating_vals: dict[str, list[float]] = defaultdict(list)
-    for row in ratings_rows:
-        eid = row.event_id
-        label = event_to_restaurant_label.get(eid, '—')
-        restaurant_rating_vals[label].append(float(row.average_rating))
-
-    labels = sorted({_event_restaurant_label(e) for e in past_ms})
+    visits_by_restaurant = defaultdict(list)
+    restaurant_by_event = {}
+    for event in past_ms:
+        key = _public_restaurant_key(event)
+        visits_by_restaurant[key].append(event)
+        restaurant_by_event[event.id] = key
+    ratings_by_restaurant = defaultdict(list)
+    for rating in ratings_rows:
+        ratings_by_restaurant[restaurant_by_event[rating.event_id]].append(rating)
 
     rows_full: list[dict[str, Any]] = []
-    for label in labels:
-        latest_ev = _latest_event_for_restaurant_label(past_ms, label)
-        if not latest_ev:
-            continue
-        ovs = restaurant_rating_vals.get(label, [])
-        overall_avg = round(mean(ovs), 1) if ovs else None
-        cuisine, address = _meta_for_restaurant_label(past_ms, label)
-        ort = (latest_ev.place_locality or '').strip() or None
+    for key, visits in sorted(visits_by_restaurant.items()):
+        latest_ev = visits[0]
+        summary = RatingSummaryService.summarize(ratings_by_restaurant[key])
+        homepages = ((event.place_website or event.website or '').strip() for event in visits)
+        homepage = next(filter(None, homepages), None)
         rows_full.append(
             {
-                'restaurant': label,
-                'ort': ort,
-                'overall_avg': overall_avg,
-                'homepage': _homepage_for_restaurant_label(past_ms, label),
-                'kueche': cuisine,
-                'adresse': address,
+                'restaurant': _event_restaurant_label(latest_ev),
+                'ort': (latest_ev.place_locality or '').strip() or None,
+                'overall_avg': summary['overall'],
+                'food_avg': summary['food'],
+                'drinks_avg': summary['drinks'],
+                'service_avg': summary['service'],
+                'count': summary['count'],
+                'category_counts': summary['category_counts'],
+                'homepage': homepage,
+                'kueche': (latest_ev.kueche or '').strip() or None,
+                'adresse': (latest_ev.place_address or '').strip() or None,
                 'besucht_am': latest_ev.display_date,
                 '_latest_datum': latest_ev.datum,
             }
@@ -287,25 +272,23 @@ def get_monatsessen_statistics(
     for p in parts:
         parts_by_event[p.event_id].append(p)
 
-    ratings_rows: list[EventRating] = EventRating.query.filter(
-        EventRating.event_id.in_(event_ids)
+    # Keep visits/financial metrics; only enabled events contribute rating data.
+    ratings_rows: list[EventRating] = EventRating.query.join(
+        Event, EventRating.event_id == Event.id
+    ).filter(
+        EventRating.event_id.in_(event_ids), Event.allow_ratings.is_(True)
     ).all()
     event_to_restaurant_label: dict[int, str] = {
         ev.id: _event_restaurant_label(ev) for ev in past_ms
     }
     ratings_by_event: dict[int, list[float]] = defaultdict(list)
-    restaurant_rating_vals: dict[str, dict[str, list[float]]] = defaultdict(
-        lambda: {'food': [], 'drinks': [], 'service': [], 'overall': []}
-    )
+    restaurant_rating_vals: dict[str, list[EventRating]] = defaultdict(list)
     for row in ratings_rows:
         eid = row.event_id
-        ratings_by_event[eid].append(float(row.average_rating))
+        if row.mean_rating is not None:
+            ratings_by_event[eid].append(row.mean_rating)
         label = event_to_restaurant_label.get(eid, '—')
-        b = restaurant_rating_vals[label]
-        b['food'].append(float(row.food_rating))
-        b['drinks'].append(float(row.drinks_rating))
-        b['service'].append(float(row.service_rating))
-        b['overall'].append(float(row.average_rating))
+        restaurant_rating_vals[label].append(row)
 
     active_members: list[Member] = Member.query.filter_by(is_active=True).all()
     member_by_id = {m.id: m for m in active_members}
@@ -503,17 +486,19 @@ def get_monatsessen_statistics(
 
     # Restaurant-Tabelle (alle mit mind. einer Bewertung; Sortierung/Top 10 im Client)
     restaurant_ratings_rows: list[dict[str, Any]] = []
-    for label, b in restaurant_rating_vals.items():
-        if not b['overall']:
+    for label, rows in restaurant_rating_vals.items():
+        summary = RatingSummaryService.summarize(rows, precision=2)
+        if summary['overall'] is None:
             continue
         restaurant_ratings_rows.append(
             {
                 'restaurant': label,
-                'overall_avg': round(mean(b['overall']), 2),
-                'food_avg': round(mean(b['food']), 2),
-                'drinks_avg': round(mean(b['drinks']), 2),
-                'service_avg': round(mean(b['service']), 2),
-                'count': len(b['overall']),
+                'overall_avg': summary['overall'],
+                'food_avg': summary['food'],
+                'drinks_avg': summary['drinks'],
+                'service_avg': summary['service'],
+                'count': summary['count'],
+                'category_counts': summary['category_counts'],
             }
         )
     restaurant_ratings_rows.sort(key=lambda x: (-x['overall_avg'], x['restaurant']))

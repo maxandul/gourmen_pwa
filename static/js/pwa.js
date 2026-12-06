@@ -3,7 +3,7 @@
  * Verbesserte Version mit modernen Features
  */
 
-const PWA_VERSION = '3.16.45';
+const PWA_VERSION = '3.16.93';
 
 /** Wie lange nach manuellem Schliessen (X) bis Install-/Push-Banner erneut erscheinen. */
 const INSTALL_BANNER_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -356,7 +356,54 @@ class PWA {
         this.showStandalonePushBanner();
     }
 
+    hasUpdateSensitivePage() {
+        return this._updatePageEdited || !!document.querySelector(
+            'form, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]'
+        );
+    }
+
+    showDeferredUpdateNotice() {
+        if (document.getElementById('pwa-update-notice')) return;
+        const notice = document.createElement('div');
+        notice.id = 'pwa-update-notice';
+        notice.className = 'alert alert--info';
+        notice.setAttribute('role', 'status');
+        notice.innerHTML = '<div class="alert__content"><p class="alert__message">Eine neue App-Version ist bereit. Du kannst zuerst fertig arbeiten und speichern.</p></div>';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--outline btn--sm';
+        button.textContent = 'Jetzt neu laden';
+        button.addEventListener('click', () => this.requestUpdateReload({manual: true}));
+        notice.appendChild(button);
+        const host = this.getNotificationsHost() || document.querySelector('main') || document.body;
+        host.appendChild(notice);
+    }
+
+    requestUpdateReload({manual = false} = {}) {
+        if (this._reloadingForUpdate) return false;
+        const sensitive = this.hasUpdateSensitivePage();
+        if (!manual && sensitive) {
+            this._pendingUpdateReload = true;
+            this.showDeferredUpdateNotice();
+            return false;
+        }
+        if (manual && sensitive && !window.confirm(
+            'Seite neu laden? Nicht gespeicherte Eingaben und ausgewählte Dateien gehen dabei verloren. Zum Weiterarbeiten bitte abbrechen.'
+        )) {
+            this._pendingUpdateReload = true;
+            this.showDeferredUpdateNotice();
+            return false;
+        }
+        this._reloadingForUpdate = true;
+        window.location.reload();
+        return true;
+    }
+
     setupUpdateDetection() {
+        // Nur Aktivität merken, niemals private Feldwerte oder Dateien speichern.
+        for (const type of ['input', 'change', 'submit']) {
+            document.addEventListener(type, () => { this._updatePageEdited = true; }, true);
+        }
         // Warte auf Service Worker Bereitschaft, dann starte Update-Checks
         this.waitForServiceWorker().then(() => {
             console.log('🔄 Service Worker bereit, starte automatische Update-Checks');
@@ -380,12 +427,7 @@ class PWA {
             console.log('⚠️ Service Worker nicht verfügbar, automatische Updates deaktiviert:', error);
         });
         
-        // Service Worker Controller Change Handler
-        // Strategie:
-        // - Beim allerersten Aktivieren (vorher kein Controller) NICHT reloaden:
-        //   die Page laeuft bereits korrekt, der SW uebernimmt nur Kontrolle.
-        // - Bei echtem Update (alter Controller wird durch neuen ersetzt) genau
-        //   EINMAL reloaden, damit das frische HTML+Assets geladen werden.
+        // Erstaktivierung bleibt ohne Reload; jede weitere Übernahme prüft die Seite.
         if ('serviceWorker' in navigator) {
             // Snapshot direkt am Anfang: gab es schon einen Controller?
             this._hadInitialController = !!navigator.serviceWorker.controller;
@@ -398,10 +440,7 @@ class PWA {
                     console.log('🔄 Service Worker hat erstmalig Kontrolle uebernommen (kein Reload noetig)');
                     return;
                 }
-                if (this._reloadingForUpdate) return;
-                this._reloadingForUpdate = true;
-                console.log('🔄 Neuer Service Worker aktiv - lade Seite neu');
-                window.location.reload();
+                this.requestUpdateReload();
             });
         }
     }
@@ -772,7 +811,7 @@ class PWA {
                 
                 // Reload nach Update
                 setTimeout(() => {
-                    window.location.reload();
+                    this.requestUpdateReload({manual: true});
                 }, 1000);
             });
         }
@@ -1148,9 +1187,12 @@ class PWA {
                 
                 // Warte kurz und lade dann neu
                 setTimeout(() => {
-                    window.location.reload();
+                    this.requestUpdateReload({manual: true});
                 }, 1000);
                 
+            } else if (this._pendingUpdateReload) {
+                this.showUpdateStatus(statusDiv, statusText, 'Neue Version ist bereit. Bitte zuerst speichern und danach neu laden.', 'info');
+                this.showDeferredUpdateNotice();
             } else {
                 this.showUpdateStatus(statusDiv, statusText, 'App ist bereits auf dem neuesten Stand', 'success');
             }
@@ -1180,15 +1222,21 @@ class PWA {
 
     showUpdateStatus(statusDiv, statusText, message, type) {
         if (!statusDiv || !statusText) return;
-        
+        clearTimeout(statusDiv.gourmenStatusTimer);
+        statusDiv.gourmenStatusTimer = null;
+        const kind = ['info', 'success', 'warning', 'error'].includes(type) ? type : 'info';
+        statusDiv.className = `update-status alert alert--${kind}`;
+        statusDiv.setAttribute('role', 'status');
+        statusDiv.setAttribute('aria-live', 'polite');
+        statusDiv.setAttribute('aria-atomic', 'true');
+        statusDiv.style.removeProperty('display');
+        statusDiv.hidden = false;
         statusText.textContent = message;
-        statusDiv.className = `update-status ${type}`;
-        statusDiv.style.display = 'block';
-        
-        // Auto-hide nach 5 Sekunden für Erfolgsmeldungen
-        if (type === 'success') {
-            setTimeout(() => {
-                statusDiv.style.display = 'none';
+
+        if (kind === 'success') {
+            statusDiv.gourmenStatusTimer = setTimeout(() => {
+                statusDiv.hidden = true;
+                statusDiv.gourmenStatusTimer = null;
             }, 5000);
         }
     }

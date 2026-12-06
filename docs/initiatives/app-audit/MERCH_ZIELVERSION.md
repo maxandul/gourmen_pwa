@@ -89,3 +89,13 @@ Tabellen oder historische Bestellungen aus der aktuellen Aussage ableiten.
 Die v2-Phasendokumentation trennt bereits Legacy-Tabellen und eine spätere
 Datenübernahme. Ob diese Migrationen in einer bestimmten Umgebung gelaufen sind,
 ist hier ausdrücklich nicht geprüft.
+
+
+## Lokale Umsetzung U2-18a (10.11.2026)
+
+Die dokumentierte Modellbasis c90082e wurde lesend nachgeladen und gezielt in die
+laufende Auditkette integriert: neue v2-Runden bis zur definitiven Preisfreigabe,
+MemberClaim-Anbindung und erhaltene Legacytabellen/-Aufrufer. Kein Merge des ganzen
+v2-Branches und kein produktiver Cutover. Später bestätigte Regeln zu Preis/Zuschuss,
+Banknachweis und optionalen Belegen gehen alten v2-Dokumenttexten vor. Aktueller
+Umfang und Abnahmen: [U2-18](U2_18_MERCH_RUNDEN.md).

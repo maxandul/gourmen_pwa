@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% block title %}Dokument hochladen – Gourmen{% endblock %}
+{% block content %}
+<div class="container">
+  <a class="page-back" href="{{ upload_back_url }}">{{ lucide_icon('chevron-left') }} Zurück zu den Dokumenten</a>
+  <header class="page-header"><h1>Dokument hochladen</h1></header>
+  <button type="button" class="btn btn--primary" data-docs-upload-trigger>Upload fortsetzen</button>
+</div>
+{% include 'docs/_upload_modal.html' %}
+{% include 'docs/_folder_picker_modal.html' %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/v2/docs-folder-picker.js') }}?v=3.16.85" defer></script>
+<script src="{{ url_for('static', filename='js/v2/docs-upload-modal.js') }}?v=3.16.86" defer></script>
+{% endblock %}

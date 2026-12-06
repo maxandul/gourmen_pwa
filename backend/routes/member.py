@@ -142,16 +142,22 @@ def profile():
         form.spirit_animal.data = current_user.spirit_animal
         form.fuehrerschein.data = current_user.fuehrerschein
         
-        # Set active_tab field based on query parameter
-        form.active_tab.data = request.args.get('tab', 'profile')
+        # This form always submits profile data, even when reached from another tab.
+        form.active_tab.data = 'profile'
     
     # Determine active tab (prioritize form data for POST, then query params, then default)
     # For POST requests, form data takes precedence to preserve tab state during submission
     if request.method == 'POST':
-        active_tab = request.form.get('active_tab') or request.args.get('tab') or 'profile'
+        active_tab = (request.form.get('profile-active_tab')
+                      or request.form.get('sensitive-active_tab')
+                      or request.form.get('active_tab')
+                      or request.args.get('tab') or 'profile')
     else:
         active_tab = request.args.get('tab') or 'profile'
     
+    if active_tab not in ('profile','sensitive'):
+        active_tab = 'profile'
+
     # Initialize sensitive form (only if needed)
     sensitive_form = None
     sensitive_data_decrypted = None
@@ -178,8 +184,7 @@ def profile():
             sensitive_data_decrypted = {}
         
         if request.method == 'GET':
-            # Set active_tab field based on query parameter
-            sensitive_form.active_tab.data = request.args.get('tab', 'sensitive')
+            sensitive_form.active_tab.data = 'sensitive'
             
             if sensitive_data:
                 # Populate form only after a successful read.
@@ -242,6 +247,8 @@ def profile():
             locked_member = SecurityService.lock_credential_member(current_user.id)
             if not locked_member or not locked_member.is_active:
                 abort(403)
+            from backend.services.calendar_feed import CalendarFeedService
+            previous_calendar_name = current_user.display_spirit_rufname
             # Personal data
             current_user.vorname = form.vorname.data
             current_user.nachname = form.nachname.data
@@ -273,6 +280,7 @@ def profile():
             current_user.fuehrerschein = form.fuehrerschein.data
             
             try:
+                CalendarFeedService.refresh_organizer_events(current_user, previous_calendar_name)
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
@@ -359,86 +367,20 @@ def merch():
 @bp.route('/merch/order', methods=['GET', 'POST'])
 @login_required
 def merch_order():
-    """Merch order page"""
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_variant import MerchVariant
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    from backend.models.merch_order_item import MerchOrderItem
-    import uuid
-    from datetime import datetime
-    
+    """Create a fully validated legacy order, retaining rejected form input."""
+    from backend.services.merch_order_create import MerchOrderCreateService, OrderCreateError
+    error = None
     if request.method == 'POST':
         try:
-            # Create new order
-            order_number = f"ORD-{datetime.now().strftime('%Y%m%d')}-{str(uuid.uuid4())[:8].upper()}"
-            order = MerchOrder(
-                member_id=current_user.id,
-                order_number=order_number,
-                status=OrderStatus.BESTELLT,
-                total_member_price_rappen=0,
-                total_supplier_price_rappen=0,
-                total_profit_rappen=0
-            )
-            db.session.add(order)
-            db.session.flush()  # Get the order ID
-            
-            total_member_price = 0
-            total_supplier_price = 0
-            total_profit = 0
-            
-            # Process each article (now with multiple variants per article)
-            for article in MerchArticle.query.filter_by(is_active=True).all():
-                # Get arrays of colors, sizes, and quantities for this article
-                colors = request.form.getlist(f'color_{article.id}[]')
-                sizes = request.form.getlist(f'size_{article.id}[]')
-                quantities = request.form.getlist(f'quantity_{article.id}[]')
-                
-                # Process each variant row for this article
-                for color, size, quantity_str in zip(colors, sizes, quantities):
-                    quantity = int(quantity_str or 0)
-                    
-                    if quantity > 0 and color and size:
-                        # Find the variant
-                        from backend.services.merch_variants import MerchVariantService
-                        variant = MerchVariantService.find_active(article.id, color, size)
-                        
-                        if variant:
-                            # Create order item
-                            item = MerchOrderItem(
-                                order_id=order.id,
-                                article_id=article.id,
-                                variant_id=variant.id,
-                                quantity=quantity,
-                                unit_member_price_rappen=variant.member_price_rappen,
-                                unit_supplier_price_rappen=variant.supplier_price_rappen,
-                                total_member_price_rappen=quantity * variant.member_price_rappen,
-                                total_supplier_price_rappen=quantity * variant.supplier_price_rappen,
-                                total_profit_rappen=quantity * (variant.member_price_rappen - variant.supplier_price_rappen)
-                            )
-                            item.article = article
-                            item.variant = variant
-                            item.capture_description()
-                            db.session.add(item)
-                            
-                            total_member_price += item.total_member_price_rappen
-                            total_supplier_price += item.total_supplier_price_rappen
-                            total_profit += item.total_profit_rappen
-            
-            # Update order totals
-            order.total_member_price_rappen = total_member_price
-            order.total_supplier_price_rappen = total_supplier_price
-            order.total_profit_rappen = total_profit
-            
-            db.session.commit()
+            saved_order = MerchOrderCreateService.create(current_user, request.form)
             flash('Bestellung erfolgreich aufgegeben!', 'success')
-            return redirect(url_for('member.merch_orders'))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'Fehler beim Aufgeben der Bestellung: {str(e)}', 'error')
-    
-    from backend.services.merch_catalogue import catalogue_context
-    return render_template('member/merch/order.html', **catalogue_context())
+            return redirect(url_for('member.merch', tab='orders', order_id=saved_order.id))
+        except OrderCreateError as exc:
+            error = str(exc)
+    context = MerchOrderCreateService.context(request.form if error else None)
+    return render_template('member/merch/order.html', **context, new_order=True,
+                           edit_error=error,
+                           order_attempt=MerchOrderCreateService.form_attempt(current_user, request.form if error else None)), 400 if error else 200
 
 @bp.route('/merch/orders')
 @login_required
@@ -519,6 +461,9 @@ def google_email_save():
     delivery, error = GoogleEmailVerificationService.issue(
         current_user.id, email=new_email, request_ip=request.remote_addr,
     )
+    if error == 'conflict':
+        flash('Diese Google-Adresse ist bereits einem anderen Mitgliedskonto zugeordnet.', 'error')
+        return redirect(url_for('member.profile', tab='profile'))
     if error:
         flash('Die Google-Login-Adresse ist bereits verifiziert.' if error == 'verified'
               else 'Die Verifikation konnte nicht gestartet werden.', 'info')
@@ -540,6 +485,9 @@ def google_email_resend():
     delivery, error = GoogleEmailVerificationService.issue(
         current_user.id, request_ip=request.remote_addr,
     )
+    if error == 'conflict':
+        flash('Diese Google-Adresse ist bereits einem anderen Mitgliedskonto zugeordnet.', 'error')
+        return redirect(url_for('member.profile', tab='profile'))
     if error:
         flash('Die Adresse ist bereits verifiziert.' if error == 'verified'
               else 'Bitte trage zuerst eine Google-Login-Adresse ein.', 'info')
@@ -553,6 +501,9 @@ def google_email_resend():
 def google_email_verify(token):
     """Bestaetige die Google-Login-Adresse und richte Drive-Mitgliedschaft ein."""
     user, error = GoogleEmailVerificationService.consume(token)
+    if error == 'conflict':
+        flash('Diese Google-Adresse ist bereits einem anderen Mitgliedskonto zugeordnet.', 'error')
+        return redirect(url_for('auth.login'))
     if error == 'missing':
         flash('Ungueltiger oder abgelaufener Verifikations-Link.', 'error')
         return redirect(url_for('auth.login'))

@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import traceback
+from contextlib import contextmanager
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -21,6 +22,36 @@ from backend.extensions import db
 _MIGRATION_LOCK_ID = 0x474F55524D454E00
 
 
+@contextmanager
+def migration_lock(engine):
+    """Session-Lock bis zum Upgrade-Ende auf derselben Verbindung halten."""
+    with engine.connect() as connection:
+        try:
+            connection.execute(
+                text("SELECT pg_advisory_lock(:lock_id)"),
+                {"lock_id": _MIGRATION_LOCK_ID},
+            )
+            connection.commit()
+        except BaseException:
+            # Unklarer Lockzustand darf nicht in den Connectionpool gelangen.
+            connection.invalidate()
+            raise
+        try:
+            yield
+        finally:
+            try:
+                released = connection.execute(
+                    text("SELECT pg_advisory_unlock(:lock_id)"),
+                    {"lock_id": _MIGRATION_LOCK_ID},
+                ).scalar()
+                if released is not True:
+                    raise RuntimeError("Migrationssperre nicht auf eigener Verbindung gehalten")
+                connection.commit()
+            except BaseException:
+                connection.invalidate()
+                raise
+
+
 def main() -> int:
     database_url = os.environ.get("DATABASE_URL") or ""
     if not database_url.startswith(("postgres://", "postgresql://", "postgresql+")):
@@ -29,27 +60,15 @@ def main() -> int:
 
     app = create_app("production")
     with app.app_context():
-        with db.engine.connect() as lock_conn:
-            lock_conn.execute(
-                text("SELECT pg_advisory_lock(:lock_id)"),
-                {"lock_id": _MIGRATION_LOCK_ID},
-            )
-            lock_conn.commit()
         try:
-            print("Starte flask db upgrade …")
-            upgrade()
+            with migration_lock(db.engine):
+                print("Starte flask db upgrade …")
+                upgrade()
             print("DB upgrade erfolgreich")
         except Exception as exc:
             print(f"DB upgrade fehlgeschlagen: {exc}", file=sys.stderr)
             traceback.print_exc()
             return 1
-        finally:
-            with db.engine.connect() as lock_conn:
-                lock_conn.execute(
-                    text("SELECT pg_advisory_unlock(:lock_id)"),
-                    {"lock_id": _MIGRATION_LOCK_ID},
-                )
-                lock_conn.commit()
     return 0
 
 

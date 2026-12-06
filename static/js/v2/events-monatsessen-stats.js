@@ -473,13 +473,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
       function sortRows() {
         rows.sort((a, b) => {
+          // Unrated categories stay last in either direction, never zero stars.
+          if (a[sortKey] == null || b[sortKey] == null) {
+            if (a[sortKey] == null && b[sortKey] == null) return 0;
+            return a[sortKey] == null ? 1 : -1;
+          }
           const c = cmp(a, b, sortKey);
           return sortDir === 'asc' ? c : -c;
         });
       }
 
       function fmtRating(v) {
-        return (Math.round(v * 100) / 100).toFixed(2);
+        return v == null ? 'Nicht bewertet' : (Math.round(v * 100) / 100).toFixed(2);
+      }
+
+      function categoryRating(row, category) {
+        const value = fmtRating(row[category + '_avg']);
+        const count = row.category_counts?.[category] ?? row.count;
+        return `${value} <span class="text-secondary">(${escapeHtml(String(count))} ${Number(count) === 1 ? 'Angabe' : 'Angaben'})</span>`;
       }
 
       function escapeHtml(s) {
@@ -498,9 +509,9 @@ document.addEventListener('DOMContentLoaded', () => {
           tr.innerHTML = `
         <td class="events-stats-restaurant-ratings-table__col-name">${escapeHtml(row.restaurant)}</td>
         <td class="events-stats-restaurant-ratings-table__col-score">${fmtRating(row.overall_avg)}</td>
-        <td class="events-stats-restaurant-ratings-table__col-score">${fmtRating(row.food_avg)}</td>
-        <td class="events-stats-restaurant-ratings-table__col-score">${fmtRating(row.drinks_avg)}</td>
-        <td class="events-stats-restaurant-ratings-table__col-score">${fmtRating(row.service_avg)}</td>
+        <td class="events-stats-restaurant-ratings-table__col-score">${categoryRating(row, 'food')}</td>
+        <td class="events-stats-restaurant-ratings-table__col-score">${categoryRating(row, 'drinks')}</td>
+        <td class="events-stats-restaurant-ratings-table__col-score">${categoryRating(row, 'service')}</td>
         <td class="events-stats-restaurant-ratings-table__col-count">${row.count}</td>`;
           frag.appendChild(tr);
         });
@@ -543,67 +554,94 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('events-stats-chart-fullscreen-modal');
   const modalBody = modal ? modal.querySelector('[data-events-stats-modal-body]') : null;
   const expandButtons = Array.from(document.querySelectorAll('.events-stats-chart-expand-btn'));
+  const supportsModal = modal && typeof modal.showModal === 'function' && typeof modal.close === 'function';
   let activeChartNode = null;
   let activePlaceholder = null;
   let activeChartInstance = null;
+  let activeOpener = null;
   let previousBodyOverflow = '';
+  let previousViewport = null;
 
-  function closeFullscreenModal() {
-    if (!modal || !modalBody) return;
-    if (activeChartNode && activePlaceholder && activePlaceholder.parentNode) {
+  function finishFullscreenClose() {
+    if (!activeChartNode) return;
+    if (activePlaceholder && activePlaceholder.parentNode) {
       activePlaceholder.parentNode.insertBefore(activeChartNode, activePlaceholder);
       activePlaceholder.remove();
-      activeChartNode.classList.remove('events-stats-chart--fullscreen');
     }
+    activeChartNode.classList.remove('events-stats-chart--fullscreen');
     modal.setAttribute('data-open', 'false');
     modal.hidden = true;
     document.body.style.overflow = previousBodyOverflow;
-    if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+    const chart = activeChartInstance;
+    const opener = activeOpener;
     activeChartNode = null;
     activePlaceholder = null;
     activeChartInstance = null;
+    activeOpener = null;
+    if (chart) setTimeout(() => chart.resize(), 60);
+    const target = opener && opener.isConnected && !opener.disabled && !opener.hidden
+      ? opener : expandButtons.find(button => button.isConnected && !button.disabled && !button.hidden);
+    target?.focus({ preventScroll: true });
+    if (previousViewport) window.scrollTo(previousViewport.x, previousViewport.y);
+    previousViewport = null;
+  }
+
+  function closeFullscreenModal() {
+    if (!activeChartNode) return;
+    if (modal.open) modal.close();
+    finishFullscreenClose();
   }
 
   function openFullscreenModal(button) {
-    if (!modal || !modalBody) return;
+    if (!supportsModal || !modalBody) return;
     const chartTarget = button.getAttribute('data-chart-target');
     const chartCanvasId = button.getAttribute('data-chart-canvas-id');
     const chartNode = chartTarget ? document.getElementById(chartTarget) : null;
     if (!chartNode || !chartNode.parentNode) return;
-
     if (activeChartNode) closeFullscreenModal();
-
     activePlaceholder = document.createElement('div');
     activePlaceholder.className = 'events-stats-chart-placeholder';
     chartNode.parentNode.insertBefore(activePlaceholder, chartNode);
     modalBody.appendChild(chartNode);
     chartNode.classList.add('events-stats-chart--fullscreen');
-
     activeChartNode = chartNode;
     activeChartInstance = chartCanvasId ? chartInstances.get(chartCanvasId) || null : null;
+    activeOpener = button;
     previousBodyOverflow = document.body.style.overflow || '';
+    previousViewport = { x: window.scrollX, y: window.scrollY };
+    document.body.style.overflow = 'hidden';
     modal.hidden = false;
     modal.setAttribute('data-open', 'true');
-    if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+    try {
+      modal.showModal();
+    } catch (error) {
+      finishFullscreenClose();
+      return;
+    }
+    modal.querySelector('button[data-events-stats-modal-close]')?.focus({ preventScroll: true });
+    const chart = activeChartInstance;
+    if (chart) setTimeout(() => chart.resize(), 60);
   }
 
-  expandButtons.forEach((button) => {
+  expandButtons.forEach(button => {
+    if (!supportsModal) button.hidden = true;
     button.addEventListener('click', () => openFullscreenModal(button));
   });
-
   if (modal) {
-    modal.querySelectorAll('[data-events-stats-modal-close]').forEach((el) => {
-      el.addEventListener('click', closeFullscreenModal);
+    modal.querySelectorAll('[data-events-stats-modal-close]').forEach(element => {
+      element.addEventListener('click', closeFullscreenModal);
+    });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      closeFullscreenModal();
+    });
+    modal.addEventListener('close', () => {
+      // A queued close from the previous chart must not close a reopened dialog.
+      if (!modal.open) finishFullscreenClose();
     });
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && modal && modal.getAttribute('data-open') === 'true') {
-      closeFullscreenModal();
-    }
-  });
-
-  function syncStatsChartsTheme() {
+function syncStatsChartsTheme() {
     const t = getChartThemeColors();
     const tt = getTooltipTheme(t);
     chartInstances.forEach((chart) => {

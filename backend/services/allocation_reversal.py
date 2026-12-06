@@ -38,6 +38,24 @@ class AllocationReversalService:
             years = AccountingService.lock_fiscal_years(fy.id, *[b.fiscal_year_id for b in bookings])
             if any(not year.is_open for year in years.values()):
                 raise BankImportError('Zahlungsjahr ist nicht offen. Zuerst begründet wiederöffnen.')
+            from backend.models.billbro_correction import BillBroCorrection
+            from backend.services.billbro_creditor_lifecycle import BillBroCreditorLifecycle
+            active_ids = {row.id for row in rows}
+            event_ids = {row.effective_booking.event_id for row in rows if row.effective_booking}
+            for event_id in event_ids:
+                for history in BillBroCreditorLifecycle.active_activations(event_id):
+                    sources = history.after_json['creditor_activation']['financial'].get('bank_sources', [])
+                    if any(source['id'] in active_ids for source in sources):
+                        raise BankImportError('Banknachweis ist in einem G1-Ausgleich verwendet. Zuerst diesen Ausgleich gesondert zurücknehmen.')
+            for history in BillBroCorrection.query.filter(BillBroCorrection.event_id.in_(event_ids)):
+                protected = history.after_json.get('creditor_reversal', {}).get('protected_allocation_ids', [])
+                if active_ids.intersection(protected):
+                    raise BankImportError('Auszahlung begründet eine G1-Rückforderung. Tatsächliche Gegenbewegung abgleichen.')
+            from backend.services.merch_finance import MerchFinanceService,MerchFinanceError
+            try:
+                MerchFinanceService.validate_reversal(rows)
+            except MerchFinanceError as exc:
+                raise BankImportError(str(exc)) from None
             if bookings:
                 Booking.query.filter(Booking.id.in_([b.id for b in bookings])).order_by(Booking.id).populate_existing().with_for_update().all()
             from backend.models.bank_refund_confirmation import BankRefundConfirmation
@@ -58,6 +76,7 @@ class AllocationReversalService:
                 if row.kind == 'claim':
                     totals[row.claim_id] += row.amount_rappen
             refunded_claim_ids = {row.claim_refund_payment.claim_id for row in rows if row.claim_refund_payment}
+            refunded_claim_ids.update(row.merch_finance.claim_id for row in rows if row.merch_finance and row.merch_finance.kind=='member_refund')
             claims = {c.id: c for c in MemberClaim.query.filter(MemberClaim.id.in_(set(totals) | refunded_claim_ids)).order_by(MemberClaim.id).populate_existing().with_for_update().all()}
             for claim_id, amount in totals.items():
                 claim = claims.get(claim_id)
@@ -65,6 +84,8 @@ class AllocationReversalService:
                     raise BankImportError('Forderungsstand passt nicht zur Zuordnung. Zuerst gezielt abgleichen.')
                 if any(row.member_id != claim.member_id for row in rows if row.kind == 'claim' and row.claim_id == claim_id):
                     raise BankImportError('Forderungsmitglied wurde geändert. Zuerst gezielt abgleichen.')
+                if claim.retained_rappen:
+                    raise BankImportError('Eingang ist in einem G1-Ausgleich verwendet. Zuerst diesen Ausgleich gesondert zurücknehmen.')
                 if claim.refunded_rappen:
                     raise BankImportError('Verknuepfte Forderungsrueckzahlung zuerst begruendet zuruecknehmen.')
             for row in rows:
@@ -75,6 +96,12 @@ class AllocationReversalService:
                              row.booking.account.code != '6710' or
                              link.correction.event_id != claims[link.claim_id].event_id):
                     raise BankImportError('Rueckzahlungsnachweis passt nicht zur Forderung. Zuerst klaeren.')
+            for row in rows:
+                link = row.settlement_payment
+                if link and (tx.direction != BookingDirection.OUT or row.kind != 'booking' or
+                             row.member_id != link.obligation.payee_member_id or
+                             row.booking.event_id != link.obligation.event_id or row.booking.account.code != '6100'):
+                    raise BankImportError('G1-Auslagennachweis passt nicht zum Posten.')
             reversal = BankAllocationReversal(bank_transaction_id=tx.id, version=tx.allocation_version+1,
                                                reason=reason, created_by=actor.id)
             db.session.add(reversal)
@@ -94,6 +121,13 @@ class AllocationReversalService:
             tx.allocation_version += 1
             tx.status = BankTransactionStatus.PENDING
             tx.booking_id = None
+            from backend.services.merch_lifecycle import MerchLifecycleService
+            from backend.models.merch_v2 import MerchRound
+            round_ids={row.claim.merch_v2_order.round_id for row in rows if row.claim and row.claim.merch_v2_order_id}
+            round_ids.update(row.merch_finance.invoice.round_id if row.merch_finance.invoice else row.merch_finance.claim.merch_v2_order.round_id for row in rows if row.merch_finance)
+            db.session.flush()
+            for rid in sorted(round_ids):
+                MerchLifecycleService.sync(db.session.get(MerchRound,rid),actor)
             db.session.commit()
             return reversal
         except AccountingValidationError:

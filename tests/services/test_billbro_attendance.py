@@ -214,6 +214,7 @@ def test_rating_write_eligibility_follows_actual_attendance(app, client, round_d
         part.teilnahme = not attending
         part.billbro_attendance = attending
         part.event.allow_ratings = True
+        part.event.datum = datetime(2020, 1, 1)  # F8: attendance test after the event.
         db.session.commit()
     with client.session_transaction() as state:
         state['_user_id'] = auth_id(client, mid)

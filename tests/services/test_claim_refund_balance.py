@@ -1,4 +1,5 @@
 """Gross receipts, net debt and real outgoing evidence remain distinct."""
+from tests.accounting_index_helpers import assert_index_claim_balances_match
 from datetime import date
 from unittest.mock import Mock
 import pytest
@@ -47,6 +48,7 @@ def test_partial_refund_later_increase_and_new_receipt(app, paid_round, returned
         assert claim.status == ClaimStatus.TEILWEISE and claim.settled_at is None
         overview = next(v for v in AccountingService.get_claims_overview() if v['member'].id == claim.member_id)
         assert overview['paid_rappen'] == 8400-returned and overview['open_rappen'] == 600+returned
+        assert_index_claim_balances_match()
         source = db.session.get(BankTransaction,paid_round[2])
         tx = BankTransaction(import_id=source.import_id, line_key='synthetic-additional-receipt',
             booked_date=date(2026,10,3), amount_rappen=600+returned, direction=BookingDirection.IN, buchungstext='Synthetic')
@@ -82,6 +84,7 @@ def test_outgoing_reversal_required_before_incoming_reversal(app, paid_round):
         assert claim.paid_rappen == 8400 and claim.refunded_rappen == 600
         AllocationReversalService.reverse(outgoing.id, actor, expected_version=1, reason='Synthetic outgoing')
         assert claim.refund_due_rappen == 600 and claim.refunded_rappen == 0
+        assert_index_claim_balances_match()
         AllocationReversalService.reverse(paid_round[2], actor, expected_version=1, reason='Synthetic incoming')
         assert claim.status == ClaimStatus.OFFEN and claim.open_rappen == 7800
         assert claim.paid_rappen == 0 and ClaimRefundPayment.query.count() == 1

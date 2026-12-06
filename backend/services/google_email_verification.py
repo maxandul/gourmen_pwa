@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from backend.extensions import db
+from sqlalchemy.exc import IntegrityError
 from backend.models.auth_token import AuthToken, AuthTokenPurpose
 from backend.models.member import Member
 from backend.services.drive_access import DriveAccessService
@@ -36,13 +37,36 @@ def _locked_member(member_id):
 
 class GoogleEmailVerificationService:
     @staticmethod
-    def issue(member_id, *, email=None, request_ip=None):
+    def address_conflict(member_id, email):
+        normalized = (email or '').strip().lower()
+        if not normalized:
+            return False
+        return Member.query.filter(
+            Member.id != member_id,
+            db.func.nullif(db.func.lower(db.func.trim(Member.google_email, ' \t\r\n\v\f')), '') == normalized,
+        ).first() is not None
+
+    @classmethod
+    def issue(cls, member_id, *, email=None, request_ip=None):
+        try:
+            return cls._issue(member_id, email=email, request_ip=request_ip)
+        except IntegrityError:
+            db.session.rollback()
+            return None, 'conflict'
+
+    @staticmethod
+    def _issue(member_id, *, email=None, request_ip=None):
         """Serialize replacement with address changes; commit before external mail."""
         member = _locked_member(member_id)
         if not member or not member.is_active:
             db.session.rollback()
             return None, 'missing'
+        target = (email if email is not None else member.google_email) or ''
+        if GoogleEmailVerificationService.address_conflict(member.id, target):
+            db.session.rollback()
+            return None, 'conflict'
         if email is not None:
+            email = email.strip().lower()
             if (member.google_email or '').lower() != email:
                 DriveAccessService.queue_revocation(member)
                 member.google_email_verified = False
@@ -93,6 +117,9 @@ class GoogleEmailVerificationService:
         if error:
             db.session.rollback()
             return None, error
+        if GoogleEmailVerificationService.address_conflict(member.id, member.google_email):
+            db.session.rollback()
+            return None, 'conflict'
         now = datetime.utcnow()
         consumed = AuthToken.query.filter_by(id=row.id, used_at=None).filter(
             AuthToken.expires_at > now,

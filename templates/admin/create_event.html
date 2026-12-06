@@ -1,9 +1,6 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_form_macros.html' import field_input, field_errors %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}Neues Event erstellen{% endblock %}
 
@@ -62,6 +59,7 @@ class PlacesAutocomplete {
         // Add results container
         const resultsContainer = document.createElement('div');
         resultsContainer.id = 'places-results';
+        resultsContainer.setAttribute('role', 'status');
         resultsContainer.className = 'places-results';
         autocompleteContainer.appendChild(resultsContainer);
         
@@ -110,31 +108,38 @@ class PlacesAutocomplete {
         });
     }
     
+    async fetchPlaces(url) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        try {
+            const response = await fetch(url, {signal: controller.signal, headers: {Accept: 'application/json'}});
+            if (!response.ok) throw new Error('places_unavailable');
+            return await response.json();
+        } finally {
+            clearTimeout(timeout);
+        }
+    }
+
     async searchPlaces(query) {
         const loadingIndicator = document.getElementById('places-loading');
         const resultsContainer = document.getElementById('places-results');
-        
-        if (!loadingIndicator || !resultsContainer) {
-            return;
-        }
-        
+        if (!loadingIndicator || !resultsContainer) return;
+        const sequence = this.searchSequence = (this.searchSequence || 0) + 1;
+        const isCurrent = () => sequence === this.searchSequence &&
+            document.querySelector('input[name="restaurant"]').value.trim() === query;
         loadingIndicator.style.display = 'block';
         resultsContainer.innerHTML = '';
-        
         try {
-            const response = await fetch(`/events/places/autocomplete?query=${encodeURIComponent(query)}&session_token=${this.sessionToken}`);
-            const predictions = await response.json();
-            
-            loadingIndicator.style.display = 'none';
-            this.displayResults(predictions);
-            
+            const predictions = await this.fetchPlaces(`/events/places/autocomplete?query=${encodeURIComponent(query)}&session_token=${this.sessionToken}`);
+            if (!Array.isArray(predictions)) throw new Error('places_unavailable');
+            if (isCurrent()) this.displayResults(predictions);
         } catch (error) {
-            console.error('Places API error:', error);
-            loadingIndicator.style.display = 'none';
-            this.showError('Fehler beim Laden der Vorschläge');
+            if (isCurrent()) this.showError('Ortssuche ist gerade nicht verfügbar. Du kannst den Ort manuell eingeben oder es erneut versuchen.');
+        } finally {
+            if (sequence === this.searchSequence) loadingIndicator.style.display = 'none';
         }
     }
-    
+
     displayResults(predictions) {
         const resultsContainer = document.getElementById('places-results');
         if (!resultsContainer) return;
@@ -229,36 +234,24 @@ class PlacesAutocomplete {
         resultsContainer.style.display = 'block';
     }
     
-         async savePlaceDetails() {
-         if (!this.selectedPlace) {
-             return;
-         }
-         
-         try {
-             // Get place details from Google Places API
-             const response = await fetch(`/events/places/details?place_id=${this.selectedPlace.place_id}&session_token=${this.sessionToken}`);
-             
-             const placeDetails = await response.json();
-             
-             if (placeDetails.error) {
-                 console.error('Error fetching place details:', placeDetails.error);
-                 return;
-             }
-             
-             // Fill hidden form fields with place data
-             this.fillFormFields(placeDetails);
-             
-             // Hide details container
-             const detailsContainer = document.getElementById('places-details');
-             if (detailsContainer) {
-                 detailsContainer.style.display = 'none';
-             }
-             
-         } catch (error) {
-             console.error('Error saving place details:', error);
-         }
-     }
-    
+    async savePlaceDetails() {
+        const selection = this.selectedPlace;
+        const input = document.querySelector('input[name="restaurant"]');
+        if (!selection || !input) return;
+        const name = input.value;
+        const isCurrent = () => this.selectedPlace === selection && input.value === name;
+        try {
+            const placeDetails = await this.fetchPlaces(`/events/places/details?place_id=${encodeURIComponent(selection.place_id)}&session_token=${this.sessionToken}`);
+            if (!placeDetails || typeof placeDetails.name !== 'string') throw new Error('places_unavailable');
+            if (!isCurrent()) return;
+            this.fillFormFields(placeDetails);
+            const detailsContainer = document.getElementById('places-details');
+            if (detailsContainer) detailsContainer.style.display = 'none';
+        } catch (error) {
+            if (isCurrent()) this.showError('Ortsdetails sind gerade nicht verfügbar. Du kannst den Ort manuell eingeben oder es erneut versuchen.');
+        }
+    }
+
     fillFormFields(placeDetails) {
         // Fill all hidden form fields with Google Places data
         const fields = {
@@ -271,7 +264,7 @@ class PlacesAutocomplete {
             'place_website': placeDetails.website,
             'place_maps_url': placeDetails.url,
             'place_price_level': placeDetails.price_level,
-            'place_street_number': placeDetails.address_components?.find(c => c.types.includes('route'))?.long_name,
+            'place_street_number': placeDetails.address_components?.find(c => c.types.includes('street_number'))?.long_name,
             'place_route': placeDetails.address_components?.find(c => c.types.includes('route'))?.long_name,
             'place_postal_code': placeDetails.address_components?.find(c => c.types.includes('postal_code'))?.long_name,
             'place_locality': placeDetails.address_components?.find(c => c.types.includes('locality'))?.long_name,
@@ -281,8 +274,8 @@ class PlacesAutocomplete {
         // Update form fields
         Object.entries(fields).forEach(([fieldName, value]) => {
             const field = document.getElementById(fieldName);
-            if (field && value !== undefined) {
-                field.value = value;
+            if (field) {
+                field.value = value ?? '';
             }
         });
         
@@ -294,8 +287,8 @@ class PlacesAutocomplete {
         
         // Update website field
         const websiteField = document.querySelector('input[name="website"]');
-        if (websiteField && placeDetails.website) {
-            websiteField.value = placeDetails.website;
+        if (websiteField) {
+            websiteField.value = placeDetails.website || '';
         }
         
         // Show success message
@@ -348,6 +341,10 @@ class PlacesAutocomplete {
 {% endblock %}
 
 {% block content %}
+{% set place_invalid = namespace(value=false) %}
+{% for field in form if field.name.startswith('place_') and field.errors %}
+    {% set place_invalid.value = true %}
+{% endfor %}
 <div class="container">
     <div class="page-header">
         <p class="page-back">
@@ -372,35 +369,27 @@ class PlacesAutocomplete {
                     <div class="form-row">
                         <div class="form-field">
                             {{ form.datum.label(class="form-field__label") }}
-                            {{ form.datum(class="form-field__input", type="date") }}
-                            {% if form.datum.errors %}
-                            <span class="form-field__error">{{ form.datum.errors[0] }}</span>
-                            {% endif %}
+                            {{ field_input(form.datum, class="form-field__input", type="date") }}
+                            {{ field_errors(form.datum) }}
                         </div>
                         
                         <div class="form-field">
-                            {{ form.event_typ.label(class="form-field__label") }}
-                            {{ form.event_typ(class="form-field__select", id="event-typ-select") }}
-                            {% if form.event_typ.errors %}
-                            <span class="form-field__error">{{ form.event_typ.errors[0] }}</span>
-                            {% endif %}
+                            {{ form.event_typ.label(class="form-field__label", for="event-typ-select") }}
+                            {{ field_input(form.event_typ, class="form-field__select", id="event-typ-select") }}
+                            {{ field_errors(form.event_typ, input_id="event-typ-select") }}
                         </div>
                         <div class="form-field">
-                            {{ form.audience.label(class="form-field__label") }}
-                            {{ form.audience(class="form-field__select", id="event-audience-select") }}
-                            {% if form.audience.errors %}
-                            <span class="form-field__error">{{ form.audience.errors[0] }}</span>
-                            {% endif %}
-                            <span class="form-field__hint">Vorstandssitzungen sind immer nur für den Vorstand sichtbar.</span>
+                            {{ form.audience.label(class="form-field__label", for="event-audience-select") }}
+                            {{ field_input(form.audience, describedby='event-audience-help', class="form-field__select", id="event-audience-select") }}
+                            {{ field_errors(form.audience, input_id="event-audience-select") }}
+                            <span class="form-field__hint" id="event-audience-help">Vorstandssitzungen sind immer nur für den Vorstand sichtbar.</span>
                         </div>
                     </div>
                     
                     <div class="form-field">
                         {{ form.organisator_id.label(class="form-field__label") }}
-                        {{ form.organisator_id(class="form-field__select") }}
-                        {% if form.organisator_id.errors %}
-                        <span class="form-field__error">{{ form.organisator_id.errors[0] }}</span>
-                        {% endif %}
+                        {{ field_input(form.organisator_id, class="form-field__select") }}
+                        {{ field_errors(form.organisator_id) }}
                     </div>
                 </div>
             </div>
@@ -413,13 +402,13 @@ class PlacesAutocomplete {
                 <div class="card__body">
                     <div class="form-field">
                         {{ form.restaurant.label(class="form-field__label") }}
-                        {{ form.restaurant(class="form-field__input", placeholder="Restaurant-Name eingeben für Autocomplete...") }}
-                        {% if form.restaurant.errors %}
-                        <span class="form-field__error">{{ form.restaurant.errors[0] }}</span>
-                        {% endif %}
-                        <small class="form-help text-muted">Tippe mindestens 2 Zeichen für Restaurant-Vorschläge</small>
+                        {{ field_input(form.restaurant, describedby='event-restaurant-help' ~ (' event-location-errors' if place_invalid.value else ''), aria_invalid='true' if place_invalid.value else none, class="form-field__input", placeholder="Restaurant-Name eingeben für Autocomplete...") }}
+                        {{ field_errors(form.restaurant) }}
+                        <small class="form-help text-muted" id="event-restaurant-help">Tippe mindestens 2 Zeichen für Restaurant-Vorschläge</small>
                     </div>
                     
+                    {% include "partials/_event_location_errors.html" %}
+
                     <datalist id="event-kuechen-suggestions">
                         {% for k in kuechen_suggestions %}
                         <option value="{{ k }}"></option>
@@ -429,23 +418,19 @@ class PlacesAutocomplete {
                     <div class="form-row">
                         <div class="form-field">
                             {{ form.kueche.label(class="form-field__label") }}
-                            {{ form.kueche(
+                            {{ field_input(form.kueche,
                                 class="form-field__input",
                                 placeholder="z.B. Italienisch, Asiatisch",
                                 list="event-kuechen-suggestions",
                                 autocomplete="off") }}
-                            {% if form.kueche.errors %}
-                            <span class="form-field__error">{{ form.kueche.errors[0] }}</span>
-                            {% endif %}
+                            {{ field_errors(form.kueche) }}
                             <small class="form-field__help">Freitext; Liste zeigt Küchen aus früheren Events</small>
                         </div>
                         
                         <div class="form-field">
                             {{ form.website.label(class="form-field__label") }}
-                            {{ form.website(class="form-field__input", placeholder="https://...") }}
-                            {% if form.website.errors %}
-                            <span class="form-field__error">{{ form.website.errors[0] }}</span>
-                            {% endif %}
+                            {{ field_input(form.website, class="form-field__input", placeholder="https://...") }}
+                            {{ field_errors(form.website) }}
                         </div>
                     </div>
                 </div>
@@ -459,10 +444,8 @@ class PlacesAutocomplete {
                 <div class="card__body">
                     <div class="form-field">
                         {{ form.notizen.label(class="form-field__label") }}
-                        {{ form.notizen(class="form-field__textarea", rows="4", placeholder="Reservationsdetails, besondere Hinweise...") }}
-                        {% if form.notizen.errors %}
-                        <span class="form-field__error">{{ form.notizen.errors[0] }}</span>
-                        {% endif %}
+                        {{ field_input(form.notizen, class="form-field__textarea", rows="4", placeholder="Reservationsdetails, besondere Hinweise...") }}
+                        {{ field_errors(form.notizen) }}
                     </div>
                 </div>
             </div>

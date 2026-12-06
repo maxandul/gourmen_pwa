@@ -180,6 +180,17 @@ Komma-separierte Liste der Führerscheinklassen (z.B. `"B,A1"`). Praktisch für 
 
 In `MemberSensitive` werden potentiell sensitive Felder verschlüsselt abgelegt (z.B. AHV-Nr., IBAN falls erfasst). Lese-Zugriff erfordert **Step-Up-Auth** (frische Passwort-Bestätigung).
 
+### Öffentlicher Eventtag und Dashboard
+
+Der nächste Termin und die öffentliche Besuchshistorie wechseln an der
+Mitternacht in Zürich. Events des heutigen Kalendertags bleiben kommend,
+auch wenn nur das Datum erfasst ist.
+
+Die öffentliche Hitlist zählt Restaurants pro gespeicherter Place-ID. Für
+manuelle Besuche verwendet sie den normalisierten Namen mit Adresse und Ort,
+soweit diese Angaben vorliegen. Anzeige und Metadaten stammen aus dem
+neuesten berücksichtigten Besuch.
+
 ## Vereins-Drive (Phase 03 / Phase 09 Browser)
 
 Der Verein nutzt ein **Google Shared Drive** als zentralen Dokumentenspeicher fuer Statuten, Protokolle, Belege, Fotos und Marketing-Material. Die App folgt der **Drive-Ordnerstruktur** (rekursiv ab Shared-Drive-Root); Ordner pflegen die Vereinsmitglieder in Drive. Authoritatives Spec: `docs/capabilities/drive.md`.
@@ -191,8 +202,8 @@ Der Verein nutzt ein **Google Shared Drive** als zentralen Dokumentenspeicher fu
 - **Service-Account** – eigener Google-Account fuer die App-Backend-Zugriffe (kein Mensch). Authentifiziert via Base64-encoded JSON-Key in `GOOGLE_SERVICE_ACCOUNT_KEY`.
 - **`drive_parent_id`** – in der DB gecachter Google-Folder, in dem die Datei liegt; bei Abweichung zu Drive korrigiert Auto-Sync still.
 - **Archiv-Ordner** – dedizierter Folder im Shared Drive; seine Drive-File-ID steht in `DRIVE_ARCHIVE_FOLDER_ID`. *Archivieren* verschiebt die Datei dorthin (kein separates DB-Status-Feld).
-- **Auto-Sync** – pro Detail-Aufruf (und verwandte Pfade): prueft Existenz der Datei und Obsoleszenz von `drive_parent_id`; Import/Removal bei Resync.
-- **Admin-Re-Sync** – rekursiver Walk ab Root: neue Drive-Dateien mit DB-Zeilen verknuepfen, verschwundene Eintraege bereinigen.
+- **Auto-Sync** – pro Detail-Aufruf (und verwandte Pfade): prüft Verfügbarkeit und korrigiert `drive_parent_id`. Bei Abwesenheit bleiben die App-Zuordnungen erhalten.
+- **Admin-Re-Sync** – rekursiver Walk ab Root: neue Drive-Dateien verknüpfen, fehlende Dateien als nicht verfügbar markieren und zurückgekehrte Dateien wieder freigeben.
 - **Offene Drive-Aufgabe** – dauerhaft gespeicherter Entzug oder Invite einer konkreten Google-Adresse. Bei externem Fehler in der Adminübersicht wiederholbar; ein Entzug ist erst nach Drive-Bestätigung abgeschlossen. Alte Entzüge haben Vorrang vor neuen Einladungen.
 
 ### Audit-Aktionen (zusaetzlich zu Sektion «Audit-Aktionen»)
@@ -258,7 +269,7 @@ Vereins-Shop-Logik mit Preis-Strukturen:
 - **`MerchOrder`**: Bestellung eines Members
 - **`MerchOrderItem`**: einzelne Position einer Bestellung
 
-Preis-Felder unterscheiden zwischen `supplier_price_rappen` (was der Verein an den Lieferanten zahlt) und `member_price_rappen` (was das Mitglied zahlt). Differenz = Vereinsmarge.
+Preis-Felder unterscheiden zwischen `supplier_price_rappen` (was der Verein an den Lieferanten zahlt) und `member_price_rappen` (was das Mitglied zahlt). Differenz = historische Vereinsmarge im Legacy-System. Für v2 gelten die nachfolgenden Rundenregeln.
 
 ## Status / Workflows
 
@@ -321,7 +332,7 @@ Urspruengliche Teilnahmeantwort, Schaetzungen und GGL-Werte bleiben erhalten.
 
 
 GGL-Anschlusspruefung U2-17b2: Halbe Gesamtpunkte bleiben auch in persoenlichen
-Punkteabstaenden erhalten. Persoenliche Saisonansicht und Tabelle verwenden
+Punkteabstaenden erhalten. Dashboard, persoenliche Saisonansicht und Tabelle verwenden
 denselben berechneten Saisonrang; eine Listenposition ist bei Gleichstand
 kein zusaetzlicher Rang. Gespeicherte Eventergebnisse werden nicht neu berechnet.
 
@@ -371,3 +382,162 @@ Die App kennt private Zahlungen nicht. Wiederanzeigen ist jederzeit moeglich;
 Betrags-/Empfaengerwechsel zeigt die Erinnerung erneut, Textaenderung nicht.
 Legacy-Zahlungswerte bleiben Historie; bereits erlassene Posten werden nicht
 als neue Erinnerung wiederbelebt. Bezahlter Glaeubigerwechsel bleibt G1.
+
+## Bewertungskategorien (F8, U3-03d)
+
+Essen ist Pflicht; Getraenke und Service sind optional. Nicht bewertet bedeutet
+fehlend, keine null Sterne. Gesamtwert je Bewertung ist das Mittel vorhandener
+Kategorien. Restaurantgesamtwert gewichtet jede abgegebene Bewertung gleich,
+auch ueber mehrere Besuche. Kategorieanzahlen separat ausweisen. Einzelwerte,
+Namen und Kommentare folgen dem internen Eventleserecht; oeffentlich nur
+Aggregate und deren Anzahlen. Gespeicherte Altwerte bleiben erhalten.
+
+### G1-Ausgleich vor einem Glaeubigerwechsel
+
+Zielzahlweg ist von tatsaechlicher Restaurantzahlung zu trennen. Der Eigenanteil
+bleibt auch bei Wechsel der auslegenden Person sichtbar; keine Forderung an
+sich selbst. Private Zahlungen bleiben unbekannt. Eine nach Klaerung ausdruecklich
+vereinbarte Anrechnung ist ein Ausnahmevorschlag, kein Bankeingang und keine
+allgemeine private Zahlungskontrolle. Der Status reviewed bestaetigt nur den
+Klärungsstand; Abrechnung/Forderungen bleiben bis gesonderter Aktivierung wirksam.
+
+
+### Aktivierter G1-Ausgleich
+
+Nach gesonderter Finanzfreigabe ersetzt die erste G1-Aktivierung die bisherigen
+aktiven Zahlungsaufforderungen. Alte Vereinszahlungen bleiben Bruttohistorie;
+nicht weiterverwendete Nettoeingänge müssen an das ursprüngliche Mitglied zurück.
+Die bestätigte Anrechnung auf eine neue Forderung ist separat vom Bankeingang
+sichtbar. Bei privatem Ziel wird nur der private Rest erinnert; dessen Zahlung
+bleibt unbekannt. Keine Forderung der auslegenden Person an sich selbst.
+
+Auslagen-/Empfängerausgleich bezeichnet eine offene Vereinsverpflichtung aus dem
+bestätigten G1-Vertrag. Er wird erst durch Abgleich eines realen Bankausgangs auf
+6100 als ausgezahlt erfasst. Alte Mitgliederrückzahlungen laufen auf 6710. Wenn
+der Verein das Restaurant tatsächlich bezahlt hat, braucht es vorhandene 6100-
+Bankbelege; eine neue private Zielperson schuldet den gesonderten Ausgleich an
+den Verein. Weitere Umstrukturierung setzt die finanzielle Rücknahme und Erledigung ihrer
+Gegenposten nach c2d voraus.
+
+
+### Rücknahme eines Zahlwegwechsels
+
+Eine Finanzrücknahme lässt die ursprünglichen Anteile wieder gelten. Sie löscht
+keine reale Zahlung. Spätere Vereinseingänge auf die zurückgenommenen Forderungen
+bleiben an das Mitglied zurückzuzahlen (6710). Bereits ausgezahlte Auslagen werden
+als Rückforderung an den Empfänger geführt (SONSTIGES/3620, Rückerstattung einer
+Auslage); erst echter Bankeingang begleicht sie. Nicht ausgezahlte Auslagen entfallen.
+Private Anrechnungen beim ursprünglichen Empfänger ausdrücklich neu klären, keine
+privaten Zahlungen aus alten App-Werten vermuten. Ein weiterer Zahlwegwechsel wird
+nach tatsächlicher Erledigung dieser Gegenposten möglich. Strukturkorrektur braucht
+offene betroffene Jahre; echte Gegenzahlung zählt im eigenen Zahlungsjahr.
+
+
+### Merch-Runde (v2, U2-18a)
+
+Eine Runde bündelt ein ausgewähltes Sortiment und genau eine Bestellung pro Mitglied.
+Während der Bestellphase ist die Bestellung verbindlich, aber änder-/stornierbar.
+Preise bleiben zunächst vorläufig. Nach Schliessen und tatsächlicher Lieferanten-
+bestellung werden effektive Ausführungspreise festgelegt: Einkaufspreis ohne Marge,
+abzüglich festem Zuschuss einmal je Mitglied/Runde, höchstens Warenwert. Restlicher
+Zuschuss wird nicht ausbezahlt. Erst dann entsteht die definitive Mitgliederforderung.
+
+Geschuldeter Eigenanteil und Bankeingang bleiben getrennt. Noch ausstehende
+Mitgliederzahlungen erhöhen nicht den Vereinszuschuss. Bezahlt ist keine Übergabe;
+eine Runde wird durch Bankzahlung allein nicht abgeschlossen. Liefer-/Storno-/
+Ersatzfälle und Lieferanten-/Mitgliederrückflüsse folgen getrennten Nachweisen.
+Alte Bestellungen bleiben als Legacy erhalten, ohne erfundene Rundenzuordnung.
+
+
+### Merch-Rechnung und kommerzielle Gutschrift
+
+Eine Lieferantenrechnung deckt konkrete Mengen bereits bestellter Ausführungen.
+Ihre ursprünglichen Warenkosten bleiben erhalten. Eine vom Lieferanten akzeptierte
+Gutschrift senkt die verbleibende Menge; aktueller Warenwert, gedeckelter Zuschuss
+und geschuldeter Eigenanteil werden neu berechnet. Bestehende Zahlungen bleiben.
+Ohne echten Rückfluss ist eine Gutschrift keine Einnahme. Bei überzahlter Rechnung
+bleibt eine Rückforderung an den Lieferanten, bei überzahltem Mitgliedsanteil eine
+separate Rückzahlung an dieses Mitglied offen. Beide können unabhängig stattfinden.
+
+Lieferantenausgänge teilen sich auf 6650/6660, Mitglieder zahlen über 3400. Reale
+Lieferantenrückflüsse stehen auf 3620, Mitgliederrückzahlungen auf 6710. Die aktuelle
+Zuschusshöhe ist deshalb nach Gutschriften nicht allein aus historischem 6660-Brutto
+ablesbar. Keine zusätzliche Ausgabe für denselben Zuschuss und kein Auszahlen
+ungenutzter Zuschüsse. Zahlung allein bedeutet weder Übergabe noch Rundenschluss.
+
+
+### Merch-Warenbewegungen
+
+Wareneingang zählt tatsächlich erhaltene Stücke einer definitiven Bestellposition;
+Teilübergabe zählt die tatsächlich ans Mitglied gegebenen Stücke. Eine Retoure vom
+Mitglied legt sie wieder bereit, eine Retoure an den Lieferanten verringert den
+erhaltenen Bestand. Das sind physische Vorgänge und keine finanziellen Gutschriften.
+Fehlerhafte Erfassung wird nachvollziehbar gegenkorrigiert, ohne Originale zu löschen.
+Bestellung erfüllt bedeutet: alle nicht stornierten Stücke übergeben und der belegte
+Zahlungs-/Rückzahlungsrest ausgeglichen. Ein Rundenschluss verlangt zusätzlich die
+Lieferanten-/Ersatz-/Erstattungsprüfung (Folgepaket c2). Keine Ersatzfreigabe durch
+eine Zahlung, Übergabe oder allgemeine frühere Preisbestätigung.
+
+### Merch-Ersatz und Nachbearbeitung
+
+Ein Ersatzangebot benennt Original und Ersatz mit Ausführung/Menge/Stückpreis sowie
+bisherigem und neuem Warenwert, gedeckeltem einmaligem Zuschuss, Eigenanteil und
+belegten Zahlungen. Das betroffene Mitglied stimmt ausdrücklich zu oder lehnt ab.
+Erst tatsächliche Lieferantenklärung und separate Finanzübernahme machen den Ersatz
+wirksam. Veränderte Grundlagen verlangen erneute Zustimmung. Kein ungenutzter
+Zuschuss wird ausbezahlt, keine künstliche Zwischenrückzahlung bei Übernahme.
+
+Die Runde schliesst automatisch erst nach tatsächlich vollständiger Übergabe,
+Rechnungszuordnung und ausgeglichenen Mitglieder-/Lieferantenposten ohne offene
+Ersatzfälle. Eine spätere Bankkorrektur oder Retoure öffnet die konkrete
+Nachbearbeitung, niemals die frühere allgemeine Bestellphase. Der erste Abschluss
+und die auslösenden Vorgänge bleiben historisch sichtbar.
+
+Vollständiger Merch-Lieferantenausfall: nach realer Klärung die verbleibenden
+Positionen dieses Lieferanten in der konkreten Runde gesammelt gutschreiben.
+Vorher Folgen je betroffenem Mitglied und Lieferantenrechnung zeigen; andere
+Lieferanten bleiben erhalten. Rückzahlungen an Mitglieder und Lieferantenrückflüsse
+sind weiter unabhängige offene Posten, ohne automatischen Transfer.
+
+
+### RSVP als ausdrückliche Antwort
+
+Die Teilnahmeauswahl ist eine Zu-/Absage, kein Umschalter des aktuellen Bestands.
+Dasselbe bestätigte Ziel mehrfach übermitteln erhält Antwortzeit und fachlichen
+Bestand; eine spätere bewusste andere Antwort bleibt möglich. Ein gespeicherter
+Boolwert ohne responded_at wird beim ersten ausdrücklichen Submit bestätigt.
+Eine bestehende explizite BillBro-Anwesenheit bleibt unabhängig von der RSVP-Wahl.
+Keine neue Mitgliedschaftsregel oder Bestandsneuberechnung dadurch (A-138).
+
+
+### Bewertungsfreigabe und Statistikbestand (A-047)
+
+Deaktivierte Eventbewertungen zählen nicht zu internen Bewertungsaggregaten oder
+öffentlicher Hitlist. Ihre gespeicherten Werte bleiben für eine Wiederaktivierung
+erhalten. Das Event bleibt ein Besuch und behält Teilnahme-, Ess-/Finanz- und
+Trinkgeldstatistik. Beim Trinkgeldrekord entfällt nur die Bewertungsannotation,
+nicht der finanzielle Rekord. Fehlende Bewertungsbasis bedeutet kein Nullsternergebnis.
+
+
+### Vollständige Merch-Neubestellung (A-048)
+
+Eine neue Legacy-Bestellung enthält mindestens eine verfügbare Ausführung mit
+positiver Menge. Jede positive Position muss gültig sein; eine unbekannte oder
+inaktive Auswahl darf keine unbemerkte Teilbestellung ergeben. Es gelten die
+aktuellen Katalogpreise ohne Marge, auch vollständig kostenlose Bestellungen
+sind möglich. Speichern ist atomar, Bestellbezeichnungen und Stückpreise werden
+wie bisher als Positionssnapshot festgehalten. Bestehende Bestell-, Forderungs-
+und Zahlungshistorie bleibt erhalten. Wiederholte erfolgreiche Neuanlage bleibt
+eine separate Bestellung; kein neuer Wiederholschutz oder Rundencutover.
+
+
+## Bestätigte Präzisierungen 06.12.2026
+
+Ein Legacy-Bestellformular bezeichnet einen bewussten Versuch. Dieselbe Auswahl
+nochmals absenden öffnet dieselbe Bestellung; ein neu geöffnetes Formular erlaubt
+bewusst eine neue gleiche Bestellung. Spätere Bearbeitung/Zahlung bleibt erhalten.
+Pro Google-Adresse nur ein Mitgliedskonto; Deaktivierung gibt die gespeicherte
+Adresse nicht automatisch für ein anderes Konto frei. Bisherige Reminder-Zeitfenster
+bleiben für diesen Release bestehen; ausserhalb wird nicht automatisch nachgeholt.
+Ausgeschiedene Mitglieder mit gültigen GGL-Ergebnissen bleiben auch in der laufenden
+Saison sichtbar, ohne daraus Kontozugriffsrechte abzuleiten.

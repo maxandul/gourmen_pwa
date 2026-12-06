@@ -1,0 +1,37 @@
+........................sssssssssssss................................... [ 90%]
+........                                                                 [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/postgresql/test_credential_concurrency.py:24: Requires disposable private PostgreSQL runner
+SKIPPED [1] tests/postgresql/test_credential_concurrency.py:58: Requires disposable private PostgreSQL runner
+SKIPPED [1] tests/postgresql/test_credential_concurrency.py:79: Requires disposable private PostgreSQL runner
+SKIPPED [2] tests/postgresql/test_deploy_lock_concurrency.py:8: Requires disposable private PostgreSQL runner
+SKIPPED [1] tests/postgresql/test_migration_chain.py:7: Requires disposable private PostgreSQL runner
+SKIPPED [3] tests/postgresql/test_order_concurrency.py:14: Requires disposable private PostgreSQL runner
+SKIPPED [1] tests/postgresql/test_standalone_schema.py:12: Requires native private PostgreSQL --single-user runner
+SKIPPED [1] tests/postgresql/test_standalone_schema.py:29: Requires native private PostgreSQL --single-user runner
+SKIPPED [1] tests/postgresql/test_standalone_schema.py:38: Requires native private PostgreSQL --single-user runner
+SKIPPED [1] tests/postgresql/test_standalone_schema.py:47: Requires native private PostgreSQL --single-user runner
+67 passed, 13 skipped, 43 warnings in 13.18s
+
+Modusauswahl, nur Collection (keine Datenbankausfuehrung):
+ONLINE
+tests/postgresql/test_migration_chain.py::test_original_chain_reaches_head_and_keeps_registered_tables
+tests/postgresql/test_order_concurrency.py::test_concurrent_order_attempts_wait_and_preserve_exact_result[same]
+tests/postgresql/test_order_concurrency.py::test_concurrent_order_attempts_wait_and_preserve_exact_result[different_attempt]
+tests/postgresql/test_order_concurrency.py::test_concurrent_order_attempts_wait_and_preserve_exact_result[changed_selection]
+tests/postgresql/test_credential_concurrency.py::test_google_address_race_rolls_back_losing_address_tokens_and_revocations
+tests/postgresql/test_credential_concurrency.py::test_google_verification_token_creates_only_one_invite_under_contention
+tests/postgresql/test_credential_concurrency.py::test_backup_code_only_one_request_consumes_under_real_update_lock
+tests/postgresql/test_deploy_lock_concurrency.py::test_deploy_waits_on_exact_lock_owner_then_can_continue[False]
+tests/postgresql/test_deploy_lock_concurrency.py::test_deploy_waits_on_exact_lock_owner_then_can_continue[True]
+
+9 tests collected in 0.05s
+SINGLE-USER
+tests/postgresql/test_standalone_schema.py::test_model_ddl_accepted_natively
+tests/postgresql/test_standalone_schema.py::test_order_attempt_original_upgrade_and_unique_guard
+tests/postgresql/test_standalone_schema.py::test_reminder_original_upgrade_and_status_guard
+tests/postgresql/test_standalone_schema.py::test_native_sql_error_is_not_silently_accepted
+
+4 tests collected in 0.01s
+
+Gesamte Collection: 2947 tests collected in 1.19s; Exit 0. Kein voller Testlauf.

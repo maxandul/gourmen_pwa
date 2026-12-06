@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Lieferung und Übergabe – {{ r.title }}{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header"><h1>Lieferung und Übergabe</h1></div>
+  <div class="page-content">
+    <p class="page-back"><a href="{{ url_for('merch_rounds.detail',rid=r.id) }}">Zurück zu {{ r.title }}</a></p>
+    <p>{{ r.status_display }}. Erfasse ausschliesslich tatsächliche Wareneingänge, Übergaben und Retouren. Teilmengen sind möglich. Zahlungen werden getrennt im Bankabgleich erfasst.</p>
+    {% if error or integrity_error %}<p class="form-field__error" role="alert">{{ error or integrity_error }}</p>{% endif %}
+    {% for o in r.orders if o.id in states %}
+    <section class="card">
+      <h2>{{ o.member.display_name }}</h2>
+      <p>{{ 'Übergabe vollständig' if states[o.id].handed else 'Übergabe offen' }} · {{ 'Zahlung ausgeglichen' if states[o.id].paid else 'Zahlung / Rückzahlung offen' }}.</p>
+      {% for item in o.order_items %}{% set q=quantities[item.id] %}
+      <p>{{ item.round_item.variant.article.name }} · {{ item.round_item.variant.attributes.get('label','') }}: bestellt {{ item.quantity }}, storniert {{ item.cancelled_quantity }} · erhalten {{ q.received }} · übergeben {{ q.handed }} · Lieferung offen {{ q.awaiting_delivery }} · bereit zur Übergabe {{ q.available }}.</p>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    {% if forms %}<h2>Tatsächlichen Vorgang erfassen</h2>{% endif %}
+    {% for f in forms %}
+    <details class="disclosure"{% if f.retry %} open{% endif %}>
+      <summary>{{ labels[f.kind] }}{% if f.target %} zu Eintrag {{ f.target }}{% endif %} · {{ f.item.order.member.display_name }} · {{ f.item.round_item.variant.article.name }} · {{ f.item.round_item.variant.attributes.get('label','') }}</summary>
+      <form class="form" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="goods_token" value="{{ f.token }}">
+        {% if f.kind=='void' %}
+        <input type="hidden" name="quantity" value="0">
+        <p>Nur einen falsch erfassten Vorgang korrigieren. Tatsächlich retournierte Ware über die entsprechende Retoure erfassen. Der Originaleintrag bleibt in der Historie erhalten.</p>
+        {% else %}
+        <div class="form-field"><label class="form-field__label" for="quantity_{{ loop.index }}">Menge (höchstens {{ f.limit }})</label><input class="form-field__input" id="quantity_{{ loop.index }}" name="quantity" inputmode="numeric" required value="{{ values.get('quantity','') if f.retry else '' }}"></div>
+        {% endif %}
+        <div class="form-field"><label class="form-field__label" for="date_{{ loop.index }}">Tatsächliches Datum</label><input class="form-field__input" type="date" id="date_{{ loop.index }}" name="occurred_on" required value="{{ values.get('occurred_on','') if f.retry else today }}"></div>
+        <div class="form-field"><label class="form-field__label" for="reason_{{ loop.index }}">Grund / Belegvermerk</label><textarea class="form-field__input" id="reason_{{ loop.index }}" name="reason" required maxlength="1000">{{ values.get('reason','') if f.retry else '' }}</textarea></div>
+        <p><label><input type="checkbox" name="actual_confirmed" value="yes" required{% if f.retry and values.get('actual_confirmed')=='yes' %} checked{% endif %}>{{ 'Der Originalvorgang war falsch erfasst; dies ist eine Fehlerkorrektur.' if f.kind=='void' else 'Dieser Vorgang hat tatsächlich stattgefunden.' }}</label></p>
+        <div class="form-actions"><button class="btn btn--primary">{{ labels[f.kind] }} speichern</button></div>
+      </form>
+    </details>
+    {% endfor %}
+    <h2>Warenverlauf</h2>
+    {% for row in rows %}
+    <p>Eintrag {{ row.id }} · {{ row.occurred_on }} · {{ labels.get(row.kind,row.kind) }}{% if row.void_of_id %} zu Eintrag {{ row.void_of_id }}{% else %}: {{ row.quantity }} Stück{% endif %} · {{ row.order_item.order.member.display_name }} · {{ row.order_item.round_item.variant.article.name }} · {{ row.order_item.round_item.variant.attributes.get('label','') }} · {{ row.actor.display_name }} · {{ row.reason }}{% if row.id in voided %} · korrigiert, nicht mehr mengenwirksam{% endif %}.</p>
+    {% else %}<p>Noch keine Warenbewegung erfasst.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

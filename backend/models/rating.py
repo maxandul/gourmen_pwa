@@ -11,8 +11,8 @@ class EventRating(db.Model):
     
     # Rating scores (1-5)
     food_rating = db.Column(db.Integer, nullable=False)
-    drinks_rating = db.Column(db.Integer, nullable=False)
-    service_rating = db.Column(db.Integer, nullable=False)
+    drinks_rating = db.Column(db.Integer, nullable=True)
+    service_rating = db.Column(db.Integer, nullable=True)
     
     # Optional highlights/notes
     highlights = db.Column(db.Text)
@@ -29,9 +29,16 @@ class EventRating(db.Model):
         return f'<EventRating {self.id}: Event {self.event_id}, Participant {self.participant_id}>'
     
     @property
+    def mean_rating(self):
+        """Unrounded individual mean for equal-weight aggregation (F8)."""
+        values = [v for v in (self.food_rating, self.drinks_rating, self.service_rating) if v is not None]
+        return sum(values) / len(values) if values else None
+
+    @property
     def average_rating(self):
-        """Calculate average rating from all three categories"""
-        return round((self.food_rating + self.drinks_rating + self.service_rating) / 3, 1)
+        """Display value; aggregates must use mean_rating before rounding."""
+        value = self.mean_rating
+        return round(value, 1) if value is not None else None
     
     def to_dict(self):
         """Convert rating to dictionary"""

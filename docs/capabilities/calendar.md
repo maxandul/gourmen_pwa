@@ -131,7 +131,7 @@ Trade-off: Outlook-Clients sind beim Cache-Räumen von subscribed Calendars manc
 - Organisator-Wechsel
 - Publikations-Toggle (`published` von `false` zu `true` oder zurück)
 
-Reine Cosmetic-Edits (Tippfehler in `notizen`, BillBro-Felder) lösen **kein** Inkrement aus, damit nicht jeder Speichern-Click in jedem Kalender als «Update» geflaggt wird.
+Notizen stehen in DESCRIPTION und sind daher kalender-relevant (Vergleich getrimmt wie Ausgabe). Sichtbarkeit audience und Änderungen am effektiven Organisator-Anzeigenamen sind ebenfalls relevant. BillBro-/Küchen-/Websitefelder ausserhalb der Feed-Ausgabe erhöhen SEQUENCE nicht; unverändertes Speichern ebenfalls nicht. LAST-MODIFIED/DTSTAMP verwenden den allgemeinen gespeicherten Event-Änderungszeitpunkt; deshalb können auch andere gespeicherte Eventänderungen den ETag ändern.
 
 ### 5.4 Indexes
 
@@ -155,8 +155,8 @@ Zwei separate Alembic-Commits in Phase 5:
 |---|---|---|
 | `UID` | `event-<id>@gourmen.ch` (stabil, unveränderlich) | `event-247@gourmen.ch` |
 | `SEQUENCE` | `Event.ical_sequence` | `0`, `1`, `2`, … |
-| `DTSTAMP` | aktueller Zeitstempel zur Feed-Generierung in UTC | `20260514T140523Z` |
-| `LAST-MODIFIED` | `Event.updated_at` in UTC | `20260513T091230Z` |
+| `DTSTAMP` | gespeicherter Event-Änderungszeitpunkt in UTC (wie LAST-MODIFIED) | `20260514T140523Z` |
+| `LAST-MODIFIED` | `Event.updated_at`, sonst created_at, sonst feste UTC-Epoche | `20260513T091230Z` |
 | `SUMMARY` | `[Emoji] Gourmen - [Restaurant]` (Mapping in 6.2) | `🍴 Gourmen - Da Marco` |
 | `DTSTART` | `Event.datum.date()` plus `18:00` mit `TZID=Europe/Zurich` | `DTSTART;TZID=Europe/Zurich:20260615T180000` |
 | `DTEND` | `Event.datum.date()` plus `23:00` mit `TZID=Europe/Zurich` | `DTEND;TZID=Europe/Zurich:20260615T230000` |
@@ -315,12 +315,14 @@ class CalendarFeedService:
 
 ### 8.3 SEQUENCE-Bump-Logik
 
-Der Bump läuft im Event-Service (nicht im CalendarFeedService selbst), wird aber zentral in `CalendarFeedService.bump_sequence_if_changed` definiert, damit die Liste kalender-relevanter Felder an einer Stelle steht:
+Der aktive Event-Edit verwendet den gemeinsamen Snapshot und `CalendarFeedService.bump_sequence_if_changed` vor seinem Commit. Mehrere relevante Feldänderungen erhöhen einmal. Profil-/Adminbearbeitung ruft bei Änderung des effektiven display_spirit_rufname `refresh_organizer_events` vor demselben Commit auf; zugeordnete Events (auch unveröffentlichte/vergangene) erhalten gemeinsam die nächste Version und einen neuen gespeicherten Änderungszeitpunkt. Fehler rollen Profil und Eventversionen zurück. Keine automatischen ORM-Hooks, keine neue Versionsspalte oder Bestandsneuberechnung.
 
 ```python
 RELEVANT_FIELDS = {
     'datum',
     'event_typ',
+    'audience',
+    'notizen',
     'restaurant',
     'place_name',
     'place_address',
@@ -502,7 +504,8 @@ ETag: "<sha256 des Feed-Inhalts>"
 
 - `private` verhindert öffentliches Proxy-Caching (Token im URL).
 - `max-age=300` (5 min) reduziert Last bei aggressiv pollenden Clients.
-- ETag-Vergleich: bei unverändertem Feed antwortet der Server mit `304 Not Modified` und sparte den Body — bei mittlerem Vereins-Volumen vernachlässigbar, aber sauberer HTTP-Stil.
+- ETag-Vergleich: gleiche gespeicherte Daten, Konfiguration und Auswahl liefern auch bei späterem Abruf dieselben Bytes. DTSTAMP ist nicht die Abrufuhrzeit. If-None-Match unterstützt einzelne/starke/schwache/Listen-Tags und Wildcard; bei Treffer 304 ohne Body, nach Token-/Aktivitätsprüfung. Query und Serialisierung laufen weiterhin vor dem Vergleich. Tageswechsel kann vergangene Events entfernen; echte Inhalts-/Konfigurationsänderungen liefern einen neuen ETag.
+- UID und SEQUENCE bleiben von diesem HTTP-Validator getrennt. Reale Client-Synchronisation und PostgreSQL-Parallelität sind durch lokale Tests nicht abgenommen.
 
 ### 11.2 Rate-Limit
 

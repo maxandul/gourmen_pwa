@@ -147,3 +147,23 @@ def test_build_meldet_unaufloesbare_icon_ausdruecke():
 
     assert "irgendein.neues_feld" in str(excinfo.value)
     assert "ALLOWED_DYNAMIC_ARGS" in str(excinfo.value)
+
+
+@pytest.mark.parametrize('expression,expected', [
+    ("'shopping-cart' if new_order else 'pencil'", {'shopping-cart','pencil'}),
+    ("'check' if item is defined else ('x' if error else 'pencil')", {'check','x','pencil'}),
+    ("'check' if dangerous() else 'x'", {'check','x'}),
+])
+def test_literal_conditional_branches_are_collected_without_rendering(expression,expected):
+    refs=build._collect_calls(ICON_MACRO,'{{ lucide_icon('+expression+') }}','lucide_icon',0,{})
+    assert {ref.name for ref in refs}==expected
+
+
+@pytest.mark.parametrize('expression',[
+    "'check' if new_order else unknown", "unknown if new_order else 'check'",
+    "'check' if new_order", "'check' if new_order else ('x' if nested else unknown)",
+    "'check' if new_order else factory()",
+])
+def test_unknown_conditional_results_still_stop_build(expression):
+    with pytest.raises(build.BuildError):
+        build._collect_calls(ICON_MACRO,'{{ lucide_icon('+expression+') }}','lucide_icon',0,{})

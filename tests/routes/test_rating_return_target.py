@@ -59,6 +59,14 @@ def test_rating_return_paths(app, client, rating_case, case, target, source):
     else:
         data['next'] = target
     response = client.get(path, data=data) if case == 'get' else client.post(path, data=data)
+    if case == 'invalid':
+        assert response.status_code == 422
+        assert response.location is None
+        assert 'Synthetic feedback' in response.text
+        assert ('name="next"' in response.text) == target.startswith('/events/')
+        with app.app_context():
+            assert EventRating.query.filter_by(event_id=event_id).count() == 0
+        return
     assert response.status_code == 302
     if target.startswith('/events/'):
         assert response.location == target

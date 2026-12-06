@@ -604,7 +604,7 @@ class AccountingService:
     def get_claims(claim_type=None, status=None, member_id: int | None = None,
                    fiscal_year_id: int | None = None,
                    only_club: bool = False) -> list[MemberClaim]:
-        query = MemberClaim.query
+        query = MemberClaim.query.filter(MemberClaim.is_current)
         if claim_type:
             query = query.filter_by(claim_type=ClaimType(claim_type)
                                     if not isinstance(claim_type, ClaimType)
@@ -627,6 +627,7 @@ class AccountingService:
         return (
             MemberClaim.query.filter(
                 MemberClaim.member_id == member.id,
+                MemberClaim.is_current,
                 MemberClaim.creditor_member_id.is_(None),
                 MemberClaim.status.in_((ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)),
             )
@@ -642,6 +643,9 @@ class AccountingService:
         Zahlweg Mitglied: Gläubiger = bill_payer_member_id, der Zahler
         selbst bekommt keinen Posten. Idempotent pro Event.
         """
+        from backend.services.billbro_creditor_lifecycle import BillBroCreditorLifecycle
+        if BillBroCreditorLifecycle.blocks_ordinary_correction(event.id):
+            raise AccountingValidationError('G1-Forderungen nicht automatisch synchronisieren.')
         if event.bill_paid_by is None:
             return []
         creditor_id = None if event.is_paid_by_club else event.bill_payer_member_id
@@ -652,8 +656,8 @@ class AccountingService:
         existing_by_member = {
             c.member_id: c
             for c in MemberClaim.query.filter_by(
-                event_id=event.id, claim_type=ClaimType.ESSENSANTEIL,
-            ).all()
+                event_id=event.id, claim_type=ClaimType.ESSENSANTEIL, billbro_component='share',
+            ).filter(MemberClaim.is_current).all()
         }
         expected_debtor_ids: set[int] = set()
         created = []
@@ -705,9 +709,12 @@ class AccountingService:
 
         Posten mit Zahlungen bleiben stehen und müssen manuell geklärt werden.
         """
+        from backend.services.billbro_creditor_lifecycle import BillBroCreditorLifecycle
+        if BillBroCreditorLifecycle.blocks_ordinary_correction(event.id):
+            raise AccountingValidationError('G1-Historie nicht zurücksetzen.')
         claims = MemberClaim.query.filter_by(
             event_id=event.id, claim_type=ClaimType.ESSENSANTEIL,
-        ).all()
+        ).filter(MemberClaim.is_current).all()
         deleted = 0
         for claim in claims:
             if claim.paid_rappen == 0 and claim.status in (
@@ -744,6 +751,8 @@ class AccountingService:
     def settle_claim(cls, claim_id: int, *, waive: bool = False) -> MemberClaim:
         """Posten manuell abschliessen: beglichen oder erlassen."""
         claim = cls.get_claim(claim_id, lock=True)
+        if not claim.is_current or claim.source_correction_id or claim.merch_v2_order_id:
+            raise AccountingValidationError('G1- und Merch-v2-Posten nur über tatsächlichen Bankabgleich bearbeiten.')
         if not claim.is_club_claim:
             raise AccountingValidationError('Private Betraege sind persoenliche Erinnerungen, keine bestaetigbaren Zahlungseingaenge.')
         if not claim.is_open:
@@ -764,7 +773,7 @@ class AccountingService:
     @classmethod
     def get_claims_overview(cls) -> list[dict]:
         """Pro Mitglied: offene und bezahlte Beträge (Tab «Offene Posten»)."""
-        claims = MemberClaim.query.filter(MemberClaim.creditor_member_id.is_(None)).order_by(MemberClaim.created_at).all()
+        claims = MemberClaim.query.filter(MemberClaim.is_current, MemberClaim.creditor_member_id.is_(None)).order_by(MemberClaim.created_at).all()
         by_member: dict[int, dict] = {}
         for claim in claims:
             entry = by_member.setdefault(claim.member_id, {
@@ -818,14 +827,15 @@ class AccountingService:
         """Kumulierter Saldo pro Monat (Rappen) für die Linienkurve."""
         fy = cls.get_fiscal_year(fiscal_year_id)
         bookings = (
-            Booking.query.filter_by(fiscal_year_id=fy.id, reversal_id=None)
-            .order_by(Booking.booking_date, Booking.id)
+            db.session.query(Booking.booking_date, Booking.direction, db.func.sum(Booking.amount_rappen))
+            .filter(Booking.fiscal_year_id == fy.id, Booking.reversal_id.is_(None))
+            .group_by(Booking.booking_date, Booking.direction)
             .all()
         )
         monthly = [0] * 12
-        for b in bookings:
-            delta = b.amount_rappen if b.direction == BookingDirection.IN else -b.amount_rappen
-            monthly[b.booking_date.month - 1] += delta
+        for booking_date, direction, amount in bookings:
+            delta = amount if direction == BookingDirection.IN else -amount
+            monthly[booking_date.month - 1] += delta
 
         cumulative = []
         running = 0

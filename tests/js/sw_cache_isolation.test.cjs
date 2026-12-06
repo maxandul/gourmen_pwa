@@ -7,6 +7,7 @@ const source = fs.readFileSync('static/sw.js', 'utf8');
 const version = source.match(/const VERSION = '([^']+)'/)[1];
 const current = `gourmen-static-v${version}`;
 const offline = source.match(/'\/static\/offline\.[a-f0-9]+\.html'/)[0].slice(1,-1);
+const stylesheet = source.match(/'\/static\/css\/main-v2\.[a-f0-9]+\.css'/)[0].slice(1,-1);
 const publicResponse = body => new Response(body, {headers: {'Cache-Control':'public, max-age=3600'}});
 function fixture() {
     const handlers = {}, stores = new Map(), calls = [], lifecycle = [];
@@ -90,7 +91,7 @@ test('static install and offline resources survive; HTML fallback scoped to curr
     assert.ok(f.lifecycle.includes('skip'));
     assert.ok(f.stores.get(current).size > 10);
     f.setFetch(async () => {throw Error('offline');});
-    assert.equal(await (await f.dispatch('/static/css/main-v2.fa47ba3e.css')).response.text(),'static');
+    assert.equal(await (await f.dispatch(stylesheet)).response.text(),'static');
     assert.equal(await (await f.dispatch('/dashboard/',{Accept:'text/html'})).response.text(),'static');
     const api=(await f.dispatch('/api/example')).response;
     assert.equal(api.status,503); assert.equal((await api.json()).error,'offline');
@@ -127,4 +128,37 @@ test('HTTP error, redirect and download response are not cached', async () => {
     const f=fixture(), response=publicResponse('redirect');
     Object.defineProperty(response,'redirected',{value:true}); f.setFetch(async()=>response);
     await f.dispatch('/static/test.1234abcd.js'); assert.equal(f.stores.get(current).size,0);
+});
+
+for (const [url, accept] of [
+    ['/api/example', 'text/html'],
+    ['/api/example', 'text/html, application/json'],
+    ['/member/example', 'application/json, text/html']
+]) test('JSON consumer takes priority over cached HTML fallback: '+url+' '+accept, async () => {
+    const f=fixture();
+    await f.seed(current, offline, publicResponse('OFFLINE-HTML'));
+    f.setFetch(async () => {throw Error('offline');});
+    const response=(await f.dispatch(url, {Accept:accept})).response;
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get('Content-Type'),'application/json');
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal((await response.json()).error,'offline');
+    // Ordinary HTML navigation still receives the existing offline shell.
+    const html=(await f.dispatch('/dashboard/',{Accept:'text/html'})).response;
+    assert.equal(await html.text(),'OFFLINE-HTML');
+});
+
+test('failed background refresh retains cache and a later retry updates it', async () => {
+    const f=fixture(),url='/static/js/v2/tabs.js?v=synthetic';
+    await f.seed(current,url,publicResponse('old'));
+    f.setFetch(async () => {throw Error('temporary network error');});
+    const failed=await f.dispatch(url);
+    assert.equal(await failed.response.text(),'old');
+    assert.equal(failed.waits.length,1);
+    await Promise.all(failed.waits);
+    assert.equal(await (await (await f.caches.open(current)).match(url)).text(),'old');
+    f.setFetch(async () => publicResponse('new'));
+    const retry=await f.dispatch(url);
+    await Promise.all(retry.waits);
+    assert.equal(await (await (await f.caches.open(current)).match(url)).text(),'new');
 });

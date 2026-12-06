@@ -26,7 +26,7 @@ class BillBroFinanceService(BillBroDraftService):
 
     @staticmethod
     def get_draft(event_id, draft_id, lock=False):
-        query = BillBroCorrectionDraft.query.filter_by(id=draft_id,event_id=event_id).populate_existing()
+        query = BillBroCorrectionDraft.query.filter_by(id=draft_id,event_id=event_id,workflow='club_amount').populate_existing()
         draft = (query.with_for_update() if lock else query).first()
         if not draft:
             raise CorrectionError('Entwurf nicht gefunden.')

@@ -1,4 +1,5 @@
 """Match real outflows to financially approved claim reductions, without transfers."""
+from sqlalchemy import or_
 from backend.extensions import db
 from backend.models.accounting import Account, AccountKind, MemberClaim, ClaimType, ClaimStatus
 from backend.models.billbro_correction import BillBroCorrection
@@ -13,6 +14,13 @@ from backend.services.claim_payment_evidence import ClaimPaymentEvidence
 class ClaimRefundService:
     @staticmethod
     def current_correction(claim):
+        if claim.superseded_by_correction_id:
+            history = db.session.get(BillBroCorrection, claim.superseded_by_correction_id)
+            retired_ids = (history.after_json.get('creditor_activation', {}).get('retired_claim_ids', []) +
+                           history.after_json.get('creditor_reversal', {}).get('retired_claim_ids', [])) if history else []
+            if not history or claim.id not in retired_ids:
+                raise BankImportError('G1-Historie der ersetzten Forderung fehlt.')
+            return history
         history = BillBroCorrection.query.filter_by(event_id=claim.event_id).order_by(BillBroCorrection.id.desc()).first()
         if not history or not history.after_json.get('finance_approval') or not any(
                 c['id']==claim.id and c['expected_rappen']==claim.expected_rappen for c in history.after_json['claims']):
@@ -25,7 +33,7 @@ class ClaimRefundService:
             return []
         candidates=MemberClaim.query.filter(MemberClaim.creditor_member_id.is_(None),
             MemberClaim.claim_type==ClaimType.ESSENSANTEIL,
-            MemberClaim.paid_rappen>MemberClaim.expected_rappen).order_by(MemberClaim.id).all()
+            or_(MemberClaim.paid_rappen>MemberClaim.expected_rappen-MemberClaim.settlement_credit_rappen, ~MemberClaim.is_current)).order_by(MemberClaim.id).all()
         result=[]
         for claim in candidates:
             if not claim.event or not claim.event.is_visible_to(actor) or claim.status==ClaimStatus.ERLASSEN or claim.refund_due_rappen<=0:

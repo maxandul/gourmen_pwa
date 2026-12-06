@@ -7,6 +7,13 @@ class MoneyService:
     MAX_RAPPEN = 2_147_483_647
 
     @staticmethod
+    def parse_nonnegative_rappen(value):
+        text = str(value).strip() if value is not None else ''
+        if len(text) <= 40 and re.fullmatch(r'(?:CHF )?0+(?:[.,]0{1,2})?', text):
+            return 0
+        return MoneyService.parse_positive_rappen(value)
+
+    @staticmethod
     def parse_positive_rappen(value):
         """Strict user input, exact cents, optional Swiss thousands separators."""
         text = str(value).strip() if value is not None else ''

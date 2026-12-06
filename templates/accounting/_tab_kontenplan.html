@@ -1,8 +1,9 @@
 {# Kontenplan-Tab (Admin, eingebettet in accounting/index.html) #}
-{% from "partials/_form_macros.html" import required_mark, field_errors %}
+{% from "partials/_form_macros.html" import required_mark, field_errors, field_input %}
+{% set account_rejected = account_form.errors or (request.endpoint == 'accounting.accounts' and request.method == 'POST') %}
 <div class="card card--filter tool-surface">
     <div class="card__body">
-        <details id="accounting-kontenplan-create-disclosure" class="disclosure">
+        <details {% if not account_rejected %}data-disclosure-key="gourmen:accountingKontenplanCreateDisclosureOpen"{% endif %} id="accounting-kontenplan-create-disclosure" class="disclosure" {% if account_rejected %}open{% endif %}>
             <summary class="disclosure__summary">
                 {{ lucide_icon('chevron-down') }}
                 Neues Konto anlegen
@@ -13,23 +14,25 @@
                     <div class="form-row">
                         <div class="form-field">
                             <label class="form-field__label" for="{{ account_form.code.id }}">{{ account_form.code.label.text }}{{ required_mark(account_form.code) }}</label>
-                            {{ account_form.code(class='form-field__input', placeholder='z. B. 6710') }}
+                            {{ field_input(account_form.code, class='form-field__input', placeholder='z. B. 6710') }}
                             {{ field_errors(account_form.code) }}
                         </div>
                         <div class="form-field">
                             <label class="form-field__label" for="{{ account_form.name.id }}">{{ account_form.name.label.text }}{{ required_mark(account_form.name) }}</label>
-                            {{ account_form.name(class='form-field__input') }}
+                            {{ field_input(account_form.name, class='form-field__input') }}
                             {{ field_errors(account_form.name) }}
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-field">
                             <label class="form-field__label" for="{{ account_form.kind.id }}">{{ account_form.kind.label.text }}{{ required_mark(account_form.kind) }}</label>
-                            {{ account_form.kind(class='form-field__select') }}
+                            {{ field_input(account_form.kind, class='form-field__select') }}
+                            {{ field_errors(account_form.kind) }}
                         </div>
                         <div class="form-field">
                             <label class="form-field__label" for="{{ account_form.group_name.id }}">{{ account_form.group_name.label.text }}</label>
-                            {{ account_form.group_name(class='form-field__input', placeholder='z. B. Übriger Aufwand') }}
+                            {{ field_input(account_form.group_name, class='form-field__input', placeholder='z. B. Übriger Aufwand') }}
+                            {{ field_errors(account_form.group_name) }}
                         </div>
                     </div>
                     <div class="form-actions form-actions--start">

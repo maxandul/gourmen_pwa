@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro event_type_icon(event_typ) -%}
 {% set v = event_typ.value %}
@@ -34,16 +30,30 @@
     {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'kommend') %}
     <div class="page-content">
 
+                        {% if can_create_event %}
+                        <div class="events-index-capture" role="region" aria-labelledby="events-index-capture-heading">
+                            <p class="section-subtitle" id="events-index-capture-heading">Events erfassen</p>
+                            <nav class="tool-strip__actions" aria-label="Planung und Administration">
+                                <a href="{{ url_for('admin.create_event') }}" class="btn btn--primary events-index-capture__action">
+                                    {{ lucide_icon('square-plus') }}
+                                    Einzelnes Event
+                                </a>
+                                {% if current_user.is_admin() %}
+                                <a href="{{ url_for('events.year_planning') }}" class="btn btn--primary events-index-capture__action">
+                                    {{ lucide_icon('calendar-plus') }}
+                                    Jahresplanung
+                                </a>
+                                {% endif %}
+
+                            </nav>
+                        </div>
+                        {% endif %}
         <div class="card card--filter tool-surface">
             <div class="card__body">
-                <details id="events-index-filter-disclosure" class="disclosure">
+                <details data-disclosure-key="gourmen:eventsIndexFilterDisclosureOpen" id="events-index-filter-disclosure" class="disclosure">
                     <summary class="disclosure__summary">
                         {{ lucide_icon('chevron-down') }}
-                        {% if can_create_event %}
-                        Filter &amp; Erfassen
-                        {% else %}
                         Filter
-                        {% endif %}
                         {% if selected_year or selected_organizer_id %}
                             {% if selected_year %}
                             <span class="chip chip--info">{{ selected_year }}</span>
@@ -54,7 +64,7 @@
                         {% endif %}
                     </summary>
                     <div class="disclosure__content">
-                        <form method="GET" action="{{ url_for('events.index') }}" class="form">
+                        <form data-disclosure-close method="GET" action="{{ url_for('events.index') }}" class="form">
                             <input type="hidden" name="tab" value="{{ tab_param }}">
                             <div class="form-row">
                                 <div class="form-field">
@@ -89,64 +99,52 @@
                                     {{ lucide_icon('funnel') }}
                                     Filtern
                                 </button>
-                                <a class="btn btn--outline" href="{{ events_filter_reset_url }}">Zurücksetzen</a>
+                                <a data-disclosure-close class="btn btn--outline" href="{{ events_filter_reset_url }}">Zurücksetzen</a>
                             </div>
                         </form>
-                        {% if can_create_event %}
-                        <div class="events-index-capture" role="region" aria-labelledby="events-index-capture-heading">
-                            <p class="section-subtitle" id="events-index-capture-heading">Events erfassen</p>
-                            <nav class="tool-strip__actions" aria-label="Planung und Administration">
-                                <a href="{{ url_for('admin.create_event') }}" class="btn btn--primary events-index-capture__action">
-                                    {{ lucide_icon('square-plus') }}
-                                    Einzelnes Event
-                                </a>
-                                {% if current_user.is_admin() %}
-                                <a href="{{ url_for('events.year_planning') }}" class="btn btn--primary events-index-capture__action">
-                                    {{ lucide_icon('calendar-plus') }}
-                                    Jahresplanung
-                                </a>
-                                {% endif %}
-                            </nav>
-                        </div>
-                        {% endif %}
+
                     </div>
                 </details>
             </div>
         </div>
 
-        <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Events-Ansichten">
-        <nav class="tabs__nav" role="tablist">
+        <div data-tabs-mode="navigation" data-default-tab="{{ 'heute' if today_events else 'kommend' }}" class="tabs tabs--panel" id="gourmen-tabs" aria-label="Events-Ansichten">
+        <nav class="tabs__nav" aria-label="Events-Ansichten">
             {% if today_events %}
             <a href="{{ events_tab_urls.heute }}"
                data-force-navigation="true"
-               class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'heute' else '' }}"
-               role="tab"
-               aria-selected="{{ 'true' if tab_param == 'heute' else 'false' }}">
+               data-tab="heute" id="tabs-events-tab-heute"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'heute' else '' }}"
+
+               {% if tab_param == 'heute' %}aria-current="page"{% endif %}>
                 {{ lucide_icon('calendar-clock') }}
                 Heutiges Event
             </a>
             {% endif %}
             <a href="{{ events_tab_urls.kommend }}"
                data-force-navigation="true"
-               class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'kommend' else '' }}"
-               role="tab"
-               aria-selected="{{ 'true' if tab_param == 'kommend' else 'false' }}">
+               data-tab="kommend" id="tabs-events-tab-kommend"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'kommend' else '' }}"
+
+               {% if tab_param == 'kommend' %}aria-current="page"{% endif %}>
                 {{ lucide_icon('square-chevron-right') }}
                 Kommend
             </a>
             <a href="{{ events_tab_urls.archiv }}"
                data-force-navigation="true"
-               class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'archiv' else '' }}"
-               role="tab"
-               aria-selected="{{ 'true' if tab_param == 'archiv' else 'false' }}">
+               data-tab="archiv" id="tabs-events-tab-archiv"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'archiv' else '' }}"
+
+               {% if tab_param == 'archiv' %}aria-current="page"{% endif %}>
                 {{ lucide_icon('archive') }}
                 Archiv
             </a>
             <a href="{{ events_tab_urls.stats }}"
                data-force-navigation="true"
-               class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'stats' else '' }}"
-               role="tab"
-               aria-selected="{{ 'true' if tab_param == 'stats' else 'false' }}">
+               data-tab="stats" id="tabs-events-tab-stats"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'stats' else '' }}"
+
+               {% if tab_param == 'stats' %}aria-current="page"{% endif %}>
                 {{ lucide_icon('chart-column') }}
                 Statistiken
             </a>
@@ -155,9 +153,9 @@
         <div class="tabs__content">
             {% if today_events %}
             <!-- Tab: Heutiges Event -->
-            <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'heute' else '' }}"
-                 role="tabpanel"
-                 aria-label="Heutiges Event">
+            <div id="tabs-events-panel-heute" data-tab="heute" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'heute' else '' }}"
+
+                 aria-label="Heutiges Event" {% if tab_param != 'heute' %}hidden{% endif %}>
                 {% for today_event in today_events %}
                 {% set my_today_participation = today_event.participations|selectattr('member_id', 'equalto', current_user.id)|first %}
                 {% set today_notizen = (today_event.notizen or '')|trim %}
@@ -238,8 +236,8 @@
             {% endif %}
 
             <!-- Tab: Kommend -->
-            <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'kommend' else '' }}"
-                 role="tabpanel">
+            <div id="tabs-events-panel-kommend" data-tab="kommend" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'kommend' else '' }}"
+                  {% if tab_param != 'kommend' %}hidden{% endif %}>
                 {% if events %}
                 <div class="data-table-scroll-outer">
                 <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Kommende Events">
@@ -333,9 +331,9 @@
             </div>
             
             <!-- Tab 3: Archiv -->
-            <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'archiv' else '' }} events-archive-panel"
-                 role="tabpanel"
-                 id="events-archive-panel">
+            <div data-tab="archiv" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'archiv' else '' }} events-archive-panel"
+
+                 id="events-archive-panel" {% if tab_param != 'archiv' %}hidden{% endif %}>
                 {% if tab_param == 'archiv' %}
                 <div class="landing-hitlist-toolbar events-archive-toolbar">
                     <form method="get" action="{{ url_for('events.index') }}" class="landing-hitlist-filter events-archive-filter" role="search" aria-label="Archiv durchsuchen">
@@ -465,8 +463,8 @@
             </div>
             
             <!-- Tab: Statistiken (Monatsessen, gefiltert) -->
-            <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'stats' else '' }}"
-                 role="tabpanel">
+            <div id="tabs-events-panel-stats" data-tab="stats" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'stats' else '' }}"
+                  {% if tab_param != 'stats' %}hidden{% endif %}>
                 {% if monatsessen_stats %}
                 {% set ms = monatsessen_stats %}
                 <div class="metrics-spotlight" aria-label="Kennzahlen Monatsessen">
@@ -728,29 +726,27 @@
                     </div>
                 </div>
 
-                <div
+                <dialog
                     id="events-stats-chart-fullscreen-modal"
                     class="modal"
                     data-open="false"
                     hidden
-                    role="dialog"
-                    aria-modal="true"
                     aria-labelledby="events-stats-chart-fullscreen-title">
                     <div class="modal__backdrop" data-events-stats-modal-close></div>
                     <div class="modal__container events-stats-chart-modal__container">
                         <div class="modal__header">
                             <h2 class="modal__title" id="events-stats-chart-fullscreen-title">Chart-Vollbild</h2>
-                            <button type="button" class="modal__close" data-events-stats-modal-close aria-label="Vollbild schließen">
+                            <button type="button" class="modal__close" data-events-stats-modal-close autofocus aria-label="Vollbild schliessen">
                                 {{ lucide_icon('x') }}
                             </button>
                         </div>
                         <div class="modal__body events-stats-chart-modal__body" data-events-stats-modal-body></div>
                     </div>
-                </div>
+                </dialog>
 
                 <script type="application/json" id="events-monatsessen-charts-data">{{ ms.charts_json|tojson }}</script>
                 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-                <script src="{{ url_for('static', filename='js/v2/events-monatsessen-stats.js') }}?v=1.2.5" defer></script>
+                <script src="{{ url_for('static', filename='js/v2/events-monatsessen-stats.js') }}?v=1.2.6" defer></script>
                 {% else %}
                 <div class="empty-state" role="status">
                     <div class="empty-state__icon" aria-hidden="true">
@@ -768,67 +764,6 @@
 {% block scripts %}
 <script>
 (function () {
-  /* Standard: eingeklappt. Nach Tab-Wechsel (Reload) bleibt der Zustand über sessionStorage. */
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  function collapseDisclosureOnFilterSubmit(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var form = details.querySelector('form');
-    if (!form) return;
-    var method = (form.getAttribute('method') || 'get').toLowerCase();
-    if (method !== 'get') return;
-    form.addEventListener('submit', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnFilterReset(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var resetLink = details.querySelector('.form-actions a.btn');
-    if (!resetLink) return;
-    resetLink.addEventListener('click', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnCaptureNavigate(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    details.querySelectorAll('.events-index-capture__action').forEach(function (a) {
-      a.addEventListener('click', function () {
-        try {
-          sessionStorage.setItem(storageKey, '0');
-        } catch (e) { /* private mode */ }
-        details.open = false;
-      });
-    });
-  }
-  bindDisclosure('events-index-filter-disclosure', 'gourmen:eventsIndexFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('events-index-filter-disclosure', 'gourmen:eventsIndexFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('events-index-filter-disclosure', 'gourmen:eventsIndexFilterDisclosureOpen');
-  collapseDisclosureOnCaptureNavigate('events-index-filter-disclosure', 'gourmen:eventsIndexFilterDisclosureOpen');
-
   var eventsTabsContainer = document.querySelector('.tabs[aria-label="Events-Ansichten"]');
   if (!eventsTabsContainer) return;
 
@@ -874,6 +809,7 @@
     }
 
     activePanel.innerHTML = nextActivePanel.innerHTML;
+    if (window.GourmenDisclosures) window.GourmenDisclosures.init(activePanel);
     if (activePanel.classList && activePanel.classList.contains('events-archive-panel')) {
       initArchiveSearch(activePanel);
     }

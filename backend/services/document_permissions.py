@@ -64,8 +64,9 @@ class DocumentPermissionService:
 
     @classmethod
     def can_manage_document(cls, member, document, *, root_id=None):
-        return cls.can_read_document(member, document, root_id=root_id) and cls.can_manage_item(
-            member, document.drive_file_id, is_folder=False)
+        return (cls.can_read_document(member, document, root_id=root_id)
+                and document.unavailable_since is None
+                and cls.can_manage_item(member, document.drive_file_id, is_folder=False))
 
     @classmethod
     def can_read_file_at(cls, member, drive_id, parent_id, *, root_id=None):

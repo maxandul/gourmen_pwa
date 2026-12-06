@@ -34,6 +34,11 @@ class ClaimPaymentEvidence:
                     booking.event_id != claim.event_id or link.correction.event_id != claim.event_id or
                     booking.payment_ref != row.transaction.line_key or booking.booking_date != row.transaction.booked_date):
                 raise AccountingValidationError('Rueckflussnachweis passt nicht zur Forderung. Zuerst klaeren.')
+        if claim.merch_v2_order_id:
+            from backend.services.merch_finance import MerchFinanceService
+            MerchFinanceService.validate_member_refunds(claim)
+            if any(not row.booking or row.booking.account.code!='3400' for row in receipts):
+                raise AccountingValidationError('Merch-Eingang braucht Konto 3400.')
         if claim.net_paid_rappen < 0:
             raise AccountingValidationError('Rueckfluesse uebersteigen die belegten Eingaenge.')
         return receipts

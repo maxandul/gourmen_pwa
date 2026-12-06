@@ -1,3 +1,4 @@
+from tests.merch_attempt_helpers import with_attempt
 """Stable catalogue identities and honest description provenance."""
 import importlib.util
 from pathlib import Path
@@ -112,7 +113,7 @@ def test_commit_failure_restores_catalogue_and_snapshots(app,client,catalogue,mo
 
 def test_new_order_captures_description_before_later_rename(app,client,catalogue):
     aid=catalogue[0]
-    response=client.post('/member/merch/order',data={f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']})
+    response=client.post('/member/merch/order',data=with_attempt(client, {f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']}))
     assert response.status_code==302
     with app.app_context():
         item=MerchOrderItem.query.filter_by(variant_id=catalogue[1]).one();iid=item.id
@@ -127,8 +128,9 @@ def test_ambiguous_order_selection_rolls_back_all_items(app,client,catalogue,edi
     with app.app_context():
         db.session.add(MerchVariant(article_id=aid,color=' activeblue ',size='m',supplier_price_rappen=9999,member_price_rappen=8888,is_active=True));db.session.commit()
     url=f'/member/merch/order/{catalogue[3]}/edit' if edit else '/member/merch/order'
-    response=client.post(url,data={f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']})
-    assert response.status_code==(400 if edit else 200) and 'nicht eindeutig' in response.text
+    data={f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']}
+    response=client.post(url,data=data if edit else with_attempt(client,data))
+    assert response.status_code==400 and 'nicht eindeutig' in response.text
     with app.app_context():
         assert MerchOrder.query.count()==1 and MerchOrderItem.query.count()==1
         assert db.session.get(MerchOrderItem,catalogue[4]).variant_id==catalogue[2]

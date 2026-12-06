@@ -1,0 +1,31 @@
+{# Bound rating fields shared by event detail and cleanup; no persistence. #}
+{% macro rating_fields(form, suffix) %}
+{% set focus = namespace(done=false) %}
+<div class="form-row">
+    {% for name, label in [('food_rating', 'Essen'), ('drinks_rating', 'Getränke'), ('service_rating', 'Service')] %}
+    {% set field = form[name] %}
+    {% set field_id = name ~ '_' ~ suffix %}
+    {% set selected = (field.raw_data[0] if field.raw_data else '') if field.errors else (field.data|string if field.data is not none else ('5' if field.flags.required else '')) %}
+    <div class="form-field">
+        <label class="form-field__label" for="{{ field_id }}">{{ label }}{% if not field.flags.required %} (optional){% endif %}</label>
+        <select id="{{ field_id }}" name="{{ name }}" class="form-field__select"{% if field.flags.required %} required{% endif %}{% if field.errors %} aria-invalid="true" aria-describedby="{{ field_id }}_error"{% if not focus.done %} autofocus{% set focus.done = true %}{% endif %}{% endif %}>
+            {% if not field.flags.required %}
+            <option value=""{% if selected == '' %} selected{% endif %}>Nicht bewertet</option>
+            {% endif %}
+            {% if selected not in ['1','2','3','4','5'] and (field.flags.required or selected != '') %}
+            <option value="{{ selected }}" selected>{{ 'Ungültige Eingabe: ' ~ selected if selected else ('Bitte wählen' if field.flags.required else 'Nicht bewertet') }}</option>
+            {% endif %}
+            {% for score in [5,4,3,2,1] %}
+            <option value="{{ score }}"{% if selected == score|string %} selected{% endif %}>{{ score }} / 5</option>
+            {% endfor %}
+        </select>
+        {% if field.errors %}<span id="{{ field_id }}_error" class="form-field__error">{{ field.errors[0] }}</span>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+<div class="form-field">
+    <label class="form-field__label" for="highlights_{{ suffix }}">Highlights (optional)</label>
+    <textarea id="highlights_{{ suffix }}" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?"{% if form.highlights.errors %} aria-invalid="true" aria-describedby="highlights_{{ suffix }}_error"{% endif %}>{{ form.highlights.data or '' }}</textarea>
+    {% if form.highlights.errors %}<span id="highlights_{{ suffix }}_error" class="form-field__error">{{ form.highlights.errors[0] }}</span>{% endif %}
+</div>
+{% endmacro %}

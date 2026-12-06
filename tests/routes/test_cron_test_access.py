@@ -103,3 +103,21 @@ def test_get_cannot_execute_test_dispatch(cron_case):
     client, dispatch = cron_case(CRON_TEST_ENABLED=True)
     assert client.get('/cron/test', headers={'X-Cron-Auth': TOKEN}).status_code == 405
     dispatch.assert_not_called()
+
+
+@pytest.mark.parametrize('mode', ['result', 'exception'])
+def test_authorized_cron_test_propagates_failure_without_logging_exception_text(cron_case, caplog, mode):
+    client, dispatch = cron_case(CRON_TEST_ENABLED=True)
+    marker = 'synthetic-private-upstream-message'
+    if mode == 'exception':
+        dispatch.side_effect = RuntimeError(marker)
+    else:
+        dispatch.return_value = {'success': False, 'status': 'partial', 'sent_count': 1, 'failed_count': 1}
+    response = client.post('/cron/test', headers={'X-Cron-Auth': TOKEN})
+    assert response.status_code == 500
+    if mode == 'exception':
+        assert response.json == {'error': 'Test cron job failed'}
+    else:
+        assert response.json == {'message': 'Test cron job failed', 'result': dispatch.return_value}
+    assert marker not in response.text + caplog.text
+    dispatch.assert_called_once_with()

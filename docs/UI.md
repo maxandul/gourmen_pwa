@@ -13,7 +13,7 @@ Verbindliche UI-Konventionen für Gourmen PWA. Vor jeder Template-, CSS- oder JS
 | **Icons** | Lucide via SVG-Sprite (`static/icons/lucide-sprite.svg`); Font Awesome wird abgelöst |
 | **Breadcrumbs** | Keine. Nutzung von `.page-back` zum Elternziel |
 | **Page-Header** | Nur `h1`, kein zusätzliches Subtitle |
-| **Layout** | Mobile-first, Bottom-Nav (4 Bereiche) + Sidebar ab 1024px; **horizontales Dokument-Overflow**: `html { overflow-x: clip; }`, `main.main-content` und `.container` mit `width: 100%`, `min-width: 0` damit breite Tabellen nicht die Seite aufblasen |
+| **Layout** | Mobile-first, Bottom-Nav (4 Bereiche) + Sidebar ab 1024px; **horizontales Dokument-Overflow**: `html { overflow-x: clip; }`, `main.main-content` und `.container` mit `min-width: 0`; volle verfügbare Breite, bei angemeldeter Nicht-Public-Shell ab 1024px um `--sidebar-width` reduziert. Anonyme/Public-Seiten ohne Sidebarabstand |
 | **Nutzt deutscher UI-Text** | Umlaute **ä, ö, ü**; kein Eszett-Zeichen, immer **ss** (`AGENTS.md`). Keine **ae / oe / ue** in sichtbarem Text. Technische Identifier (URLs/Parameter, Code-Symbole, BEM-Klassen): ASCII |
 
 Eine **Abweichung** von einer Grundsatz-Entscheidung erfordert User-Auftrag und einen Eintrag im Entscheidungslog (siehe Sektion 8 unten).
@@ -127,8 +127,8 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.btn` | `--primary`, `--success`, `--danger`, `--outline`, `--billbro` | Buttons, einzige zugelassene Button-Klasse |
 | `.icon` | `--sm`, `--md`, `--lg` | SVG-Icon (aus Lucide-Sprite) |
 | `.chip` | `--small`, `--accent` | Tag/Label-Pille |
-| `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content); nicht für Flask-Flash (siehe `.flash-message`) |
-| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error`/`flash-danger` / `flash-warning` / `flash-info` | Server-Hinweise nach Redirect; Lucide wie Toast; Partial `templates/partials/_flash_messages.html` |
+| `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content), auch Technikstatus als Liveregion; Sichtbarkeit über hidden, je Statusbereich nur aktueller Erfolgstimer. Nicht für Flask-Flash (siehe `.flash-message`) |
+| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error`/`flash-danger` / `flash-warning` / `flash-info` | Server-Hinweise nach Redirect; Lucide wie Toast; native Schliessenbuttons entfernen nur eigene Meldung sofort. Fehler/Warnungen bleiben lesbar, Info/Erfolg 5 s + 300 ms. Partial `templates/partials/_flash_messages.html` |
 | `.empty-state` | `--filtered` | Leerstand-Anzeige in Listen, mit `__icon`, `__message` |
 
 ### 5.2 Layout / Navigation
@@ -144,7 +144,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.user-bar` | `public-topnav` (zusammen auf `public.*`: `class="user-bar public-topnav"`) | Top-Bar mit Theme-Toggle und User-Menue (Hide-on-Scroll Mobile/Tablet). Public zusätzlich: Pills mittig, Hamburger + Drawer klein Viewport; bei Login: Dropdown zuerst **Zur App**, dann Profil/Sicherheit/**Einstellungen** (`member.technical`). |
 | `.public-topnav__brand` | – | Cluster links: Logo + Hamburger-Button (`public-topnav__menu-btn`). |
 | `.public-topnav__nav--desktop` | – | Zentrierte Pill-Navigation nur ab 1024px (kein horizontales Scrollen). |
-| `.public-drawer` | mit `__panel`, `__header`, `__title`, `__close`, `__nav`, `__list`, `__link`; Schliessen-Controls mit `data-drawer-close` | Modal-Dialog-Drawer unter 1024px; JS: `static/js/v2/public-drawer.js`. |
+| `.public-drawer` | mit `__panel`, `__header`, `__title`, `__close`, `__nav`, `__list`, `__link`; Schliessen-Controls mit `data-drawer-close` | Modal-Dialog-Drawer unter 1024px; JS: `static/js/v2/public-drawer.js`. Beim Desktopwechsel per MatchMedia tatsächlich schliessen, Expandedzustand abgleichen und sichtbaren aktiven/ersten Desktoplink fokussieren; geschlossener Resize ohne Fokusübernahme, kein automatisches Wiederöffnen. |
 | (Data-Table Scroll-Hinweis) | `.data-table-scroll-outer` / `.data-table-scroll-inner` | JS: `static/js/v2/restaurants-table-scroll.js` — rechter Edge-Fade; `gourmenInitDataTableScroll` / `gourmenTeardownDataTableScroll` (Alias: `gourmenInitRestaurantsTableScroll` fuer AJAX auf `/restaurants`). GGL: Breite der # Spalte messen, `--ggl-rank-col-outer` fuer zweite Sticky-Spalte. |
 | `.pill-tabs` | `--row` fuer horizontale Reihe | Oeffentliche Nav-Pills: Start → `public.landing`, Über uns → `public.about` (`/ueber-uns`), Hitlist → `public.restaurants` (`/restaurants`); `__tab`, `__tab--active`. |
 | `.landing-hitlist-intro` | – | Einleitung unter dem Seitentitel auf `public.restaurants` (Kontext zur Voll-Hitlist). |
@@ -195,6 +195,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 |---|---|---|
 | `.info-row` | – | Label/Value-Paar mit `__label`, `__value` |
 | `.data-table-wrap` | – | Wrapper um Tabellen (Scroll-Container) |
+| `.landing-pagination` / `.landing-pagination__status` | – | Bestehende gemeinsame Seitennavigation für öffentliche Listen, Event-Archiv und Legacy-Bestellkarten und Buchhaltungslisten (25/Page); Flex/Umbruch/Abstand und Status im V2-Komponentenbundle (A-122). |
 | `.data-table` | `--sticky-first` | Standard-Tabelle (BEM-aligned); `--sticky-first`: erste Spalte horizontal sticky (Buchhaltung Journal/Budget/Statistik) |
 | `.data-table__group-row` | – | Gruppen-Zwischenzeile (`<tr>` mit `<th colspan>`), z. B. Budget nach Kontengruppe |
 | `.admin-members-table` | `__row--inactive`, `__col-email`, `__col-adresse`, `__col-kleider`, `__col-fuehrerschein`, `__col-status`, `__status-chips`, `__actions`, `__actions-inner` | Admin Mitgliederliste (`admin/members.html`): alle Mitgliedsfelder als Spalten; `data-table-scroll-*`; erste Spalte (Rufname) sticky; inaktive Zeilen gedimmt |
@@ -250,6 +251,17 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.tabs__nav` / `.tabs__tab` | – | Tab-Navigation |
 | `.disclosure` | – | Aufklappbares Element (für Tool-Strip) |
 
+Lokale Tabwidgets können abhängige Nachbarlinks/GET-Filter mit
+`data-tab-context-for="<Widget-ID>"` an die tatsächliche Auswahl binden. Nur
+explizite gleichursprüngliche Links/GET-Hiddenfelder; keine POST-Identitäten oder
+festen Filter einzelner Panels. Serverleisten bleiben nativ.
+
+Chart-Vollbild (Events/GGL/aktive Buchhaltung, A-016) nutzt natives `<dialog>` mit
+bestehendem `.modal` und showModal/cancel/close, initialem Schliessenbutton und
+Fokusrückgabe. Chartnode/Platzhalter, Scroll und konkretes Resize-Ziel erhalten;
+ohne API nur Inlinechart. Keine eigene Tab-Falle zusätzlich zur nativen Modalität.
+Der gemeinsame dialog.modal-Reset übernimmt den bestehenden Vollbildrahmen.
+
 ### 5.7.1 Topbar Auto-Hide (Mobile + Tablet)
 
 Auf Bildschirmen `< 1024px` versteckt sich die `.user-bar` beim Runterscrollen, beim Hochscrollen oder oben angekommen kommt sie zurück.
@@ -264,10 +276,10 @@ Auf Bildschirmen `< 1024px` versteckt sich die `.user-bar` beim Runterscrollen, 
 - Nur Mobile + Tablet (`max-width: 1023px`); JS-Listener wird auf Desktop nicht angehängt.
 - Schwellwert: 16 px Scroll-Down zum Verstecken, 4 px Scroll-Up zum Wiederzeigen (asymmetrisch).
 - Im obersten Bereich (`scrollY < 80`) ist die Topbar immer sichtbar.
-- Wenn ein Modal/Drawer offen ist (`[role="dialog"][aria-modal]`, `details.user-menu[open]`, `body[data-sidebar-open]`), pausiert die Hide-Logik – sonst springt der Header beim Bedienen.
+- Wenn ein Modal/Drawer offen ist (`[role="dialog"][aria-modal]`, `dialog[open]`, `details.user-menu[open]`, `body[data-sidebar-open]`), pausiert die Hide-Logik – sonst springt der Header beim Bedienen.
 - `prefers-reduced-motion: reduce` deaktiviert die Slide-Animation, der Toggle bleibt aber funktional.
 
-**Erweiterung**: weitere Drawer/Dialoge müssen entweder das `aria-modal="true"`-Pattern nutzen oder zusätzliche Selektoren in `topbar-scroll.js#isModalOpen()` ergänzen.
+**Erweiterung**: native offene `dialog` werden direkt erkannt; eigene Rollen-Dialoge müssen das `aria-modal="true"`-Pattern nutzen oder zusätzliche Selektoren in `topbar-scroll.js#isModalOpen()` ergänzen.
 
 ### 5.8 Tool-Strip (Filter / Planung)
 
@@ -294,6 +306,14 @@ Sekundäre Toolleisten (Filter, Planung etc.) verwenden ein einheitliches Muster
 Verhalten:
 - **Standardmässig eingeklappt**
 - **Nach GET-Submit „Filtern"**: einklappen + State in `sessionStorage`
+- Gemeinsamer Controller `static/js/v2/disclosures.js`: `details[data-disclosure-key]`
+  nutzt bestehende Keys/1-0-Werte, Standard aus dem ursprünglichen `open`-Markup.
+  `data-disclosure-close` nur auf GET-Filterform und gewählten Reset-/Aktionslinks.
+  POST-Formulare, modifizierte/abgebrochene Klicks und neue Fenster nicht schliessen.
+- Native Summary-/Tastaturbedienung erhalten, keine zusätzlichen ARIA-Rollen.
+  Storagefehler blockieren nichts. `GourmenDisclosures.init(root)` nach AJAX-Mount
+  wiederholbar; verschachtelte Instanzen bleiben unabhängig. Keine neue CSS-Klasse.
+  Nicht markierte Details (z.B. Event-Top/Flop) bleiben ohne eigene Speicherung.
 
 ### 5.9 Bereichs-spezifische Komponenten
 
@@ -349,7 +369,7 @@ Verhalten:
 | Klasse | Zweck |
 |---|---|
 | `.error-page` | HTTP-Fehlerseite mit `__code`, `__actions` |
-| `.offline-shell` | PWA-Offline-Shell mit `__inner`, `__lead` |
+| `.offline-shell` | PWA-Offline-Shell mit `__inner`, `__lead`; manueller Reload des aktuellen Ziels, Browser-Netzwerkstatus ohne App-/Syncbehauptung. Keine automatische Navigation oder Frist (A-107). |
 
 #### Dokumente / Drive (Phase 03 / Phase 09 Browser)
 
@@ -359,7 +379,7 @@ Verhalten:
 | `.docs-folder-head` | mit `__actions` | Ordner-Kopfzeile mit «In Drive öffnen» und Hochladen (`folder.html`). |
 | `.docs-folder-tile` | `docs-folder-tile--archive` | Kachel-Link fuer Unterordner im Tile-Grid. |
 | `.docs-file-row` | mit `__main`, `__title`, `__icon`, `__meta`, `__kebab`, `__kebab-panel`, `__kebab-link`, `__kebab-btn` | Dateizeile mit Kebab-Aktionen (Öffnen, Download, Rename, Move, Archiv/Restore, Details). |
-| `.docs-folder-picker` | mit `__shell`, `__tree`, `__row`, `__row--selected`, `__toggle`, `__choose`, `__children` (DOM via JS) | Modal «Ordner wählen» fuer Upload/Verschieben/Wiederherstellen (`_folder_picker_modal.html` + `docs-folder-picker.js`). |
+| `.docs-folder-picker` | mit `__shell`, `__tree`, `__row`, `__row--selected`, `__toggle`, `__choose`, `__children` (DOM via JS) | Modal «Ordner wählen» fuer Upload/Verschieben/Wiederherstellen (`_folder_picker_modal.html` + `docs-folder-picker.js`). Native Disclosure-/Auswahlbuttons, __children mit tokenbasiertem margin-inline-start; keine ARIA-Tree-Tastaturrolle. |
 | `.docs-upload-modal__folder-row` | mit `__folder-label` | Zielordner-Zeile im Upload-Modal (Picker-Trigger). |
 | `.docs-detail` | mit `__meta`, `__meta-grid`, `__actions`, `__history` | Dokument-Detail (`docs/detail.html`): Metadaten, sekundaere Aktionen/Audit-Historie. |
 | `.docs-upload-modal` | mit `__dropzone`, `__dropzone--active`, `__hint`; `dialog` viewport-zentriert (`inset:0`, `margin:auto`) | Upload-Modal mit Drag-and-Drop-Zone und Datei-Picker. |
@@ -379,7 +399,7 @@ Verhalten:
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.budget-meter` | mit `__header`, `__label`, `__value`, `__track`, `__fill`, `__fill--over` | Fortschrittsbalken Budget-Auslastung pro Kontengruppe (`accounting/stats.html`). Füllgrad via Custom Property `--budget-meter-fill` (inline, da dynamischer Wert); `--over` bei >100%. Erstes Progressbar-Pattern im System. |
-| `.accounting-budget-table` | – | Budget/Kontenplan/Statistik-Tabellen: erste Spalte `max-width` + Textumbruch, übrige Spalten `nowrap` + horizontaler Scroll |
+| `.accounting-budget-table` | – | Budget/Kontenplan/Statistik und Importhistorie: erste Spalte `max-width` + Textumbruch, übrige Spalten `nowrap` + horizontaler Scroll |
 | `.accounting-receipt-capture` | `__actions`, `__preview`, `__preview-img` | Beleg-Upload: getrennte Buttons «Foto aufnehmen» / «Datei wählen» + Bildvorschau |
 | `.accounting-receipt-upload__picker-panel` | – | Scrollbare Hülle für optionale Event/Kategorie-Selects (max-height, Touch-Scroll) |
 | `.accounting-year-create` | – | Admin-Block «Geschäftsjahr eröffnen» unter dem Filter-Disclosure |
@@ -390,6 +410,7 @@ Verhalten:
 | `.accounting-chart-modal__container` / `__body` | – | Grössen-Constraints des Chart-Vollbild-`.modal` |
 | `.accounting-tab-actions` | – | Aktions-Leiste zwischen Filter-Card und Tabelle/Liste innerhalb eines Tabs (z. B. «Buchung erfassen» im Journal-Tab, «Beleg einreichen» im Belege-Tab, «Beleg erfassen» im Buchungsdetail) |
 | `.data-table__link` | mit `__link-label`, `__chev` | Klickbare erste Zelle in `.data-table` (Datum/Beleg): Label + `chevron-right` als ein Link (nowrap), generisches Pendant zu `.events-index-table__event-link` |
+| `.data-table__link--wrap` | – | Umbruchfähiger Link in begrenzter Dateizelle der Importhistorie; vollständiger Name, Chevron und Fokus erhalten. Importhistorie nutzt accounting-budget-table ohne Sticky, damit alle Spalten horizontal erreichbar bleiben (A-123). |
 | `.data-table__sub` | – | Sekundäre, gedämpfte Zusatzzeile in einer Tabellenzelle (z. B. langer Drive-Dateiname unter dem Beleg-Anzeigenamen); `--text-xs`, umbruchfähig |
 | `.form-row--inline-submit` | – | Feld + Text-Submit-Button in einer Zeile (Budget «Speichern», Beleg «Verknüpfen»); anders als `--inline-remove` behält der Button seine Textbreite |
 
@@ -455,7 +476,25 @@ funktionale Templateprüfung ersetzt keine Geräte-/Hell-/Dunkel-Abnahme.
 
 Browser- und Service-Worker-Caches werden nur invalidiert wenn die Asset-URLs sich ändern. Workflow nach **jeder** UI-Änderung:
 
-### A) PWA-Version bumpen
+### Standard: ein gemeinsamer Offline-Build
+
+```bash
+python scripts/build_assets.py --version <MAJOR.MINOR.PATCH>
+```
+
+Bei UI-/Auslieferungsänderungen eine explizite neue Version angeben. Ohne
+Versionsänderung: `python scripts/build_assets.py`. Der Befehl baut CSS, erzeugt
+kanonische Fingerprints in Abhängigkeitsreihenfolge, gleicht konkrete HTML-/JS-/SW-/
+Webmanifest-Verweise mit dem Manifest ab und führt die Assetprüfung aus.
+Zuerst temporärer Baum nur mit static/Templates; bei Validierungsfehler wird
+nichts übernommen. Kopierfehler bei der anschliessenden Übernahme können einen
+Teilstand hinterlassen; erneuter Build ist vorgesehen, kein atomarer Deploy.
+Kein Appstart, Pruning, Logo-/Sprite-Rebuild, Commit/Push oder Deploy enthalten.
+Dynamische Referenzen und neue CSS-Bundle-Abhängigkeiten benötigen eigene
+Erweiterung/Renderprüfung. Die folgenden Einzelwerkzeuge bleiben für Diagnose
+verfügbar; manuelle Referenzpflege ist beim Standardweg nicht mehr erforderlich.
+
+### A) PWA-Version bumpen (Einzelwerkzeug)
 
 Single Source of Truth: `const VERSION` in `static/sw.js` und `const PWA_VERSION` in `static/js/pwa.js`. Beide werden vom Helper-Skript synchron gehoben:
 
@@ -467,13 +506,32 @@ Das Skript aktualisiert:
 
 - `static/sw.js`: `const VERSION = '...'` (daraus leiten sich `CACHE_NAME` / `STATIC_CACHE`; dynamische Caches entfallen seit U1z ab)
 - `static/js/pwa.js`: `const PWA_VERSION = '...'`
-- `templates/base.html`: alle `?v=...` Querystrings
+- `templates/base.html` und `templates/events/hamburg2026.html`: alle `?v=...` Querystrings
 
-### B) Asset-Fingerprints regenerieren
+### B) CSS bei Quelländerungen zuerst bauen
+
+```bash
+python scripts/build_css.py
+```
+
+Nur bei Änderungen an den V2-CSS-Quellen erforderlich. Der Builder hält die
+Kaskadenreihenfolge fest und schreibt Bundle, Hashkopie und Manifestzuordnung.
+Allgemeines Fingerprinting ersetzt diesen Build nicht.
+
+### C) Asset-Fingerprints regenerieren
 
 ```bash
 python scripts/fingerprint_assets.py
 ```
+
+Für CSS/JS/HTML/SVG normalisiert der Fingerprinter nur CRLF-Paare zu LF.
+Hash und Kopie verwenden denselben Byteinhalt; Quellen bleiben unverändert,
+Binärdateien bytegetreu. Ein erneuter LF-/CRLF-Lauf erzeugt dieselben Hashnamen.
+BOM, einzelnes CR, Whitespace und Schlussnewline werden nicht verändert. Fremde
+Builder-Einträge/alte Hashdateien bleiben erhalten; ungültiges Manifest wird vor
+Kopieschreiben abgewiesen. Prüfer erlaubt eine CRLF-Quelle zur kanonischen LF-Kopie,
+aber keine CRLF-Zielkopie mit lediglich passend umbenanntem Hash. Generierte
+Builderoutputs (z.B. CSS-Bundle) weiter mit ihrem zuständigen Builder erzeugen.
 
 Das aktualisiert `static/asset-manifest.json` und schreibt die gehashten Kopien (z. B. `pwa.<hash>.js`). **Wichtig**: Wenn ein Hash sich ändert, muss er manuell in den Templates nachgezogen werden, die ihn referenzieren – aktuell:
 
@@ -482,9 +540,23 @@ Das aktualisiert `static/asset-manifest.json` und schreibt die gehashten Kopien 
 - `static/sw.js` (`STATIC_ASSETS` und der Pfad zur `offline.<hash>.html` in `networkOnly`)
 - `templates/offline.html`, `static/offline.html`
 
-### C) Update kommt automatisch beim User an
+### D) Offline-Konsistenz prüfen
 
-Dank `skipWaiting()` + `clients.claim()` + `controllerchange`-Reload-Guard (siehe `docs/ARCHITECTURE.md` → „Service-Worker Caching-Strategie") braucht der User **keinen** manuellen Cache-Clear. Innerhalb von max. 5 Minuten (oder beim nächsten Tab-Fokus) installiert sich der neue SW, claimt die Page und reloadet einmal.
+```bash
+python scripts/check_assets.py
+```
+
+Read-only, ohne Appstart/Netz/DB. Exit 1 mit Dateibezug bei fehlenden Dateien,
+abweichenden Hashbytes/Quellkopien, veraltetem CSS-Bundle, PWA-Versionsabweichung
+oder falschen konkreten Template-/SW-/Webmanifest-Verweisen. Keine automatische
+Reparatur, keine Zeilenenden-Ausnahme. Unter anderem base.html UND Standalone-
+Hamburg-versionierte URLs und CSS-/PWA-Head sowie Kern-Precache prüfen. Dynamische
+Jinja-/JS-Referenzen weiterhin durch Render-/Browserprüfungen abdecken. Textdateien
+nicht blind neu fingerprinten: Plattformzeilenenden vorher prüfen.
+
+### E) Update kommt automatisch beim User an
+
+`skipWaiting()` + `clients.claim()` aktivieren den neuen Worker weiterhin ohne Cache-Clear. Updatechecks laufen alle fünf Minuten und beim Tab-Fokus, ohne feste Zeitgarantie bei inaktiven/offline Tabs. Der gemeinsame Reloadguard lädt nur Seiten ohne Formular/Editor/Bearbeitung automatisch einmal neu. Sonst erscheint ein dauerhafter status-Hinweis mit bestehendem alert/btn-Design und «Jetzt neu laden»; keine Fokusübernahme oder Frist. Expliziter Reload fragt bei Formular-/bearbeiteter Seite nativ nach, Abbruch erhält Eingaben. input/change/submit merkt nur Aktivität im Tab, keine Werte/Dateien. Keine neue Klasse (A-103).
 
 HTML wird vom SW grundsätzlich nicht mehr gecacht (`networkOnly`-Strategie) – Template-Änderungen sind also auch ohne Hash-Änderung sofort sichtbar, sobald der neue SW aktiv ist. Trotzdem die Version bumpen, damit der neue SW überhaupt erkannt wird und seinen Activate-Lifecycle durchläuft.
 
@@ -591,3 +663,294 @@ eigene private Erinnerungen auf Dashboard, Event und eigener Liste. Keine neue
 CSS-Klasse. Ausblenden entfernt auch den Betrag aus der Dashboard-Kachel
 Letzter Anteil; direkte Wiederaufnahme und eigene Liste bleiben erreichbar.
 PWA 3.16.45 / pwa.9af46541.js. Funktionale Tests sind keine Geraeteabnahme.
+
+U3-02 uebernimmt in der vorhandenen Dashboard-GGL-Kachel den berechneten
+Saisonrang inklusive Gleichstaenden. Keine neue Klasse oder Layoutaenderung.
+PWA 3.16.46 / pwa.ce37939a.js; funktionaler Template-Nachweis, keine Geraeteabnahme.
+
+U3-03a richtet vorhandene Bewertungsformulare/-aktionen an vergangenem Anlass
+und tatsaechlicher Anwesenheit aus. Der Hinweis im Eventdetail beschreibt das
+Schreibrecht; interne Leserechte bleiben getrennt. Keine neue Klasse/Komponente.
+PWA 3.16.47 / pwa.f93e023d.js; funktionale Templates, keine Geraeteabnahme.
+
+U3-03b verwendet `_rating_fields.html` fuer Neu/Bearbeiten/Bereinigung: bestehende
+form-row/form-field/form-field__error, select und textarea. Gebundene Werte,
+aria-invalid/aria-describedby, autofocus am ersten Fehler; keine neue Klasse.
+Events bleiben auch auf direkt gerenderten Bewertungsfehlerseiten in Sidebar
+und Bottom-Nav aktiv. PWA 3.16.48 / pwa.dd8a7a0b.js. Browser/Geraete weiterhin offen.
+
+U3-03d1 zeigt fehlende Kategorien in bisherigen Eventlesern als Nicht bewertet
+bzw. Noch nicht bewertet. Statistik-JS formatiert NULL nicht als 0.00 und sortiert
+fehlende Kategorien in beiden Richtungen zuletzt. Keine neue Klasse/Komponente.
+PWA 3.16.49 / pwa.16f3641b.js. Optionale Eingabe und Anzahlen folgen d2.
+
+U3-03d2 erweitert das bestehende Bewertungsfeldmakro um optionale Beschriftung
+und dauerhafte Nicht-bewertet-Auswahl (auch beim Bearbeiten vorhandener Werte).
+Kategorieanzahlen bei Event und interner Statistik; auf Landing/Hitlist als
+vorhandene disclosure/disclosure__content. Keine neuen Klassen/Styles.
+PWA 3.16.50 / pwa.6088ddbc.js. Funktionale Templates und JS geprueft; Chromium-
+Darstellungsversuch durch nicht verfuegbare Socket-Faehigkeit gescheitert, keine
+visuelle Browser-/Geraeteabnahme behaupten.
+
+G1 c2a–b nutzt vorhandene form-field/form-actions, info-row, btn, disclosure
+und page-back fuer Ausgleichsvorbereitung und getrennte Finanzpruefung. Namen
+statt Personalnummern; unbekannte Privatwerte, Eigenanteil, belegter Vereinsstand
+und geplante Restbetraege getrennt. Keine neue Klasse/Styles. Einstieg aus
+BillBro fuer Organisation/Finanz-Leserecht. PWA 3.16.51 / pwa.36804ed2.js.
+Reviewbestaetigung heisst Klaerungsstand, keine wirksame neue Abrechnung.
+Browser/Geraete und PostgreSQL-Abnahme weiterhin separat offen.
+
+
+G1 c2c ergänzt die getrennte Finanz-Aktivierung mit Herkunft der Anrechnung,
+6100-Restaurantbelegen und wirksamer Restbetragsvorschau. Nur Finanz-Schreibrecht
+kann aktivieren. Bestehende form-field, form-actions, btn, page-back, disclosure
+und data-table__sub weiterverwenden; keine neuen Klassen oder Styles. Aktive
+Listen zeigen keine ersetzten Forderungen, Historie und offene Rückzahlungen im
+Zahlungsstand. Anrechnung getrennt vom Bruttoeingang. G1-Restforderungen nur über
+Bankeingang abgleichen. Auslagenabgleich im bestehenden Bankzuordnungsformular;
+Person sieht nur eigene Posten, Banklinks nur mit Finanz-Leserecht.
+PWA 3.16.52 / pwa.d6e543c2.js. Funktionale Templateprüfungen lokal; visuelle
+Browser-/Geräteabnahme weiterhin offen.
+
+
+G1 c2d ergänzt die Rücknahme aus der aktiven G1-Historie: Klärung je Beteiligtem,
+explizite private Anrechnung beim ursprünglichen Empfänger, signierte Vorschau
+mit wieder geltenden Anteilen, Rückforderungen und Rückzahlungen. Fehler zeigen
+Originaltoken und Formwerte erneut; keine Speicherung in Session/URL. Nach Rücknahme
+Historienlabel und neue Vorbereitung erst nach Erledigung der Gegenposten. Eigene
+3620-Rückforderungen im vorhandenen Zahlungsstand, tatsächliche Auslagenzahlungen
+auch bei aufgehobener Verpflichtung erhalten. Bestehende form-field, form-actions,
+btn, disclosure und page-back; keine neue Klasse/Styles. PWA 3.16.53 /
+pwa.384ec72c.js. Funktionale Templates lokal geprüft, Browser/Geräte weiterhin offen.
+
+
+U2-18a ergänzt Merch-Runden mit bestehenden container/page-header/page-content,
+page-back, card, form-field, form-actions, btn und disclosure. Keine neuen Klassen,
+Styles oder Inlineformatierung. Einstieg aus beiden bisherigen Merch-Übersichten;
+kein vorzeitiger Cutover. Verwaltung sieht Katalog/Sortiment/Preisvorschau, Mitglieder
+nur eigene Bestellungen, Finanzleser alle Bestellbeträge ohne Schreibaktionen.
+Rundenstatus verständlich benennen, Werte/Fehler inklusive ungültigem Rohtext und
+wiederholbaren Originaltokens erhalten. Definitive Preise/Warenwert/Zuschuss/
+Eigenanteil getrennt von Bankeingang zeigen. Rundentitel und Link bei v2-Claims im
+Dashboard und Bankarbeitsplatz für eindeutige Zuordnung.
+PWA 3.16.54 / pwa.9a3d96f8.js. Funktionale Jinja-Prüfungen lokal, visuelle Browser-/
+Geräteabnahme weiterhin offen.
+
+
+U2-18b ergänzt innerhalb der Merch-Runde eine Finanzansicht für zugeordnete Rechnungen,
+Gutschriftvorschau, aktuelle Restbeträge und getrennten Bankverlauf. Keine neue
+CSS-Klasse: bestehende form-field, form, btn, card, disclosure und page-back.
+Rechnungs-Originalkosten, aktuelle Warenkosten, Zuschuss und echtes Cash getrennt
+beschriften. Historische 6650/6660-Summen bei Gutschrift nicht als aktuellen Zuschuss
+behaupten. Bankformular wählt Rechnung oder ausdrücklich bestimmte Position sowie
+separate 3620-/6710-Rückflüsse; nur reale Bewegung abgleichen, nichts überweisen.
+Gültigen Originaltoken und Rohwerte nach Fehlern erhalten, veraltete Quelle neu
+wählen. Im Mitgliederdetail stornierte Menge neben Originalmenge sichtbar lassen.
+Rechnungsverwaltung für merch_manage/Finanz-Schreibrecht, Gutschrift/Bankmutation
+nur Finanz-Schreibrecht. Banklinks nur accounting_read. PWA 3.16.55 /
+pwa.e5997b9b.js; funktionale Templates geprüft, Browser/Geräte weiterhin extern.
+
+
+U2-18c1 ergänzt eine Mengenverwaltung in der vorhandenen Merch-Runde: reale Eingänge,
+Teilübergaben, beide Retouren und gekennzeichnete Gegenkorrekturen. Bestehende card,
+disclosure, form-field, form-actions, btn und page-back; keine neue CSS-Klasse.
+Bestellt/storniert/erhalten/übergeben/offen je Position beschriften, Zahlung und
+Übergabe getrennt anzeigen. Mitglieder sehen nur eigene Mengen; Merch-Verwaltung
+erfasst tatsächliche Vorgänge mit Menge, Datum, Vermerk und ausdrücklicher Bestätigung.
+Gültiges Originalformular samt ungültigem Rohtext und Token nach Fehler erhalten,
+Fehlerformular aufklappen; korrigierte Originale im Warenverlauf sichtbar lassen.
+PWA 3.16.56 / pwa.4661f1fd.js. Funktionale Templates lokal geprüft; keine neue
+visuelle Browser-/Geräteabnahme. Ersatz und Rundenschluss bleiben c2.
+
+U2-18c2 ergänzt Ersatzangebote mit vorhandenen card, form-field, form-actions,
+btn, disclosure, table-responsive, data-table und page-back; keine neue Klasse.
+Konkrete Artikel/Ausführung/Menge/Stückpreis und Vorher-/Nachherbeträge gemeinsam
+zeigen; eigene Zustimmung, Lieferantenklärung und Finanzübernahme klar benennen.
+Mitglieder sehen nur eigene Angebote, Verwaltung/Finanzleser berechtigte Angebote.
+Veralteter Stand verlangt neue Zustimmung, gültige Originaltokens/Rohwerte bleiben
+bei Speicherfehler erhalten. Abgelehnt/zurückgezogen/applied bleibt als Verlauf.
+Detail zeigt Abschlussblockaden für Verwaltung/Finanz, begründete Retouren auch nach
+Abschluss erreichbar. PWA 3.16.57 / pwa.789e863b.js; alte CSS-Hashes erhalten.
+Funktionale Templates und JS geprüft, visuelle Geräteabnahme bleibt extern.
+
+U2-18d ergänzt aus der Finanzansicht einen Sammelausfall mit vorhandenen card,
+form-field, form-actions, btn und page-back. Vor Bestätigung Warenwert/Zuschuss/
+Eigenanteil bisher und neu, vorhandenes Brutto-/Netto und Rückzahlungsbedarf je
+Mitglied, Gutschrift/Lieferantenrückfluss je Rechnung. Keine neue Klasse oder Styles.
+PWA **3.16.58 / pwa.8ad8382f.js**, funktionale Templates/JS; Geräteabnahme extern.
+
+U2-18e verlinkt unklassifizierte Belege aus der Finanzansicht auf eine konkrete
+Zuordnungsseite. Vorhandene card, form-field, form-actions, btn und page-back;
+keine neue Klasse. Vorschau zeigt alle ausgewählten Mengen/Stückpreise/Positionssummen
+und summengleichen Mitglieder-/Zuschussanteil, getrennte ausdrückliche Bestätigung.
+Bekannte Header vorbefüllt, Beleg-ID statt geschützter Dateimetadaten, Dateioptionalität
+und bestehende Dokumentrechte benennen. Gültige Originalvorschau/Rohwerte bei Fehler
+erhalten. PWA 3.16.59 / pwa.3ebfd373.js, alte CSS-Hashes bewahrt.
+
+U4-01 / A-002 verwendet in Sidebar/Bottom-Nav denselben Link-/Iconpartial und
+NavigationService. Vorhandene sidebar__item/sidebar__label und nav-item/nav-icon/
+nav-text sowie deren active-Modifier erhalten; keine neue CSS-Klasse oder Layoutwerte.
+Buchhaltung, Dokumente, Merch einschliesslich tiefer Seiten markieren Verein;
+Event-Erstellung und BillBro/Bewertungen Events. Profil/Sicherheit/Technik bleiben
+Kontokontext ohne Hauptbereich. Aktive Links mit aria-current page/location,
+öffentliche Seiten und anonyme Anfragen ohne App-Navigation. PWA 3.16.60 /
+pwa.47bc60b7.js, CSS-Hashes bewahrt. Funktionale Seiten-/ARIA-/Linkprüfung, keine
+visuelle Mobile-/Desktop-/Hell-/Dunkel-/Geräteabnahme behaupten.
+
+U4-02 / A-003 ergänzt data-tab und data-default-tab in den sieben Standard-Tabseiten;
+vorhandene tabs-Klassen/Styles erhalten. Explizite Paarung statt Panelreihenfolge,
+korrektes Zurück/Vorwärts ohne/mit Tabwert, serverseitig normalisierte ungültige Werte.
+Initiale Fehlerauswahl und sensible/volle Servernavigation erhalten. Hamburg-Tagesbuttons
+weiter lokale Auswahl ohne URL-Historie. Keine neue Klasse. PWA 3.16.61 /
+pwa.675933ad.js, alte CSS-Hashes erhalten; funktionale Simulation, keine Geräteabnahme.
+
+U4-03 / A-004 vervollständigt die bestehenden Tabs ohne neue Klasse/Styles: lokale
+Widgets mit reziproken Tab-/Panel-IDs, beschrifteter tablist, hidden und manuellem
+Fokus-/Aktivierungsmodell. Native Serverleisten Events/GGL/Legacy-Merch-Verwaltung
+verwenden normale Links mit aria-current statt unvollständigen Widgetrollen.
+Pfeile/Home/End zum Fokus, Enter/Leertaste zur Auswahl; modifizierte/nicht passende
+Tasten bleiben nativ. Bestehende globale focus-visible-Stile gelten weiter.
+Hamburg-Tagesbuttons laden denselben Controller im eigenständigen Dokument, ohne
+URL-Historie oder Änderung des bestehenden Ablauf-/Sichtbarkeitsdatums. Versionshelfer
+aktualisiert dort ebenfalls die Script-URL. PWA 3.16.62 / pwa.9d3cdf91.js, CSS-Hashes
+bewahrt. Funktionale DOM-/Tastaturprüfung ist keine Screenreader-/Geräteabnahme.
+
+U4-05 / A-006 konsolidiert 42 bytegleiche lokale lucide_icon-Makros über den
+vorhandenen Import partials/_lucide_icon.html. Klassen icon/icon--sm/--md/--lg
+und weitere bereits übergebene Klassen, Sprite und dekoratives aria-hidden=true
+unverändert. Benennung bleibt am umgebenden Link/Button/Text. Keine neue
+CSS-Klasse, kein Sprite-/Layoutwechsel. Andere A-006-Komponenten bleiben offen.
+
+
+ABS-01/A-027/A-039: gemeinsame Ortsdatenfehler in
+partials/_event_location_errors.html bei Erstellung/Bearbeitung, bestehende
+form-field/form-field__error-Klassen und role=alert. Keine neue CSS-Komponente.
+Verborgene Ortsfelder behalten Rohwerte; Fehlermeldungen nennen das betroffene
+Feld und erneute Ortsauswahl/manuelle Änderung als Korrektur. Neue Ortsauswahl
+ersetzt alle alten optionalen Details, einschliesslich leerer Website; Null-
+Koordinaten und Preislevel 0 erhalten, Hausnummer und Strasse getrennt.
+PWA 3.16.66 / pwa.5295a0c7.js. Funktionale Formular-/DOM-Proben, keine reale
+Google-/Browser-/Geräte-/Screenreaderabnahme.
+
+
+ABS-02/A-119/A-120: vorhandene alert-/flash-Familien ohne neue CSS-Klasse verwendet.
+Technikstatus hidden konsistent, alte Timer abbrechen, role=status/aria-live=polite;
+Flash-Handler idempotent, native Buttonaktivierung und Timerbereinigung.
+PWA 3.16.67 / pwa.8029fde3.js, App app.06219c2c.js. VM-/Render-/Assetbelege,
+keine reale Screenreader-/Browser-/Geräteabnahme.
+
+A-099 (11.11.2026): Aktive Bereinigungshinweise und Schrittzähler nutzen --text-sm;
+nachgeordnete Event-Statistiküberschriften --color-text-tertiary. Der Settingshinweis
+erbt den bestehenden Zeilenabstand statt eines undefinierten Tokens. Kein neues
+Tokennamenssystem; drei ungenutzte Quellreste siehe ABS_02_AKTIVE_DESIGNWERTE.md.
+
+A-017 (11.11.2026): Sichtbare Labels bei Eventtyp/Zielgruppe referenzieren die
+vorhandenen Custom-Select-IDs. Aktive Merchfarbe/-grösse/-anzahl samt dynamischen
+Zeilen haben eindeutige Artikel-/Zeilen-IDs und passende for-Ziele; keine neue
+Klasse oder Feldkomponente. Vertrag: CONVENTIONS.md, Formularlabels A-017.
+
+A-018a (11.11.2026): Vorhandenes field_errors-Makro und acht Accounting-/Admin-
+Consumer verwenden field_input für eindeutige Fehler-/Hilfereferenzen, vorhandene
+WTForms-Widgets/Klassen erhalten. Custom-ID auch an field_errors(input_id=...) geben.
+Fehlerhafte Kontoanlage bleibt gebunden im aktuellen Kontenplan, Fehlerdetails offen;
+Buchungen zeigen die erste fehlerhafte Stufe. Profil-/Eventkopien sind A-018b offen.
+
+A-018b (11.11.2026): Profil-/Sensitive- und Eventkopien ebenfalls auf gemeinsame
+Feldfehlermakros migriert, Prefix-/Custom-ID-/Formidentität und Step-Up erhalten.
+Sichtbares Restaurantfeld referenziert vorhandene hidden-Places-Fehlerliste.
+A-018a/b im dokumentierten Umfang lokal geprüft; Browserabnahme separat.
+
+### Bestehende Places-Fehleranzeige (A-108)
+
+Aktive Inlinecontroller in admin/create_event und events/edit verwenden vorhandene
+places-error/places-results für einen festen Hinweis auf vorübergehende Nicht-
+verfügbarkeit und manuelle Eingabe/Retry; results erhält role=status. Leerresultat
+bleibt davon unterscheidbar. HTTP-/JSON-/12-s-Abortfehler verändern keine Eingaben
+oder gespeicherten Ortsfelder, veraltete Antworten werden ignoriert. Keine neue
+CSS-Klasse oder Controller-/Designumschreibung; reale Browserabnahme bleibt offen.
+
+### Buchhaltungslisten im lokalen Widget (A-105)
+
+Alle freigegebenen Panels bleiben gerendert. Sechs umfangreiche Listen erhalten
+je 25 Zeilen und bestehende landing-pagination/btn-Navigation, gemeinsames
+accounting/_list_pagination.html. Page-/Filterkontext bleibt über Tablinks und
+History erhalten; Pagination fordert die passende Seite nativ an. Filter/Reset/
+Jahreswechsel beginnt neu. Gruppierte Posten nennen vollständige Mitgliedswerte
+mit «insgesamt», auch wenn ein Mitglied über mehrere Seiten verteilt ist.
+Keine neue CSS-Klasse oder native Umstellung der Buchhaltungstabs.
+
+
+### Docs-Ordnerauswahl (A-126/A-128/A-129/A-130)
+
+Vorhandener nativer Dialog öffnet vor Root-Laden. Permanente role=status-Region,
+aria-busy und vorhandene btn-Klassen für erneuten Versuch; keine neue CSS-Klasse.
+Toggle hat aria-expanded/aria-controls und ordnerspezifischen Namen, Auswahlbutton
+aria-pressed (ein Ordner). Native Tab-/Enter-/Leertastenbedienung, kein role=tree
+mit unvollständiger Pfeiltastatur. Unterordnercontainer folgt direkt der Elternzeile,
+rekursive Einrückung über --space-3 statt dynamischer Pixel-Inlinestyles. Bereits
+geladene Zweige behalten ihren Zustand bis zum nächsten Öffnen. Fehler/Leerzustand
+sichtbar, erneuter Versuch fokussiert einen erhaltenen Button. Schliessen/Abbruch
+kehrt zum Auslöser zurück. Reale Screenreader-/Touch-/Browserabnahme separat.
+
+
+### Upload-Korrektur mit bestehendem Dialog (A-127)
+
+Uploadfehlerseite verwendet _upload_modal.html und denselben Ordnerpicker.
+data-reopen öffnet nur Fehlerantworten und fokussiert die vorhandene alert--error-
+Meldung. Dateiinput referenziert Fehler/Neuauswahlhinweis; fehlende Datei bzw. Ziel
+mit aria-invalid am korrigierbaren Control. Wiederöffnen über «Upload fortsetzen»
+und Zurück-Link, keine neue Klasse oder Modalinfrastruktur. Titel/Event/Ziel bleiben
+erhalten; nativer Dateiinput bleibt nach Antwort leer. Dateiersatz überschreibt
+keinen bearbeiteten Titel. Der Defaultordner erhält seinen tatsächlichen Labeltext
+statt jeden Unterordner als Root zu beschriften. Reale Browser-/Geräteabnahme offen.
+
+
+### Dokumentensuchzustände
+
+Root-/Ordnersuche zeigen gemeinsame _search_status.html-Hinweise mit vorhandenen
+alert--info/error und status/alert-Rollen. Leerer Suchwert zeigt ursprüngliches
+Listing, ein Zeichen fordert mindestens zwei Zeichen an; ein Dienstfehler bietet
+native Wiederholung über das erhaltene Suchformular. Bei möglicher Begrenzung
+Hinweis zum Präzisieren statt falscher «Keine Treffer»-Aussage. Suchwert/Reset/
+Ordnerkontext bleiben erhalten, keine neue CSS-Klasse oder neue Clientsteuerung.
+
+
+### Dateikontext in Quick-Action-Dialogen
+
+Rename/Move/Archive/Restore zeigen vorhandene docs-upload-modal__filename-Klasse
+für den vollständigen aktuellen Dateinamen. Eindeutige Beschreibung je Dialog per
+aria-describedby, textContent vor Öffnung statt HTML. Trigger in Ordner-/Detail-
+ansicht tragen identischen escaped Namen; Zielauswahl wird weiter zurückgesetzt.
+Native Buttons/POST/Close und bestehender Ordnerpicker bleiben erhalten. Keine
+neue CSS-Klasse oder Modalinfrastruktur; reale Screenreader-/Browserabnahme offen.
+
+
+### RSVP-Selectvertrag (A-138)
+
+Die vorhandenen drei Event-Selectformulare senden bereits explizit teilnahme=true/
+false; die Route übernimmt jetzt diese Wahl und invertiert keinen Bestand mehr.
+Formular-, Chip-, Tab-/Rückkehr- und native Submitsteuerung bleiben unverändert.
+Es gab in diesem Paket keine Template-/CSS-/JS-/SW-Änderung und keinen PWA-Bump.
+
+
+### Gemeinsames Merch-Bestellformular (A-048)
+
+member/merch/order.html verwendet order_edit.html mit new_order=True. Titel,
+Aktion/Rückweg und Preishinweis folgen dem Modus; die Edit-Version bleibt nur
+im Bearbeitungsmodus. Der vorhandene merch-order-edit.js steuert beide Wege;
+data-create-order aktiviert ausschliesslich bei Neuanlage vor Submit die
+Zeilencontrols, damit leere deaktivierte Controls die Arrays nicht verschieben.
+Vorhandene Labels/Fehler-/Alertklassen und JSON-Escaping nutzen, keine neue Klasse.
+Nicht mehr verfügbare Auswahl bei Fehler getrennt und escaped wiedergeben.
+PWA 3.16.89, gemeinsame Controller-URL ebenfalls aktualisiert. Keine reale
+Browser-/Touch-/Screenreaderabnahme durch die lokalen DOM-Prüfungen.
+
+
+## Rekonstruktion: sichtbare Hauptaktionen (06.12.2026)
+
+Eventanlage/Jahresplanung und berechtigter Dokumentupload stehen ausserhalb
+optional geschlossener Filter; vorhandene Klassen und Zugriffsregeln erhalten.
+Verschlüsselungshinweis im Profil als normale Hinweis-Card, kein Filterstil.
+Keine neue Komponente. Legacy-Neubestellformular führt einen unsichtbaren signierten
+Bestellversuch mit; Bearbeitungsformular bleibt am eigenen Versionsvertrag.
+PWA 3.16.93 über den vorhandenen temporären Assetbuilder, CSS unverändert.

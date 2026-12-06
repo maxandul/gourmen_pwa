@@ -1,0 +1,14 @@
+Python 3.11.9; isolierter run_existing_tests.py-Bootstrap; 197 disjunkte Dateien.
+Auswahl: ABS_09_TESTAUSWAHL.csv; vier Prozesse, jeweils Exit 0.
+pytest: -q --tb=short --disable-warnings -p no:cacheprovider
+
+Gruppe 1: 727 passed, 4 skipped, 1518 warnings in 267.54s (0:04:27)
+Gruppe 2: 728 passed, 3 skipped, 1572 warnings in 274.24s (0:04:34)
+Gruppe 3: 730 passed, 1 skipped, 1536 warnings in 255.67s (0:04:15)
+Gruppe 4: 740 passed, 1542 warnings in 282.94s (0:04:42)
+
+Gesamt: 2925 bestanden, acht PostgreSQL-Skips, keine Fehler, 6168 Warnungen.
+247 JavaScript-Pruefungen bestanden; Assetpruefung erfolgreich.
+19/19 Runtime-GETs bestanden; siehe ABS_09_RUNTIME_CHECKS.json.
+Neuinstallation: 82 Pakete; uv pip check erfolgreich.
+Importe mit python -W error: requests, reportlab, psycopg, PIL, googleapiclient, icalendar, gunicorn erfolgreich.

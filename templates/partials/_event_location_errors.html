@@ -1,0 +1,16 @@
+{% set location_errors = namespace(any=false) %}
+{% for field in form if field.name.startswith('place_') and field.errors %}
+    {% set location_errors.any = true %}
+{% endfor %}
+{% if location_errors.any %}
+<div class="form-field" role="alert" id="event-location-errors">
+    <p class="form-field__error">Die Ortsdaten sind unvollständig oder ungültig. Bitte das Restaurant erneut auswählen oder den Namen manuell ändern.</p>
+    <ul>
+        {% for field in form if field.name.startswith('place_') %}
+            {% for error in field.errors %}
+                <li class="form-field__error">{{ field.label.text }}: {{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

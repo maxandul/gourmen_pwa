@@ -35,6 +35,7 @@ class CalendarFeedService:
             "place_address",
             "organisator_id",
             "published",
+            "notizen",
         }
     )
 
@@ -126,6 +127,8 @@ class CalendarFeedService:
             "place_address": event.place_address,
             "organisator_id": event.organisator_id,
             "published": bool(event.published),
+            "audience": event.audience_value,
+            "notizen": (event.notizen or "").strip(),
         }
 
     @classmethod
@@ -139,6 +142,17 @@ class CalendarFeedService:
                     prev = 0
                 event.ical_sequence = int(prev) + 1
                 return
+
+    @classmethod
+    def refresh_organizer_events(cls, member: Member, previous_name: str) -> None:
+        """Stage dependent versions with the profile; caller owns commit/rollback."""
+        if previous_name == member.display_spirit_rufname:
+            return
+        with db.session.no_autoflush:
+            events = (Event.query.filter_by(organisator_id=member.id)
+                      .order_by(Event.id).with_for_update().all())
+            for event in events:
+                event.ical_sequence = int(event.ical_sequence or 0) + 1
 
     @classmethod
     def _today_zurich(cls) -> date:
@@ -219,12 +233,12 @@ class CalendarFeedService:
         ve.add("uid", f"event-{event.id}@gourmen.ch")
         seq = event.ical_sequence if event.ical_sequence is not None else 0
         ve.add("sequence", int(seq))
-        ve.add("dtstamp", now_utc)
-        modified = event.updated_at or event.created_at or now_utc
+        modified = event.updated_at or event.created_at or datetime(1970, 1, 1, tzinfo=timezone.utc)
         if modified.tzinfo is None:
             modified = modified.replace(tzinfo=timezone.utc)
         else:
             modified = modified.astimezone(timezone.utc)
+        ve.add("dtstamp", modified)
         ve.add("last-modified", modified)
         ve.add("summary", cls._format_summary(event))
         ve.add("dtstart", start)
@@ -276,7 +290,7 @@ class CalendarFeedService:
             )
         )
         query = Event.apply_audience_filter(query, member, for_calendar=True)
-        rows = query.order_by(Event.datum.asc()).all()
+        rows = query.order_by(Event.datum.asc(), Event.id.asc()).all()
         def _cal_day(ev: Event) -> date | None:
             raw = ev.datum
             if raw is None:

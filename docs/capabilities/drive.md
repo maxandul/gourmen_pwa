@@ -473,18 +473,42 @@ Im Drive-Browser-Modell ist Drift weniger problematisch als im Kategorie-Modell 
 
 Drift im engeren Sinn betrifft also nur:
 
-- File wird in Drive geloescht -> DB-Eintrag wird verwaist
+- Datei verschwindet in Drive -> Dokumentzeile bleibt mit `unavailable_since` erhalten
 - File wird in Drive hochgeladen -> kein DB-Eintrag existiert (Uploader unbekannt)
 - `drive_parent_id`-Cache ist veraltet (nach Direct-Drive-Move)
 
 ### 9.2 Auto-Sync passiv
 
-- Beim Aufruf der Detail-View: pruefen, ob `drive_file_id` noch existiert; falls nicht, DB-Eintrag loeschen + AuditEvent `DOCUMENT_AUTO_REMOVED`. Falls existiert, aber `drive_parent_id` weicht ab: silent korrigieren, `last_seen_at` setzen.
+- Der Detailaufruf markiert Papierkorb, HTTP 404 oder bestätigte Zugehörigkeit
+  zu einem anderen Drive als vorübergehend nicht verfügbar. Die App-URL,
+  Uploader, Event und Klassifikation bleiben bestehen. Sobald dieselbe
+  Drive-ID mit Elternordner im Vereins-Drive wieder sichtbar ist, setzt der
+  Abgleich die Verfügbarkeit zurück und aktualisiert den Ordner.
+- Lokale Rechte werden vor und nach dem Detailabgleich geprüft. Solange ein
+  gespeicherter Ausfall offen ist, sind Pflegeaktionen gesperrt. Live-Listen
+  zeigen bei Rückkehr die bisherige Zuordnung, und Downloads prüfen Live-Datei
+  und Live-Elternordner.
 - Beim Folder-List-View: Drive-API liefert die Liste live. Files, die in Drive da sind aber keinen DB-Eintrag haben, werden in der Anzeige mit «Hochgeladen extern via Drive» beschriftet (kein automatischer DB-Insert beim List — das macht der Re-Sync).
+
+### Fehler beim Drive-Zugriff
+
+Die geprüften Dokumentoperationen übersetzen HTTP- und Transportfehler in
+`DriveError` mit fester Meldung. Die Uploadroute zeigt Quota und vorübergehende
+Drive-Fehler im Formular an. Wenn der Upload gespeichert ist und nur das erneute
+Lesen des Dateinamens scheitert, bestätigt sie den gespeicherten Upload ohne
+Dateinamen. Eine Detailansicht mit fehlgeschlagenem Abgleich zeigt einen
+Hinweis, wenn die anschliessenden Metadaten abrufbar sind. Scheitern auch
+benötigte Metadaten, antwortet sie mit HTTP 503.
 
 ### 9.3 Manueller Re-Sync
 
 Im Admin-Dashboard ein Button «Drive synchronisieren». Klick oeffnet Modal mit Erklaerung. Nach Bestaetigung walkt `admin_full_resync` den Shared Drive rekursiv ab Root und gleicht mit DB ab. Summary-Toast nach Lauf.
+
+Der Abgleich speichert jede erfolgreich verarbeitete Seite. Bricht das Laden
+einer späteren Seite ab, zeigt die Administration den Abbruch und den Erhalt
+der bereits gespeicherten Änderungen an. Der Abgleich markiert fehlende Dateien erst nach einer vollständigen Liste
+als nicht verfügbar. Die Übergänge werden mit `DOCUMENT_AUTO_SYNCED` protokolliert. Eine Wiederholung
+erkennt bereits importierte Dateien an ihrer Drive-ID.
 
 Drift-Behandlung beim manuellen Re-Sync:
 
@@ -492,7 +516,8 @@ Drift-Behandlung beim manuellen Re-Sync:
 |---|---|---|---|
 | Verschoben (in anderen Folder) | in anderem Folder | `drive_parent_id` veraltet | DB-Update |
 | Umbenannt | neuer Name | (kein Name in DB) | nichts noetig — Drive ist Wahrheit |
-| Direkt-geloescht | im Drive-Papierkorb | Eintrag verwaist | DB-Eintrag entfernen, AuditEvent `DOCUMENT_AUTO_REMOVED` |
+| Im Drive nicht gelistet | Papierkorb, nicht vorhanden oder ausserhalb des Vereins-Drive | Zuordnung mit `unavailable_since` erhalten | Verfügbarkeit markieren und spätere Rückkehr derselben Drive-ID erkennen |
+| Zurückgekehrt | Dateiliste oder Detailabgleich bestätigt dieselbe Drive-ID | dieselbe App-Zeile mit Uploader und Event | Markierung entfernen, Live-Elternordner übernehmen |
 | Neu hochgeladen | File in Folder | kein DB-Eintrag | Neuer Document-Record, `uploader_id=NULL` (extern via Drive), AuditEvent `DOCUMENT_AUTO_IMPORTED` |
 
 ## 10. UX-Flows (Drive-Browser-Modell)
@@ -1018,3 +1043,52 @@ Create derselben ID, 409 zur erneuten Pruefung. Kein Rename-Collision-Fallback
 und kein Ueberschreiben/Loeschen bestehender Dateien. Lokale Discovery-Datei
 der installierten Google-Bibliothek bestaetigt Parameter/Checksum; echte
 Shared-Drive-Funktion und Berechtigungen bleiben extern abzunehmen.
+
+
+## Lokaler Auditstand: Ordnerauswahl (12.11.2026)
+
+Aktiver Picker in Dokumentübersicht, Ordnerseite und Dateidetail nutzt native
+Buttons für Aufklappen und Einzelauswahl; semantische Zustände und verschachtelte
+Container erhalten die Reihenfolge auch bei mehreren offenen Zweigen. Dialog
+zeigt Ladezustand und Root-/Kindfehler mit erneutem Versuch. Abbruch, neuer
+Auslöser und Zuklappen während Laden entwerten alte Antworten; Übernehmen schreibt
+nur das aktuelle Ziel. Bestehende can_select- und Serverrechte unverändert.
+Dies ist die begrenzte aktuelle Implementierung, keine vollständige ARIA-Tree-
+oder Suchimplementierung gemäss älterem Konzept. [Nachweis](../initiatives/app-audit/ABS_02_ORDNERAUSWAHL.md).
+
+
+## Lokaler Auditstand: Upload-Formularerhalt (12.11.2026)
+
+Fehlende Datei/Ziel oder bekannte Validierungs-, Kontingent- und Dienstfehler
+öffnen dasselbe Uploadformular auf einer schlanken Korrekturseite. Titel,
+Eventzuordnung und Ziel bleiben erhalten; die Datei wird bewusst erneut gewählt.
+Die Korrektur lädt keine Ordnerliste und speichert keine Formulardaten/Dateibytes
+in Session/URL. Ziel-/Eventrechte und CSRF werden serverseitig geprüft; erfolgreicher
+Upload führt weiterhin zum Zielordner. Keine automatische Wiederholung oder
+neue Garantie für ein unbekanntes externes Uploadergebnis.
+[Nachweis](../initiatives/app-audit/ABS_01_UPLOAD_FORMULARERHALT.md).
+
+
+## Lokaler Auditstand: Dokumentensuche (12.11.2026)
+
+Suchlauf zeigt bis 50 lesbare Treffer innerhalb des gewählten Unterbaums; auch
+spätere Drive-Ergebnisseiten werden berücksichtigt. Zehn Kandidatenseiten, 200
+Ordnerabfragen und 80 Pfadebenen begrenzen den Suchtransport. Gemeinsame Ordner-
+pfade werden je Suchlauf wiederverwendet. Grenze zeigt mögliche Unvollständigkeit
+an, auch wenn keine sichtbaren Treffer vorliegen. Kurze Eingabe, Dienstfehler und
+vollständig leeres Resultat haben eigene Zustände; Suche/Reset bleiben nativ.
+Datei-/Event-/Receipt- und Pfadleserechte bleiben massgebend, kein globaler Cache.
+Die Transportgrenzen gelten für den Suchservice; umgebendes Ordnerlisting,
+Berechtigungs-SQL, Authentifizierung und SDK-Latenzen sind keine Laufzeitgarantie.
+[Nachweis](../initiatives/app-audit/ABS_01_DOKUMENTENSUCHE.md).
+
+
+## Lokaler Auditstand: Dateiaktionen (18.11.2026)
+
+Alle vier Dateidialoge benennen die betroffene Datei vollständig. Wiederherstellen
+prüft das Live-Ziel bis zur Drivewurzel: Archiv, Archivunterordner und nicht sicher
+aufgelöste Zielketten sind unzulässig. Ist eine Datei in Drive bereits am Moveziel,
+wird eine veraltete Appzuordnung einmal abgeglichen und als Synchronisierung
+protokolliert. Kein zweiter Drive-Move, keine Änderung bestehender Klassifikation.
+Native Rückkehr/CSRF/Rechte sowie normale Move-/Restoreaktionen bleiben erhalten.
+[Nachweis](../initiatives/app-audit/ABS_01_DATEIAKTIONEN.md).

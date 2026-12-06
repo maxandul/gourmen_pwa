@@ -27,8 +27,7 @@ def member_ical(token):
         return ("", 404)
     body = CalendarFeedService.generate_feed_for_member(member)
     etag = CalendarFeedService.feed_body_etag(body)
-    inm = (request.headers.get("If-None-Match") or "").strip()
-    if inm and inm == etag:
+    if request.if_none_match.contains_weak(etag[1:-1]):
         resp = Response(status=304)
         resp.headers["Cache-Control"] = "private, max-age=300"
         resp.headers["ETag"] = etag

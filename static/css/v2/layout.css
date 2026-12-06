@@ -395,7 +395,6 @@
   margin-bottom: 0;
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  line-height: var(--leading-normal);
 }
 
 .app-shell-banner__settings-hint a.app-shell-banner__settings-link {
@@ -540,8 +539,12 @@
   }
   
   .main-content {
-    margin-left: 200px;
     padding-bottom: var(--space-4); /* Bottom Nav weg, kein Padding nötig */
+  }
+
+  body[data-authenticated="true"]:not([data-layout="public"]) .main-content {
+    width: calc(100% - var(--sidebar-width));
+    margin-left: var(--sidebar-width);
     transition: margin-left var(--transition-normal);
   }
 

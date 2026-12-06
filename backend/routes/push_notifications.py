@@ -3,7 +3,7 @@ Push Notifications API Routes
 Handles Push Subscription Management und VAPID Keys
 """
 
-from flask import Blueprint, request, jsonify, current_app
+from flask import url_for, Blueprint, request, jsonify, current_app
 from flask_login import login_required, current_user
 from backend.extensions import csrf
 from backend.services.push_notifications import PushNotificationService
@@ -159,7 +159,7 @@ def test_push_notification():
             'badge': '/static/img/pwa/badge-96.png',  # Monochromes Icon für Android Statusleiste
             'tag': 'gourmen-test',
             'data': {
-                'url': '/account/profile',
+                'url': url_for('member.technical'),
                 'type': 'test_notification'
             }
         }

@@ -79,7 +79,7 @@
     const article = articleMap[articleId];
     if (!container || !article) return;
 
-    const newRowIndex = container.querySelectorAll('.variant-row').length;
+    const newRowIndex = Math.max(-1, ...Array.from(container.querySelectorAll('.variant-row'), row => Number(row.dataset.rowIndex))) + 1;
     const row = document.createElement('div');
     row.className = 'variant-row';
     row.dataset.articleId = articleId;
@@ -98,8 +98,8 @@
     return `
       <div class="form-row" data-article-id="${articleId}" data-row-index="${rowIndex}">
         <div class="form-field">
-          <label class="form-field__label">Farbe</label>
-          <select name="color_${articleId}[]"
+          <label class="form-field__label" for="merch-color-${articleId}-${rowIndex}">Farbe</label>
+          <select id="merch-color-${articleId}-${rowIndex}" name="color_${articleId}[]"
                   class="form-field__select color-select"
                   data-article-id="${articleId}"
                   data-row-index="${rowIndex}">
@@ -109,8 +109,8 @@
         </div>
 
         <div class="form-field">
-          <label class="form-field__label">Größe</label>
-          <select name="size_${articleId}[]"
+          <label class="form-field__label" for="merch-size-${articleId}-${rowIndex}">Grösse</label>
+          <select id="merch-size-${articleId}-${rowIndex}" name="size_${articleId}[]"
                   class="form-field__select size-select"
                   data-article-id="${articleId}"
                   data-row-index="${rowIndex}"
@@ -120,8 +120,8 @@
         </div>
 
         <div class="form-field">
-          <label class="form-field__label">Anzahl</label>
-          <input type="number"
+          <label class="form-field__label" for="merch-quantity-${articleId}-${rowIndex}">Anzahl</label>
+          <input id="merch-quantity-${articleId}-${rowIndex}" type="number"
                  name="quantity_${articleId}[]"
                  min="0"
                  max="10"

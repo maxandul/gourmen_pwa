@@ -1,9 +1,6 @@
+{% from 'accounting/_list_pagination.html' import list_pagination with context %}
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% macro chf(rappen) -%}{{ "%.2f"|format((rappen or 0) / 100) }}{%- endmacro %}
 
 {% block title %}Buchhaltung - Gourmen{% endblock %}
@@ -39,7 +36,7 @@
         {# Geschäftsjahr-Filter + Aktionen (Tool-Strip wie GGL/Events) #}
         <div class="card card--filter tool-surface">
             <div class="card__body">
-                <details id="accounting-filter-disclosure" class="disclosure">
+                <details data-disclosure-key="gourmen:accountingFilterDisclosureOpen" id="accounting-filter-disclosure" class="disclosure">
                     <summary class="disclosure__summary">
                         {{ lucide_icon('chevron-down') }}
                         Geschäftsjahr
@@ -47,8 +44,8 @@
                         <span class="chip chip--info">{{ fiscal_year.status_display }}</span>
                     </summary>
                     <div class="disclosure__content">
-                        <form method="GET" action="{{ url_for('accounting.index') }}" class="form">
-                            <input type="hidden" name="tab" value="{{ active_tab }}">
+                        <form data-disclosure-close method="GET" action="{{ url_for('accounting.index') }}" class="form">
+                            <input data-tab-context-for="gourmen-tabs" type="hidden" name="tab" value="{{ active_tab }}">
                             <div class="form-row">
                                 <div class="form-field">
                                     <label class="form-field__label" for="year-select">Geschäftsjahr</label>
@@ -66,17 +63,17 @@
                                     {{ lucide_icon('funnel') }}
                                     Filtern
                                 </button>
-                                <a class="btn btn--outline" href="{{ url_for('accounting.index', tab=active_tab, _anchor='gourmen-tabs') }}">Zurücksetzen</a>
+                                <a data-tab-context-for="gourmen-tabs" data-disclosure-close class="btn btn--outline" href="{{ url_for('accounting.index', tab=active_tab, _anchor='gourmen-tabs') }}">Zurücksetzen</a>
                             </div>
                         </form>
                         <div class="accounting-index-actions" role="region" aria-labelledby="accounting-index-actions-heading">
                             <p class="section-subtitle" id="accounting-index-actions-heading">Aktionen</p>
                             <nav class="tool-strip__actions" aria-label="Buchhaltungs-Aktionen">
-                                <a href="{{ url_for('accounting.export_csv', fiscal_year_id=fiscal_year.id) }}" class="btn btn--outline accounting-index-actions__action">
+                                <a data-disclosure-close href="{{ url_for('accounting.export_csv', fiscal_year_id=fiscal_year.id) }}" class="btn btn--outline accounting-index-actions__action">
                                     {{ lucide_icon('file-spreadsheet') }}
                                     CSV
                                 </a>
-                                <a href="{{ url_for('accounting.export_pdf', fiscal_year_id=fiscal_year.id) }}" class="btn btn--outline accounting-index-actions__action">
+                                <a data-disclosure-close href="{{ url_for('accounting.export_pdf', fiscal_year_id=fiscal_year.id) }}" class="btn btn--outline accounting-index-actions__action">
                                     {{ lucide_icon('file-text') }}
                                     PDF
                                 </a>
@@ -100,53 +97,62 @@
             </div>
         </div>
 
-        <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Buchhaltung — Ansichten">
-            <nav class="tabs__nav" role="tablist">
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='uebersicht', _anchor='gourmen-tabs') }}"
+        <div data-tabs-mode="widget" data-default-tab="uebersicht" class="tabs tabs--panel" id="gourmen-tabs" aria-label="Buchhaltung — Ansichten">
+            <nav class="tabs__nav" role="tablist" aria-label="Buchhaltungsansichten">
+                <a href="{{ accounting_list_url('uebersicht') }}"
+                   data-tab="uebersicht" id="tabs-accounting-tab-uebersicht" aria-controls="tabs-accounting-panel-uebersicht"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'uebersicht' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'uebersicht' else 'false' }}">
                     {{ lucide_icon('gauge') }} Übersicht
                 </a>
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('journal') }}"
+                   data-tab="journal" id="tabs-accounting-tab-journal" aria-controls="tabs-accounting-panel-journal"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'journal' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'journal' else 'false' }}">
                     {{ lucide_icon('book-open') }} Journal
                 </a>
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='belege', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('belege') }}"
+                   data-tab="belege" id="tabs-accounting-tab-belege" aria-controls="tabs-accounting-panel-belege"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'belege' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'belege' else 'false' }}">
                     {{ lucide_icon('receipt') }} Belege
                 </a>
                 {% if is_treasurer %}
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='import', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('import') }}"
+                   data-tab="import" id="tabs-accounting-tab-import" aria-controls="tabs-accounting-panel-import"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'import' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'import' else 'false' }}">
                     {{ lucide_icon('landmark') }} Import
                     {% if pending_tx_count %}<span class="chip chip--warning">{{ pending_tx_count }}</span>{% endif %}
                 </a>
                 {% endif %}
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='posten', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('posten') }}"
+                   data-tab="posten" id="tabs-accounting-tab-posten" aria-controls="tabs-accounting-panel-posten"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'posten' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'posten' else 'false' }}">
                     {{ lucide_icon('hand-coins') }} Offene Posten
                 </a>
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='budget', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('budget') }}"
+                   data-tab="budget" id="tabs-accounting-tab-budget" aria-controls="tabs-accounting-panel-budget"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'budget' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'budget' else 'false' }}">
                     {{ lucide_icon('chart-column') }} Budget
                 </a>
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='abschluss', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('abschluss') }}"
+                   data-tab="abschluss" id="tabs-accounting-tab-abschluss" aria-controls="tabs-accounting-panel-abschluss"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'abschluss' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'abschluss' else 'false' }}">
                     {{ lucide_icon('shield-check') }} Abschluss
                 </a>
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='statistik', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('statistik') }}"
+                   data-tab="statistik" id="tabs-accounting-tab-statistik" aria-controls="tabs-accounting-panel-statistik"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'statistik' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'statistik' else 'false' }}">
                     {{ lucide_icon('chart-line') }} Statistik
                 </a>
                 {% if is_treasurer %}
-                <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='kontenplan', _anchor='gourmen-tabs') }}"
+                <a href="{{ accounting_list_url('kontenplan') }}"
+                   data-tab="kontenplan" id="tabs-accounting-tab-kontenplan" aria-controls="tabs-accounting-panel-kontenplan"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'kontenplan' else '' }}"
                    role="tab" aria-selected="{{ 'true' if active_tab == 'kontenplan' else 'false' }}">
                     {{ lucide_icon('list-ordered') }} Kontenplan
@@ -156,7 +162,7 @@
 
             <div class="tabs__content">
                 {# ---------------- Übersicht ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'uebersicht' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-uebersicht" data-tab="uebersicht" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'uebersicht' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-uebersicht" {% if active_tab != 'uebersicht' %}hidden{% endif %}>
                     <div class="metrics-spotlight" aria-label="Kennzahlen Buchhaltung">
                         <p class="metrics-spotlight__context">
                             Geschäftsjahr <strong>{{ fiscal_year.year }}</strong> · <strong>{{ fiscal_year.status_display }}</strong>
@@ -200,10 +206,10 @@
                 </div>
 
                 {# ---------------- Journal ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'journal' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-journal" data-tab="journal" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'journal' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-journal" {% if active_tab != 'journal' %}hidden{% endif %}>
                     <div class="card card--filter tool-surface">
                         <div class="card__body">
-                            <details id="accounting-journal-filter-disclosure" class="disclosure">
+                            <details data-disclosure-key="gourmen:accountingJournalFilterDisclosureOpen" id="accounting-journal-filter-disclosure" class="disclosure">
                                 <summary class="disclosure__summary">
                                     {{ lucide_icon('chevron-down') }}
                                     Filter
@@ -215,7 +221,7 @@
                                     {% endif %}
                                 </summary>
                                 <div class="disclosure__content">
-                                    <form method="GET" action="{{ url_for('accounting.index') }}" class="form">
+                                    <form data-disclosure-close method="GET" action="{{ url_for('accounting.index') }}" class="form">
                                         <input type="hidden" name="year" value="{{ fiscal_year.id }}">
                                         <input type="hidden" name="tab" value="journal">
                                         <div class="form-row">
@@ -243,7 +249,7 @@
                                             <button type="submit" class="btn btn--primary">
                                                 {{ lucide_icon('funnel') }} Filtern
                                             </button>
-                                            <a class="btn btn--outline" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal', _anchor='gourmen-tabs') }}">Zurücksetzen</a>
+                                            <a data-disclosure-close class="btn btn--outline" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal', _anchor='gourmen-tabs') }}">Zurücksetzen</a>
                                         </div>
                                     </form>
                                 </div>
@@ -287,7 +293,7 @@
                                     <td>{{ booking.account.code }} {{ booking.account.name }}</td>
                                     <td>{% if booking.is_income %}+{% else %}−{% endif %} CHF {{ chf(booking.amount_rappen) }}</td>
                                     <td>
-                                        {% if booking.receipts %}
+                                        {% if booking.id in booking_receipt_ids %}
                                         {{ lucide_icon('paperclip') }}
                                         {% else %}
                                         <span class="text-secondary">–</span>
@@ -299,6 +305,7 @@
                         </table>
                     </div>
                     </div>
+                    {{ list_pagination('journal_page', 'journal', 'Journal') }}
                     {% else %}
                     <div class="alert alert--info" role="status">
                         <svg class="alert__icon" aria-hidden="true">
@@ -314,10 +321,10 @@
                 </div>
 
                 {# ---------------- Belege ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'belege' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-belege" data-tab="belege" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'belege' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-belege" {% if active_tab != 'belege' %}hidden{% endif %}>
                     <div class="card card--filter tool-surface">
                         <div class="card__body">
-                            <details id="accounting-belege-filter-disclosure" class="disclosure">
+                            <details data-disclosure-key="gourmen:accountingBelegeFilterDisclosureOpen" id="accounting-belege-filter-disclosure" class="disclosure">
                                 <summary class="disclosure__summary">
                                     {{ lucide_icon('chevron-down') }}
                                     Filter
@@ -329,7 +336,7 @@
                                     {% endif %}
                                 </summary>
                                 <div class="disclosure__content">
-                                    <form method="GET" action="{{ url_for('accounting.index') }}" class="form">
+                                    <form data-disclosure-close method="GET" action="{{ url_for('accounting.index') }}" class="form">
                                         <input type="hidden" name="year" value="{{ fiscal_year.id }}">
                                         <input type="hidden" name="tab" value="belege">
                                         <div class="form-row">
@@ -357,7 +364,7 @@
                                             <button type="submit" class="btn btn--primary">
                                                 {{ lucide_icon('funnel') }} Filtern
                                             </button>
-                                            <a class="btn btn--outline" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='belege', _anchor='gourmen-tabs') }}">Zurücksetzen</a>
+                                            <a data-disclosure-close class="btn btn--outline" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='belege', _anchor='gourmen-tabs') }}">Zurücksetzen</a>
                                         </div>
                                     </form>
                                 </div>
@@ -432,6 +439,7 @@
                         </table>
                     </div>
                     </div>
+                    {{ list_pagination('receipts_page', 'belege', 'Belege') }}
                     {% else %}
                     <div class="alert alert--info" role="status">
                         <svg class="alert__icon" aria-hidden="true">
@@ -448,7 +456,7 @@
 
                 {# ---------------- Import (Schatzmeister) ---------------- #}
                 {% if is_treasurer %}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'import' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-import" data-tab="import" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'import' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-import" {% if active_tab != 'import' %}hidden{% endif %}>
                     <div class="card">
                         <div class="card__header">
                             <h2 class="card__title">{{ lucide_icon('landmark') }} ZKB-Kontoauszug importieren</h2>
@@ -486,7 +494,7 @@
                     {% if bank_imports %}
                     <div class="data-table-scroll-outer">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Import-Historie">
-                        <table class="data-table data-table--sticky-first">
+                        <table class="data-table accounting-budget-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Datei</th>
@@ -501,7 +509,7 @@
                                 {% for imp in bank_imports %}
                                 <tr>
                                     <td>
-                                        <a class="data-table__link" href="{{ url_for('accounting.bank_import_review', import_id=imp.id) }}"
+                                        <a class="data-table__link data-table__link--wrap" href="{{ url_for('accounting.bank_import_review', import_id=imp.id) }}"
                                            aria-label="Import {{ imp.filename }} prüfen">
                                             <span class="data-table__link-label">{{ imp.filename }}</span>
                                             {{ lucide_icon('chevron-right', 'icon data-table__chev') }}
@@ -541,6 +549,7 @@
                         </table>
                     </div>
                     </div>
+                    {{ list_pagination('imports_page', 'import', 'Importhistorie') }}
                     {% else %}
                     <div class="alert alert--info" role="status">
                         <svg class="alert__icon" aria-hidden="true">
@@ -557,7 +566,7 @@
                 {% endif %}
 
                 {# ---------------- Offene Posten ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'posten' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-posten" data-tab="posten" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'posten' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-posten" {% if active_tab != 'posten' %}hidden{% endif %}>
                     {% if is_treasurer and membership_claims_missing %}
                     <div class="accounting-tab-actions">
                         <form method="POST" action="{{ url_for('accounting.year_claims_create', fiscal_year_id=fiscal_year.id) }}" class="form"
@@ -590,8 +599,8 @@
                                 <tr class="data-table__group-row">
                                     <th colspan="{{ 6 if is_treasurer else 5 }}" scope="colgroup">
                                         {{ entry.member.display_name_with_spirit }}
-                                        · offen CHF {{ chf(entry.open_rappen) }}
-                                        · bezahlt CHF {{ chf(entry.paid_rappen) }}
+                                        · insgesamt offen CHF {{ chf(entry.open_rappen) }}
+                                        · insgesamt bezahlt CHF {{ chf(entry.paid_rappen) }}
                                     </th>
                                 </tr>
                                 {% for claim in entry.claims %}
@@ -600,13 +609,14 @@
                                         {{ claim.type_display }}
                                         <span class="data-table__sub">
                                             {% if claim.event %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}
+                                            {% elif claim.merch_v2_order %}<a href="{{ url_for('merch_rounds.detail',rid=claim.merch_v2_order.round_id) }}">{{ claim.merch_v2_order.round.title }}</a>
                                             {% elif claim.fiscal_year %}{{ claim.fiscal_year.year }}
                                             {% elif claim.note %}{{ claim.note }}{% endif %}
                                             {% if not claim.is_club_claim and claim.creditor %} · an {{ claim.creditor.display_name }}{% endif %}
                                         </span>
                                     </td>
                                     <td>CHF {{ chf(claim.expected_rappen) }}</td>
-                                    <td>CHF {{ chf(claim.paid_rappen) }}</td>
+                                    <td>CHF {{ chf(claim.paid_rappen) }}{% if claim.settlement_credit_rappen %}<span class="data-table__sub">Bestätigte Anrechnung CHF {{ chf(claim.settlement_credit_rappen) }}</span>{% endif %}</td>
                                     <td>CHF {{ chf(claim.open_rappen) }}</td>
                                     <td>
                                         {% if claim.status.value == 'beglichen' %}
@@ -619,12 +629,14 @@
                                     </td>
                                     {% if is_treasurer %}
                                     <td>
-                                        {% if claim.is_open and claim.is_club_claim %}
+                                        {% if claim.is_open and claim.is_club_claim and not claim.source_correction_id and not claim.merch_v2_order_id %}
                                         <form method="POST" action="{{ url_for('accounting.claim_settle', claim_id=claim.id) }}" class="form"
                                               onsubmit="return confirm('Posten manuell als beglichen markieren? Normalerweise geschieht das automatisch über den ZKB-Import.');">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <button type="submit" class="btn btn--outline btn--sm">Beglichen</button>
                                         </form>
+                                        {% elif claim.is_open and (claim.source_correction_id or claim.merch_v2_order_id) %}
+                                        <a href="{{ url_for('accounting.index',tab='import') }}">Bankeingang abgleichen</a>
                                         {% else %}
                                         <span class="text-secondary">–</span>
                                         {% endif %}
@@ -637,6 +649,7 @@
                         </table>
                     </div>
                     </div>
+                    {{ list_pagination('claims_page', 'posten', 'Posten') }}
                     {% else %}
                     <div class="alert alert--info" role="status">
                         <svg class="alert__icon" aria-hidden="true">
@@ -652,7 +665,7 @@
                 </div>
 
                 {# ---------------- Budget ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'budget' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-budget" data-tab="budget" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'budget' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-budget" {% if active_tab != 'budget' %}hidden{% endif %}>
                     {% set budget_editable = is_treasurer and fiscal_year.is_open %}
                     {% set budget_cols = 5 if budget_editable else 4 %}
                     {% if budget_groups %}
@@ -729,7 +742,7 @@
                 </div>
 
                 {# ---------------- Abschluss ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'abschluss' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-abschluss" data-tab="abschluss" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'abschluss' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-abschluss" {% if active_tab != 'abschluss' %}hidden{% endif %}>
                     {% if opening_difference %}
                     <p role="alert">Vorjahreskorrektur: Der aktuelle Übertrag weicht um {{ opening_difference }} Rp von dieser Prüffassung ab. Gespeicherte Abschlusszahlen bleiben erhalten. Zur Korrektur begründet wiederöffnen und erneut vorlegen.</p>
                     {% elif opening_difference is none and fiscal_year.is_closed %}
@@ -880,6 +893,7 @@
                                     </span>
                                 </div>
                                 {% endfor %}
+                                {{ list_pagination('comments_page', 'abschluss', 'Kommentare') }}
                             {% else %}
                             <p class="text-secondary">Noch keine Kommentare.</p>
                             {% endif %}
@@ -907,13 +921,13 @@
                 </div>
 
                 {# ---------------- Statistik ---------------- #}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'statistik' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-statistik" data-tab="statistik" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'statistik' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-statistik" {% if active_tab != 'statistik' %}hidden{% endif %}>
                     {% include 'accounting/_tab_statistik.html' %}
                 </div>
 
                 {# ---------------- Kontenplan (Admin) ---------------- #}
                 {% if is_treasurer %}
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'kontenplan' else '' }}" role="tabpanel">
+                <div id="tabs-accounting-panel-kontenplan" data-tab="kontenplan" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'kontenplan' else '' }}" role="tabpanel" aria-labelledby="tabs-accounting-tab-kontenplan" {% if active_tab != 'kontenplan' %}hidden{% endif %}>
                     {% include 'accounting/_tab_kontenplan.html' %}
                 </div>
                 {% endif %}
@@ -925,79 +939,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-(function () {
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  function collapseDisclosureOnFilterSubmit(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var form = details.querySelector('form');
-    if (!form) return;
-    var method = (form.getAttribute('method') || 'get').toLowerCase();
-    if (method !== 'get') return;
-    form.addEventListener('submit', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnFilterReset(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var resetLink = details.querySelector('.form-actions a.btn');
-    if (!resetLink) return;
-    resetLink.addEventListener('click', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnActionNavigate(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    details.querySelectorAll('.accounting-index-actions__action').forEach(function (a) {
-      a.addEventListener('click', function () {
-        try {
-          sessionStorage.setItem(storageKey, '0');
-        } catch (e) { /* private mode */ }
-        details.open = false;
-      });
-    });
-  }
-  bindDisclosure('accounting-filter-disclosure', 'gourmen:accountingFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('accounting-filter-disclosure', 'gourmen:accountingFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('accounting-filter-disclosure', 'gourmen:accountingFilterDisclosureOpen');
-  collapseDisclosureOnActionNavigate('accounting-filter-disclosure', 'gourmen:accountingFilterDisclosureOpen');
-
-  bindDisclosure('accounting-journal-filter-disclosure', 'gourmen:accountingJournalFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('accounting-journal-filter-disclosure', 'gourmen:accountingJournalFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('accounting-journal-filter-disclosure', 'gourmen:accountingJournalFilterDisclosureOpen');
-
-  bindDisclosure('accounting-belege-filter-disclosure', 'gourmen:accountingBelegeFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('accounting-belege-filter-disclosure', 'gourmen:accountingBelegeFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('accounting-belege-filter-disclosure', 'gourmen:accountingBelegeFilterDisclosureOpen');
-
-  bindDisclosure('accounting-kontenplan-create-disclosure', 'gourmen:accountingKontenplanCreateDisclosureOpen', false);
-})();
-</script>
 {% if active_tab == 'statistik' and not needs_seed %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
@@ -1078,27 +1019,46 @@
     const modal = document.getElementById('accounting-chart-fullscreen-modal');
     const modalBody = modal ? modal.querySelector('[data-accounting-modal-body]') : null;
     const expandButtons = Array.from(document.querySelectorAll('.accounting-chart-expand-btn'));
+    const supportsModal = modal && typeof modal.showModal === 'function' && typeof modal.close === 'function';
     let activeChartNode = null;
     let activePlaceholder = null;
     let activeChartInstance = null;
+    let activeOpener = null;
     let previousBodyOverflow = '';
-    function closeFullscreenModal() {
-      if (!modal || !modalBody) return;
-      if (activeChartNode && activePlaceholder && activePlaceholder.parentNode) {
+    let previousViewport = null;
+
+    function finishFullscreenClose() {
+      if (!activeChartNode) return;
+      if (activePlaceholder && activePlaceholder.parentNode) {
         activePlaceholder.parentNode.insertBefore(activeChartNode, activePlaceholder);
         activePlaceholder.remove();
-        activeChartNode.classList.remove('accounting-chart--fullscreen');
       }
+      activeChartNode.classList.remove('accounting-chart--fullscreen');
       modal.setAttribute('data-open', 'false');
       modal.hidden = true;
       document.body.style.overflow = previousBodyOverflow;
-      if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+      const chart = activeChartInstance;
+      const opener = activeOpener;
       activeChartNode = null;
       activePlaceholder = null;
       activeChartInstance = null;
+      activeOpener = null;
+      if (chart) setTimeout(() => chart.resize(), 60);
+      const target = opener && opener.isConnected && !opener.disabled && !opener.hidden
+        ? opener : expandButtons.find(button => button.isConnected && !button.disabled && !button.hidden);
+      target?.focus({ preventScroll: true });
+      if (previousViewport) window.scrollTo(previousViewport.x, previousViewport.y);
+      previousViewport = null;
     }
+
+    function closeFullscreenModal() {
+      if (!activeChartNode) return;
+      if (modal.open) modal.close();
+      finishFullscreenClose();
+    }
+
     function openFullscreenModal(button) {
-      if (!modal || !modalBody) return;
+      if (!supportsModal || !modalBody) return;
       const chartTarget = button.getAttribute('data-chart-target');
       const chartCanvasId = button.getAttribute('data-chart-canvas-id');
       const chartNode = chartTarget ? document.getElementById(chartTarget) : null;
@@ -1111,24 +1071,42 @@
       chartNode.classList.add('accounting-chart--fullscreen');
       activeChartNode = chartNode;
       activeChartInstance = chartCanvasId ? chartInstances.get(chartCanvasId) || null : null;
+      activeOpener = button;
       previousBodyOverflow = document.body.style.overflow || '';
+      previousViewport = { x: window.scrollX, y: window.scrollY };
+      document.body.style.overflow = 'hidden';
       modal.hidden = false;
       modal.setAttribute('data-open', 'true');
-      if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+      try {
+        modal.showModal();
+      } catch (error) {
+        finishFullscreenClose();
+        return;
+      }
+      modal.querySelector('button[data-accounting-chart-modal-close]')?.focus({ preventScroll: true });
+      const chart = activeChartInstance;
+      if (chart) setTimeout(() => chart.resize(), 60);
     }
-    expandButtons.forEach((button) => {
+
+    expandButtons.forEach(button => {
+      if (!supportsModal) button.hidden = true;
       button.addEventListener('click', () => openFullscreenModal(button));
     });
     if (modal) {
-      modal.querySelectorAll('[data-accounting-chart-modal-close]').forEach((el) => {
-        el.addEventListener('click', closeFullscreenModal);
+      modal.querySelectorAll('[data-accounting-chart-modal-close]').forEach(element => {
+        element.addEventListener('click', closeFullscreenModal);
+      });
+      modal.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeFullscreenModal();
+      });
+      modal.addEventListener('close', () => {
+        // A queued close from the previous chart must not close a reopened dialog.
+        if (!modal.open) finishFullscreenClose();
       });
     }
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && modal && modal.getAttribute('data-open') === 'true') {
-        closeFullscreenModal();
-      }
-    });
+
+
   })();
 </script>
 {% endif %}

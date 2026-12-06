@@ -7,6 +7,7 @@ fuer die folgenden Aussagen nicht aus.
 | Bereich | Lokaler Beleg | Noch benoetigt | Sichere Pruefform |
 |---|---|---|---|
 | Deployment | railway.json, start.sh, runtime.txt | aktiver Commit, Runtime, Service-/Environment-Zuordnung | explizit zugeordnetes read-only Deployment-Metadatum |
+| Zielruntime separat | ABS-09: Neuinstallation Python 3.11.9, 82 Pakete, 19 Soll/Ist-GETs; Deploylock-Connectionvertrag korrigiert | Railway-Buildimage und echte Web-/Cronprozesse, PostgreSQL-Lockkonkurrenz | [lokaler Teilnachweis](ABS_09_RUNTIME_DEPLOY.md), keine Hostingabnahme |
 | Cron | Runner und Auswahlproben | Zeitplan, Zeitzone, letzte echte Erfolge/Fehler, Ueberlappungen | Scheduler-Metadaten und redigierte Laufnachweise |
 | Push | ersetzte Transporte, Fehler-/Subscription-Proben | reale Plattformzustellung und installierte Bibliothek | spaeter vereinbarter Testempfaenger; kein unaufgeforderter Versand |
 | Mail | U1y/R05c: persistierte Ausgabe, kontrollierte Annahme-/Fehlerstatus | Providerannahme, Zustellung, Neustart bei Hintergrundversand | redigierte Statusbelege; Shutdown-Szenario auf isolierter Testumgebung |
@@ -23,3 +24,8 @@ Nachweis festlegen; keine pauschale Ausgabe von Variablen oder Secrets.
 Admin-Notfall: [lokaler CLI-/Wiederherstellungsnachweis](U1_R07_ADMIN_NOTFALL.md)
 vorhanden; echte Hostingidentitaet und autorisierte Ausfuehrung offen.
 Gesamte U1-Abgrenzung: [R08](U1_R08_ABGLEICH.md).
+
+Lokaler Nachtrag 11.11.2026: [ABS-03/A-112/A-115](ABS_03_VERSANDSTATUS_TIMEOUT.md)
+belegt synthetisch Cron-HTTP 500/CLI Exit 1 bei Teil-/Totalfehlern, erfolgreiche
+begründete Skips sowie expliziten Webpush-Transporttimeout 10 s. Echte Scheduler-
+Konfiguration, externe Alarmierung, Zustellung und Laufzeitmessung bleiben offen.

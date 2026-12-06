@@ -104,19 +104,27 @@ function setLoadingState(button, loading) {
     }
 }
 
-// Auto-hide flash messages
+// Native close buttons and bounded auto-hide for non-critical flash messages.
 function initializeFlashMessages() {
     const flashMessages = document.querySelectorAll('.flash-message');
     flashMessages.forEach(message => {
-        setTimeout(() => {
+        if (message.dataset.flashInitialized === '1') return;
+        message.dataset.flashInitialized = '1';
+        let hideTimer = null;
+        let removeTimer = null;
+        const remove = () => {
+            clearTimeout(hideTimer);
+            clearTimeout(removeTimer);
+            message.remove();
+            updateFlashMessagesPosition();
+        };
+        message.querySelector('.flash-close')?.addEventListener('click', remove);
+        if (message.classList.contains('flash-error') || message.classList.contains('flash-warning')) return;
+        hideTimer = setTimeout(() => {
             message.style.opacity = '0';
-            setTimeout(() => {
-                message.remove();
-                updateFlashMessagesPosition();
-            }, 300);
+            removeTimer = setTimeout(remove, 300);
         }, 5000);
     });
-
     updateFlashMessagesPosition();
 }
 

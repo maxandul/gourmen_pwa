@@ -1,10 +1,6 @@
 {% extends "base.html" %}
-{% from "partials/_form_macros.html" import required_mark, field_errors %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from "partials/_form_macros.html" import required_mark, field_errors, field_input %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}Beleg einreichen - Gourmen{% endblock %}
 
@@ -45,7 +41,7 @@
                     <div class="form-field">
                         <span class="form-field__label">{{ form.file.label.text }}{{ required_mark(form.file) }}</span>
                         <div class="accounting-receipt-capture">
-                            {{ form.file(class='sr-only', id=form.file.id, accept='image/*,application/pdf') }}
+                            {{ field_input(form.file, describedby='file-name-hint file-picker-help', class='sr-only', id=form.file.id, accept='image/*,application/pdf') }}
                             <div class="accounting-receipt-capture__actions">
                                 <button type="button" class="btn btn--primary" id="btn-camera">
                                     {{ lucide_icon('camera') }}
@@ -57,7 +53,7 @@
                                 </button>
                             </div>
                             <p class="form-field__help" id="file-name-hint">Noch keine Datei gewählt (max. 100 MB).</p>
-                            <p class="form-field__help">Am Handy öffnet «Foto aufnehmen» die Kamera; am Computer öffnet sich der Datei-Dialog.</p>
+                            <p class="form-field__help" id="file-picker-help">Am Handy öffnet «Foto aufnehmen» die Kamera; am Computer öffnet sich der Datei-Dialog.</p>
                             <div class="accounting-receipt-capture__preview" id="file-preview" hidden>
                                 <img id="file-preview-img" alt="Vorschau des Belegs" class="accounting-receipt-capture__preview-img">
                             </div>
@@ -67,12 +63,12 @@
 
                     <div class="form-field">
                         <label class="form-field__label" for="{{ form.display_name.id }}">{{ form.display_name.label.text }}</label>
-                        {{ form.display_name(class='form-field__input', placeholder='z. B. Migros Apéro Juni') }}
+                        {{ field_input(form.display_name, describedby=form.display_name.id ~ '-help', class='form-field__input', placeholder='z. B. Migros Apéro Juni') }}
                         {{ field_errors(form.display_name) }}
-                        <span class="form-field__help">Kurzer Name für die Beleg-Liste – zusätzlich zum langen Dateinamen.</span>
+                        <span class="form-field__help" id="{{ form.display_name.id }}-help">Kurzer Name für die Beleg-Liste – zusätzlich zum langen Dateinamen.</span>
                     </div>
 
-                    <details class="disclosure accounting-receipt-upload__tagging" id="receipt-tagging-disclosure" {{ 'open' if context_booking else '' }}>
+                    <details class="disclosure accounting-receipt-upload__tagging" id="receipt-tagging-disclosure" {{ 'open' if context_booking or form.suggested_event_id.errors or form.suggested_account_id.errors or form.booking_id.errors else '' }}>
                         <summary class="disclosure__summary">
                             {{ lucide_icon('chevron-down') }}
                             Event, Kategorie &amp; Buchung (optional)
@@ -80,26 +76,29 @@
                         <div class="disclosure__content accounting-receipt-upload__picker-panel">
                             <div class="form-field">
                                 <label class="form-field__label" for="{{ form.suggested_event_id.id }}">{{ form.suggested_event_id.label.text }}</label>
-                                {{ form.suggested_event_id(class='form-field__select accounting-receipt-upload__select') }}
+                                {{ field_input(form.suggested_event_id, class='form-field__select accounting-receipt-upload__select') }}
+                                {{ field_errors(form.suggested_event_id) }}
                             </div>
                             <div class="form-field">
                                 <label class="form-field__label" for="{{ form.suggested_account_id.id }}">{{ form.suggested_account_id.label.text }}</label>
-                                {{ form.suggested_account_id(class='form-field__select accounting-receipt-upload__select') }}
-                                <span class="form-field__help">Vorschlag für den Schatzmeister – er entscheidet beim Verbuchen.</span>
+                                {{ field_input(form.suggested_account_id, describedby=form.suggested_account_id.id ~ '-help', class='form-field__select accounting-receipt-upload__select') }}
+                                {{ field_errors(form.suggested_account_id) }}
+                                <span class="form-field__help" id="{{ form.suggested_account_id.id }}-help">Vorschlag für den Schatzmeister – er entscheidet beim Verbuchen.</span>
                             </div>
                             <div class="form-field">
                                 <label class="form-field__label" for="{{ form.booking_id.id }}">{{ form.booking_id.label.text }}</label>
-                                {{ form.booking_id(class='form-field__select accounting-receipt-upload__select') }}
-                                <span class="form-field__help">Direkt mit einer bestehenden Buchung verknüpfen – der Beleg gilt dann sofort als verbucht.</span>
+                                {{ field_input(form.booking_id, describedby=form.booking_id.id ~ '-help', class='form-field__select accounting-receipt-upload__select') }}
+                                {{ field_errors(form.booking_id) }}
+                                <span class="form-field__help" id="{{ form.booking_id.id }}-help">Direkt mit einer bestehenden Buchung verknüpfen – der Beleg gilt dann sofort als verbucht.</span>
                             </div>
                         </div>
                     </details>
 
                     <div class="form-field">
                         <label class="form-field__label" for="{{ form.comment.id }}">{{ form.comment.label.text }}</label>
-                        {{ form.comment(class='form-field__textarea', rows=3) }}
+                        {{ field_input(form.comment, describedby=form.comment.id ~ '-help', class='form-field__textarea', rows=3) }}
                         {{ field_errors(form.comment) }}
-                        <span class="form-field__help">Worum geht es? Der Kommentar erscheint im Drive-Dateinamen.</span>
+                        <span class="form-field__help" id="{{ form.comment.id }}-help">Worum geht es? Der Kommentar erscheint im Drive-Dateinamen.</span>
                     </div>
                 </div>
             </div>

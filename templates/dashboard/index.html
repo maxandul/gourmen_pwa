@@ -1,9 +1,5 @@
 ﻿{% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro dashboard_intent_tile(href, icon_id, title, meta=None) -%}
 <a class="dashboard-intent-tile" href="{{ href }}">
@@ -174,6 +170,7 @@
                         <span class="info-row__label">
                             {{ claim.type_display }}
                             {% if claim.event %}<br><span class="text-secondary">{% if claim.event.is_visible_to(current_user) %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}{% else %}Geschuetztes Event{% endif %}</span>
+                            {% elif claim.merch_v2_order %}<br><a href="{{ url_for('merch_rounds.detail',rid=claim.merch_v2_order.round_id) }}">{{ claim.merch_v2_order.round.title }}</a>
                             {% elif claim.fiscal_year %}<br><span class="text-secondary">{{ claim.fiscal_year.year }}</span>{% endif %}
                         </span>
                         <span class="info-row__value">

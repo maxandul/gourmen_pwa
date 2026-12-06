@@ -11,12 +11,12 @@ class EventRatingForm(FlaskForm):
     ])
     
     drinks_rating = IntegerField('Getränke', validators=[
-        DataRequired(message='Bitte bewerte die Getränke'),
+        Optional(),
         NumberRange(min=1, max=5, message='Bewertung muss zwischen 1 und 5 liegen')
     ])
     
     service_rating = IntegerField('Bedienung', validators=[
-        DataRequired(message='Bitte bewerte die Bedienung'),
+        Optional(),
         NumberRange(min=1, max=5, message='Bewertung muss zwischen 1 und 5 liegen')
     ])
     

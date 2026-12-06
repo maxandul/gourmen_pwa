@@ -10,28 +10,37 @@
   if (!dialog || !btn || typeof dialog.showModal !== 'function') {
     return;
   }
+  var desktop = window.matchMedia('(min-width: 1024px)');
 
   function setExpanded(open) {
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function openDrawer() {
+    if (desktop.matches) return;
     try {
       dialog.showModal();
       setExpanded(true);
     } catch (e) {
       /* Ungueltiger Zustand oder Dialog nicht nutzbar */
+      setExpanded(dialog.open);
     }
   }
 
   function closeDrawer() {
+    setExpanded(false);
     if (!dialog.open) {
       return;
     }
     dialog.close();
-    setExpanded(false);
+    var target = btn;
+    if (desktop.matches) {
+      var links = Array.from(document.querySelectorAll('.public-topnav__nav--desktop .pill-tabs__tab'));
+      var visible = links.filter(function (link) { return link.isConnected && link.getClientRects().length; });
+      target = visible.find(function (link) { return link.classList.contains('pill-tabs__tab--active'); }) || visible[0];
+    }
     try {
-      btn.focus();
+      if (target && target.isConnected && target.getClientRects().length) target.focus({preventScroll:true});
     } catch (e2) {
       /* Fokus optional */
     }
@@ -55,12 +64,13 @@
     a.addEventListener('click', closeDrawer);
   });
 
-  dialog.addEventListener('cancel', function () {
-    setExpanded(false);
+  dialog.addEventListener('cancel', function (event) {
+    event.preventDefault();
+    closeDrawer();
   });
 
   dialog.addEventListener('close', function () {
-    setExpanded(false);
+    setExpanded(dialog.open); // A queued close must not reset an already reopened drawer.
   });
 
   dialog.addEventListener('click', function (e) {
@@ -68,4 +78,15 @@
       closeDrawer();
     }
   });
+
+  function syncViewport() {
+    if (desktop.matches) closeDrawer();
+  }
+  if (typeof desktop.addEventListener === 'function') {
+    desktop.addEventListener('change', syncViewport);
+  } else if (typeof desktop.addListener === 'function') {
+    desktop.addListener(syncViewport);
+  }
+  setExpanded(dialog.open);
+  syncViewport();
 })();

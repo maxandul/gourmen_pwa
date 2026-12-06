@@ -1,7 +1,7 @@
 """Permission-filtered presentation boundary over the Drive transport."""
 from flask import current_app
 from backend.services.document_permissions import DocumentPermissionService as Policy
-from backend.services.drive_storage import DriveStorageService as Drive, DriveValidationError
+from backend.services.drive_storage import DriveStorageService as Drive, DriveValidationError, SearchResults
 
 
 class DocumentBrowserService:
@@ -38,16 +38,23 @@ class DocumentBrowserService:
         listing.files = [row for row in listing.files if Policy.can_read_file_at(actor,
             row.drive_file_id, folder_id, root_id=current_app.config.get('GOOGLE_DRIVE_ID'))]
         for row in listing.files:
-            row.can_manage = Policy.can_manage_item(actor, row.drive_file_id, is_folder=False)
+            row.can_manage = row.document_available and Policy.can_manage_item(actor, row.drive_file_id, is_folder=False)
         return listing
 
     @classmethod
     def search(cls, actor, query, scope_folder_id=None):
         if scope_folder_id:
             cls.require_folder(actor, scope_folder_id)
-        hits = Drive.search_files(query, scope_folder_id=scope_folder_id)
-        hits = [hit for hit in hits if Policy.can_read_file_at(actor,hit.drive_file_id,
-            hit.parent_id,root_id=current_app.config.get('GOOGLE_DRIVE_ID'))]
+        readable = {}
+        def can_read(file_id, parent_id):
+            key = (file_id, parent_id)
+            if key not in readable:
+                readable[key] = Policy.can_read_file_at(actor, file_id, parent_id,
+                    root_id=current_app.config.get('GOOGLE_DRIVE_ID'))
+            return readable[key]
+        raw = Drive.search_files(query, scope_folder_id=scope_folder_id, can_read=can_read)
+        hits = SearchResults((hit for hit in raw if can_read(hit.drive_file_id, hit.parent_id)),
+            limited=getattr(raw, 'limited', False))
         for hit in hits:
-            hit.breadcrumb = cls.breadcrumbs(actor,hit.breadcrumb)
+            hit.breadcrumb = cls.breadcrumbs(actor, hit.breadcrumb)
         return hits

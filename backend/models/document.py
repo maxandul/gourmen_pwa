@@ -29,6 +29,7 @@ class Document(db.Model):
     )
 
     last_seen_at = db.Column(db.DateTime, nullable=True)
+    unavailable_since = db.Column(db.DateTime, nullable=True)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 

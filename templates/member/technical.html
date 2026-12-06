@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}Einstellungen – Gourmen{% endblock %}
 
@@ -310,7 +306,7 @@
                                     App zurücksetzen
                                 </button>
                             </div>
-                            <div id="sw-status" class="update-status" hidden>
+                            <div id="sw-status" class="update-status" hidden role="status" aria-live="polite" aria-atomic="true">
                                 <span class="status-text"></span>
                             </div>
                         </div>

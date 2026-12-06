@@ -81,6 +81,7 @@ def test_original_routes_survive_missing_optional_audit(app,client,seed,flow):
         with client.session_transaction() as state:state['_user_id']=auth_id(client,seed[0]);state['_fresh']=True
     url={'login':'/auth/login','rsvp':f'/events/{seed[1]}/rsvp','calendar':'/member/settings/calendar/enable','delete':f'/events/{seed[1]}/delete'}[flow]
     data={'email':'audit-boundary@example.com','password':'SyntheticAuditBoundary-472!'} if flow=='login' else {}
+    if flow=='rsvp':data={'teilnahme':'true'}
     with failed_audit():response=client.post(url,data=data)
     assert response.status_code==(201 if flow=='calendar' else 302)
     with app.app_context():

@@ -5,8 +5,30 @@
 {%- endif -%}
 {%- endmacro %}
 
-{% macro field_errors(field) -%}
+{% macro field_errors(field, input_id=none) -%}
 {%- if field.errors -%}
-<span class="form-field__error">{{ field.errors[0] }}</span>
+<span class="form-field__error" id="{{ input_id or field.id }}-error">{{ field.errors[0] }}</span>
 {%- endif -%}
+{%- endmacro %}
+
+{# Existing WTForms rendering plus explicit field-error/help references. #}
+{% macro field_input(field, describedby='') -%}
+{%- set attrs = dict(kwargs) -%}
+{%- set render_attrs = field.render_kw or {} -%}
+{%- set references = ((render_attrs.get('aria-describedby', '') or '') ~ ' ' ~
+    (render_attrs.get('aria_describedby', '') or '') ~ ' ' ~
+    (attrs.pop('aria-describedby', '') or '') ~ ' ' ~
+    (attrs.pop('aria_describedby', '') or '') ~ ' ' ~ (describedby or '')).split() -%}
+{%- if field.errors -%}
+{%- set _ = attrs.pop('aria-invalid', none) -%}
+{%- set _ = attrs.pop('aria_invalid', none) -%}
+{%- set invalid_key = 'aria_invalid' if 'aria_invalid' in render_attrs else 'aria-invalid' -%}
+{%- set _ = attrs.update({invalid_key: 'true'}) -%}
+{%- set _ = references.append((attrs.get('id', field.id) ~ '-error')) -%}
+{%- endif -%}
+{%- if references -%}
+{%- set reference_key = 'aria_describedby' if 'aria_describedby' in render_attrs else 'aria-describedby' -%}
+{%- set _ = attrs.update({reference_key: references|unique(case_sensitive=true)|join(' ')}) -%}
+{%- endif -%}
+{{- field(**attrs) -}}
 {%- endmacro %}

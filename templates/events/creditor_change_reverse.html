@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from 'events/_billbro_draft_summary.html' import money %}
+{% block title %}Zahlwegwechsel zurücknehmen - Gourmen{% endblock %}
+{% block content %}<div class="container"><div class="page-header"><h1>Zahlwegwechsel zurücknehmen</h1></div><div class="page-content">
+<p class="page-back"><a href="{{ url_for('billbro.creditor_change',event_id=event.id) }}">Zurück zum Zahlwegwechsel</a></p>
+<p>Die ursprünglichen Anteile werden wieder aktiv. Reale Zahlungen bleiben erhalten. Spätere Vereinseingänge werden zurückzahlbar; bereits ausgezahlte Auslagen müssen gesondert an den Verein zurückerstattet werden. Es wird nichts überwiesen oder automatisch verrechnet.</p>
+{% if error %}<p class="form-field__error" role="alert">{{ error }}</p>{% endif %}
+{% if valid %}<form class="form" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="form-field"><label class="form-field__label" for="reason">Grund und tatsächlicher Ausgleich zur Rücknahme</label><textarea class="form-field__textarea" id="reason" name="reason" required maxlength="1000">{{ values.get('reason','') }}</textarea></div>
+<h2>Ausgleich je Beteiligtem</h2><p>Private Zahlungen sind der App unbekannt. Vor der Rücknahme klären, welche privaten Beträge zurückgehen oder beim ursprünglichen Empfänger angerechnet bleiben. Eine private Anrechnung ist kein Bankeingang.</p>
+{% for part in parts %}{% set mid=part.member_id|string %}{% set claim=original_claims.get(part.member_id) %}<section><h3>{{ part.member.display_name }}</h3>
+{% if claim and not claim.is_club_claim %}<p>Wieder geltender Anteil {{ money(claim.expected_rappen) }} an {{ claim.creditor.display_name }}.</p><div class="form-field"><label class="form-field__label" for="restored_covered_{{ mid }}">Beim ursprünglichen Empfänger bestätigte Anrechnung (CHF, auch 0 ausdrücklich angeben)</label><input class="form-field__input" id="restored_covered_{{ mid }}" name="restored_covered_{{ mid }}" inputmode="decimal" required value="{{ values.get('restored_covered_' ~ mid,'') }}"></div>{% elif claim %}<p>Wieder geltender Vereinsanteil {{ money(claim.expected_rappen) }}. Reale Eingänge und Rückzahlungen bestimmen den offenen Rest.</p>{% else %}<p>Ursprünglicher Eigenanteil ohne Selbstforderung.</p>{% endif %}
+<div class="form-field"><label><input type="checkbox" name="clarified_{{ mid }}" value="yes" required{% if values.get('clarified_' ~ mid) == 'yes' %} checked{% endif %}>Privaten Ausgleich und wieder geltenden Rest ausdrücklich geklärt</label></div>
+<div class="form-field"><label class="form-field__label" for="resolution_{{ mid }}">Ausgleichsvermerk</label><textarea class="form-field__textarea" id="resolution_{{ mid }}" name="resolution_{{ mid }}" required maxlength="1000">{{ values.get('resolution_' ~ mid,'') }}</textarea></div></section>{% endfor %}
+<div class="form-actions"><button class="btn btn--primary" name="action" value="preview">Rücknahme und Gegenposten prüfen</button></div></form>{% endif %}
+{% if preview %}<section><h2>Wirkung der Rücknahme</h2>
+{% for row in preview.rows %}<p>{{ row.name }}: Soll {{ money(row.expected) }} · {{ 'verbleibender Vereins-Nettoeingang ' if row.club else 'bestätigte private Anrechnung ' }}{{ money(row.cash if row.club else row.credit) }} · danach offen {{ money(row.remaining) }}.</p>{% endfor %}
+<p>Neue Rückzahlungen an Mitglieder: {{ money(preview.refund) }} (6710). Nicht ausgezahlte Auslagen entfallen: {{ money(preview.cancelled) }}.</p>
+{% for recovery in preview.recoveries %}<p>Rückforderung ausgezahlter Auslage an {{ recovery.name }}: {{ money(recovery.amount) }}. Erst tatsächlicher Bankeingang auf 3620 begleicht diesen Posten.</p>{% endfor %}
+<p>Ein neuer Zahlwegwechsel wird nach Erledigung dieser Rückzahlungen und Rückforderungen möglich. Ursprüngliche Anteile müssen dafür nicht vorzeitig bezahlt werden. Alte Aktivierung, Finanzprüfung und Bankbewegungen bleiben als Historie erhalten.</p>
+<form class="form" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="reversal_token" value="{{ preview.token }}"><div class="form-actions"><button class="btn btn--primary" name="action" value="reverse">Aktivierung mit diesen Gegenposten zurücknehmen</button><a class="btn btn--outline" href="{{ url_for('billbro.creditor_change',event_id=event.id) }}">Abbrechen</a></div></form></section>{% endif %}
+</div></div>{% endblock %}

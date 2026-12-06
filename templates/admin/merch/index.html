@@ -1,13 +1,10 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}Merch-Verwaltung - Gourmen{% endblock %}
 
 {% block content %}
+<p><a href="{{ url_for('merch_rounds.index') }}">Merch-Runden öffnen</a></p>
 <div class="container">
     <div class="page-header">
         <p class="page-back">
@@ -20,19 +17,21 @@
     </div>
     
     <div class="page-content">
-        <div class="tabs">
-            <nav class="tabs__nav" role="tablist">
-                <a href="{{ url_for('admin.merch', tab='orders', status=status_filter, member_id=member_filter_id, sort=sort_by) }}"
+        <div data-tabs-mode="navigation" data-default-tab="orders" class="tabs">
+            <nav class="tabs__nav" aria-label="Merch-Verwaltung">
+                <a href="{{ url_for('admin.merch', tab='orders', status=status_filter, member_id=member_filter_id, member=member_filter or none, sort=sort_by, page=orders_pagination.page if orders_pagination else none) }}"
+                   data-force-navigation="true" data-tab="orders" id="tabs-admin-merch-tab-orders"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'orders' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if active_tab == 'orders' else 'false' }}">
+
+                   {% if active_tab == 'orders' %}aria-current="page"{% endif %}>
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#clipboard-list"></use></svg>
                     Bestellungen
                 </a>
                 <a href="{{ url_for('admin.merch', tab='articles') }}"
+                   data-force-navigation="true" data-tab="articles" id="tabs-admin-merch-tab-articles"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'articles' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if active_tab == 'articles' else 'false' }}">
+
+                   {% if active_tab == 'articles' %}aria-current="page"{% endif %}>
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#tag"></use></svg>
                     Artikel
                 </a>
@@ -40,7 +39,7 @@
 
             <div class="tabs__content">
                 <!-- Bestellungen -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'orders' else '' }}" role="tabpanel">
+                <div id="tabs-admin-merch-panel-orders" data-tab="orders" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'orders' else '' }}"  {% if active_tab != 'orders' %}hidden{% endif %}>
                     <div class="card card--filter tool-surface">
                         <div class="card__body">
                             <details class="disclosure">
@@ -115,7 +114,7 @@
                     {% if sort_by == 'member' %}
                       {% if orders %}
                         {% for order in orders %}
-                        {% set next_url = url_for('admin.merch', tab='orders', status=status_filter, member_id=member_filter_id, sort=sort_by) + '#order-' + order.id|string %}
+                        {% set next_url = url_for('admin.merch', tab='orders', status=status_filter, member_id=member_filter_id, member=member_filter or none, sort=sort_by, page=orders_pagination.page if orders_pagination else none) + '#order-' + order.id|string %}
                         <div class="card" id="order-{{ order.id }}">
                             <div class="card__header">
                                 <h2 class="card__title">{{ order.member.display_name_with_spirit }}</h2>
@@ -177,6 +176,19 @@
                             </div>
                         </div>
                         {% endfor %}
+                        {% if orders_pagination.pages > 1 %}
+                        <nav class="landing-pagination" aria-label="Seitennavigation der Bestellliste">
+                            {% if orders_pagination.has_prev %}
+                            <a class="btn btn--outline btn--sm" aria-label="Vorherige Seite der Bestellliste"
+                               href="{{ url_for('admin.merch', tab='orders', sort=sort_by, status=status_filter, member_id=member_filter_id, member=member_filter or none, page=orders_pagination.prev_num) }}">Zurück</a>
+                            {% endif %}
+                            <span class="landing-pagination__status">Seite {{ orders_pagination.page }} von {{ orders_pagination.pages }} · {{ orders_pagination.total }} Bestellungen</span>
+                            {% if orders_pagination.has_next %}
+                            <a class="btn btn--outline btn--sm" aria-label="Nächste Seite der Bestellliste"
+                               href="{{ url_for('admin.merch', tab='orders', sort=sort_by, status=status_filter, member_id=member_filter_id, member=member_filter or none, page=orders_pagination.next_num) }}">Weiter</a>
+                            {% endif %}
+                        </nav>
+                        {% endif %}
                       {% else %}
                         <div class="card">
                             <div class="card__header">
@@ -258,7 +270,7 @@
                 </div>
 
                 <!-- Lieferanten -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'supplier' else '' }}" role="tabpanel">
+                <div id="tabs-admin-merch-panel-supplier" data-tab="supplier" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'supplier' else '' }}" {% if active_tab != 'supplier' %}hidden{% endif %}>
                     {% if pending_orders_count and pending_orders_count > 0 %}
                         <div class="card">
                             <div class="card__header">
@@ -326,7 +338,7 @@
                 </div>
 
                 <!-- Artikel -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'articles' else '' }}" role="tabpanel">
+                <div id="tabs-admin-merch-panel-articles" data-tab="articles" class="tabs__panel {{ 'tabs__panel--active' if active_tab == 'articles' else '' }}"  {% if active_tab != 'articles' %}hidden{% endif %}>
                     {% if can_manage_merch %}
                     <div class="page-actions">
                         <a href="{{ url_for('admin.create_merch_article') }}" class="btn btn--primary">

@@ -439,20 +439,6 @@
   vertical-align: top;
 }
 
-.landing-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-
-.landing-pagination__status {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
 .landing-section-title {
   font-size: var(--text-lg);
   font-weight: var(--font-semibold);

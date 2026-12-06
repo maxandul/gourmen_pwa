@@ -41,11 +41,11 @@ Vollständige Spezifikation: `docs/UI.md` – **vor jeder UI-Änderung lesen**.
 
 Nach jeder Änderung an Templates / CSS / JS / SW:
 
-- [ ] `static/sw.js`: `VERSION` fuer `CACHE_NAME` und `STATIC_CACHE` bumpen (kein dynamischer Cache seit U1z)
-- [ ] `templates/base.html`: `?v=X.Y.Z`-Parameter aller Script/CSS-Tags bumpen
-- [ ] `static/js/pwa.js`: `textContent = '<version>'` bumpen
+- `python scripts/build_assets.py --version <neue-Version>` ausführen.
+- `python scripts/check_assets.py` ausführen und Auslieferungsverweise prüfen.
 
-Helfer-Skript: `python scripts/update_pwa_version.py 1.3.6` – danach in den drei Files visuell verifizieren.
+Gemeinsamen temporären Builder verwenden, keine parallelen manuellen Cache-Namen
+oder erfundenen pwa.textContent-Zuweisungen. Einzelwerkzeuge nur zur Diagnose.
 
 Versionierung Semver: Patch (Bug-Fix), Minor (Feature), Major (Breaking).
 
@@ -79,7 +79,7 @@ Speziell:
 3. Mit grep prüfen: existiert eine passende Klasse schon?
 4. Bei Lücke: Decision Tree anwenden (docs/UI.md Sektion 4)
 5. Code schreiben (BEM, Tokens)
-6. Cache-Buster bumpen (sw.js, base.html, pwa.js)
+6. Gemeinsamen Assetbuilder mit neuer Version ausführen und Assets prüfen
 7. Lokal testen: Mobile + Desktop, Dark + Light
 8. Bei neuer Klasse: docs/UI.md Component Registry erweitern
 9. Commit
@@ -89,4 +89,4 @@ Speziell:
 
 - Keine automatische Token-Validierung – Disziplin nötig
 - Kein Lint für BEM-Konformität – manuelle Prüfung
-- Keine Auto-Cache-Buster – `update_pwa_version.py` muss aktiv aufgerufen werden
+- Kein automatischer Build beim Speichern; gemeinsamen Builder explizit ausführen

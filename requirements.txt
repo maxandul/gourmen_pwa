@@ -8,6 +8,8 @@ blinker==1.9.0
 certifi==2025.8.3
 cffi==1.17.1
 charset-normalizer==3.4.3
+# reportlab bringt chardet unbeschraenkt mit; requests 2.32.4 verlangt <6.
+chardet==5.2.0
 click==8.2.1
 colorama==0.4.6
 cryptography==45.0.5

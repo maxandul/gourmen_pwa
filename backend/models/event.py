@@ -1,7 +1,21 @@
 from datetime import datetime
 from enum import Enum
+from zoneinfo import ZoneInfo
 from sqlalchemy import func, or_
 from backend.extensions import db
+
+
+_ZURICH = ZoneInfo("Europe/Zurich")
+
+
+def event_day_start(now: datetime | None = None) -> datetime:
+    """Return local midnight in the naive format used by Event.datum."""
+    if now is None:
+        now = datetime.now(_ZURICH)
+    elif now.tzinfo is not None:
+        now = now.astimezone(_ZURICH)
+    return now.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+
 
 class EventType(Enum):
     MONATSESSEN = 'MONATSESSEN'
@@ -322,32 +336,10 @@ class Event(db.Model):
         return EventRating.query.filter_by(event_id=self.id).all()
     
     def get_average_ratings(self):
-        """Get average ratings for this event"""
-        from backend.models.rating import EventRating
-        ratings = EventRating.query.filter_by(event_id=self.id).all()
-        
-        if not ratings:
-            return {
-                'food': 0,
-                'drinks': 0,
-                'service': 0,
-                'overall': 0,
-                'count': 0
-            }
-        
-        food_avg = sum(r.food_rating for r in ratings) / len(ratings)
-        drinks_avg = sum(r.drinks_rating for r in ratings) / len(ratings)
-        service_avg = sum(r.service_rating for r in ratings) / len(ratings)
-        overall_avg = sum(r.average_rating for r in ratings) / len(ratings)
-        
-        return {
-            'food': round(food_avg, 1),
-            'drinks': round(drinks_avg, 1),
-            'service': round(service_avg, 1),
-            'overall': round(overall_avg, 1),
-            'count': len(ratings)
-        }
-    
+        """F8 category means/counts; missing categories are not zero stars."""
+        from backend.services.rating_summary import RatingSummaryService
+        return RatingSummaryService.summarize(self.get_ratings())
+
     def has_rating_from_participant(self, participant_id):
         """Check if participant has already rated this event"""
         from backend.models.rating import EventRating

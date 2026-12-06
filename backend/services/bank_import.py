@@ -537,6 +537,7 @@ class BankImportService:
             MemberClaim.query.filter(
                 MemberClaim.member_id == member.id,
                 MemberClaim.creditor_member_id.is_(None),
+                MemberClaim.is_current,
                 MemberClaim.status.in_((ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)),
             )
             .order_by(MemberClaim.created_at)
@@ -632,6 +633,8 @@ class BankImportService:
         if claim_id:
             if tx.direction != BookingDirection.IN:
                 raise BankImportError('Nur Zahlungseingänge können einen offenen Posten begleichen.')
+            from backend.services.merch_lifecycle import MerchLifecycleService
+            merch_round = MerchLifecycleService.claim_round(claim_id, lock=True)
             claim = MemberClaim.query.filter_by(id=claim_id).populate_existing().with_for_update().first()
             if claim is None:
                 raise BankImportError('Offener Posten nicht gefunden.')
@@ -720,6 +723,9 @@ class BankImportService:
                 claim_id=claim.id,member_id=member_id,position=1)
         tx.status = BankTransactionStatus.BOOKED
         tx.booking_id = booking.id
+        db.session.flush()
+        if claim and merch_round:
+            MerchLifecycleService.sync(merch_round, booked_by)
         return booking
 
     @classmethod

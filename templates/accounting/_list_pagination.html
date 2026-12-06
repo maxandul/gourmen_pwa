@@ -1,0 +1,10 @@
+{% macro list_pagination(key, tab, label) %}
+{% set page = list_pages[key] %}
+{% if page and page.pages > 1 %}
+<nav class="landing-pagination" aria-label="Seitennavigation {{ label }}">
+    {% if page.has_prev %}<a class="btn btn--outline btn--sm" href="{{ accounting_list_url(tab, key, page.prev_num) }}" aria-label="Vorherige Seite {{ label }}">Zurück</a>{% endif %}
+    <span class="landing-pagination__status">Seite {{ page.page }} von {{ page.pages }} · {{ page.total }} Einträge</span>
+    {% if page.has_next %}<a class="btn btn--outline btn--sm" href="{{ accounting_list_url(tab, key, page.next_num) }}" aria-label="Nächste Seite {{ label }}">Weiter</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

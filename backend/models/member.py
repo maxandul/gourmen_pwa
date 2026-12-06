@@ -56,17 +56,21 @@ class Member(db.Model, UserMixin):
     ort = db.Column(db.String(100))
     telefon = db.Column(db.String(50))
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
-    __table_args__ = (db.Index('uq_members_primary_email_normalized',
-        db.func.lower(db.func.trim(email, ' \t\r\n\v\f')), unique=True),)
     passwort_hash = db.Column(db.String(255), nullable=False)
     auth_generation = db.Column(db.String(32), nullable=False,
                                 default=lambda: secrets.token_hex(16), server_default='0')
 
     # Google-Login-Adresse fuer Drive-Mitgliedschaft (Capability: drive.md, Sektion 4)
-    # Kein UNIQUE: derselbe Google-Account darf theoretisch mehrfach hinterlegt sein.
+    # D-01: normalisierte nichtleere Adresse exklusiv, auch bei inaktiven Konten.
     google_email = db.Column(db.String(255), index=True)
     google_email_verified = db.Column(db.Boolean, default=False, nullable=False)
     google_email_verified_at = db.Column(db.DateTime)
+    __table_args__ = (
+        db.Index('uq_members_primary_email_normalized',
+            db.func.lower(db.func.trim(email, ' \t\r\n\v\f')), unique=True),
+        db.Index('uq_members_google_email_normalized',
+            db.func.nullif(db.func.lower(db.func.trim(google_email, ' \t\r\n\v\f')), ''), unique=True),
+    )
 
     # iCal personal feed (Phase 5, docs/capabilities/calendar.md)
     ical_token = db.Column(db.String(64), unique=True, nullable=True, index=True)

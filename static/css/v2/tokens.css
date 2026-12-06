@@ -6,6 +6,8 @@
    ================================================================ */
 
 :root {
+  /* Existing desktop navigation width, shared with the content-area offset. */
+  --sidebar-width: 200px;
   /* ============================================
      LOGO COLORS - Foundation
      ============================================ */

@@ -1,80 +1,56 @@
-# Neuer Agent: Startauftrag und reproduzierbarer Einstieg
+# Reproduzierbarer Einstieg nach Rekonstruktion
 
-Stand: 10.11.2026. B02-Anwendungsabschluss: `4bc210e`; separate Migration: `b9727e4`. Repository: https://github.com/maxandul/gourmen_pwa
-Branch: `codex/app-audit-implementation-plan`. **Nicht master verwenden.**
-Dieser Branch enthaelt Code, separat committete Migrationen, Fachentscheidungen,
-Tests und Paketnachweise. Kein vorheriger Chat ist erforderlich.
+Stand 06.12.2026. Repository maxandul/gourmen_pwa.
+Aktuelle Arbeitsbranch **recovery/app-audit-20261206**, Basis 1bda9a5 mit Vorfahr
+5b6d28d. Die ursprüngliche codex/app-audit-implementation-plan bleibt erhalten.
+Nicht auf master wechseln, keine verlorenen Commit-IDs voraussetzen.
 
-## Kopierbarer Startauftrag
+AGENTS.md, AGENT_HANDOFF.md, IMPLEMENTATION_PLAN.md, README.md und
+[Rekonstruktionsnachweis](RECOVERY_2026_12_06.md) lesen. Branch/HEAD/Status prüfen,
+fremde Dateien erhalten. Vor Code relevante Anchor-Docs und konkrete Quellen lesen.
 
-Arbeite im Repository Gourmen PWA auf `codex/app-audit-implementation-plan`
-(lokal bisher `C:\gourmen_pwa`). Lies zuerst AGENTS.md,
-docs/initiatives/app-audit/AGENT_HANDOFF.md, README.md und IMPLEMENTATION_PLAN.md.
-Pruefe Branch, HEAD und lokale Aenderungen. Bewahre die bestehende Branchkette
-mit Vorfahr 5b6d28d und fremde Dateien; nicht von master neu beginnen.
-Lies vor Code die relevanten Anchor-Docs und Paketquellen.
+A-052, A-011/A-012/A-013, A-019, A-040, Icon-Sammler und private PostgreSQL-
+Vorbereitung neu aufgebaut. D-01 bestätigt und lokal umgesetzt: pro normalisierter
+nichtleerer Google-Adresse nur ein Konto, auch bei inaktiven/unverifizierten
+Konten; bestehende Dubletten stoppen Migration ohne Datenänderung. D-02 bestätigt:
+bisherige Reminder-Zeitfenster für diesen Release beibehalten, kein Nachholen.
 
-Setze das naechste bereite Paket U3-02 – GGL-Dashboard-Rangabgleich gemaess Plan
-vollstaendig um. Danach selbststaendig am naechsten bereiten Paket weiterarbeiten.
-Jedes Paket mit passenden Regressionstests, Dokumentation, aktualisiertem Plan
-und Handoff sowie lokalen Commits abschliessen. Migrationen separat committen.
-Nur synthetische Daten, kein dotenv oder ausgehende App-Verbindungen.
-Kein Push, Merge, Deploy, Produktionszugriff oder Schluesselwechsel. Die einmalige
-GitHub-Veroeffentlichung vom 10.11.2026 war nur die Uebergabe, keine allgemeine
-Freigabe. Keine anderen Agenten/Chats automatisch starten.
-U1 bleibt insgesamt offen. Tatsaechliche Ergebnisse und verbleibende Abnahmen
-regelmaessig kurz berichten. Nur konkrete fehlende Fachentscheidungen erfragen;
-bestaetigte Regeln nicht erneut abstimmen. Unabhaengige lokale Arbeit fortsetzen,
-auch wenn einzelne externe Abnahmen fehlen.
+Aktuelle Werte: PWA **3.16.93 / pwa.6a906ba6.js**, Schema-Head **d0120261206**,
+64 Revisionen, zwei historische Basen/Merge. Migrationen separat committet:
+7536f3f (a05220261129), 819c028 (d0120261206). Keine live angewandt.
+Frische Testauswahl/Ergebnisse/Grenzen ausschliesslich im Rekonstruktionsnachweis;
+frühere 2947-Ergebnisse des verlorenen Standes nicht übernehmen.
 
-## Checkout und Tests
+Fortsetzung nach bb6d2d4: [ABS-09](ABS_09_RUNTIME_DEPLOY.md) ergaenzt die
+Zielruntime-/Installationsabnahme auf Python 3.11.9. chardet-Version gebunden,
+Pre-Deploy-Lockverbindung bis Upgrade-Ende gehalten, authentifizierter
+Runtimecheck mit Soll/Ist und Fehlerexit. Aktuelle zusaetzliche Ergebnisse und
+Grenzen dort; Rekonstruktionszahlen nicht als neuer Lauf lesen.
 
-Bei vorhandenem Checkout zuerst `git status --short`, `git branch --show-current`
-und `git log -5 --oneline`; keine fremden Aenderungen zuruecksetzen.
-Bei frischem Checkout genau diesen GitHub-Branch auswaehlen. Python 3.11 laut
-Architektur, Abhaengigkeiten in requirements.txt (inklusive pytest); Node fuer
-JS-Tests. Eine frische Testumgebung braucht diese Abhaengigkeiten vorab aus
-einem erlaubten Paketcache/Setup. Venv, dotenv, echte Daten und Schluessel
-sind absichtlich nicht im Repository und fuer synthetische Tests nicht noetig.
-Keine App normal starten, keine lokale DB migrieren, keine Secrets beschaffen.
+Nächster Schritt: konkrete externe Abnahmen PG-01–06/BR-01–05/OP-01–06 aus dem
+[Release-Entwurf](ABS_08_RELEASE_ENTWURF.md). Keine neue allgemeine lokale
+Refactoringfolge. PostgreSQL-Socket-Sperre nicht erneut ausprobieren/umgehen;
+vorbereiteten privaten Runner erst in passender isolierter Umgebung ausführen.
+Aktuell keine weitere Fachentscheidung zu D-01/D-02 erfragen.
 
-Vollstaendige isolierte Regression aus Repository-Wurzel:
+ABS-10 nach e220715: [PostgreSQL-Konkurrenzpaket](ABS_10_POSTGRES_KONKURRENZ.md)
+mit nun neun Online-/vier nativen Pflichtfaellen vorbereitet. Exakter
+Blockierer-PID, begrenzte Worker und Fehlerexit bei Pflicht-Skip; 67 lokale
+Pruefungen bestanden, 13 PG-Skips. Kein PostgreSQL ausgefuehrt. Naechster Schritt
+ist die echte Ausfuehrung in separater geeigneter Umgebung, keine weitere
+ersatzweise Simulationsfolge. PostgreSQL hier nicht installiert.
 
-```text
-python docs/initiatives/app-audit/run_existing_tests.py
-node --test tests/js/sw_cache_isolation.test.cjs tests/js/merch_order_edit.test.cjs
-```
+ABS-11: [separate GitHub-Actions-Ausfuehrung](ABS_11_POSTGRES_CI.md) lokal
+vorbereitet; Workflow nur auf ci/gourmen-pg-acceptance, zwei frische Jobs fuer
+neun/vier Faelle. YAML/Bash geprueft, nichts gepusht/gestartet. Naechster Schritt
+ist Benutzerfreigabe fuer einmaligen Testzweigpush und dadurch gestarteten Lauf;
+die bisherige Pushsperre gilt bis dahin. Keine weitere Simulationsfolge.
 
-Der Runner entfernt Umgebungswerte, sperrt dotenv und ausgehende Sockets und
-nutzt synthetische Fixtures. Er fuegt den bisherigen Windows-venv-Pfad hinzu;
-auf einem frischen System muss der verwendete Python-Interpreter die
-requirements.txt-Abhaengigkeiten installiert haben. Keine Installation durch
-den Testlauf. Tests pruefen SQLite, keine echten PostgreSQL-Sperren.
+Nur synthetische Daten, kein dotenv/ausgehendes App-Netz. App nicht normal starten,
+keine vorhandene DB migrieren oder Secrets beschaffen. Kein Push/Merge/Deploy,
+Produktionszugriff, echter Versand, Schlüsselwechsel oder Start weiterer Agenten.
+U1 und Gesamtinitiative bleiben bis relevanter externer Abnahme offen.
 
-Gezielter letzter B02-Abschlusslauf (122 bestanden):
-
-```text
-python -c "import runpy,sys; runpy.run_path('docs/initiatives/app-audit/run_existing_tests.py',run_name='audit_bootstrap'); import pytest; sys.exit(pytest.main(['tests/services/test_private_reminders.py','tests/services/test_private_reminder_migration.py','tests/services/test_billbro_private_clarification.py','tests/services/test_billbro_finance.py','tests/services/test_billbro_correction.py','tests/services/test_bank_import.py','tests/routes/test_event_visibility.py','-q','--disable-warnings','--tb=short','-p','no:cacheprovider']))"
-```
-
-122 Python- und 24 JS-Tests am 10.11.2026 bestanden. Historischer Gesamtlauf
-1510 Tests war vor c1b2/B02 und ist kein aktueller Gesamtbeleg. Bei Windows
-trat nach Testende ein ignorierter pyreadline3-Handlefehler auf (Exit 0).
-Weitere konkrete Ergebnisse stehen in den jeweiligen Paketnachweisen.
-
-## Grenzen und Orientierung
-
-- U1z ist bereits umgesetzt; nicht dort erneut beginnen. Genau ein naechstes
-  Paket im IMPLEMENTATION_PLAN ist massgeblich. Alte datierte Fortsetzungen
-  und Audit-CSV sind Verlauf, keine konkurrierende Warteschlange.
-- B02 ersetzt private Zahlungsbestaetigung durch eigene Anzeige-Praeferenz;
-  Altwerte bleiben Historie. Migration b9727e4 ist separat und nicht live
-  angewandt. Verwendete Praeferenzen sperren ihren Downgrade.
-- Bezahlter Glaeubigerwechsel G1, Merch-Runden/Zuschuesse/Korrekturen und
-  weitere U2-U6-Arbeit bleiben offen. Bereits bestaetigte Regeln stehen
-  im Handoff und in den dort verlinkten Fachvertraegen.
-- PostgreSQL, echte Browser/PWA/Geraete, Mail/Drive und Hosting-Recovery
-  brauchen externe Nachweise. D-01 Google-Mehrfachzuordnung bleibt fachlich offen.
-- Fremde lokale unversionierte Dateien laut Handoff wurden nicht veroeffentlicht.
-  Sie gehoeren nicht zur App-Audit-Uebergabe; keine Testabhaengigkeit davon.
-- Kein Merge auf master: dieser kann Railway-Deployment ausloesen.
+Letzte volle ABS-09-Auswahl auf **Python 3.11.9: 2925 bestanden, keine Fehler, acht
+PG-Skips** (197 disjunkte Dateien, vier Prozesse), 247 JS und Assetcheck gruen.
+19 Runtime-GETs bestanden; aktueller Nachweis in ABS_09_RUNTIME_DEPLOY.md.

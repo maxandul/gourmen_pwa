@@ -1,13 +1,9 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/public.604da1b3.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/public.b8e67142.css') }}">
 {% endblock %}
 
 {% block title %}Gourmen – Kulinarischer Verein Zürich{% endblock %}
@@ -59,6 +55,11 @@
         </div>
     </section>
 
+    {% if data_unavailable %}
+    <div class="alert alert--warning" role="alert">
+        <p>Kennzahlen und nächster Termin sind derzeit nicht verfügbar.</p>
+    </div>
+    {% else %}
     <section class="landing-stat-strip card" aria-labelledby="landing-stats-heading">
         <h2 id="landing-stats-heading" class="sr-only">Kennzahlen</h2>
         <div class="metrics-spotlight" aria-label="Kennzahlen Verein">
@@ -93,6 +94,8 @@
         </div>
     </section>
 
+    {% endif %}
+
     {% include 'partials/_landing_instagram.html' %}
 
     <section class="landing-restaurants" aria-labelledby="landing-restaurants-heading">
@@ -101,7 +104,12 @@
             Top 5 Hitlist
         </h2>
         <div class="landing-hitlist-block">
-        {% if restaurant_count == 0 %}
+        {% if data_unavailable %}
+        <div class="alert alert--warning" role="status">
+            <p>Die Gourmen-Hitlist ist derzeit nicht verfügbar.</p>
+            <a href="{{ url_for('public.landing', show=request.args.get('show')) }}" class="btn btn--outline btn--sm">Erneut laden</a>
+        </div>
+        {% elif restaurant_count == 0 %}
         <div class="empty-state" role="status">
             <p class="empty-state__message">Noch keine Einträge in der Gourmen-Hitlist.</p>
         </div>
@@ -133,8 +141,16 @@
                                 {{ lucide_icon('star') }}
                                 {{ '%.1f'|format(row.overall_avg)|replace('.', ',') }}
                             </span>
+                            <details class="disclosure">
+                                <summary>{{ row.count }} Bewertung{% if row.count != 1 %}en{% endif %} · Kategorien</summary>
+                                <div class="disclosure__content">
+                                    {% for category, label in [('food', 'Essen'), ('drinks', 'Getränke'), ('service', 'Service')] %}
+                                    <p>{{ label }}: {% if row[category ~ '_avg'] is not none %}{{ '%.1f'|format(row[category ~ '_avg'])|replace('.', ',') }}/5{% else %}Noch nicht bewertet{% endif %} · {{ row.category_counts[category] }} Angabe{% if row.category_counts[category] != 1 %}n{% endif %}</p>
+                                    {% endfor %}
+                                </div>
+                            </details>
                             {% else %}
-                            <span class="text-secondary">—</span>
+                            <span class="text-secondary">Noch nicht bewertet</span>
                             {% endif %}
                         </td>
                         <td class="landing-restaurants-table__col-home">

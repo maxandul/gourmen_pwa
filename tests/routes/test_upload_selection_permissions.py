@@ -6,10 +6,12 @@ import pytest
 from werkzeug.datastructures import FileStorage
 from backend.extensions import db
 from backend.models.member import Member, Role, Funktion
+from backend.models.member_area_grant import MemberAreaGrant
 from backend.models.accounting import Account, AccountKind, FiscalYear, Booking, BookingDirection, Receipt
 from backend.services.accounting import AccountingService, AccountingValidationError
 from backend.services.drive_storage import DriveStorageService, DriveValidationError, FolderListing
 from tests.routes.test_event_visibility import visibility_data, login
+from tests.services.test_accounting_year_guards import csrf
 
 
 @pytest.fixture
@@ -89,7 +91,6 @@ def test_document_options_and_forged_event(app,client,selection_data,monkeypatch
     members,events,_,_=selection_data;login(client,members[1])
     app.config['GOOGLE_DRIVE_ID']='synthetic-root'
     from backend.models.document_policy import DocumentPolicy
-    from backend.models.member_area_grant import MemberAreaGrant
     with app.app_context():
         db.session.add(DocumentPolicy(drive_id='synthetic-root',is_folder=True,access_level='club',maintenance_scope='documents_manage'))
         db.session.add(MemberAreaGrant(member_id=members[1],scope='documents_manage',granted_by=members[3]));db.session.commit()
@@ -130,3 +131,84 @@ def test_receipt_selection_and_forged_attachment_enforce_event_rights(app,client
     assert 'secret-receipt-marker' not in response.get_data(as_text=True)
     assert client.get(f'/accounting/receipt/{rid}').status_code==403
     assert client.get(f'/accounting/booking/new?receipt={rid}').status_code==403
+
+
+@pytest.mark.parametrize('access,can_link', [
+    ('member', False),
+    ('accounting_read', False),
+    ('accounting_write', True),
+    ('treasurer', True),
+])
+def test_receipt_success_leads_to_a_page_the_uploader_can_read(
+    app, client, selection_data, monkeypatch, access, can_link
+):
+    members, events, bookings, _ = selection_data
+    uploader_id = members[1]
+    with app.app_context():
+        if access == 'treasurer':
+            db.session.get(Member, uploader_id).funktion = Funktion.SCHATZMEISTER
+        elif access.startswith('accounting_'):
+            db.session.add(MemberAreaGrant(member_id=uploader_id, scope=access, granted_by=members[3]))
+        db.session.commit()
+    login(client, uploader_id)
+    app.config['WTF_CSRF_ENABLED'] = True
+
+    stored = []
+    payload = b'%PDF-1.4 synthetic receipt'
+    monkeypatch.setattr(AccountingService, 'get_receipt_folder_id', lambda year: 'synthetic-folder')
+
+    def upload(**kwargs):
+        stored.append(kwargs['payload'])
+        return {'id': 'synthetic-receipt', 'name': 'receipt.pdf'}
+
+    monkeypatch.setattr(DriveStorageService, 'upload_bytes', upload)
+    monkeypatch.setattr(AccountingService, 'download_receipt',
+                        lambda receipt: (payload, 'application/pdf', receipt.drive_file_name))
+    form_url = '/accounting/receipt/upload'
+    page = client.get(form_url)
+    assert page.status_code == 200
+    assert (f'secret-booking-{events[0]}' in page.text) == can_link
+    assert 'board-past-private-marker' not in page.text
+    assert f'secret-booking-{events[2]}' not in page.text
+
+    def submit(booking_id=None, suggested_event_id=None):
+        return client.post(form_url, data={
+            'csrf_token': csrf(client, app),
+            'file': (BytesIO(payload), 'receipt.pdf'),
+            'display_name': 'Synthetic own receipt',
+            'suggested_account_id': '0',
+            'suggested_event_id': str(suggested_event_id or events[0]),
+            'booking_id': str(booking_id or 0),
+        }, follow_redirects=True)
+
+    for rejected in (submit(bookings[1]), submit(suggested_event_id=events[2])):
+        assert rejected.status_code == 200 and not rejected.history
+    if not can_link:
+        rejected = submit(bookings[0])
+        assert rejected.status_code == 200 and not rejected.history
+    assert stored == []
+    with app.app_context():
+        assert Receipt.query.count() == 0
+
+    destination = f'/accounting/booking/{bookings[0]}' if can_link else '/member/receipts'
+    success = submit(bookings[0] if can_link else None)
+    redirect, = success.history
+    assert (redirect.status_code, redirect.location) == (302, destination)
+    assert success.status_code == 200
+    label = 'receipt.pdf' if can_link else 'Synthetic own receipt'
+    assert label in success.text
+    flash = ('Beleg eingereicht und mit der Buchung verknüpft.' if can_link
+             else 'Beleg eingereicht. Der Schatzmeister prüft und verbucht ihn.')
+    assert flash in success.text
+    assert stored == [payload]
+    with app.app_context():
+        receipt = Receipt.query.one()
+        assert (receipt.uploader_id, receipt.booking_id, receipt.suggested_event_id) == (
+            uploader_id, bookings[0] if can_link else None, events[0],
+        )
+        receipt_id = receipt.id
+    download_url = f'/accounting/receipt/{receipt_id}'
+    assert download_url in success.text
+    assert client.get(download_url).data == payload
+    if access == 'member':
+        assert client.get(f'/accounting/booking/{bookings[0]}').status_code == 403

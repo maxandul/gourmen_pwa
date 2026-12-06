@@ -29,7 +29,7 @@ Mobile-first Vereins-Webapp für den Gourmen-Verein mit Flask.
 
 ### Voraussetzungen
 
-- Python 3.12+
+- Python 3.11 (runtime.txt: 3.11.9)
 - pip
 
 ### Lokale Entwicklung
@@ -62,8 +62,6 @@ Mobile-first Vereins-Webapp für den Gourmen-Verein mit Flask.
 
 5. **Datenbank initialisieren**
    ```bash
-   flask db init
-   flask db migrate -m "initial schema"
    flask db upgrade
    ```
 
@@ -76,9 +74,8 @@ Die App ist dann unter `http://localhost:5000` verfügbar.
 
 ### Admin-Account
 
-Der Admin-Account wird automatisch erstellt mit den Credentials aus der `.env`:
-- E-Mail: `INIT_ADMIN_EMAIL`
-- Passwort: `INIT_ADMIN_PASSWORD`
+Die App-Factory legt keinen Admin automatisch an. Erst-Bootstrap separat planen;
+das vorhandene Notfallkommando setzt einen bereits bestehenden aktiven Admin voraus.
 
 ## Umgebungsvariablen
 
@@ -118,7 +115,8 @@ flask db downgrade
    - `CRYPTO_KEY` (Fernet-Schlüssel)
    - Alle anderen Variablen
 
-4. **Deploy** - Railway erkennt automatisch die `Procfile`
+4. **Deploy** – `railway.json` verwendet `scripts/migrate_deploy.py` im Pre-Deploy
+   und danach `start.sh`. `SERVICE_TYPE` muss explizit `web` oder `cron` sein.
 
 ## Projektstruktur
 
@@ -178,7 +176,7 @@ gourmen_pwa/
 - `GET /events/<id>` - Event Details
 - `POST /events/<id>/rsvp` - Teilnahme
 - `GET /ggl` - GGL Übersicht
-- `GET /account/profile` - Profil
+- `GET /member/profile` - Profil
 
 ### Admin
 - `GET /admin/members` - Member-Management
@@ -210,4 +208,7 @@ Bei Fragen oder Problemen:
 
 ## Lizenz
 
-Intern für den Gourmen-Verein. 
+Intern für den Gourmen-Verein.
+Lokale Auditregression: `python docs/initiatives/app-audit/run_existing_tests.py`
+(synthetische Daten, kein dotenv oder ausgehendes App-Netz). PostgreSQL und reale
+Geräte/Dienste separat prüfen. Keine neue Alembic-Historie mit db init erzeugen.

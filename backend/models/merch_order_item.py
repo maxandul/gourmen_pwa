@@ -3,14 +3,14 @@ from backend.extensions import db
 
 class MerchOrderItem(db.Model):
     """Merch order item model - individual items in an order"""
-    __tablename__ = 'merch_order_items'
+    __tablename__ = 'merch_order_items_legacy'
     
     id = db.Column(db.Integer, primary_key=True)
-    order_id = db.Column(db.Integer, db.ForeignKey('merch_orders.id', ondelete='CASCADE'), 
+    order_id = db.Column(db.Integer, db.ForeignKey('merch_orders_legacy.id', ondelete='CASCADE'),
                         nullable=False, index=True)
-    article_id = db.Column(db.Integer, db.ForeignKey('merch_articles.id', ondelete='RESTRICT'), 
+    article_id = db.Column(db.Integer, db.ForeignKey('merch_articles_legacy.id', ondelete='RESTRICT'),
                          nullable=False, index=True)
-    variant_id = db.Column(db.Integer, db.ForeignKey('merch_variants.id', ondelete='RESTRICT'), 
+    variant_id = db.Column(db.Integer, db.ForeignKey('merch_variants_legacy.id', ondelete='RESTRICT'),
                          nullable=False, index=True)
     quantity = db.Column(db.Integer, nullable=False, default=1)
     unit_member_price_rappen = db.Column(db.Integer, nullable=False)  # Price per unit for member

@@ -825,6 +825,7 @@
       margin-top: var(--space-8);
     }
   </style>
+  <script src="{{ url_for('static', filename='js/v2/tabs.js') }}?v=3.16.93" defer></script>
 </head>
 <body>
 
@@ -1280,21 +1281,7 @@
         panel.innerHTML = timeline + renderInspirations(data.inspirations);
       });
 
-      const tabs = document.querySelectorAll('.hamburg-tabs__tab');
-      tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-          tabs.forEach(t => {
-            t.classList.remove('hamburg-tabs__tab--active');
-            t.setAttribute('aria-selected', 'false');
-          });
-          tab.classList.add('hamburg-tabs__tab--active');
-          tab.setAttribute('aria-selected', 'true');
-          const target = tab.dataset.tab;
-          document.querySelectorAll('.hamburg-tabs__panel').forEach(p => {
-            p.classList.toggle('hamburg-tabs__panel--active', p.id === 'panel-' + target);
-          });
-        });
-      });
+
     })();
 
     /* =========================================================================

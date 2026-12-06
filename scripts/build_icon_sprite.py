@@ -51,6 +51,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from jinja2 import Environment, TemplateSyntaxError, nodes
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
@@ -195,6 +196,28 @@ def _resolve_arg(
     # Im selben Template gesetzt, etwa flash_icon in _flash_messages.html.
     if arg in jinja_literals:
         return jinja_literals[arg]
+
+    if path.suffix == '.html':
+        try:
+            parsed = Environment().parse('{{ ' + arg + ' }}')
+            output = parsed.body[0] if len(parsed.body) == 1 else None
+            expression = output.nodes[0] if isinstance(output, nodes.Output) and len(output.nodes) == 1 else None
+        except TemplateSyntaxError:
+            expression = None
+
+        def literal_branches(node):
+            if isinstance(node, nodes.Const) and isinstance(node.value, str):
+                return [node.value]
+            if isinstance(node, nodes.CondExpr):
+                left, right = literal_branches(node.expr1), literal_branches(node.expr2)
+                if left is not None and right is not None:
+                    return left + right
+            return None
+
+        if isinstance(expression, nodes.CondExpr):
+            names = literal_branches(expression)
+            if names is not None:
+                return names
 
     if arg in ALLOWED_DYNAMIC_ARGS:
         return []

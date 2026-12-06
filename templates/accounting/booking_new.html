@@ -1,14 +1,11 @@
 {% extends "base.html" %}
-{% from "partials/_form_macros.html" import required_mark, field_errors %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from "partials/_form_macros.html" import required_mark, field_errors, field_input %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}Buchung erfassen - Gourmen{% endblock %}
 
 {% block content %}
+{% set initial_step = 2 if (form.account_id.errors or form.event_id.errors or form.member_id.errors) and not (form.booking_date.errors or form.amount_chf.errors or form.description.errors or form.direction.errors) else 1 %}
 <div class="container">
     <div class="page-header">
         <p class="page-back">
@@ -22,9 +19,9 @@
 
     <div class="page-content">
         <nav class="cleanup-step-nav" aria-label="Schritte Buchung erfassen">
-            <p class="cleanup-step-nav__counter"><span id="step-counter">1</span> von 3</p>
+            <p class="cleanup-step-nav__counter"><span id="step-counter">{{ initial_step }}</span> von 3</p>
             <div class="cleanup-step-nav__actions">
-                <button type="button" class="btn btn--outline btn--sm" id="step-back" disabled>Zurück</button>
+                <button type="button" class="btn btn--outline btn--sm" id="step-back" {% if initial_step == 1 %}disabled{% endif %}>Zurück</button>
                 <button type="button" class="btn btn--outline btn--sm" id="step-next">Weiter</button>
             </div>
         </nav>
@@ -36,7 +33,7 @@
             {% endif %}
 
             {# Schritt 1: Beleg + Grunddaten #}
-            <div class="card" data-step="1">
+            <div class="card" data-step="1" {% if initial_step != 1 %}hidden{% endif %}>
                 {% if receipt %}
                 <div class="card__header">
                     <h2 class="card__title">{{ lucide_icon('receipt') }} Beleg</h2>
@@ -71,50 +68,52 @@
                     <div class="form-row">
                         <div class="form-field">
                             <label class="form-field__label" for="{{ form.booking_date.id }}">{{ form.booking_date.label.text }}{{ required_mark(form.booking_date) }}</label>
-                            {{ form.booking_date(class='form-field__input', type='date') }}
+                            {{ field_input(form.booking_date, class='form-field__input', type='date') }}
                             {{ field_errors(form.booking_date) }}
                         </div>
                         <div class="form-field">
                             <label class="form-field__label" for="{{ form.amount_chf.id }}">{{ form.amount_chf.label.text }}{{ required_mark(form.amount_chf) }}</label>
-                            {{ form.amount_chf(class='form-field__input', inputmode='decimal', placeholder='z. B. 300.00') }}
+                            {{ field_input(form.amount_chf, describedby=form.amount_chf.id ~ '-help', class='form-field__input', inputmode='decimal', placeholder='z. B. 300.00') }}
                             {{ field_errors(form.amount_chf) }}
-                            <span class="form-field__help">In CHF, rappengetreu (z. B. 19.99). Ganze Beträge wie 300 sind möglich.</span>
+                            <span class="form-field__help" id="{{ form.amount_chf.id }}-help">In CHF, rappengetreu (z. B. 19.99). Ganze Beträge wie 300 sind möglich.</span>
                         </div>
                     </div>
                     <div class="form-field">
                         <label class="form-field__label" for="{{ form.description.id }}">{{ form.description.label.text }}{{ required_mark(form.description) }}</label>
-                        {{ form.description(class='form-field__input', placeholder='z. B. Essen Restaurant Adler') }}
+                        {{ field_input(form.description, class='form-field__input', placeholder='z. B. Essen Restaurant Adler') }}
                         {{ field_errors(form.description) }}
                     </div>
                     <div class="form-field">
                         <label class="form-field__label" for="{{ form.direction.id }}">{{ form.direction.label.text }}{{ required_mark(form.direction) }}</label>
-                        {{ form.direction(class='form-field__select') }}
+                        {{ field_input(form.direction, class='form-field__select') }}
                         {{ field_errors(form.direction) }}
                     </div>
                 </div>
             </div>
 
             {# Schritt 2: Zuordnung #}
-            <div class="card" data-step="2" hidden>
+            <div class="card" data-step="2" {% if initial_step != 2 %}hidden{% endif %}>
                 <div class="card__header">
                     <h2 class="card__title">{{ lucide_icon('folder-open') }} Zuordnung</h2>
                 </div>
                 <div class="card__body">
                     <div class="form-field">
                         <label class="form-field__label" for="{{ form.account_id.id }}">{{ form.account_id.label.text }}{{ required_mark(form.account_id) }}</label>
-                        {{ form.account_id(class='form-field__select') }}
+                        {{ field_input(form.account_id, describedby=form.account_id.id ~ '-help', class='form-field__select') }}
                         {{ field_errors(form.account_id) }}
-                        <span class="form-field__help">Konto gemäss Kontenplan – bestimmt die Budget-Zuordnung.</span>
+                        <span class="form-field__help" id="{{ form.account_id.id }}-help">Konto gemäss Kontenplan – bestimmt die Budget-Zuordnung.</span>
                     </div>
                     <div class="form-row">
                         <div class="form-field">
                             <label class="form-field__label" for="{{ form.event_id.id }}">{{ form.event_id.label.text }}</label>
-                            {{ form.event_id(class='form-field__select') }}
+                            {{ field_input(form.event_id, class='form-field__select') }}
+                            {{ field_errors(form.event_id) }}
                         </div>
                         <div class="form-field">
                             <label class="form-field__label" for="{{ form.member_id.id }}">{{ form.member_id.label.text }}</label>
-                            {{ form.member_id(class='form-field__select') }}
-                            <span class="form-field__help">Nur nötig, wenn die Buchung einem Mitglied zugeordnet ist (z. B. Rückerstattung).</span>
+                            {{ field_input(form.member_id, describedby=form.member_id.id ~ '-help', class='form-field__select') }}
+                            {{ field_errors(form.member_id) }}
+                            <span class="form-field__help" id="{{ form.member_id.id }}-help">Nur nötig, wenn die Buchung einem Mitglied zugeordnet ist (z. B. Rückerstattung).</span>
                         </div>
                     </div>
                 </div>
@@ -171,7 +170,7 @@
     const backBtn = document.getElementById('step-back');
     const nextBtn = document.getElementById('step-next');
     const counter = document.getElementById('step-counter');
-    let current = 1;
+    let current = {{ initial_step }};
 
     const fields = {
       booking_date: document.getElementById('{{ form.booking_date.id }}'),

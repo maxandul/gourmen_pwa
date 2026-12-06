@@ -10,7 +10,7 @@ from tests.services.test_audit_failure_boundary import seed
 
 
 ACTIONS = [
-    ('/events/{event}/rsvp', {}),
+    ('/events/{event}/rsvp', {'teilnahme':'true'}),
     ('/events/{event}/cleanup/rsvp', {'status': 'no'}),
     ('/billbro/{event}/mark_absent/{member}', {}),
     ('/billbro/{event}/mark_present/{member}', {}),
@@ -64,7 +64,7 @@ def test_original_mutations_preserve_settlement(app, client, round_data, path, d
 def test_ajax_explicit_conflict(app, client, round_data):
     with app.app_context():
         db.session.get(Event, round_data[1]).gesamtbetrag_rappen = 10000; db.session.commit()
-    response = client.post(f'/events/{round_data[1]}/rsvp', headers={'X-Requested-With': 'XMLHttpRequest'})
+    response = client.post(f'/events/{round_data[1]}/rsvp', data={'teilnahme':'false'}, headers={'X-Requested-With': 'XMLHttpRequest'})
     assert response.status_code == 409 and response.json['correction_required'] is True
 
 

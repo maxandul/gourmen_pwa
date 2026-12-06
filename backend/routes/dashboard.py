@@ -1,13 +1,13 @@
 from flask import Blueprint, render_template, request
 from flask_login import login_required, current_user
-from backend.models.event import Event
+from backend.models.event import Event, event_day_start
 from backend.models.participation import Participation
 from backend.models.merch_order import MerchOrder, OrderStatus
 from backend.services.accounting import AccountingService
 from backend.services.ggl_rules import GGLService
 from backend.services.retro_cleanup import RetroCleanupService
 from backend.routes.events import hamburg2026_is_visible
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 bp = Blueprint('dashboard', __name__)
 
@@ -17,7 +17,7 @@ def index():
     """Dashboard main page"""
     # Get next upcoming event
     # An event is "upcoming" until the day AFTER the event date
-    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    today = event_day_start()
     next_event_q = Event.query.filter(
         Event.datum >= today,
         Event.published == True
@@ -36,9 +36,9 @@ def index():
 
     if ggl_stats:
         user_rank = None
-        for i, member_stats in enumerate(season_ranking):
+        for member_stats in season_ranking:
             if member_stats['member_id'] == current_user.id:
-                user_rank = i + 1
+                user_rank = member_stats['rank']
                 break
 
         ggl_stats['rank'] = user_rank
@@ -125,5 +125,3 @@ def index():
         reminder_undo=reminder_undo,
         hamburg2026_visible=hamburg2026_is_visible(),
     )
-
- 

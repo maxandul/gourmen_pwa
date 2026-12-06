@@ -1,0 +1,7 @@
+{% if search_state == 'short' %}
+<p class="alert alert--info" role="status">Bitte gib mindestens zwei Zeichen für die Suche ein.</p>
+{% elif search_state == 'error' %}
+<p class="alert alert--error" role="alert">Die Suche konnte gerade nicht ausgeführt werden. Bitte versuche es erneut.</p>
+{% elif search_limited %}
+<p class="alert alert--info" role="status">Die Suche wurde begrenzt. Es können weitere passende Dokumente vorhanden sein. Bitte präzisiere den Suchbegriff.</p>
+{% endif %}

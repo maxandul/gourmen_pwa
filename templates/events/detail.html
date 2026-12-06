@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro event_type_icon(event_typ) -%}
 {% set v = event_typ.value %}
@@ -18,6 +14,8 @@
 
 {% block title %}{{ event.display_date }} - Gourmen{% endblock %}
 
+{% from 'partials/_rating_fields.html' import rating_fields %}
+
 {% block content %}
 {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'info') %}
 <div class="container">
@@ -31,13 +29,13 @@
     {% if prev_event or next_event %}
     <nav class="event-detail-nav page-actions page-actions--inline" aria-label="Event wechseln">
         {% if prev_event %}
-        <a href="{{ url_for('events.detail', event_id=prev_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__prev" aria-label="Vorheriges Event">
+        <a data-tab-context-for="gourmen-tabs" href="{{ url_for('events.detail', event_id=prev_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__prev" aria-label="Vorheriges Event">
             {{ lucide_icon('chevron-left') }}
             Vorher
         </a>
         {% endif %}
         {% if next_event %}
-        <a href="{{ url_for('events.detail', event_id=next_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__next" aria-label="Nächstes Event">
+        <a data-tab-context-for="gourmen-tabs" href="{{ url_for('events.detail', event_id=next_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__next" aria-label="Nächstes Event">
             Weiter
             {{ lucide_icon('chevron-right') }}
         </a>
@@ -49,7 +47,7 @@
         {% if is_organizer %}
         <div class="card card--filter tool-surface events-planning-strip">
             <div class="card__body">
-                <details id="event-detail-edit-disclosure" class="disclosure">
+                <details data-disclosure-key="gourmen:eventDetailEditDisclosureOpen" id="event-detail-edit-disclosure" class="disclosure">
                     <summary class="disclosure__summary">
                         {{ lucide_icon('chevron-down') }}
                         Bearbeiten
@@ -99,9 +97,10 @@
             </div>
         </div>
         {% endif %}
-        <div class="tabs tabs--panel" aria-label="Event-Detail">
-            <nav class="tabs__nav" role="tablist">
+        <div id="gourmen-tabs" data-tabs-mode="widget" data-default-tab="info" class="tabs tabs--panel" aria-label="Event-Detail">
+            <nav class="tabs__nav" role="tablist" aria-label="Event-Detail">
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='info') }}"
+                   data-tab="info" id="tabs-event-detail-tab-info" aria-controls="tab-info"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'info' else '' }}"
                    role="tab"
                    aria-selected="{{ 'true' if tab_param == 'info' else 'false' }}">
@@ -109,6 +108,7 @@
                     Infos
                 </a>
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}"
+                   data-tab="billbro" id="tabs-event-detail-tab-billbro" aria-controls="tab-billbro"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'billbro' else '' }}"
                    role="tab"
                    aria-selected="{{ 'true' if tab_param == 'billbro' else 'false' }}">
@@ -117,6 +117,7 @@
                 </a>
                 {% if event.allow_ratings %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings') }}"
+                   data-tab="ratings" id="tabs-event-detail-tab-ratings" aria-controls="tab-ratings"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'ratings' else '' }}"
                    role="tab"
                    aria-selected="{{ 'true' if tab_param == 'ratings' else 'false' }}">
@@ -128,7 +129,7 @@
 
             <div class="tabs__content">
                 <!-- Tab: Infos -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'info' else '' }}" id="tab-info" role="tabpanel">
+                        <div data-tab="info" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'info' else '' }}" id="tab-info" role="tabpanel" aria-labelledby="tabs-event-detail-tab-info" {% if tab_param != 'info' %}hidden{% endif %}>
                     <div class="dashboard-intent" aria-label="Event-Kerninfos">
                         <h2 class="dashboard-intent__heading">Übersicht</h2>
                         <div class="dashboard-info-grid">
@@ -297,11 +298,12 @@
                 </div>
 
                 <!-- Tab: BillBro -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'billbro' else '' }}" id="tab-billbro" role="tabpanel" data-billbro-active="{{ '1' if tab_param == 'billbro' else '0' }}" data-billbro-sync-url="{{ url_for('events.billbro_sync', event_id=event.id) }}">
+                        <div data-tab="billbro" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'billbro' else '' }}" id="tab-billbro" role="tabpanel" aria-labelledby="tabs-event-detail-tab-billbro" data-billbro-active="{{ '1' if tab_param == 'billbro' else '0' }}" data-billbro-sync-url="{{ url_for('events.billbro_sync', event_id=event.id) }}" {% if tab_param != 'billbro' %}hidden{% endif %}>
                     {# Management rights are supplied by the shared server policy. #}
                     {% set has_bill = event.rechnungsbetrag_rappen is not none %}
                     {% set has_final = event.gesamtbetrag_rappen is not none %}
                     {% if can_read_billbro_drafts and event.is_paid_by_club and event.gesamtbetrag_rappen is not none %}<p><a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Vereinskorrektur: Entwürfe ansehen</a></p>{% endif %}
+                    {% if can_read_billbro_drafts and event.gesamtbetrag_rappen is not none %}<p><a href="{{ url_for('billbro.creditor_change', event_id=event.id) }}">Zahlwegwechsel: Ausgleichsentwürfe ansehen</a></p>{% endif %}
                     {% if has_own_billbro_claim %}<p><a href="{{ url_for('billbro.correction_balances',event_id=event.id) }}">Meinen Zahlungs- und Rückzahlungsstand ansehen</a></p>{% endif %}
                     {% from 'member/_private_reminder.html' import private_reminder with context %}
                     {% for row in private_reminders %}{{ private_reminder(row,'event') }}{% endfor %}
@@ -511,6 +513,7 @@
                         {% if is_organizer %}
                         <div class="card__footer">
                             <a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Korrektur vorbereiten / Verlauf</a>
+                            <a class="btn btn--outline" href="{{ url_for('billbro.creditor_change', event_id=event.id) }}">Zahlwegwechsel: Ausgleich vorbereiten</a>
                         </div>
                         {% endif %}
                     </div>
@@ -869,6 +872,7 @@
                     {% if is_organizer and has_final %}
                     <div class="page-actions page-actions--right">
                         <a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Korrektur vorbereiten / Verlauf</a>
+                            <a class="btn btn--outline" href="{{ url_for('billbro.creditor_change', event_id=event.id) }}">Zahlwegwechsel: Ausgleich vorbereiten</a>
                     </div>
                     {% endif %}
                     {% endif %}
@@ -884,7 +888,7 @@
 
                 {% if event.allow_ratings %}
                 <!-- Tab: Bewertungen -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'ratings' else '' }}" id="tab-ratings" role="tabpanel">
+                        <div data-tab="ratings" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'ratings' else '' }}" id="tab-ratings" role="tabpanel" aria-labelledby="tabs-event-detail-tab-ratings" {% if tab_param != 'ratings' %}hidden{% endif %}>
                     {% with messages = get_flashed_messages(with_categories=true) %}
                     {% if messages %}
                     {% for category, message in messages %}
@@ -907,16 +911,16 @@
                                 <span class="metrics-spotlight__metric-value">{{ average_ratings.overall }}</span>
                             </div>
                             <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Essen</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.food }}</span>
+                                <span class="metrics-spotlight__metric-label">Essen · {{ average_ratings.category_counts.food }} Angabe{% if average_ratings.category_counts.food != 1 %}n{% endif %}</span>
+                                <span class="metrics-spotlight__metric-value">{{ average_ratings.food if average_ratings.food is not none else 'Noch nicht bewertet' }}</span>
                             </div>
                             <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Getränke</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.drinks }}</span>
+                                <span class="metrics-spotlight__metric-label">Getränke · {{ average_ratings.category_counts.drinks }} Angabe{% if average_ratings.category_counts.drinks != 1 %}n{% endif %}</span>
+                                <span class="metrics-spotlight__metric-value">{{ average_ratings.drinks if average_ratings.drinks is not none else 'Noch nicht bewertet' }}</span>
                             </div>
                             <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Service</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.service }}</span>
+                                <span class="metrics-spotlight__metric-label">Service · {{ average_ratings.category_counts.service }} Angabe{% if average_ratings.category_counts.service != 1 %}n{% endif %}</span>
+                                <span class="metrics-spotlight__metric-value">{{ average_ratings.service if average_ratings.service is not none else 'Noch nicht bewertet' }}</span>
                             </div>
                         </div>
                     </div>
@@ -942,36 +946,8 @@
                                 {% if user_rating and rating_edit_mode %}
                                 <form method="POST" action="{{ url_for('ratings.edit_rating', event_id=event.id) }}" class="form">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="form-row">
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="food_rating_edit">Essen</label>
-                                            <select id="food_rating_edit" name="food_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.food_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="drinks_rating_edit">Getränke</label>
-                                            <select id="drinks_rating_edit" name="drinks_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.drinks_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="service_rating_edit">Service</label>
-                                            <select id="service_rating_edit" name="service_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.service_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="highlights_edit">Highlights (optional)</label>
-                                        <textarea id="highlights_edit" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?">{{ user_rating.highlights or '' }}</textarea>
-                                    </div>
+                                    {% if rating_next %}<input type="hidden" name="next" value="{{ rating_next }}">{% endif %}
+                                    {{ rating_fields(rating_form, 'edit') }}
                                     <div class="form-actions">
                                         <a class="btn btn--outline" href="{{ url_for('events.detail', event_id=event.id, tab='ratings', _anchor='event-ratings-all') }}">Abbrechen</a>
                                         <button type="submit" class="btn btn--primary">
@@ -983,36 +959,8 @@
                                 {% else %}
                                 <form method="POST" action="{{ url_for('ratings.rate_event', event_id=event.id) }}" class="form">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="form-row">
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="food_rating_new">Essen</label>
-                                            <select id="food_rating_new" name="food_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="drinks_rating_new">Getränke</label>
-                                            <select id="drinks_rating_new" name="drinks_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="service_rating_new">Service</label>
-                                            <select id="service_rating_new" name="service_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="highlights_new">Highlights (optional)</label>
-                                        <textarea id="highlights_new" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?"></textarea>
-                                    </div>
+                                    {% if rating_next %}<input type="hidden" name="next" value="{{ rating_next }}">{% endif %}
+                                    {{ rating_fields(rating_form, 'new') }}
                                     <div class="form-actions">
                                         <button type="submit" class="btn btn--primary">
                                             {{ lucide_icon('star') }}
@@ -1045,7 +993,7 @@
                     {% else %}
                     <div class="card">
                         <div class="card__body">
-                            <p>Bewertungen stehen nur Teilnehmenden oder Organisatoren zur Verfügung.</p>
+                            <p>Eine Bewertung kannst du nach dem Anlass abgeben, wenn du tatsächlich anwesend warst.</p>
                         </div>
                     </div>
                     {% endif %}
@@ -1076,8 +1024,8 @@
                                         </td>
                                         <td class="events-ratings-others-table__col-score">{{ rating.average_rating }}/5</td>
                                         <td class="events-ratings-others-table__col-score">{{ rating.food_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.drinks_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.service_rating }}/5</td>
+                                        <td class="events-ratings-others-table__col-score">{{ (rating.drinks_rating|string ~ '/5') if rating.drinks_rating is not none else 'Nicht bewertet' }}</td>
+                                        <td class="events-ratings-others-table__col-score">{{ (rating.service_rating|string ~ '/5') if rating.service_rating is not none else 'Nicht bewertet' }}</td>
                                         <td class="events-ratings-others-table__col-highlight">{% if rating.highlights %}<span class="events-ratings-others-table__highlight-text">{{ rating.highlights }}</span>{% else %}<span class="events-ratings-others-table__dash">—</span>{% endif %}</td>
                                     </tr>
                                     {% endfor %}
@@ -1102,27 +1050,6 @@
 
 {% block scripts %}
 <script>
-(function () {
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  bindDisclosure('event-detail-edit-disclosure', 'gourmen:eventDetailEditDisclosureOpen', false);
-})();
-
 document.addEventListener('DOMContentLoaded', function() {
     // Handle RSVP reminder button
     const rsvpReminderBtn = document.querySelector('.send-rsvp-reminder-btn');

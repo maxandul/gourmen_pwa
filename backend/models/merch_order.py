@@ -9,7 +9,7 @@ class OrderStatus(Enum):
 
 class MerchOrder(db.Model):
     """Merch order model - customer orders"""
-    __tablename__ = 'merch_orders'
+    __tablename__ = 'merch_orders_legacy'
     
     id = db.Column(db.Integer, primary_key=True)
     member_id = db.Column(db.Integer, db.ForeignKey('members.id', ondelete='RESTRICT'), 
@@ -25,7 +25,7 @@ class MerchOrder(db.Model):
     delivered_at = db.Column(db.DateTime)  # When order was delivered
     
     # Relationships
-    member = db.relationship('Member', backref='merch_orders')
+    member = db.relationship('Member', backref='merch_orders_legacy')
     order_items = db.relationship('MerchOrderItem', backref='order', cascade='all, delete-orphan')
     
     def __repr__(self):

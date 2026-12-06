@@ -26,7 +26,12 @@ def test_docs_index_renders_with_event_dropdown(logged_in_client, app):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="docs-browser-toolbar"' in html
-    assert "Suchen &amp; Hochladen" in html
+    from tests.routes.test_disclosures_contract import Markup
+    markup=Markup(html)
+    uploads=[(attrs,parents) for tag,attrs,parents in markup.nodes if tag=='button' and 'data-docs-upload-trigger' in attrs]
+    assert len(uploads)==1
+    assert not any(parent[0]=='details' for parent in uploads[0][1])
+    assert '<span>Suchen</span>' in html
     assert "docs-browser" in html
     assert "Dokumente</h1>" in html
     assert "Cafe RueTest" in html

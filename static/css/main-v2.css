@@ -15,6 +15,8 @@
    ================================================================ */
 
 :root {
+  /* Existing desktop navigation width, shared with the content-area offset. */
+  --sidebar-width: 200px;
   /* ============================================
      LOGO COLORS - Foundation
      ============================================ */
@@ -1191,7 +1193,6 @@ nav.event-detail-nav.page-actions {
   margin-bottom: 0;
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  line-height: var(--leading-normal);
 }
 
 .app-shell-banner__settings-hint a.app-shell-banner__settings-link {
@@ -1336,8 +1337,12 @@ nav.event-detail-nav.page-actions {
   }
   
   .main-content {
-    margin-left: 200px;
     padding-bottom: var(--space-4); /* Bottom Nav weg, kein Padding nötig */
+  }
+
+  body[data-authenticated="true"]:not([data-layout="public"]) .main-content {
+    width: calc(100% - var(--sidebar-width));
+    margin-left: var(--sidebar-width);
     transition: margin-left var(--transition-normal);
   }
 
@@ -2021,6 +2026,17 @@ a.btn:active {
   text-decoration: underline;
 }
 
+/* Lange Dateinamen vollständig lesbar in begrenzten, scrollenden Zellen. */
+.data-table__link--wrap {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.data-table__link--wrap .data-table__link-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .data-table__chev {
   color: var(--color-text-tertiary);
   width: 1rem;
@@ -2459,7 +2475,7 @@ a.btn:active {
   font-weight: var(--font-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
 
 .metrics-insight-panel__list {
@@ -4014,6 +4030,27 @@ a.btn:active {
 
 .modal[data-open="true"] {
   display: flex;
+}
+
+/* Native chart dialogs reuse the existing full-viewport modal shell. */
+dialog.modal {
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  color: inherit;
+  box-sizing: border-box;
+}
+
+dialog.modal:not([open]) {
+  display: none;
+}
+
+dialog.modal::backdrop {
+  background: transparent;
 }
 
 .modal__backdrop {
@@ -5900,7 +5937,7 @@ a.card-link:active {
   position: fixed;
   top: 60px;
   left: 0;
-  width: 200px;
+  width: var(--sidebar-width);
   height: calc(100vh - 60px);
   background: var(--color-surface-secondary);
   border-right: 1px solid var(--color-border-subtle);
@@ -6690,7 +6727,7 @@ a.card--dash-tile__hit {
   max-width: 40rem;
   line-height: 1.45;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
 }
 
 .cleanup-undo-form {
@@ -6718,7 +6755,7 @@ a.card--dash-tile__hit {
 
 .cleanup-step-nav__counter {
   margin: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
@@ -7784,6 +7821,10 @@ a.docs-file-row__title:hover {
   font-size: var(--text-sm);
 }
 
+.docs-folder-picker__children {
+  margin-inline-start: var(--space-3);
+}
+
 .docs-folder-picker__row {
   display: flex;
   align-items: center;
@@ -8136,5 +8177,21 @@ a.docs-file-row__title:hover {
 
 .budget-meter__fill--over {
   background: var(--color-error);
+}
+
+
+/* Shared pagination: public listings and the event archive. */
+.landing-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.landing-pagination__status {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 

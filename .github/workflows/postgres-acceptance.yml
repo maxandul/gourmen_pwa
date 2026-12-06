@@ -1,0 +1,91 @@
+name: Gourmen PostgreSQL acceptance
+
+'on':
+  push:
+    branches:
+      - ci/gourmen-pg-acceptance
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gourmen-pg-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  postgres:
+    name: Private PostgreSQL / ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [online, single-user]
+    env:
+      CI_EVIDENCE_DIR: ${{ github.workspace }}/ci-evidence
+      PG_CHECK_MODE: ${{ matrix.mode }}
+      PYTHON_DOTENV_DISABLED: '1'
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up target Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11.9'
+      - name: Prepare evidence directory
+        run: mkdir -p "$CI_EVIDENCE_DIR"
+      - name: Install project dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements.txt 2>&1 | tee "$CI_EVIDENCE_DIR/install.log"
+          python -m pip check 2>&1 | tee "$CI_EVIDENCE_DIR/dependency-check.log"
+          python -m pip freeze > "$CI_EVIDENCE_DIR/dependencies.txt"
+      - name: Run only on a fresh private PostgreSQL cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_bin="$(pg_config --bindir)"
+          pg_share="$(pg_config --sharedir)"
+          export CI_PG_BIN="$pg_bin" CI_PG_SHARE="$pg_share"
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          import os
+          import platform
+          import subprocess
+          from alembic.script import ScriptDirectory
+
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert commit == os.environ['GITHUB_SHA'], 'Checkout differs from the pushed commit'
+          assert platform.python_version() == '3.11.9', 'Unexpected Python runtime'
+          binary = Path(os.environ['CI_PG_BIN'])
+          share = Path(os.environ['CI_PG_SHARE'])
+          for name in ('postgres', 'initdb', 'pg_ctl'):
+              assert (binary / name).is_file(), 'Missing PostgreSQL executable: ' + name
+          assert (share / 'postgres.bki').is_file(), 'Missing PostgreSQL share files'
+          version = subprocess.check_output([str(binary / 'postgres'), '--version'], text=True).strip()
+          report = {
+              'commit': commit, 'python': platform.python_version(), 'postgres': version,
+              'mode': os.environ['PG_CHECK_MODE'], 'expected_schema_heads': ScriptDirectory('migrations').get_heads(),
+              'runner_os': os.environ.get('RUNNER_OS'), 'image_version': os.environ.get('ImageVersion'),
+              'pg_bin': str(binary), 'pg_share': str(share),
+          }
+          (Path(os.environ['CI_EVIDENCE_DIR']) / 'metadata.json').write_text(json.dumps(report, indent=2) + '\n')
+          PY
+          args=(--pg-bin "$pg_bin" --pg-share "$pg_share")
+          if [[ "$PG_CHECK_MODE" == single-user ]]; then
+            args+=(--single-user)
+          fi
+          python scripts/run_postgres_checks.py "${args[@]}" 2>&1 | tee "$CI_EVIDENCE_DIR/postgres.log"
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: postgres-${{ matrix.mode }}-${{ github.sha }}
+          path: ${{ env.CI_EVIDENCE_DIR }}/
+          retention-days: 14
+          if-no-files-found: warn

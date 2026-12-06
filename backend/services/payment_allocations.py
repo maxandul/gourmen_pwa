@@ -64,8 +64,10 @@ class PaymentAllocationService:
             if kind in ('claim','rounding'):
                 if tx.direction!=BookingDirection.IN:
                     raise BankImportError('Forderung und Aufrundung benötigen einen Zahlungseingang.')
+                from backend.services.merch_lifecycle import MerchLifecycleService
+                merch_round=MerchLifecycleService.claim_round(claim_id,lock=True)
                 claim=MemberClaim.query.filter_by(id=claim_id).populate_existing().with_for_update().first()
-                if not claim or not claim.is_club_claim:
+                if not claim or not claim.is_club_claim or not claim.is_current:
                     raise BankImportError('Vereinsforderung nicht gefunden.')
                 if member_id is not None and member_id!=claim.member_id:
                     raise BankImportError('Mitglied passt nicht zur Forderung.')
@@ -108,6 +110,8 @@ class PaymentAllocationService:
             if result['remaining']==0 and result['refund']==0:
                 tx.status=BankTransactionStatus.BOOKED
                 tx.booking_id=next(item.effective_booking.id for item in result['active_rows'] if item.effective_booking)
+            if kind in ('claim','rounding') and merch_round:
+                MerchLifecycleService.sync(merch_round,actor)
             if commit:
                 db.session.commit()
             return row

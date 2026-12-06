@@ -35,7 +35,7 @@
     if (document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])')) {
       return true;
     }
-    if (document.querySelector('dialog.public-drawer[open]')) {
+    if (document.querySelector('dialog[open]')) {
       return true;
     }
     if (document.querySelector('details.user-menu[open]')) {

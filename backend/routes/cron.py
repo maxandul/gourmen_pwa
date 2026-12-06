@@ -146,11 +146,10 @@ def cron_test():
         # Teste 3-Wochen-Erinnerungen
         result = CronService.run_3_week_reminders()
         
-        return jsonify({
-            'message': 'Test cron job executed',
-            'result': result
-        })
-        
-    except Exception as e:
-        logger.error(f"Error in test cron: {e}")
-        return jsonify({'error': str(e)}), 500
+        if not result['success']:
+            return jsonify({'message': 'Test cron job failed', 'result': result}), 500
+        return jsonify({'message': 'Test cron job executed', 'result': result})
+
+    except Exception as exc:
+        logger.error('Test cron job failed (%s)', type(exc).__name__)
+        return jsonify({'error': 'Test cron job failed'}), 500

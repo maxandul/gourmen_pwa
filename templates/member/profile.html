@@ -1,10 +1,6 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
-{% from 'partials/_form_macros.html' import required_mark %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_form_macros.html' import required_mark, field_input, field_errors %}
 
 {% block title %}Profil - Gourmen{% endblock %}
 
@@ -22,9 +18,10 @@
     
     <div class="page-content">
         {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'profile') %}
-        <div class="tabs tabs--panel">
-            <nav class="tabs__nav" role="tablist">
+        <div data-tabs-mode="widget" data-default-tab="profile" class="tabs tabs--panel">
+            <nav class="tabs__nav" role="tablist" aria-label="Profil-Ansichten">
                 <a href="{{ url_for('member.profile', tab='profile') }}"
+                   data-tab="profile" id="tabs-profile-tab-profile" aria-controls="tabs-profile-panel-profile"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'profile' else '' }}"
                    role="tab"
                    aria-selected="{{ 'true' if tab_param == 'profile' else 'false' }}">
@@ -33,6 +30,7 @@
                 </a>
                 <a href="{{ url_for('member.profile', tab='sensitive') }}"
                    data-force-navigation="true"
+                   data-tab="sensitive" id="tabs-profile-tab-sensitive" aria-controls="tabs-profile-panel-sensitive"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'sensitive' else '' }}"
                    role="tab"
                    aria-selected="{{ 'true' if tab_param == 'sensitive' else 'false' }}">
@@ -43,8 +41,8 @@
             
             <div class="tabs__content">
                 <!-- Tab 1: Profildaten -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'profile' else '' }}"
-                     role="tabpanel">
+                <div id="tabs-profile-panel-profile" data-tab="profile" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'profile' else '' }}"
+                     role="tabpanel" aria-labelledby="tabs-profile-tab-profile" {% if tab_param != 'profile' %}hidden{% endif %}>
                     <form method="POST" class="form">
                         {{ form.hidden_tag() }}
                         {{ form.active_tab() }}
@@ -61,63 +59,49 @@
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.vorname.label(class="form-field__label") }}{{ required_mark(form.vorname) }}
-                                        {{ form.vorname(class="form-field__input") }}
-                                        {% if form.vorname.errors %}
-                                        <span class="form-field__error">{{ form.vorname.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.vorname, class="form-field__input") }}
+                                        {{ field_errors(form.vorname) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.nachname.label(class="form-field__label") }}{{ required_mark(form.nachname) }}
-                                        {{ form.nachname(class="form-field__input") }}
-                                        {% if form.nachname.errors %}
-                                        <span class="form-field__error">{{ form.nachname.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.nachname, class="form-field__input") }}
+                                        {{ field_errors(form.nachname) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.rufname.label(class="form-field__label") }}
-                                        {{ form.rufname(class="form-field__input") }}
-                                        {% if form.rufname.errors %}
-                                        <span class="form-field__error">{{ form.rufname.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.rufname, class="form-field__input") }}
+                                        {{ field_errors(form.rufname) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.email.label(class="form-field__label") }}{{ required_mark(form.email) }}
-                                        {{ form.email(class="form-field__input") }}
-                                        {% if form.email.errors %}
-                                        <span class="form-field__error">{{ form.email.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.email, class="form-field__input") }}
+                                        {{ field_errors(form.email) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.telefon.label(class="form-field__label") }}
-                                        {{ form.telefon(class="form-field__input") }}
-                                        {% if form.telefon.errors %}
-                                        <span class="form-field__error">{{ form.telefon.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.telefon, class="form-field__input") }}
+                                        {{ field_errors(form.telefon) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.geburtsdatum.label(class="form-field__label") }}
-                                        {{ form.geburtsdatum(class="form-field__input", type="date") }}
-                                        {% if form.geburtsdatum.errors %}
-                                        <span class="form-field__error">{{ form.geburtsdatum.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.geburtsdatum, class="form-field__input", type="date") }}
+                                        {{ field_errors(form.geburtsdatum) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-field">
                                     {{ form.nationalitaet.label(class="form-field__label") }}
-                                    {{ form.nationalitaet(class="form-field__select") }}
-                                    {% if form.nationalitaet.errors %}
-                                    <span class="form-field__error">{{ form.nationalitaet.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.nationalitaet, class="form-field__select") }}
+                                    {{ field_errors(form.nationalitaet) }}
                                 </div>
                             </div>
                         </div>
@@ -134,36 +118,28 @@
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.strasse.label(class="form-field__label") }}
-                                        {{ form.strasse(class="form-field__input") }}
-                                        {% if form.strasse.errors %}
-                                        <span class="form-field__error">{{ form.strasse.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.strasse, class="form-field__input") }}
+                                        {{ field_errors(form.strasse) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.hausnummer.label(class="form-field__label") }}
-                                        {{ form.hausnummer(class="form-field__input") }}
-                                        {% if form.hausnummer.errors %}
-                                        <span class="form-field__error">{{ form.hausnummer.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.hausnummer, class="form-field__input") }}
+                                        {{ field_errors(form.hausnummer) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.plz.label(class="form-field__label") }}
-                                        {{ form.plz(class="form-field__input") }}
-                                        {% if form.plz.errors %}
-                                        <span class="form-field__error">{{ form.plz.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.plz, class="form-field__input") }}
+                                        {{ field_errors(form.plz) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.ort.label(class="form-field__label") }}
-                                        {{ form.ort(class="form-field__input") }}
-                                        {% if form.ort.errors %}
-                                        <span class="form-field__error">{{ form.ort.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.ort, class="form-field__input") }}
+                                        {{ field_errors(form.ort) }}
                                     </div>
                                 </div>
                             </div>
@@ -181,27 +157,21 @@
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.koerpergroesse.label(class="form-field__label") }}
-                                        {{ form.koerpergroesse(class="form-field__input") }}
-                                        {% if form.koerpergroesse.errors %}
-                                        <span class="form-field__error">{{ form.koerpergroesse.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.koerpergroesse, class="form-field__input") }}
+                                        {{ field_errors(form.koerpergroesse) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.koerpergewicht.label(class="form-field__label") }}
-                                        {{ form.koerpergewicht(class="form-field__input") }}
-                                        {% if form.koerpergewicht.errors %}
-                                        <span class="form-field__error">{{ form.koerpergewicht.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.koerpergewicht, class="form-field__input") }}
+                                        {{ field_errors(form.koerpergewicht) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-field">
                                     {{ form.schuhgroesse.label(class="form-field__label") }}
-                                    {{ form.schuhgroesse(class="form-field__input") }}
-                                    {% if form.schuhgroesse.errors %}
-                                    <span class="form-field__error">{{ form.schuhgroesse.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.schuhgroesse, class="form-field__input") }}
+                                    {{ field_errors(form.schuhgroesse) }}
                                 </div>
                             </div>
                         </div>
@@ -218,27 +188,21 @@
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ form.kleider_oberteil.label(class="form-field__label") }}
-                                        {{ form.kleider_oberteil(class="form-field__input") }}
-                                        {% if form.kleider_oberteil.errors %}
-                                        <span class="form-field__error">{{ form.kleider_oberteil.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.kleider_oberteil, class="form-field__input") }}
+                                        {{ field_errors(form.kleider_oberteil) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ form.kleider_hosen.label(class="form-field__label") }}
-                                        {{ form.kleider_hosen(class="form-field__input") }}
-                                        {% if form.kleider_hosen.errors %}
-                                        <span class="form-field__error">{{ form.kleider_hosen.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(form.kleider_hosen, class="form-field__input") }}
+                                        {{ field_errors(form.kleider_hosen) }}
                                     </div>
                                 </div>
                                 
                                 <div class="form-field">
                                     {{ form.kleider_cap.label(class="form-field__label") }}
-                                    {{ form.kleider_cap(class="form-field__input") }}
-                                    {% if form.kleider_cap.errors %}
-                                    <span class="form-field__error">{{ form.kleider_cap.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.kleider_cap, class="form-field__input") }}
+                                    {{ field_errors(form.kleider_cap) }}
                                 </div>
                             </div>
                         </div>
@@ -254,17 +218,13 @@
                             <div class="card__body">
                                 <div class="form-field">
                                     {{ form.zimmerwunsch.label(class="form-field__label") }}
-                                    {{ form.zimmerwunsch(class="form-field__select") }}
-                                    {% if form.zimmerwunsch.errors %}
-                                    <span class="form-field__error">{{ form.zimmerwunsch.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.zimmerwunsch, class="form-field__select") }}
+                                    {{ field_errors(form.zimmerwunsch) }}
                                 </div>
                                 <div class="form-field">
                                     {{ form.spirit_animal.label(class="form-field__label") }}
-                                    {{ form.spirit_animal(class="form-field__input") }}
-                                    {% if form.spirit_animal.errors %}
-                                    <span class="form-field__error">{{ form.spirit_animal.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.spirit_animal, class="form-field__input") }}
+                                    {{ field_errors(form.spirit_animal) }}
                                 </div>
                             </div>
                         </div>
@@ -280,10 +240,8 @@
                             <div class="card__body">
                                 <div class="form-field">
                                     {{ form.fuehrerschein.label(class="form-field__label") }}
-                                    {{ form.fuehrerschein(class="form-field__input") }}
-                                    {% if form.fuehrerschein.errors %}
-                                    <span class="form-field__error">{{ form.fuehrerschein.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(form.fuehrerschein, class="form-field__input") }}
+                                    {{ field_errors(form.fuehrerschein) }}
                                 </div>
                             </div>
                         </div>
@@ -366,11 +324,11 @@
                 </div>
 
                 <!-- Tab 2: Sensible Daten -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'sensitive' else '' }}"
-                     role="tabpanel">
+                <div id="tabs-profile-panel-sensitive" data-tab="sensitive" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'sensitive' else '' }}"
+                     role="tabpanel" aria-labelledby="tabs-profile-tab-sensitive" {% if tab_param != 'sensitive' %}hidden{% endif %}>
                     {% if sensitive_form %}
                     
-                    <div class="card card--filter tool-surface">
+                    <div class="card">
                         <div class="card__body">
                             <p class="page-info">
                                 {{ lucide_icon('shield-check') }}
@@ -394,27 +352,21 @@
                             <div class="card__body">
                                 <div class="form-field">
                                     {{ sensitive_form.pass_nummer.label(class="form-field__label") }}
-                                    {{ sensitive_form.pass_nummer(class="form-field__input") }}
-                                    {% if sensitive_form.pass_nummer.errors %}
-                                    <span class="form-field__error">{{ sensitive_form.pass_nummer.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(sensitive_form.pass_nummer, class="form-field__input") }}
+                                    {{ field_errors(sensitive_form.pass_nummer) }}
                                 </div>
                                 
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ sensitive_form.pass_ausgestellt.label(class="form-field__label") }}
-                                        {{ sensitive_form.pass_ausgestellt(class="form-field__input", type="date") }}
-                                        {% if sensitive_form.pass_ausgestellt.errors %}
-                                        <span class="form-field__error">{{ sensitive_form.pass_ausgestellt.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(sensitive_form.pass_ausgestellt, class="form-field__input", type="date") }}
+                                        {{ field_errors(sensitive_form.pass_ausgestellt) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ sensitive_form.pass_ablauf.label(class="form-field__label") }}
-                                        {{ sensitive_form.pass_ablauf(class="form-field__input", type="date") }}
-                                        {% if sensitive_form.pass_ablauf.errors %}
-                                        <span class="form-field__error">{{ sensitive_form.pass_ablauf.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(sensitive_form.pass_ablauf, class="form-field__input", type="date") }}
+                                        {{ field_errors(sensitive_form.pass_ablauf) }}
                                     </div>
                                 </div>
                             </div>
@@ -431,27 +383,21 @@
                             <div class="card__body">
                                 <div class="form-field">
                                     {{ sensitive_form.id_nummer.label(class="form-field__label") }}
-                                    {{ sensitive_form.id_nummer(class="form-field__input") }}
-                                    {% if sensitive_form.id_nummer.errors %}
-                                    <span class="form-field__error">{{ sensitive_form.id_nummer.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(sensitive_form.id_nummer, class="form-field__input") }}
+                                    {{ field_errors(sensitive_form.id_nummer) }}
                                 </div>
                                 
                                 <div class="form-row">
                                     <div class="form-field">
                                         {{ sensitive_form.id_ausgestellt.label(class="form-field__label") }}
-                                        {{ sensitive_form.id_ausgestellt(class="form-field__input", type="date") }}
-                                        {% if sensitive_form.id_ausgestellt.errors %}
-                                        <span class="form-field__error">{{ sensitive_form.id_ausgestellt.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(sensitive_form.id_ausgestellt, class="form-field__input", type="date") }}
+                                        {{ field_errors(sensitive_form.id_ausgestellt) }}
                                     </div>
                                     
                                     <div class="form-field">
                                         {{ sensitive_form.id_ablauf.label(class="form-field__label") }}
-                                        {{ sensitive_form.id_ablauf(class="form-field__input", type="date") }}
-                                        {% if sensitive_form.id_ablauf.errors %}
-                                        <span class="form-field__error">{{ sensitive_form.id_ablauf.errors[0] }}</span>
-                                        {% endif %}
+                                        {{ field_input(sensitive_form.id_ablauf, class="form-field__input", type="date") }}
+                                        {{ field_errors(sensitive_form.id_ablauf) }}
                                     </div>
                                 </div>
                             </div>
@@ -468,10 +414,8 @@
                             <div class="card__body">
                                 <div class="form-field">
                                     {{ sensitive_form.allergien.label(class="form-field__label") }}
-                                    {{ sensitive_form.allergien(class="form-field__textarea", rows=3, placeholder="Allergien und wichtige medizinische Hinweise") }}
-                                    {% if sensitive_form.allergien.errors %}
-                                    <span class="form-field__error">{{ sensitive_form.allergien.errors[0] }}</span>
-                                    {% endif %}
+                                    {{ field_input(sensitive_form.allergien, class="form-field__textarea", rows=3, placeholder="Allergien und wichtige medizinische Hinweise") }}
+                                    {{ field_errors(sensitive_form.allergien) }}
                                 </div>
                             </div>
                         </div>

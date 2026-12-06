@@ -1,167 +1,95 @@
-import json
-import base64
-from datetime import datetime, timedelta
+from datetime import datetime
 from flask import current_app
 from backend.extensions import db
+from backend.models.event import Event
+from backend.models.member import Member
 from backend.models.push_subscription import PushSubscription
-from pywebpush import webpush, WebPushException
+from backend.services.push_notifications import PushNotificationService as Push
 
-# PushSubscription Model wurde nach backend/models/push_subscription.py verschoben
 
 class NotifierService:
-    """Notification service for PWA/Web-Push"""
-    
+    """Compatibility entry points using the shared active Web-Push lifecycle."""
+
     @staticmethod
     def send_push_notification(user_id, title, message, data=None, notification_type='general'):
-        """Send push notification to user"""
+        result = NotifierService.send_push_notification_result(user_id, title, message, data, notification_type)
+        return result.get('sent_count', 0) > 0
+
+    @staticmethod
+    def send_push_notification_result(user_id, title, message, data=None, notification_type='general'):
         try:
-            # Get user's push subscriptions
-            subscriptions = PushSubscription.query.filter_by(member_id=user_id).all()
-            
-            if not subscriptions:
-                current_app.logger.info(f"No push subscriptions found for user {user_id}")
-                # Fallback: Send email notification for users without push subscriptions
-                return NotifierService._send_fallback_notification(user_id, title, message, data)
-            
-            payload = {
-                'title': title,
-                'body': message,
-                'type': notification_type,
-                'timestamp': datetime.utcnow().isoformat()
-            }
-            
-            if data:
-                payload.update(data)
-            
-            success_count = 0
-            for subscription in subscriptions:
-                try:
-                    success = NotifierService._send_to_subscription(subscription, payload)
-                    if success:
-                        success_count += 1
-                        subscription.last_used_at = datetime.utcnow()
-                    else:
-                        # Remove invalid subscription
-                        db.session.delete(subscription)
-                except Exception as e:
-                    current_app.logger.error(f"Error sending to subscription {subscription.id}: {e}")
-                    db.session.delete(subscription)
-            
-            db.session.commit()
-            current_app.logger.info(f"Push notification sent to {success_count}/{len(subscriptions)} subscriptions for user {user_id}")
-            return success_count > 0
-            
-        except Exception as e:
-            current_app.logger.error(f"Error sending push notification to user {user_id}: {e}")
-            # Fallback: Try email notification
-            return NotifierService._send_fallback_notification(user_id, title, message, data)
-    
+            member = db.session.get(Member, user_id)
+            members = [member] if member and member.is_active else []
+            details = dict(data or {})
+            if details.get('event_id'):
+                event = db.session.get(Event, details['event_id'])
+                members = [m for m in members if event and event.is_visible_to(m)]
+            payload = {'title': title, 'body': message, 'type': notification_type,
+                       'timestamp': datetime.utcnow().isoformat(), **details, 'data': details}
+            return Push._send_member_reminders(members, payload, 'members_count')
+        except Exception:
+            current_app.logger.warning('Legacy notification could not be processed')
+            return {'success': False, 'status': 'failed', 'message': 'Benachrichtigung konnte nicht verarbeitet werden.',
+                    'sent_count': 0, 'failed_count': 0, 'total_subscriptions': 0, 'sent_members_count': 0}
+
     @staticmethod
     def send_billbro_start(event_id, user_ids):
-        """Send BillBro start notification to participants"""
-        from backend.models.event import Event
-        
-        event = Event.query.get(event_id)
-        if not event:
-            return False
-        
-        title = "BillBro gestartet!"
-        message = f"🧾 BillBro für {event.restaurant or event.event_typ.value} ist gestartet. Jetzt schätzen!"
-        
-        data = {
-            'type': 'billbro_start',
-            'event_id': event_id,
-            'event_name': event.restaurant or event.event_typ.value,
-            'event_date': event.display_date
-        }
-        
-        success_count = 0
-        for user_id in user_ids:
-            if NotifierService.send_push_notification(user_id, title, message, data, 'billbro_start'):
-                success_count += 1
-        
-        current_app.logger.info(f"BillBro start notification sent to {success_count}/{len(user_ids)} users")
-        return success_count > 0
-    
+        return NotifierService.send_billbro_start_result(event_id, user_ids).get('sent_count', 0) > 0
+
     @staticmethod
     def send_billbro_reminder(event_id, user_ids):
-        """Send BillBro reminder to users who haven't guessed yet"""
-        from backend.models.event import Event
-        
-        event = Event.query.get(event_id)
-        if not event:
-            return False
-        
-        title = "Schätzung ausstehend"
-        message = f"⏰ Du hast noch nicht für {event.restaurant or event.event_typ.value} geschätzt!"
-        
-        data = {
-            'type': 'billbro_reminder',
-            'event_id': event_id,
-            'event_name': event.restaurant or event.event_typ.value
-        }
-        
-        success_count = 0
-        for user_id in user_ids:
-            if NotifierService.send_push_notification(user_id, title, message, data, 'billbro_reminder'):
-                success_count += 1
-        
-        current_app.logger.info(f"BillBro reminder sent to {success_count}/{len(user_ids)} users")
-        return success_count > 0
-    
+        return NotifierService.send_billbro_reminder_result(event_id, user_ids).get('sent_count', 0) > 0
+
+    @staticmethod
+    def send_billbro_start_result(event_id, user_ids):
+        return NotifierService._billbro_result(event_id, user_ids, reminder=False)
+
+    @staticmethod
+    def send_billbro_reminder_result(event_id, user_ids):
+        return NotifierService._billbro_result(event_id, user_ids, reminder=True)
+
+    @staticmethod
+    def _billbro_result(event_id, user_ids, reminder):
+        from backend.services.billbro_state import BillBroStateService
+        event = db.session.get(Event, event_id)
+        if (not event or not event.supports_ggl or event.billbro_closed
+                or BillBroStateService.requires_correction(event)):
+            result = Push._skipped_reminder('no_open_guess_round')
+            result.update(message='Keine offene Schätzrunde für diese Benachrichtigung.',
+                          members_count=0, sent_members_count=0)
+            return result
+        requested = set(user_ids)
+        actual = {p.member_id for p in event.participations
+                  if p.member_id in requested and p.billbro_attending
+                  and (not reminder or p.guess_bill_amount_rappen is None)}
+        members = event.eligible_members_query().filter(Member.id.in_(actual)).order_by(Member.id).all()
+        kind = 'billbro_reminder' if reminder else 'billbro_start'
+        title = 'Schätzung ausstehend' if reminder else 'BillBro: Jetzt schätzen!'
+        message = f'🧾 Schätzung für {event.restaurant or event.event_typ.value} eingeben.'
+        adapter = current_app.url_map.bind('localhost', script_name=current_app.config.get('APPLICATION_ROOT', '/'))
+        details = {'type': kind, 'event_id': event.id, 'event_name': event.restaurant or event.event_typ.value,
+                   'event_date': event.display_date,
+                   'url': adapter.build('events.detail', {'event_id': event.id, 'tab': 'billbro'})}
+        payload = {'title': title, 'body': message, 'type': kind, **details,
+                   'data': details, 'tag': f'{kind}-{event.id}'}
+        return Push._send_member_reminders(members, payload, 'members_count')
+
     @staticmethod
     def send_event_reminder(event_id, user_ids):
-        """Send event reminder to multiple users"""
-        from backend.models.event import Event
-        
-        event = Event.query.get(event_id)
+        from backend.services.event_rsvp import EventRsvpService
+        event = db.session.get(Event, event_id)
         if not event:
             return False
-        
-        title = "RSVP-Erinnerung"
-        message = f"📧 Bitte zu- oder absagen für {event.restaurant or event.event_typ.value} am {event.display_date}"
-        
-        data = {
-            'type': 'event_reminder',
-            'event_id': event_id,
-            'event_name': event.restaurant or event.event_typ.value,
-            'event_date': event.display_date
-        }
-        
-        success_count = 0
-        for user_id in user_ids:
-            if NotifierService.send_push_notification(user_id, title, message, data, 'event_reminder'):
-                success_count += 1
-        
-        current_app.logger.info(f"Event reminder sent to {success_count}/{len(user_ids)} users")
-        return success_count > 0
-    
+        pending = [m for m in EventRsvpService.snapshot(event)['pending'] if m.id in set(user_ids)]
+        payload = {'title': 'RSVP-Erinnerung', 'body': 'Bitte zu- oder absagen.',
+                   'data': {'event_id': event_id, 'type': 'event_reminder'}}
+        return Push._send_member_reminders(pending, payload, 'members_count')['sent_count'] > 0
+
     @staticmethod
     def subscribe_user_to_push(user_id, subscription_data):
-        """Subscribe user to push notifications"""
-        try:
-            # Remove existing subscriptions for this user
-            PushSubscription.query.filter_by(member_id=user_id).delete()
-            
-            # Create new subscription
-            subscription = PushSubscription(
-                member_id=user_id,
-                endpoint=subscription_data['endpoint'],
-                p256dh_key=subscription_data['keys']['p256dh'],
-                auth_key=subscription_data['keys']['auth']
-            )
-            
-            db.session.add(subscription)
-            db.session.commit()
-            
-            current_app.logger.info(f"User {user_id} subscribed to push notifications")
-            return True
-            
-        except Exception as e:
-            current_app.logger.error(f"Error subscribing user {user_id} to push notifications: {e}")
-            db.session.rollback()
-            return False
-    
+        """Keep legacy clients on the same per-endpoint registration contract."""
+        return Push.subscribe_member_to_push(user_id, subscription_data)
+
     @staticmethod
     def unsubscribe_user_from_push(user_id):
         """Unsubscribe user from push notifications"""
@@ -179,65 +107,18 @@ class NotifierService:
     
     @staticmethod
     def _send_to_subscription(subscription, payload):
-        """Send push notification to a specific subscription"""
+        """Compatibility boolean using the same cleanup and timeout as current senders."""
+        if not subscription.is_active or not subscription.member or not subscription.member.is_active:
+            return False
         try:
-            # Prepare subscription data for pywebpush
-            subscription_data = {
-                'endpoint': subscription.endpoint,
-                'keys': {
-                    'p256dh': subscription.p256dh_key,
-                    'auth': subscription.auth_key
-                }
-            }
-            
-            # Prepare VAPID data
-            vapid_private_key = current_app.config.get('VAPID_PRIVATE_KEY')
-            vapid_claims = current_app.config.get('VAPID_CLAIMS', {'sub': 'mailto:admin@gourmen.ch'})
-            
-            # Send push notification using pywebpush
-            response = webpush(
-                subscription_info=subscription_data,
-                data=json.dumps(payload),
-                vapid_private_key=vapid_private_key,
-                vapid_claims=vapid_claims
-            )
-            
-            current_app.logger.info(f"Push notification sent to subscription {subscription.id}: {response.status_code}")
-            return True
-            
-        except WebPushException as e:
-            current_app.logger.error(f"WebPush error for subscription {subscription.id}: {e}")
-            # If subscription is invalid, mark it for deletion
-            if e.response and e.response.status_code in [410, 404]:
-                current_app.logger.info(f"Subscription {subscription.id} is invalid, will be removed")
-                return False
+            result = Push._send_with_cleanup(subscription, payload)
+            return bool(isinstance(result, dict) and result.get('success'))
+        except Exception:
+            current_app.logger.warning('Legacy subscription transport failed')
             return False
-            
-        except Exception as e:
-            current_app.logger.error(f"Error sending to subscription {subscription.id}: {e}")
-            return False
-    
+
     @staticmethod
     def _send_fallback_notification(user_id, title, message, data=None):
-        """Fallback notification method for users without push subscriptions (e.g., Safari/iOS)"""
-        try:
-            from backend.models.member import Member
-            
-            # Get user details
-            user = Member.query.get(user_id)
-            if not user or not user.email:
-                current_app.logger.warning(f"No email found for user {user_id}")
-                return False
-            
-            # For now, just log the notification
-            # In production, you could implement email sending here
-            current_app.logger.info(f"FALLBACK NOTIFICATION for {user.email}: {title} - {message}")
-            
-            # TODO: Implement email sending for Safari/iOS users
-            # This could use Flask-Mail or similar service
-            
-            return True
-            
-        except Exception as e:
-            current_app.logger.error(f"Error sending fallback notification to user {user_id}: {e}")
-            return False 
+        """No delivery channel exists here; logging cannot confirm a notification."""
+        current_app.logger.info('No fallback notification transport configured')
+        return False

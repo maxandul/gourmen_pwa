@@ -22,9 +22,12 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import wraps
 from typing import IO
 
 from flask import current_app
+from google.auth.exceptions import TransportError
+from googleapiclient.errors import HttpError
 from tenacity import (
     retry,
     retry_if_exception,
@@ -33,7 +36,7 @@ from tenacity import (
 )
 
 from backend.extensions import db
-from backend.models.audit_event import AuditAction
+from backend.models.audit_event import AuditAction, AuditEvent
 from backend.models.document import Document
 from backend.models.member import Member
 from backend.services.security import SecurityService
@@ -64,6 +67,25 @@ class DriveValidationError(DriveError):
 
 class DriveSanitizationError(DriveError):
     """SVG kann nicht sicher sanitiziert werden."""
+
+
+def _document_drive_errors(method):
+    """Translate transport failures at the document service boundary."""
+    @wraps(method)
+    def wrapped(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except HttpError as exc:
+            status = exc.resp.status
+            message = {
+                403: "Drive-Zugriff fehlgeschlagen.",
+                404: "Drive-Objekt nicht verfügbar.",
+            }.get(status, "Drive-Anfrage fehlgeschlagen.")
+            raise DriveError(message) from None
+        except (OSError, TransportError):
+            raise DriveError("Drive ist gerade nicht erreichbar.") from None
+
+    return wrapped
 
 
 # ---------------------------------------------------------------------------
@@ -141,6 +163,7 @@ class FileRow:
     icon_name: str = "file"
     relative_label: str = "–"
     document_under_archive: bool = False
+    document_available: bool = True
 
 
 @dataclass
@@ -165,6 +188,14 @@ class SearchHit:
     icon_name: str = "file"
 
 
+class SearchResults(list):
+    """List-compatible search hits; limited means completeness is not guaranteed."""
+
+    def __init__(self, hits=(), *, limited=False):
+        super().__init__(hits)
+        self.limited = limited
+
+
 @dataclass
 class SyncResult:
     """Ergebnis eines per-Document-Auto-Syncs (Capability Sektion 9.2)."""
@@ -180,7 +211,8 @@ class ResyncReport:
     """Sammlung aus dem Admin-Re-Sync (Capability Sektion 9.3)."""
 
     imported: int = 0
-    orphans_removed: int = 0
+    unavailable: int = 0
+    available_again: int = 0
     parent_updates: int = 0
     files_seen: int = 0
     started_at: datetime = field(default_factory=datetime.utcnow)
@@ -189,7 +221,7 @@ class ResyncReport:
 
     @property
     def total_changes(self) -> int:
-        return self.imported + self.orphans_removed + self.parent_updates
+        return self.imported + self.unavailable + self.available_again + self.parent_updates
 
 
 # ---------------------------------------------------------------------------
@@ -354,11 +386,6 @@ def _escape_drive_query_literal(value: str) -> str:
 
 
 def _is_transient_drive_error(exc: BaseException) -> bool:
-    try:
-        from googleapiclient.errors import HttpError
-    except ImportError:
-        return False
-
     if isinstance(exc, HttpError):
         status = getattr(exc.resp, "status", None) if hasattr(exc, "resp") else None
         try:
@@ -562,6 +589,7 @@ class DriveStorageService:
         return count
 
     @classmethod
+    @_document_drive_errors
     def list_folder(cls, drive_folder_id: str) -> FolderListing:
         """Listet direkte Children eines Drive-Ordners."""
         drive = cls._build_drive()
@@ -601,7 +629,8 @@ class DriveStorageService:
                         u_disp = "Mitglied"
                     else:
                         u_disp = "extern via Drive"
-                under_arch = bool(doc and cls.document_is_under_archive(doc))
+                available = not doc or doc.unavailable_since is None
+                under_arch = bool(doc and available and cls.document_is_under_archive(doc))
                 files.append(
                     FileRow(
                         drive_file_id=item["id"],
@@ -620,6 +649,7 @@ class DriveStorageService:
                             _parse_drive_time(item.get("modifiedTime"))
                         ),
                         document_under_archive=under_arch,
+                        document_available=available,
                     )
                 )
 
@@ -635,6 +665,7 @@ class DriveStorageService:
         )
 
     @classmethod
+    @_document_drive_errors
     @_drive_retry
     def get_folder_breadcrumb(cls, drive_folder_id: str) -> list[FolderRef]:
         """Pfad vom Shared-Drive-Root bis zum Ordner (ohne synthetisches Root-Label)."""
@@ -662,70 +693,112 @@ class DriveStorageService:
         chain.reverse()
         return chain
 
+    SEARCH_RESULT_LIMIT = 50
+    SEARCH_MAX_PAGES = 10
+    SEARCH_PATH_BUDGET = 200
+    SEARCH_MAX_DEPTH = 80
+
     @classmethod
-    def search_files(
-        cls, query: str, scope_folder_id: str | None = None
-    ) -> list[SearchHit]:
-        """Drive-Volltextsuche; optional auf Unterbaeume gefiltert."""
+    def search_files(cls, query: str, scope_folder_id: str | None = None, *, can_read=None) -> SearchResults:
+        """Bounded search, with scope/optional reader filter before the hit limit."""
         q = (query or "").strip()
         if len(q) < 2:
-            return []
-
+            return SearchResults()
         drive = cls._build_drive()
         drive_id = cls._get_drive_id()
         escaped = _escape_drive_query_literal(q)
-        q_str = (
-            f"fullText contains '{escaped}' and trashed = false "
-            f"and mimeType != '{GOOGLE_FOLDER_MIME}'"
-        )
+        q_str = (f"fullText contains '{escaped}' and trashed = false "
+                 f"and mimeType != '{GOOGLE_FOLDER_MIME}'")
+        paths = {drive_id: [], None: []}
+        metadata_reads = 0
 
-        hits_raw: list[dict] = []
-        page_token: str | None = None
-        while True:
-            response = (
-                drive.files()
-                .list(
-                    q=q_str,
-                    corpora="drive",
-                    driveId=drive_id,
-                    includeItemsFromAllDrives=True,
-                    supportsAllDrives=True,
-                    fields=(
-                        "nextPageToken, files(id, name, mimeType, parents, webViewLink)"
-                    ),
-                    pageSize=50,
-                    pageToken=page_token,
-                )
-                .execute()
-            )
-            hits_raw.extend(response.get("files", []))
-            page_token = response.get("nextPageToken")
-            if not page_token or len(hits_raw) >= 50:
-                break
+        def path(parent_id):
+            nonlocal metadata_reads
+            trail = []
+            seen = set()
+            fid = parent_id
+            while fid not in paths:
+                if fid in seen:
+                    raise DriveError('Zyklischer Ordnerpfad in Suchantwort.')
+                if len(trail) >= cls.SEARCH_MAX_DEPTH or metadata_reads >= cls.SEARCH_PATH_BUDGET:
+                    return None
+                seen.add(fid)
+                metadata_reads += 1
+                try:
+                    meta = drive.files().get(fileId=fid, fields="id, name, parents", supportsAllDrives=True).execute()
+                except Exception as exc:
+                    raise DriveError('Ordnerpfad konnte nicht geladen werden.') from exc
+                if (not isinstance(meta, dict) or meta.get('id') != fid or
+                        not isinstance(meta.get('parents', []), list) or
+                        (meta.get('name') is not None and not isinstance(meta['name'], str))):
+                    raise DriveError('Ungültige Ordnerpfadantwort.')
+                parents = meta.get('parents') or []
+                if parents and not isinstance(parents[0], str):
+                    raise DriveError('Ungültiger Elternordner.')
+                trail.append((fid, meta.get('name') or 'Ordner'))
+                fid = parents[0] if parents else None
+            if len(paths[fid]) + len(trail) > cls.SEARCH_MAX_DEPTH:
+                return None
+            result = paths[fid]
+            for folder_id, name in reversed(trail):
+                result = [*result, FolderRef(folder_id, name)]
+                paths[folder_id] = result
+            return paths[parent_id]
 
-        results: list[SearchHit] = []
-        for item in hits_raw[:50]:
-            parents = item.get("parents") or []
-            parent_id = parents[0] if parents else None
-            crumbs = cls.get_folder_breadcrumb(parent_id) if parent_id else []
-            if scope_folder_id:
-                if parent_id != scope_folder_id and not cls._path_contains_folder(
-                    crumbs, scope_folder_id
-                ):
+        results = SearchResults()
+        page_token = None
+        tokens = set()
+        ids = set()
+        for _ in range(cls.SEARCH_MAX_PAGES):
+            tokens.add(page_token)
+            try:
+                response = drive.files().list(q=q_str, corpora="drive", driveId=drive_id,
+                    includeItemsFromAllDrives=True, supportsAllDrives=True,
+                    fields="nextPageToken, files(id, name, mimeType, parents, webViewLink)",
+                    pageSize=50, pageToken=page_token).execute()
+            except Exception as exc:
+                raise DriveError('Dokumentensuche konnte nicht ausgeführt werden.') from exc
+            if not isinstance(response, dict) or not isinstance(response.get('files', []), list):
+                raise DriveError('Ungültige Suchantwort.')
+            items = response.get('files', [])
+            next_token = response.get('nextPageToken')
+            if len(items) > 50 or (next_token is not None and not isinstance(next_token, str)):
+                raise DriveError('Ungültige Suchseite.')
+            if next_token and next_token in tokens:
+                raise DriveError('Wiederholte Suchseite.')
+            for index, item in enumerate(items):
+                if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id']:
+                    raise DriveError('Ungültiger Suchtreffer.')
+                if any(item.get(key) is not None and not isinstance(item[key], str)
+                        for key in ('name', 'mimeType', 'webViewLink')):
+                    raise DriveError('Ungültige Treffermetadaten.')
+                if item['id'] in ids:
                     continue
-            results.append(
-                SearchHit(
-                    drive_file_id=item["id"],
-                    name=item.get("name") or "Unbenannt",
-                    mime_type=item.get("mimeType"),
-                    parent_id=parent_id,
-                    breadcrumb=crumbs,
-                    web_view_link=item.get("webViewLink"),
-                    icon_name=mime_to_lucide_icon(
-                        item.get("mimeType"), item.get("name") or ""
-                    ),
-                )
-            )
+                ids.add(item['id'])
+                parents = item.get('parents') or []
+                if not isinstance(parents, list) or (parents and not isinstance(parents[0], str)):
+                    raise DriveError('Ungültiger Trefferordner.')
+                parent_id = parents[0] if parents else None
+                if can_read is not None and not can_read(item['id'], parent_id):
+                    continue
+                crumbs = path(parent_id)
+                if crumbs is None:
+                    results.limited = True
+                    return results
+                if (scope_folder_id and scope_folder_id != drive_id and parent_id != scope_folder_id
+                        and not cls._path_contains_folder(crumbs, scope_folder_id)):
+                    continue
+                results.append(SearchHit(drive_file_id=item['id'], name=item.get('name') or 'Unbenannt',
+                    mime_type=item.get('mimeType'), parent_id=parent_id, breadcrumb=list(crumbs),
+                    web_view_link=item.get('webViewLink'),
+                    icon_name=mime_to_lucide_icon(item.get('mimeType'), item.get('name') or '')))
+                if len(results) >= cls.SEARCH_RESULT_LIMIT:
+                    results.limited = bool(next_token) or index + 1 < len(items)
+                    return results
+            if not next_token:
+                return results
+            page_token = next_token
+        results.limited = True
         return results
 
     @staticmethod
@@ -782,6 +855,7 @@ class DriveStorageService:
         return False
 
     @classmethod
+    @_document_drive_errors
     def document_is_under_archive(cls, document: Document) -> bool:
         """True wenn die Datei im Archiv-Baum liegt (ID aus ENV)."""
         aid = cls._archive_folder_id_config()
@@ -813,6 +887,7 @@ class DriveStorageService:
     # -- CRUD ---------------------------------------------------------------
 
     @classmethod
+    @_document_drive_errors
     def upload_document(
         cls,
         file_stream: IO[bytes],
@@ -833,7 +908,6 @@ class DriveStorageService:
                 raise DriveValidationError("Eventzuordnung nicht erlaubt.")
 
         try:
-            from googleapiclient.errors import HttpError
             from googleapiclient.http import MediaIoBaseUpload
         except ImportError as exc:
             raise DriveError("google-api-python-client fehlt.") from exc
@@ -1156,19 +1230,29 @@ class DriveStorageService:
             drive.files()
             .get(
                 fileId=file_id,
-                fields="id, name, mimeType, parents, webViewLink, trashed",
+                fields="id, name, mimeType, parents, webViewLink, trashed, driveId",
                 supportsAllDrives=True,
             )
             .execute()
         )
 
     @classmethod
+    def _live_document_meta(cls, drive, document):
+        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        drive_id = meta.get("driveId")
+        if meta.get("trashed") or (drive_id is not None and drive_id != cls._get_drive_id()):
+            raise DriveValidationError("Dokument ist im Vereins-Drive nicht verfügbar.")
+        return meta
+
+    @classmethod
+    @_document_drive_errors
     def fetch_drive_filename(cls, document: Document) -> str:
         drive = cls._build_drive()
-        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        meta = cls._live_document_meta(drive, document)
         return meta.get("name") or "Unbenannt"
 
     @classmethod
+    @_document_drive_errors
     def download_document(cls, document: Document, *, reader: Member) -> tuple[bytes, str, str]:
         """Bytes, MIME, Original-Dateiname aus Drive."""
         cls._require_document_permission(document, reader)
@@ -1178,7 +1262,7 @@ class DriveStorageService:
             raise DriveError("google-api-python-client fehlt.") from exc
 
         drive = cls._build_drive()
-        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        meta = cls._live_document_meta(drive, document)
         from backend.services.document_permissions import DocumentPermissionService as Policy
         parent = (meta.get('parents') or [None])[0]
         if not Policy.can_read_file_at(reader, document.drive_file_id, parent, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
@@ -1197,9 +1281,10 @@ class DriveStorageService:
         return buffer.getvalue(), mime, name
 
     @classmethod
+    @_document_drive_errors
     def get_web_view_link(cls, document: Document) -> str:
         drive = cls._build_drive()
-        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        meta = cls._live_document_meta(drive, document)
         return meta.get("webViewLink") or ""
 
     @classmethod
@@ -1223,6 +1308,7 @@ class DriveStorageService:
     # -- Lifecycle ----------------------------------------------------------
 
     @classmethod
+    @_document_drive_errors
     def move_document(
         cls,
         document: Document,
@@ -1238,13 +1324,28 @@ class DriveStorageService:
             cls._require_folder_write(new_parent_id, moved_by)
         cls.assert_is_folder_in_drive(new_parent_id)
         drive = cls._build_drive()
-        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        meta = cls._live_document_meta(drive, document)
         parents = meta.get("parents") or []
         old_parent_id = parents[0] if parents else document.drive_parent_id
         from backend.services.document_permissions import DocumentPermissionService as Policy
         if not Policy.can_read_file_at(moved_by, document.drive_file_id, old_parent_id, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
             raise DriveValidationError('Aktueller Dateiordner nicht erlaubt.')
         if old_parent_id == new_parent_id:
+            if document.drive_parent_id != new_parent_id:
+                app_parent_id = document.drive_parent_id
+                document.drive_parent_id = new_parent_id
+                document.last_seen_at = datetime.utcnow()
+                try:
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    raise
+                SecurityService.log_audit_event(
+                    AuditAction.DOCUMENT_AUTO_SYNCED, entity="document", entity_id=document.id,
+                    actor_id=moved_by.id if moved_by else None,
+                    extra_data={"actions": ["parent_updated"], "reason": "move_target_already_reached",
+                                "from_folder_id": app_parent_id, "to_folder_id": new_parent_id},
+                )
             return
         cls._move_drive_file(
             document.drive_file_id, new_parent_id, old_parent_id
@@ -1290,6 +1391,32 @@ class DriveStorageService:
         )
 
     @classmethod
+    def _require_restore_target_outside_archive(cls, target_folder_id: str, archive_id: str) -> None:
+        drive = cls._build_drive()
+        root_id = cls._get_drive_id()
+        fid = target_folder_id
+        seen = set()
+        for _ in range(81):
+            if fid == archive_id:
+                raise DriveValidationError('Bitte wähle einen Zielordner ausserhalb des Archivs.')
+            if fid == root_id:
+                return
+            if not fid or fid in seen or len(seen) >= 80:
+                raise DriveValidationError('Zielordner konnte nicht sicher ausserhalb des Archivs zugeordnet werden.')
+            seen.add(fid)
+            try:
+                meta = cls._drive_file_meta(drive, fid)
+            except DriveError:
+                raise
+            except Exception:
+                raise DriveError('Archivzuordnung des Zielordners konnte nicht geprüft werden.') from None
+            parents = meta.get('parents') if isinstance(meta, dict) else None
+            if not isinstance(parents, list) or len(parents) != 1 or not isinstance(parents[0], str):
+                raise DriveValidationError('Zielordner konnte nicht sicher ausserhalb des Archivs zugeordnet werden.')
+            fid = parents[0]
+
+    @classmethod
+    @_document_drive_errors
     def restore_document(
         cls,
         document: Document,
@@ -1300,6 +1427,7 @@ class DriveStorageService:
         cls._require_folder_write(target_folder_id, restored_by)
         cls.assert_is_folder_in_drive(target_folder_id)
         archive_id = cls._archive_folder_id_required()
+        cls._require_restore_target_outside_archive(target_folder_id, archive_id)
         if not cls.document_is_under_archive(document):
             raise DriveError(
                 "Wiederherstellen ist nur fuer Dokumente im Archiv-Baum moeglich."
@@ -1322,10 +1450,10 @@ class DriveStorageService:
         )
 
     @classmethod
+    @_document_drive_errors
     def permanently_delete_document(cls, document: Document, deleted_by: Member, *,
                                     confirm_filename: str, retention_confirmed: bool, retention_reason: str) -> None:
         from backend.models.accounting import Receipt
-        from backend.models.audit_event import AuditEvent
         from backend.models.document_deletion import DocumentDeletionRequest
         from backend.services.document_permissions import DocumentPermissionService as Policy
         from sqlalchemy.exc import SQLAlchemyError
@@ -1350,7 +1478,7 @@ class DriveStorageService:
         if not cls.document_is_under_archive(document):
             raise DriveValidationError('Endgueltiges Loeschen ist nur im Archiv moeglich.')
         drive = cls._build_drive()
-        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        meta = cls._live_document_meta(drive, document)
         filename = meta.get('name') or 'Unbenannt'
         live_parent = (meta.get('parents') or [None])[0]
         archive_id = cls._archive_folder_id_required()
@@ -1379,13 +1507,14 @@ class DriveStorageService:
                 entity='document', entity_id=snapshot['id'],
                 extra_json={'snapshot':snapshot, 'retention_reviewed':True, 'retention_reason':reason}))
             db.session.commit()
-        except Exception as exc:
+        except Exception:
             db.session.rollback()
             # The durable pending record deliberately blocks a blind retry after an
             # ambiguous remote response or failed local completion transaction.
-            raise DriveError('Loeschauftrag hat einen ungeklaerten Ausgang. Nicht erneut senden; separat abklaeren.') from exc
+            raise DriveError('Loeschauftrag hat einen ungeklaerten Ausgang. Nicht erneut senden; separat abklaeren.') from None
 
     @classmethod
+    @_document_drive_errors
     def rename_document(
         cls,
         document: Document,
@@ -1402,7 +1531,7 @@ class DriveStorageService:
             )
 
         drive = cls._build_drive()
-        existing = cls._drive_file_meta(drive, document.drive_file_id)
+        existing = cls._live_document_meta(drive, document)
         from backend.services.document_permissions import DocumentPermissionService as Policy
         parent = (existing.get('parents') or [None])[0]
         if not Policy.can_read_file_at(renamed_by, document.drive_file_id, parent, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
@@ -1450,85 +1579,97 @@ class DriveStorageService:
 
     # -- Sync ---------------------------------------------------------------
 
+    @staticmethod
+    def _record_document_presence(document, actor_id, *, observed_at, parent_id=None, unavailable_reason=None):
+        """Stage the local observation and its audit in the caller's transaction."""
+        last_observation = max(
+            (value for value in (document.last_seen_at, document.unavailable_since) if value),
+            default=None,
+        )
+        if last_observation and last_observation > observed_at:
+            return []
+        actions = []
+        if unavailable_reason:
+            if document.unavailable_since is None:
+                document.unavailable_since = observed_at
+                actions.append("unavailable")
+        else:
+            if document.unavailable_since is not None:
+                document.unavailable_since = None
+                actions.append("available_again")
+            if parent_id and document.drive_parent_id != parent_id:
+                document.drive_parent_id = parent_id
+                actions.append("parent_updated")
+            document.last_seen_at = observed_at
+        if actions:
+            details = {"actions": actions}
+            if unavailable_reason:
+                details["reason"] = unavailable_reason
+            db.session.add(AuditEvent(
+                action=AuditAction.DOCUMENT_AUTO_SYNCED, entity="document", entity_id=document.id,
+                actor_id=actor_id, extra_json=details,
+            ))
+        return actions
+
     @classmethod
-    def auto_sync_document(
-        cls, document: Document, *, acting_member: Member
-    ) -> SyncResult:
-        """Detail-View: Drive pruefen, Parent-Drift korrigieren, Trash/Missing."""
+    def auto_sync_document(cls, document: Document, *, acting_member: Member) -> SyncResult:
+        """Preserve local identity when a live lookup cannot find the file."""
         result = SyncResult(document_id=document.id)
+        observed_at = datetime.utcnow()
+        parent_id = None
+        unavailable_reason = None
+        drive_id = None
         try:
             drive = cls._build_drive()
             meta = cls._drive_file_meta(drive, document.drive_file_id)
-        except Exception as exc:
-            from googleapiclient.errors import HttpError
-
-            if isinstance(exc, HttpError) and getattr(exc.resp, "status", None) == 404:
-                snapshot_id = document.id
-                db.session.delete(document)
-                db.session.commit()
-                SecurityService.log_audit_event(
-                    AuditAction.DOCUMENT_AUTO_REMOVED,
-                    entity="document",
-                    entity_id=snapshot_id,
-                    actor_id=acting_member.id,
-                    extra_data={"reason": "drive_file_missing"},
-                )
-                result.drift_detected = True
-                result.actions.append("removed_orphan_db_entry")
+        except HttpError as exc:
+            if exc.resp.status == 404:
+                unavailable_reason = "drive_file_missing"
+            else:
+                result.note = "sync_failed"
                 return result
-            logger.warning(
-                "auto_sync fuer document %s fehlgeschlagen: %s", document.id, exc
-            )
-            result.note = f"sync_failed: {exc}"
+        except Exception:
+            logger.warning("Drive-Abgleich für Dokument %s fehlgeschlagen.", document.id)
+            result.note = "sync_failed"
             return result
+        else:
+            parents = meta.get("parents") or []
+            drive_id = meta.get("driveId")
+            if meta.get("trashed"):
+                unavailable_reason = "drive_file_trashed"
+            elif drive_id is not None and drive_id != cls._get_drive_id():
+                unavailable_reason = "outside_shared_drive"
+            else:
+                parent_id = parents[0] if parents else None
 
-        if meta.get("trashed"):
-            snapshot_id = document.id
-            db.session.delete(document)
-            db.session.commit()
-            SecurityService.log_audit_event(
-                AuditAction.DOCUMENT_AUTO_REMOVED,
-                entity="document",
-                entity_id=snapshot_id,
-                actor_id=acting_member.id,
-                extra_data={"reason": "drive_file_trashed"},
-            )
-            result.drift_detected = True
-            result.actions.append("removed_trashed_db_entry")
+        fresh = Document.query.filter_by(id=document.id).populate_existing().with_for_update().one_or_none()
+        if fresh is None:
             return result
-
-        parents = meta.get("parents") or []
-        actual_parent = parents[0] if parents else document.drive_parent_id
-
-        if actual_parent != document.drive_parent_id:
-            document.drive_parent_id = actual_parent
-            result.drift_detected = True
-            result.actions.append("parent_updated")
-
-        document.last_seen_at = datetime.utcnow()
+        if unavailable_reason or fresh.unavailable_since is None or (
+                parent_id and drive_id == cls._get_drive_id()):
+            result.actions = cls._record_document_presence(
+                fresh, acting_member.id, observed_at=observed_at, parent_id=parent_id,
+                unavailable_reason=unavailable_reason,
+            )
+        result.drift_detected = bool(result.actions)
         db.session.commit()
-
-        if result.drift_detected:
-            SecurityService.log_audit_event(
-                AuditAction.DOCUMENT_AUTO_SYNCED,
-                entity="document",
-                entity_id=document.id,
-                actor_id=acting_member.id,
-                extra_data={"actions": result.actions},
-            )
         return result
 
     @classmethod
+    @_document_drive_errors
     def admin_full_resync(cls, actor: Member) -> ResyncReport:
-        """Alle Files im Shared Drive mit der DB abgleichen."""
+        """Abgleich lebender Drive-Dateien, ohne lokale Zuordnungen zu löschen."""
         report = ResyncReport()
         drive = cls._build_drive()
         drive_id = cls._get_drive_id()
 
         seen_file_ids: set[str] = set()
+        seen_tokens: set[str | None] = set()
         page_token: str | None = None
 
         while True:
+            seen_tokens.add(page_token)
+            observed_at = datetime.utcnow()
             response = (
                 drive.files()
                 .list(
@@ -1537,86 +1678,82 @@ class DriveStorageService:
                     driveId=drive_id,
                     includeItemsFromAllDrives=True,
                     supportsAllDrives=True,
-                    fields="nextPageToken, files(id, mimeType, parents)",
+                    fields="nextPageToken, incompleteSearch, files(id, mimeType, parents)",
                     pageSize=1000,
                     pageToken=page_token,
                 )
                 .execute()
             )
-            for item in response.get("files", []):
-                if item.get("mimeType") == GOOGLE_FOLDER_MIME:
+            if not isinstance(response, dict):
+                raise DriveError("Ungültige Antwort beim Drive-Abgleich.")
+            items = response.get("files", [])
+            next_token = response.get("nextPageToken")
+            if (response.get("incompleteSearch") or not isinstance(items, list)
+                    or (next_token is not None and not isinstance(next_token, str))
+                    or (next_token and next_token in seen_tokens)):
+                raise DriveError("Drive-Abgleich lieferte keine vollständige Liste.")
+            for item in items:
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"]:
+                    raise DriveError("Drive-Abgleich lieferte einen ungültigen Eintrag.")
+                if item.get("mimeType") == GOOGLE_FOLDER_MIME or item.get("trashed"):
                     continue
                 fid = item["id"]
-                parents = item.get("parents") or []
+                if fid in seen_file_ids:
+                    continue
+                seen_file_ids.add(fid)
+                parents = item.get("parents", [])
+                if (not isinstance(parents, list)
+                        or (parents and (not isinstance(parents[0], str) or not parents[0]))):
+                    raise DriveError("Drive-Abgleich lieferte einen ungültigen Zielordner.")
                 if not parents:
                     continue
                 parent_id = parents[0]
-                seen_file_ids.add(fid)
                 report.files_seen += 1
 
-                existing = Document.query.filter_by(drive_file_id=fid).one_or_none()
-                now = datetime.utcnow()
+                existing = Document.query.filter_by(drive_file_id=fid).populate_existing().with_for_update().one_or_none()
                 if existing is None:
-                    doc = Document(
-                        drive_file_id=fid,
-                        drive_parent_id=parent_id,
-                        uploader_id=None,
-                        last_seen_at=now,
-                    )
+                    doc = Document(drive_file_id=fid, drive_parent_id=parent_id, last_seen_at=observed_at)
                     db.session.add(doc)
                     db.session.flush()
                     report.imported += 1
-                    SecurityService.log_audit_event(
-                        AuditAction.DOCUMENT_AUTO_IMPORTED,
-                        entity="document",
-                        entity_id=doc.id,
-                        actor_id=actor.id,
-                        extra_data={"drive_file_id": fid, "drive_parent_id": parent_id},
-                    )
+                    db.session.add(AuditEvent(
+                        action=AuditAction.DOCUMENT_AUTO_IMPORTED, entity="document", entity_id=doc.id,
+                        actor_id=actor.id, extra_json={"drive_file_id": fid, "drive_parent_id": parent_id},
+                    ))
                 else:
-                    if existing.drive_parent_id != parent_id:
-                        existing.drive_parent_id = parent_id
-                        report.parent_updates += 1
-                    existing.last_seen_at = now
+                    actions = cls._record_document_presence(
+                        existing, actor.id, observed_at=observed_at, parent_id=parent_id,
+                    )
+                    report.parent_updates += "parent_updated" in actions
+                    report.available_again += "available_again" in actions
 
             db.session.commit()
 
-            page_token = response.get("nextPageToken")
-            if not page_token:
+            if not next_token:
                 break
+            page_token = next_token
 
-        orphans = Document.query.filter(
-            ~Document.drive_file_id.in_(seen_file_ids)
-        ).all()
-        for orphan in orphans:
-            oid = orphan.id
-            dfid = orphan.drive_file_id
-            db.session.delete(orphan)
-            report.orphans_removed += 1
-            SecurityService.log_audit_event(
-                AuditAction.DOCUMENT_AUTO_REMOVED,
-                entity="document",
-                entity_id=oid,
-                actor_id=actor.id,
-                extra_data={
-                    "reason": "orphan_after_resync",
-                    "drive_file_id": dfid,
-                },
+        missing = Document.query.filter(
+            ~Document.drive_file_id.in_(seen_file_ids),
+            Document.unavailable_since.is_(None),
+            Document.created_at <= report.started_at,
+            db.or_(Document.last_seen_at.is_(None), Document.last_seen_at <= report.started_at),
+        ).order_by(Document.id).populate_existing().with_for_update().all()
+        for document in missing:
+            actions = cls._record_document_presence(
+                document, actor.id, observed_at=report.started_at, unavailable_reason="not_listed",
             )
-        db.session.commit()
-
-        report.finished_at = datetime.utcnow()
-        SecurityService.log_audit_event(
-            AuditAction.DRIVE_RESYNC_RAN,
-            entity="document",
-            actor_id=actor.id,
-            extra_data={
-                "imported": report.imported,
-                "parent_updates": report.parent_updates,
-                "orphans_removed": report.orphans_removed,
+            report.unavailable += "unavailable" in actions
+        db.session.add(AuditEvent(
+            action=AuditAction.DRIVE_RESYNC_RAN, entity="document", actor_id=actor.id,
+            extra_json={
+                "imported": report.imported, "parent_updates": report.parent_updates,
+                "unavailable": report.unavailable, "available_again": report.available_again,
                 "files_seen": report.files_seen,
             },
-        )
+        ))
+        db.session.commit()
+        report.finished_at = datetime.utcnow()
         return report
 
     # -- Member-Lifecycle ---------------------------------------------------
@@ -1760,8 +1897,6 @@ class DriveStorageService:
 
     @classmethod
     def _handle_quota_error(cls, exc: Exception, actor: Member | None) -> None:
-        from googleapiclient.errors import HttpError
-
         if not isinstance(exc, HttpError):
             return
         try:

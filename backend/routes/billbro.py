@@ -1,6 +1,5 @@
 from backend.routes.billbro_guard import before_billbro_finalization
 from backend.services.area_permissions import AreaPermissionService
-from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, abort
 from flask_login import login_required, current_user
 from flask_wtf import FlaskForm
@@ -36,6 +35,12 @@ def _amount_error(event, field, message):
                 'gesamtbetrag_manual': 'Gesamtbetrag (CHF)'}), 400
 
 
+def _flash_notification_result(result):
+    status = result.get('status')
+    category = 'warning' if status in ('partial', 'failed') else ('success' if result.get('sent_count', 0) else 'info')
+    flash(result.get('message', 'Benachrichtigung konnte nicht verarbeitet werden.'), category)
+
+
 def _valid_total(event, total):
     return (type(event.rechnungsbetrag_rappen) is int and
             0 < event.rechnungsbetrag_rappen <= MoneyService.MAX_RAPPEN and
@@ -55,7 +60,7 @@ class BillBroForm(FlaskForm):
 @bp.route('/')
 @login_required
 def index():
-    """BillBro main page"""
+    """Keep old event links working through the canonical BillBro tab."""
     event_id = request.args.get('event_id', type=int)
     
     if not event_id:
@@ -77,21 +82,7 @@ def index():
         flash('Du nimmst nicht an diesem Event teil.', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
-    # For organizer view, get all active members for attendance check
-    all_members = []
-    if is_organizer:
-        from backend.models.member import Member
-        all_members = Member.query.filter_by(is_active=True).order_by(Member.nachname, Member.vorname).all()
-    
-    form = BillBroForm()
-    
-    return render_template('billbro/index.html', 
-                         event=event, 
-                         participation=participation,
-                         all_members=all_members,
-                         is_organizer=is_organizer,
-                         form=form,
-                         Esstyp=Esstyp)
+    return redirect(url_for('events.detail', event_id=event.id, tab='billbro'))
 
 @bp.route('/<int:event_id>/compute', methods=['POST'])
 @login_required
@@ -154,7 +145,7 @@ def compute(event_id):
         participation.points = None
     
     participation.esstyp = Esstyp(form.esstyp.data)
-    participation.responded_at = datetime.utcnow()
+    GGLService.refresh_event_points(event)
     db.session.commit()
     
     SecurityService.log_audit_event(
@@ -322,23 +313,24 @@ def start_session(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Send push notifications to all participants
-    success = NotifierService.send_billbro_start(event_id, participating_members)
+    result = NotifierService.send_billbro_start_result(event_id, participating_members)
     
     # Log audit event
     SecurityService.log_audit_event(
         AuditAction.BILLBRO_START_SESSION, 'event', event.id,
         extra_data={
             'event_id': event_id,
-            'participants_notified': len(participating_members),
-            'notification_success': success
+            'participants_targeted': len(participating_members),
+            'participants_notified': result.get('sent_members_count', 0),
+            'notification_success': result.get('sent_count', 0) > 0,
+            'notification_status': result.get('status'),
+            'devices_sent': result.get('sent_count', 0),
+            'devices_failed': result.get('failed_count', 0)
         }
     )
     
-    if success:
-        flash(f'BillBro gestartet! Push-Nachrichten an {len(participating_members)} Teilnehmer gesendet.', 'success')
-    else:
-        flash(f'BillBro gestartet, aber Push-Nachrichten konnten nicht gesendet werden.', 'warning')
-    
+    _flash_notification_result(result)
+
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
 @bp.route('/<int:event_id>/send_reminder', methods=['POST'])
@@ -368,7 +360,7 @@ def send_reminder(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Send reminder notifications
-    success = NotifierService.send_billbro_reminder(event_id, pending_participants)
+    result = NotifierService.send_billbro_reminder_result(event_id, pending_participants)
     
     # Log audit event
     SecurityService.log_audit_event(
@@ -376,15 +368,16 @@ def send_reminder(event_id):
         extra_data={
             'event_id': event_id,
             'pending_participants': len(pending_participants),
-            'notification_success': success
+            'participants_notified': result.get('sent_members_count', 0),
+            'notification_success': result.get('sent_count', 0) > 0,
+            'notification_status': result.get('status'),
+            'devices_sent': result.get('sent_count', 0),
+            'devices_failed': result.get('failed_count', 0)
         }
     )
     
-    if success:
-        flash(f'Erinnerung an {len(pending_participants)} Teilnehmer gesendet.', 'success')
-    else:
-        flash('Erinnerungen konnten nicht gesendet werden.', 'warning')
-    
+    _flash_notification_result(result)
+
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
 @bp.route('/<int:event_id>/set_total', methods=['POST'])
@@ -545,6 +538,7 @@ def reset_bill(event_id):
     for participation in participations:
         participation.diff_amount_rappen = None
         participation.rank = None
+        participation.points = None
         participation.calculated_share_rappen = None
 
     db.session.commit()
@@ -648,8 +642,7 @@ def update_guess(event_id):
     participation.diff_amount_rappen = None
     participation.rank = None
     participation.points = None
-    participation.responded_at = None
-    
+    GGLService.refresh_event_points(event)
     db.session.commit()
     
     if event.supports_ggl:
@@ -675,6 +668,10 @@ def record_guess(event_id, member_id):
     if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann Schätzungen eingeben', 'error')
         return redirect(url_for('billbro.index', event_id=event_id))
+
+    if event.billbro_closed:
+        flash('BillBro ist geschlossen – keine Änderungen mehr möglich', 'error')
+        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     participation = Participation.query.filter_by(
         member_id=member_id,
@@ -712,14 +709,13 @@ def record_guess(event_id, member_id):
     # Update participation
     participation.esstyp = Esstyp(esstyp)
     participation.guess_bill_amount_rappen = guess_rappen
-    participation.responded_at = datetime.utcnow()
     
     # Calculate difference if actual bill is known
     if event.rechnungsbetrag_rappen:
         participation.diff_amount_rappen = abs(
             guess_rappen - event.rechnungsbetrag_rappen
         )
-    
+    GGLService.refresh_event_points(event)
     db.session.commit()
     
     # Log audit event
@@ -739,7 +735,7 @@ def record_guess(event_id, member_id):
 @bp.route('/<int:event_id>/calculator')
 @login_required
 def calculator(event_id):
-    """Mobile calculator view for organizers"""
+    """Keep organizer calculator links on the current Event workflow."""
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
@@ -747,7 +743,7 @@ def calculator(event_id):
         flash('Nur der Organisator kann den Rechner verwenden', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
-    return render_template('billbro/calculator.html', event=event)
+    return redirect(url_for('events.detail', event_id=event.id, tab='billbro'))
 
 @bp.route('/<int:event_id>/export_pdf')
 @login_required
@@ -760,18 +756,9 @@ def export_pdf(event_id):
         flash('Keine Berechtigung für PDF-Export', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
-    # Get all participations with guesses
-    participations = Participation.query.filter_by(
-        event_id=event_id,
-        billbro_attending=True
-    ).filter(
-        Participation.guess_bill_amount_rappen.isnot(None)
-    ).order_by(Participation.diff_amount_rappen.asc()).all()
-    
-    # For now, redirect to results page
-    # TODO: Implement actual PDF generation
+    # No PDF is generated; return to the existing results in the Event tab.
     flash('PDF-Export noch nicht implementiert', 'info')
-    return redirect(url_for('billbro.results', event_id=event_id))
+    return redirect(url_for('events.detail', event_id=event.id, tab='billbro'))
 
 def _mark_attendance(event_id, member_id, attending):
     from backend.services.billbro_attendance import BillBroAttendanceService, AttendanceError
@@ -912,7 +899,7 @@ def correction_drafts(event_id):
             db.session.rollback()
             error = str(exc)
     correction_parts = BillBroDraftService.candidates(event, list(event.participations))
-    drafts = BillBroCorrectionDraft.query.filter_by(event_id=event_id).order_by(BillBroCorrectionDraft.id.desc()).all()
+    drafts = BillBroCorrectionDraft.query.filter_by(event_id=event_id, workflow='club_amount').order_by(BillBroCorrectionDraft.id.desc()).all()
     state_hash = digest(BillBroDraftService.load(event_id, current_user)[4])
     return render_template('events/billbro_drafts.html', event=event, values=values, preview=preview,
         error=error, can_prepare=can_prepare, can_approve=AreaPermissionService.has_scope(current_user, 'accounting_write'), paid_draft=True, correction_parts=correction_parts,
@@ -972,13 +959,214 @@ def correction_balances(event_id):
     if not can_view_all:
         query=query.filter_by(member_id=current_user.id)
     claims=query.order_by(MemberClaim.member_id).all()
-    if not can_view_all and not claims:
+    from backend.models.billbro_settlement import BillBroSettlementObligation, BillBroSettlementPayment
+    obligations = BillBroSettlementObligation.query.filter_by(event_id=event_id)
+    if not can_view_all:
+        obligations = obligations.filter_by(payee_member_id=current_user.id)
+    obligations = obligations.order_by(BillBroSettlementObligation.id).all()
+    settlement_payments = {o.id: BillBroSettlementPayment.query.filter_by(obligation_id=o.id).order_by(BillBroSettlementPayment.id).all() for o in obligations}
+    if not can_view_all and not claims and not obligations:
         abort(403)
     receipts={c.id:[] for c in claims}; refunds={c.id:[] for c in claims}
     for row in BankPaymentAllocation.query.filter(BankPaymentAllocation.claim_id.in_(receipts),BankPaymentAllocation.kind=='claim').order_by(BankPaymentAllocation.id):
         receipts[row.claim_id].append(row)
     for row in ClaimRefundPayment.query.filter(ClaimRefundPayment.claim_id.in_(refunds)).order_by(ClaimRefundPayment.id):
         refunds[row.claim_id].append(row)
-    return render_template('events/billbro_balances.html',event=event,claims=claims,receipts=receipts,refunds=refunds,
+    return render_template('events/billbro_balances.html',event=event,claims=claims,receipts=receipts,refunds=refunds,obligations=obligations,settlement_payments=settlement_payments,
         can_view_all=can_view_all, can_approve=AreaPermissionService.has_scope(current_user,'accounting_write'),
         can_read_finance=AreaPermissionService.has_scope(current_user,'accounting_read'))
+
+
+@bp.route('/<int:event_id>/creditor-change', methods=['GET', 'POST'])
+@login_required
+def creditor_change(event_id):
+    from backend.services.billbro_creditor_change import BillBroCreditorChangeService as Service
+    from backend.services.billbro_correction import CorrectionError, digest
+    from backend.models.billbro_correction_draft import BillBroCorrectionDraft
+    event = _get_visible_event_or_404(event_id)
+    try:
+        Service.require_actor(event, current_user)
+    except CorrectionError:
+        abort(403)
+    can_prepare = AreaPermissionService.can_manage_event(current_user, event)
+    if request.method == 'POST' and not can_prepare:
+        abort(403)
+    values = request.form if request.method == 'POST' else dict(
+        paid_by='mitglied' if event.is_paid_by_club else 'vereinskonto', restaurant_paid_by='unknown')
+    preview, error = None, None
+    if request.method == 'POST':
+        try:
+            action = request.form.get('action', 'preview')
+            if action == 'save':
+                _, changed = Service.save(event_id, current_user, request.form.get('preview_token'))
+                flash('Ausgleichsentwurf gespeichert. Abrechnung bleibt unverändert.' if changed else 'Entwurf bereits gespeichert.', 'success')
+                return redirect(url_for('billbro.creditor_change', event_id=event_id))
+            if action == 'withdraw':
+                Service.withdraw(event_id, request.form.get('draft_id', type=int), current_user, request.form.get('reason'))
+                flash('Entwurf zurückgezogen. Abrechnung bleibt unverändert.', 'success')
+                return redirect(url_for('billbro.creditor_change', event_id=event_id))
+            if action != 'preview':
+                raise CorrectionError('Unbekannte Ausgleichsaktion.')
+            preview = Service.preview(event_id, current_user, request.form)
+        except CorrectionError as exc:
+            db.session.rollback()
+            error = str(exc)
+            if request.form.get('action') == 'save':
+                try:
+                    preview = Service.retry_preview(event_id, current_user, request.form.get('preview_token'))
+                except CorrectionError:
+                    pass
+    _, parts, _, _, state = Service.load(event_id, current_user)
+    parts = [p for p in parts if p.id > 0]
+    plans = BillBroCorrectionDraft.query.filter_by(event_id=event_id, workflow='creditor_change').order_by(BillBroCorrectionDraft.id.desc()).all()
+    from backend.services.billbro_creditor_lifecycle import BillBroCreditorLifecycle
+    from backend.models.billbro_creditor_reversal import BillBroCreditorReversal
+    active = BillBroCreditorLifecycle.active_activations(event_id)
+    active_plans = {h.after_json['creditor_activation']['draft_id']:h.id for h in active}
+    from backend.models.billbro_correction import BillBroCorrection
+    reversed_plan_ids = {r.activation.after_json['creditor_activation']['draft_id'] for r in BillBroCreditorReversal.query.join(
+        BillBroCorrection, BillBroCorrection.id == BillBroCreditorReversal.activation_id).filter(BillBroCorrection.event_id == event_id)}
+    return render_template('events/creditor_change.html', event=event, values=values, preview=preview,
+        error=error, parts=parts, plans=plans, can_prepare=can_prepare,
+        activated=bool(active), active_plans=active_plans, reversed_plan_ids=reversed_plan_ids,
+        pending_reversal=bool(BillBroCreditorLifecycle.pending_balances(event_id)),
+        can_review=AreaPermissionService.has_scope(current_user, 'accounting_write'),
+        current={d.id: digest(d.before_json) == digest(state) for d in plans}), 400 if error else 200
+
+
+@bp.route('/<int:event_id>/creditor-change/<int:draft_id>/review', methods=['GET', 'POST'])
+@login_required
+def creditor_change_review(event_id, draft_id):
+    from backend.services.billbro_creditor_change import BillBroCreditorChangeService as Service
+    from backend.services.billbro_correction import CorrectionError
+    event = _get_visible_event_or_404(event_id)
+    try:
+        Service.require_finance(event, current_user)
+    except CorrectionError:
+        abort(403)
+    try:
+        plan = Service.get_plan(event_id, draft_id)
+    except CorrectionError:
+        abort(404)
+    error, preview = None, None
+    if request.method == 'POST':
+        try:
+            action = request.form.get('action')
+            if action == 'review':
+                Service.review(event_id, draft_id, current_user, request.form.get('review_token'), request.form.get('reason'))
+                flash('Klärungsstand bestätigt. Der Zahlweg und die Forderungen sind noch unverändert.', 'success')
+            elif action == 'return':
+                Service.return_plan(event_id, draft_id, current_user, request.form.get('reason'))
+                flash('Ausgleichsentwurf mit Grund zurückgegeben.', 'success')
+            else:
+                raise CorrectionError('Unbekannte Prüfaktion.')
+            return redirect(url_for('billbro.creditor_change', event_id=event_id))
+        except CorrectionError as exc:
+            error = str(exc)
+    try:
+        preview = Service.review_preview(event_id, draft_id, current_user)
+    except CorrectionError as exc:
+        error = error or str(exc)
+    return render_template('events/creditor_change_review.html', event=event, plan=plan,
+        preview=preview, error=error, values=request.form), 400 if error else 200
+
+
+@bp.route('/<int:event_id>/creditor-change/<int:draft_id>/activate', methods=['GET', 'POST'])
+@login_required
+def creditor_change_activate(event_id, draft_id):
+    from backend.services.billbro_creditor_activation import BillBroCreditorActivationService as Service
+    from backend.services.billbro_correction import CorrectionError
+    from backend.models.accounting import BookingDirection
+    event = _get_visible_event_or_404(event_id)
+    try:
+        Service.require_finance(event, current_user)
+    except CorrectionError:
+        abort(403)
+    try:
+        plan = Service.get_plan(event_id, draft_id)
+    except CorrectionError:
+        abort(404)
+    preview, error, view = None, None, None
+    values = request.form
+    if request.method == 'POST':
+        try:
+            if request.form.get('action') == 'activate':
+                Service.activate(event_id, draft_id, current_user, request.form.get('activation_token'))
+                flash('Zahlwegwechsel aktiviert. Restforderungen und offene Erstattungen sind getrennt erfasst; keine Überweisung ausgelöst.', 'success')
+                return redirect(url_for('billbro.creditor_change', event_id=event_id))
+            if request.form.get('action') != 'preview':
+                raise CorrectionError('Unbekannte Aktivierungsaktion.')
+            preview = Service.activation_preview(event_id, draft_id, current_user, request.form)
+        except CorrectionError as exc:
+            error = str(exc)
+            if request.form.get('action') == 'activate':
+                try:
+                    preview = Service.retry_activation_preview(event_id, draft_id, current_user, request.form.get('activation_token'))
+                    from werkzeug.datastructures import MultiDict
+                    allocation = preview['allocation']
+                    values = MultiDict({'activation_note': allocation['note']})
+                    for mid, amount in allocation['retained'].items():
+                        values[f'retained_{mid}'] = f'{amount / 100:.2f}'
+                    for mid, source in allocation['income'].items():
+                        if source is not None:
+                            values[f'income_credit_{mid}'] = str(source)
+                    values.setlist('restaurant_booking_ids', [str(i) for i in allocation['restaurant_ids']])
+                except CorrectionError:
+                    pass
+    try:
+        e, parts, claims, years, state = Service.load(event_id, current_user)
+        view = Service.check_plan(e, parts, claims, years, state, plan)
+    except CorrectionError as exc:
+        error = error or str(exc)
+    return render_template('events/creditor_change_activate.html', event=event, plan=plan, view=view,
+        preview=preview, error=error, values=values,
+        expense_rows=Service.bank_rows(event_id, BookingDirection.OUT, '6100'),
+        income_rows=Service.bank_rows(event_id, BookingDirection.IN, '3310')), 400 if error else 200
+
+
+@bp.route('/<int:event_id>/creditor-change/<int:activation_id>/reverse', methods=['GET', 'POST'])
+@login_required
+def creditor_change_reverse(event_id, activation_id):
+    from backend.services.billbro_creditor_reversal import BillBroCreditorReversalService as Service
+    from backend.services.billbro_correction import CorrectionError
+    from werkzeug.datastructures import MultiDict
+    event = _get_visible_event_or_404(event_id)
+    try:
+        Service.require_finance(event, current_user)
+    except CorrectionError:
+        abort(403)
+    try:
+        context = Service.context(event_id, activation_id, current_user)
+    except CorrectionError:
+        abort(404)
+    values, preview, error, valid = request.form, None, None, False
+    if request.method == 'POST':
+        try:
+            if request.form.get('action') == 'reverse':
+                Service.reverse(event_id, activation_id, current_user, request.form.get('reversal_token'))
+                flash('Aktivierung zurückgenommen. Ursprüngliche Anteile gelten wieder; tatsächliche Rückzahlungen und Rückforderungen bleiben getrennt offen.', 'success')
+                return redirect(url_for('billbro.creditor_change', event_id=event_id))
+            if request.form.get('action') != 'preview':
+                raise CorrectionError('Unbekannte Rücknahmeaktion.')
+            preview = Service.preview(event_id, activation_id, current_user, request.form)
+        except CorrectionError as exc:
+            error = str(exc)
+            if request.form.get('action') == 'reverse':
+                try:
+                    preview = Service.retry_preview(event_id, activation_id, current_user, request.form.get('reversal_token'))
+                    values = MultiDict({'reason': preview['proposal']['reason']})
+                    for mid, resolution in preview['proposal']['resolutions'].items():
+                        values[f'restored_covered_{mid}'] = f'{resolution["credit"] / 100:.2f}'
+                        values[f'resolution_{mid}'] = resolution['note']
+                        values[f'clarified_{mid}'] = 'yes'
+                except CorrectionError:
+                    pass
+    try:
+        context = Service.context(event_id, activation_id, current_user)
+        Service.check(context)
+        valid = True
+    except CorrectionError as exc:
+        error = error or str(exc)
+    return render_template('events/creditor_change_reverse.html', event=event, activation=context[4],
+        parts=[p for p in context[1] if p.id > 0], original_claims={c.member_id:c for c in context[5]},
+        values=values, preview=preview, error=error, valid=valid), 400 if error else 200

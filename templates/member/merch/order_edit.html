@@ -1,24 +1,21 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
-{% block title %}Bestellung bearbeiten - Gourmen{% endblock %}
+{% set return_url = url_for('member.merch') if new_order else url_for('member.merch', tab='orders', order_id=order.id) %}
+{% block title %}{{ 'Merch bestellen' if new_order else 'Bestellung bearbeiten' }} - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="page-header">
         <p class="page-back">
-            <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zum Merch</span></a>
+            <a href="{{ return_url }}">{{ lucide_icon('chevron-left') }}<span>Zurück zum Merch</span></a>
         </p>
         <h1>
-            {{ lucide_icon('pencil') }}
-            Bestellung bearbeiten ({{ order.created_at.strftime('%d.%m.%Y') }})
+            {{ lucide_icon('shopping-cart' if new_order else 'pencil') }}
+            {% if new_order %}Merch bestellen{% else %}Bestellung bearbeiten ({{ order.created_at.strftime('%d.%m.%Y') }}){% endif %}
         </h1>
         <div class="page-actions">
-            <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}" class="btn btn--outline">
+            <a href="{{ return_url }}" class="btn btn--outline">
                 {{ lucide_icon('x') }}
                 Abbrechen
             </a>
@@ -26,12 +23,18 @@
     </div>
 
     <div class="page-content">
-        <form method="POST" action="{{ url_for('member.merch_order_edit', order_id=order.id) }}" class="form" id="merch-order-form">
+        <form method="POST" action="{{ url_for('member.merch_order') if new_order else url_for('member.merch_order_edit', order_id=order.id) }}" class="form" id="merch-order-form" data-create-order="{{ 'true' if new_order else 'false' }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
-            <input type="hidden" name="order_edit_version" value="{{ order_edit_version }}">
+            {% if new_order %}<input type="hidden" name="order_attempt" value="{{ order_attempt }}">{% endif %}
+            {% if not new_order %}<input type="hidden" name="order_edit_version" value="{{ order_edit_version }}">{% endif %}
             {% if edit_error %}<p class="form-field__error" role="alert">{{ edit_error }}</p>{% endif %}
-            <p class="form-field__hint">Bestehende Ausführungen behalten ihre Stückpreise. Neue Ausführungen verwenden die angezeigten Preise. Nicht mehr angebotene Ausführungen können nicht erhöht werden.</p>
+            {% if new_order %}<p class="form-field__hint">Wähle verfügbare Ausführungen und Mengen. Es gelten die aktuellen Katalogpreise.</p>
+            {% else %}<p class="form-field__hint">Bestehende Ausführungen behalten ihre Stückpreise. Neue Ausführungen verwenden die angezeigten Preise. Nicht mehr angebotene Ausführungen können nicht erhöht werden.</p>{% endif %}
+            {% if unavailable_items %}<div class="alert alert--warning" role="status">
+                <p>Diese übermittelte Auswahl ist nicht mehr verfügbar. Wähle sie bei Bedarf neu aus dem aktuellen Sortiment aus.</p>
+                <ul>{% for item in unavailable_items %}<li>{{ item.color }} · {{ item.size }} · Menge {{ item.quantity }}</li>{% endfor %}</ul>
+            </div>{% endif %}
             {% if articles %}
                 {% for article in articles %}
                 <div class="card">
@@ -45,8 +48,8 @@
                                 {% for item in existing_items.get(article.id, []) %}
                                 <div class="form-row variant-row" data-article-id="{{ article.id }}" data-row-index="{{ loop.index0 }}">
                                     <div class="form-field">
-                                        <label class="form-field__label">Farbe</label>
-                                        <select name="color_{{ article.id }}[]" 
+                                        <label class="form-field__label" for="merch-color-{{ article.id }}-{{ loop.index0 }}">Farbe</label>
+                                        <select id="merch-color-{{ article.id }}-{{ loop.index0 }}" name="color_{{ article.id }}[]"
                                                 class="form-field__select color-select"
                                                 data-article-id="{{ article.id }}"
                                                 data-row-index="{{ loop.index0 }}"
@@ -61,19 +64,19 @@
                                     </div>
 
                                     <div class="form-field">
-                                        <label class="form-field__label">Größe</label>
-                                        <select name="size_{{ article.id }}[]" 
+                                        <label class="form-field__label" for="merch-size-{{ article.id }}-{{ loop.index0 }}">Grösse</label>
+                                        <select id="merch-size-{{ article.id }}-{{ loop.index0 }}" name="size_{{ article.id }}[]"
                                                 class="form-field__select size-select"
                                                 data-article-id="{{ article.id }}"
                                                 data-row-index="{{ loop.index0 }}">
-                                            <option value="">Größe wählen</option>
+                                            <option value="">Grösse wählen</option>
                                             <option value="{{ item.size }}" selected>{{ item.size }}</option>
                                         </select>
                                     </div>
 
                                     <div class="form-field">
-                                        <label class="form-field__label">Anzahl</label>
-                                        <input type="text" inputmode="numeric"
+                                        <label class="form-field__label" for="merch-quantity-{{ article.id }}-{{ loop.index0 }}">Anzahl</label>
+                                        <input id="merch-quantity-{{ article.id }}-{{ loop.index0 }}" type="text" inputmode="numeric"
                                                name="quantity_{{ article.id }}[]" 
                                                value="{{ item.quantity }}" 
                                                class="form-field__input quantity-input"
@@ -90,8 +93,8 @@
                             {% else %}
                                 <div class="form-row variant-row" data-article-id="{{ article.id }}" data-row-index="0">
                                     <div class="form-field">
-                                        <label class="form-field__label">Farbe</label>
-                                        <select name="color_{{ article.id }}[]" 
+                                        <label class="form-field__label" for="merch-color-{{ article.id }}-0">Farbe</label>
+                                        <select id="merch-color-{{ article.id }}-0" name="color_{{ article.id }}[]"
                                                 class="form-field__select color-select"
                                                 data-article-id="{{ article.id }}"
                                                 data-row-index="0">
@@ -103,8 +106,8 @@
                                     </div>
 
                                     <div class="form-field">
-                                        <label class="form-field__label">Größe</label>
-                                        <select name="size_{{ article.id }}[]" 
+                                        <label class="form-field__label" for="merch-size-{{ article.id }}-0">Grösse</label>
+                                        <select id="merch-size-{{ article.id }}-0" name="size_{{ article.id }}[]"
                                                 class="form-field__select size-select"
                                                 data-article-id="{{ article.id }}"
                                                 data-row-index="0"
@@ -114,8 +117,8 @@
                                     </div>
 
                                     <div class="form-field">
-                                        <label class="form-field__label">Anzahl</label>
-                                        <input type="text" inputmode="numeric"
+                                        <label class="form-field__label" for="merch-quantity-{{ article.id }}-0">Anzahl</label>
+                                        <input id="merch-quantity-{{ article.id }}-0" type="text" inputmode="numeric"
                                                name="quantity_{{ article.id }}[]" 
                                                value="0" 
                                                class="form-field__input quantity-input"
@@ -164,7 +167,7 @@
                     </div>
                     <div class="card__footer">
                         <button type="submit" class="btn btn--primary" id="submit-order-btn">
-                            Änderungen speichern
+                            {{ 'Bestellung aufgeben' if new_order else 'Änderungen speichern' }}
                         </button>
                     </div>
                 </div>
@@ -177,7 +180,7 @@
                         <p>Derzeit sind keine Merch-Artikel verfügbar.</p>
                     </div>
                     <div class="card__footer">
-                        <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}" class="btn btn--outline">
+                        <a href="{{ return_url }}" class="btn btn--outline">
                             {{ lucide_icon('chevron-left') }}
                             Zurück zum Merch
                         </a>
@@ -223,7 +226,7 @@
       ]
     }
     </script>
-    <script src="{{ url_for('static', filename='js/v2/merch-order-edit.js') }}?v=2.0.3" defer></script>
+    <script src="{{ url_for('static', filename='js/v2/merch-order-edit.js') }}?v=3.16.89" defer></script>
     {% endif %}
 {% endblock %}
 

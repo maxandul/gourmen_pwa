@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 
-def update_version(new_version: str) -> None:
+def update_version(new_version: str, root: Path = Path(".")) -> None:
     """Aktualisiert die PWA-Version in allen relevanten Dateien"""
     
     # Validiere Versionsnummer
@@ -28,7 +28,7 @@ def update_version(new_version: str) -> None:
     # Aktuell wird die Version zentral via `const VERSION = '...'` gesetzt;
     # CACHE_NAME/STATIC_CACHE/DYNAMIC_CACHE leiten daraus ab. Der Bumper darf
     # daher NUR die VERSION-Konstante ersetzen.
-    sw_file = Path('static/sw.js')
+    sw_file = root / 'static/sw.js'
     if sw_file.exists():
         content = sw_file.read_text(encoding='utf-8')
         new_content, n = re.subn(
@@ -45,28 +45,21 @@ def update_version(new_version: str) -> None:
     else:
         print("⚠️  static/sw.js nicht gefunden")
     
-    # 2. Base Template (base.html)
-    base_file = Path('templates/base.html')
-    if base_file.exists():
-        content = base_file.read_text(encoding='utf-8')
-        
-        # Ersetze Script-Versionen
-        content = re.sub(
-            r'\?v=[\d.]+',
-            f'?v={new_version}',
-            content
-        )
-        
-        base_file.write_text(content, encoding='utf-8')
-        print("✅ templates/base.html aktualisiert")
-    else:
-        print("⚠️  templates/base.html nicht gefunden")
-    
+    # 2. Versioned scripts in the shared shell and standalone Hamburg page.
+    for template_file in (root / 'templates/base.html', root / 'templates/events/hamburg2026.html'):
+        if template_file.exists():
+            content = template_file.read_text(encoding='utf-8')
+            content = re.sub(r'\?v=[\d.]+', f'?v={new_version}', content)
+            template_file.write_text(content, encoding='utf-8')
+            print(f"✅ {template_file.as_posix()} aktualisiert")
+        else:
+            print(f"⚠️  {template_file.as_posix()} nicht gefunden")
+
     # 3. PWA JavaScript (pwa.js)
     # Single Source of Truth ist die `const PWA_VERSION = '...'` ganz oben.
     # Daraus speist sich u.a. updateAppInfo(); deshalb muss zwingend diese
     # Konstante ersetzt werden.
-    pwa_file = Path('static/js/pwa.js')
+    pwa_file = root / 'static/js/pwa.js'
     if pwa_file.exists():
         content = pwa_file.read_text(encoding='utf-8')
         new_content, n = re.subn(
@@ -86,14 +79,7 @@ def update_version(new_version: str) -> None:
     print()
     print(f"🎉 Version erfolgreich auf {new_version} aktualisiert!")
     print()
-    print("📋 Nächste Schritte:")
-    print("   1. Asset-Hashes regenerieren:  python scripts/fingerprint_assets.py")
-    print("      -> falls sich pwa.js/CSS-Hashes geändert haben, manuell")
-    print("         in templates/partials/_head_*.html nachziehen.")
-    print("   2. Lokal testen:               python start.py")
-    print("   3. Commit + Tag:               git commit -am 'Bump PWA to v{0}' && git tag v{0}".format(new_version))
-    print("   4. Deploy via Merge auf master.")
-    print()
+    print("Weiter: python scripts/build_assets.py (Build, Referenzabgleich und Prüfung).")
 
 
 def show_current_versions() -> None:

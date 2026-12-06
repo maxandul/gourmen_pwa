@@ -3,7 +3,7 @@ from backend.extensions import db
 
 class MerchArticle(db.Model):
     """Merch article model - base article information"""
-    __tablename__ = 'merch_articles'
+    __tablename__ = 'merch_articles_legacy'
     
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)

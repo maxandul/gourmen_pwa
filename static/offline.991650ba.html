@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline – Gourmen</title>
+    <script>
+        (function () {
+            const saved = localStorage.getItem('theme');
+            const theme = saved === 'light' || saved === 'dark' ? saved : 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/css/main-v2.ea631c5a.css">
+    <link rel="icon" href="/static/favicon.ico">
+    <link rel="apple-touch-icon" href="/static/img/pwa/apple-touch-icon.png">
+    <meta name="theme-color" content="#ffffff">
+</head>
+<body class="offline-shell">
+    <div class="offline-shell__inner">
+        <div class="card">
+            <div class="card__header">
+                <h1 class="card__title">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <use href="/static/icons/lucide-sprite.072ce5e4.svg#wifi-off"></use>
+                    </svg>
+                    Offline
+                </h1>
+            </div>
+            <div class="card__body">
+                <p class="offline-shell__lead">
+                    Die App ist gerade nicht erreichbar. Prüfe deine Verbindung oder versuche es später erneut.
+                </p>
+
+                <div class="card-section card-section--subtle">
+                    <div class="card-section__header">
+                        <h2 class="card-section__title">Erneut versuchen</h2>
+                    </div>
+                    <div class="card-section__body">
+                        <ul class="offline-shell__list">
+                            <li>«Erneut laden» öffnet die aktuelle Seite nochmals.</li>
+                            <li>«Startseite» öffnet ausdrücklich die Startseite.</li>
+                            <li>Private Seiten und Daten sind offline nicht verfügbar.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card-section card-section--subtle offline-shell__section-gap">
+                    <div class="card-section__header">
+                        <h2 class="card-section__title">Status</h2>
+                    </div>
+                    <div class="card-section__body offline-shell__status-body">
+                        <div class="info-row">
+                            <span class="info-row__label">Verbindung</span>
+                            <span class="info-row__value" id="connection-status" role="status">Netzwerkstatus unbekannt</span>
+                        </div>
+                        <p class="text-secondary">Der Netzwerkstatus bestätigt nicht, dass die App erreichbar ist. Mit «Erneut laden» kannst du die aktuelle Seite nochmals aufrufen.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card__footer">
+                <button class="btn btn--primary" type="button" onclick="window.location.reload()">Erneut laden</button>
+                <a class="btn btn--outline" href="/">Startseite</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function updateConnectionStatus() {
+            const statusElement = document.getElementById('connection-status');
+            if (!statusElement) return;
+            statusElement.textContent = navigator.onLine
+                ? 'Netzwerk verfügbar'
+                : 'Keine Netzwerkverbindung';
+        }
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+        updateConnectionStatus();
+    </script>
+</body>
+</html>

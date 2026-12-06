@@ -94,6 +94,19 @@ def _validate_csrf_or_403() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _search_documents(query, scope_folder_id=None):
+    if not query:
+        return [], 'idle', False
+    if len(query) < 2:
+        return [], 'short', False
+    try:
+        hits = Browser.search(current_user, query, scope_folder_id=scope_folder_id)
+        return hits, 'ready', getattr(hits, 'limited', False)
+    except DriveError as exc:
+        current_app.logger.warning('Drive-Suche fehlgeschlagen: %s', exc)
+        return [], 'error', False
+
+
 @bp.route("/")
 @login_required
 def index():
@@ -101,13 +114,7 @@ def index():
     q = (request.args.get("q") or "").strip()
     root_id = DriveStorageService.get_root_id()
 
-    search_hits = []
-    if len(q) >= 2:
-        try:
-            search_hits = Browser.search(current_user, q)
-        except DriveError as exc:
-            current_app.logger.warning("Drive-Suche fehlgeschlagen: %s", exc)
-            flash("Suche konnte gerade nicht ausgeführt werden.", "warning")
+    search_hits, search_state, search_limited = _search_documents(q)
 
     top_level = []
     if not search_hits and not q:
@@ -124,7 +131,7 @@ def index():
         top_level_folders=top_level,
         can_upload=Policy.can_manage_item(current_user, root_id, is_folder=True),
         search_query=q,
-        search_hits=search_hits,
+        search_hits=search_hits, search_state=search_state, search_limited=search_limited,
         archive_folder_id=(current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip(),
         max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
         allowed_mime_types=sorted(ALLOWED_MIME_TYPES),
@@ -138,13 +145,7 @@ def folder_view(drive_folder_id: str):
     _require_feature()
     Browser.require_folder(current_user, drive_folder_id)
     q = (request.args.get("q") or "").strip()
-    scope_hits = []
-    if len(q) >= 2:
-        try:
-            scope_hits = Browser.search(current_user, q, scope_folder_id=drive_folder_id)
-        except DriveError as exc:
-            current_app.logger.warning("Drive-Suche Ordner fehlgeschlagen: %s", exc)
-            flash("Suche konnte gerade nicht ausgeführt werden.", "warning")
+    scope_hits, search_state, search_limited = _search_documents(q, drive_folder_id)
 
     try:
         listing = Browser.listing(current_user, drive_folder_id)
@@ -176,7 +177,7 @@ def folder_view(drive_folder_id: str):
         can_upload=Policy.can_manage_item(current_user, drive_folder_id, is_folder=True),
         breadcrumbs=crumbs,
         search_query=q,
-        search_hits=scope_hits,
+        search_hits=scope_hits, search_state=search_state, search_limited=search_limited,
         archive_folder_id=archive_cfg,
         folder_drive_link=folder_drive_link,
         max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
@@ -200,29 +201,32 @@ def detail(doc_id: int):
     document = Document.query.get_or_404(doc_id)
     Browser.require_document(current_user, document, write=False)
 
-    sync_failed = False
     try:
-        DriveStorageService.auto_sync_document(
-            document, acting_member=current_user
-        )
-    except Exception as exc:  # noqa: BLE001
-        current_app.logger.warning(
-            "auto_sync_document fehlgeschlagen fuer doc %s: %s", doc_id, exc
-        )
+        result = DriveStorageService.auto_sync_document(document, acting_member=current_user)
+        sync_failed = bool(result and result.note)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.warning("Drive-Abgleich für Dokument %s fehlgeschlagen.", doc_id)
         sync_failed = True
 
     fresh = Document.query.get(doc_id)
-    if fresh is None:
+    if fresh is None or fresh.unavailable_since is not None:
         flash(
-            "Das Dokument wurde direkt im Drive entfernt und ist nicht mehr verfügbar.",
+            "Das Dokument ist im Vereins-Drive derzeit nicht verfügbar.",
             "warning",
         )
         return redirect(url_for("docs.index"))
 
     Browser.require_document(current_user, fresh)
-    drive_filename = DriveStorageService.fetch_drive_filename(fresh)
-    crumbs = Browser.breadcrumbs(current_user, DriveStorageService.get_folder_breadcrumb(fresh.drive_parent_id))
-    drive_web_link = DriveStorageService.get_web_view_link(fresh)
+    try:
+        drive_filename = DriveStorageService.fetch_drive_filename(fresh)
+        crumbs = Browser.breadcrumbs(current_user, DriveStorageService.get_folder_breadcrumb(fresh.drive_parent_id))
+        drive_web_link = DriveStorageService.get_web_view_link(fresh)
+        in_archive = DriveStorageService.document_is_under_archive(fresh)
+    except DriveError as exc:
+        current_app.logger.warning("Drive-Detail für Dokument %s fehlgeschlagen: %s", doc_id, exc)
+        flash("Dokument konnte nicht geladen werden. Bitte später erneut versuchen.", "error")
+        return render_template("errors/500.html"), 503
 
     history = (
         AuditEvent.query.filter_by(entity="document", entity_id=fresh.id)
@@ -230,8 +234,6 @@ def detail(doc_id: int):
         .limit(10)
         .all()
     )
-
-    in_archive = DriveStorageService.document_is_under_archive(fresh)
 
     return render_template(
         "docs/detail.html",
@@ -287,29 +289,48 @@ def upload():
     _validate_csrf_or_403()
 
     upload_file = request.files.get("file")
-    if upload_file is None or not upload_file.filename:
-        flash("Bitte wähle eine Datei aus.", "error")
-        return redirect(_redirect_docs_fallback())
-
     folder_raw = (request.form.get("drive_folder_id") or "").strip()
-    if not folder_raw:
-        flash("Kein Zielordner gewählt.", "error")
-        return redirect(_redirect_docs_fallback())
-
-    Browser.require_folder(current_user, folder_raw, write=True)
-
-    title = (request.form.get("title") or "").strip()
-    if not title:
-        title = upload_file.filename.rsplit(".", 1)[0]
+    if folder_raw:
+        Browser.require_folder(current_user, folder_raw, write=True)
+    else:
+        Browser.require_folder(current_user, DriveStorageService.get_root_id())
 
     event_raw = (request.form.get("event_id") or "").strip()
     if event_raw and not event_raw.isdigit():
         abort(400)
-    event_id = int(event_raw) if event_raw else None
-    if event_id is not None:
-        event = db.session.get(Event, event_id)
-        if event is None or not event.is_visible_to(current_user):
-            abort(403)
+    try:
+        event_id = int(event_raw) if event_raw else None
+    except ValueError:
+        abort(400)
+    if event_id is not None and event_id > 2**63 - 1:
+        abort(400)
+    selected_event = db.session.get(Event, event_id) if event_id is not None else None
+    if event_id is not None and (selected_event is None or not selected_event.is_visible_to(current_user)):
+        abort(403)
+
+    def recover(message, field=None, status=422):
+        # Request-local values only: no file bytes, session state or listing transport.
+        events = Event.apply_audience_filter(Event.query, current_user).order_by(Event.datum.desc()).limit(50).all()
+        if selected_event is not None and all(ev.id != event_id for ev in events):
+            events.append(selected_event)
+        return render_template(
+            'docs/upload.html', upload_reopen=True, upload_error=message,
+            upload_error_field=field, upload_title=request.form.get('title', ''),
+            upload_event_id=event_id, upload_folder_id=folder_raw,
+            upload_folder_label=(request.form.get('drive_folder_label') or 'Gewählter Ordner')[:200] if folder_raw else 'Kein Ordner gewählt',
+            events=events, max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
+            allowed_mime_types=sorted(ALLOWED_MIME_TYPES),
+            upload_back_url=url_for('docs.folder_view', drive_folder_id=folder_raw) if folder_raw else url_for('docs.index'),
+        ), status
+
+    if upload_file is None or not upload_file.filename:
+        return recover("Bitte wähle eine Datei aus.", 'file')
+    if not folder_raw:
+        return recover("Kein Zielordner gewählt.", 'folder')
+
+    title = (request.form.get("title") or "").strip()
+    if not title:
+        title = upload_file.filename.rsplit(".", 1)[0]
 
     raw_bytes = upload_file.read()
     mime_type = upload_file.mimetype or "application/octet-stream"
@@ -325,28 +346,20 @@ def upload():
             mime_type=mime_type,
         )
     except DriveValidationError as exc:
-        flash(str(exc), "error")
-        return redirect(_redirect_docs_upload(folder_raw))
+        return recover(str(exc))
     except DriveQuotaExceededError as exc:
-        flash(str(exc), "error")
-        return redirect(_redirect_docs_upload(folder_raw))
+        return recover(str(exc), status=503)
     except DriveError as exc:
         current_app.logger.error("Drive-Upload fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Drive-Upload fehlgeschlagen. Bitte später erneut versuchen.", "error")
-        return redirect(_redirect_docs_upload(folder_raw))
+        return recover("Drive-Upload fehlgeschlagen. Bitte später erneut versuchen.", status=503)
 
-    flash(f"«{DriveStorageService.fetch_drive_filename(document)}» wurde hochgeladen.", "success")
+    try:
+        filename = DriveStorageService.fetch_drive_filename(document)
+    except DriveError:
+        flash("Datei wurde hochgeladen.", "success")
+    else:
+        flash(f"«{filename}» wurde hochgeladen.", "success")
     return redirect(url_for("docs.folder_view", drive_folder_id=folder_raw))
-
-
-def _redirect_docs_fallback():
-    return url_for("docs.index")
-
-
-def _redirect_docs_upload(folder_id: str | None) -> str:
-    if folder_id:
-        return url_for("docs.folder_view", drive_folder_id=folder_id)
-    return url_for("docs.index")
 
 
 # ---------------------------------------------------------------------------
@@ -473,17 +486,17 @@ def hard_delete(doc_id: int):
     document = Document.query.get_or_404(doc_id)
     Browser.require_document(current_user, document, write=True)
 
-    if not DriveStorageService.document_is_under_archive(document):
-        flash("Endgültig löschen ist nur im Archiv möglich.", "error")
-        return redirect(url_for("docs.detail", doc_id=doc_id))
-
-    drive_filename = DriveStorageService.fetch_drive_filename(document)
-    confirm = (request.form.get("confirm_filename") or "").strip()
-    if confirm != drive_filename:
-        flash("Bestätigung stimmt nicht mit dem Dateinamen überein.", "error")
-        return redirect(url_for("docs.detail", doc_id=doc_id))
-
     try:
+        if not DriveStorageService.document_is_under_archive(document):
+            flash("Endgültig löschen ist nur im Archiv möglich.", "error")
+            return redirect(url_for("docs.detail", doc_id=doc_id))
+
+        drive_filename = DriveStorageService.fetch_drive_filename(document)
+        confirm = (request.form.get("confirm_filename") or "").strip()
+        if confirm != drive_filename:
+            flash("Bestätigung stimmt nicht mit dem Dateinamen überein.", "error")
+            return redirect(url_for("docs.detail", doc_id=doc_id))
+
         DriveStorageService.permanently_delete_document(document, current_user,
             confirm_filename=confirm,
             retention_confirmed=request.form.get('retention_confirmed') == 'on',
@@ -543,8 +556,12 @@ def admin_resync():
     try:
         report = DriveStorageService.admin_full_resync(actor=current_user)
     except DriveError as exc:
+        db.session.rollback()
         current_app.logger.error("Drive-Resync fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Drive-Re-Sync fehlgeschlagen. Bitte Logs prüfen.", "error")
+        flash(
+            "Drive-Abgleich abgebrochen. Bereits gespeicherte Änderungen bleiben erhalten. Bitte später erneut starten.",
+            "error",
+        )
         return redirect(url_for("admin.index"))
 
     if report.total_changes == 0:
@@ -554,7 +571,8 @@ def admin_resync():
             "Drive-Re-Sync fertig: "
             f"{report.imported} neu importiert, "
             f"{report.parent_updates} Ordner-Zuordnungen aktualisiert, "
-            f"{report.orphans_removed} verwaiste Einträge bereinigt.",
+            f"{report.unavailable} nicht verfügbar, "
+            f"{report.available_again} wieder verfügbar.",
             "success",
         )
     return redirect(url_for("admin.index"))

@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, abort
 from flask_login import login_required, current_user
 from backend.extensions import db
@@ -7,6 +9,7 @@ from backend.models.participation import Participation
 from backend.forms.rating import EventRatingForm
 from backend.routes.events import CLEANUP_RSVP_UNDO_SESSION_KEY
 from backend.services.security import SecurityService
+from backend.services.rating_prompt import can_rate_event
 
 bp = Blueprint('ratings', __name__)
 
@@ -18,12 +21,20 @@ def _get_visible_event_or_404(event_id: int) -> Event:
     return event
 
 
+def _render_rating_error(event, form, edit=False, next_url=None):
+    from backend.routes.events import _render_cleanup, _render_event_detail
+    if not edit and next_url and urlsplit(next_url).path == url_for('events.cleanup'):
+        page = _render_cleanup(rating_form=form, rating_event=event, rating_next=next_url)
+    else:
+        page = _render_event_detail(event, rating_form=form, rating_edit=edit, rating_next=next_url)
+    return page, 422, {'Cache-Control': 'no-store'}
+
+
 @bp.route('/event/<int:event_id>/rate', methods=['GET', 'POST'])
 @login_required
 def rate_event(event_id):
     """Rate an event (handled inline im Event-Tab)"""
     event = _get_visible_event_or_404(event_id)
-    is_organizer = event.organisator_id == current_user.id
     next_url = (SecurityService.local_return_target(request.args.get('next'))
                 or SecurityService.local_return_target(request.form.get('next')))
 
@@ -39,8 +50,8 @@ def rate_event(event_id):
         member_id=current_user.id
     ).first()
     
-    if not ((participation and participation.billbro_attending) or is_organizer):
-        flash('Bewertungen sind nur für Teilnehmende oder Organisatoren möglich.', 'error')
+    if not can_rate_event(event, current_user.id, participation):
+        flash('Bewertungen sind nur nach dem Anlass für tatsächlich Anwesende möglich.', 'error')
         if next_url:
             return redirect(next_url)
         return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-all'))
@@ -78,11 +89,9 @@ def rate_event(event_id):
             return redirect(next_url)
         return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-all'))
     
-    # GET oder Validierungsfehler → zurück in den Ratings-Tab
-    if form.errors:
-        for field, errors in form.errors.items():
-            for error in errors:
-                flash(error, 'error')
+    if request.method == 'POST' and form.errors:
+        return _render_rating_error(event, form, next_url=next_url)
+    # GET retains the existing navigation contract.
     if next_url:
         return redirect(next_url)
     return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-form'))
@@ -127,6 +136,13 @@ def edit_rating(event_id):
         flash('Bewertungen sind für dieses Event deaktiviert.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='info'))
     
+    participation = Participation.query.filter_by(
+        event_id=event_id, member_id=current_user.id
+    ).first()
+    if not can_rate_event(event, current_user.id, participation):
+        flash('Bewertungen sind nur nach dem Anlass für tatsächlich Anwesende möglich.', 'error')
+        return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-all'))
+
     # Get existing rating
     rating = EventRating.query.filter_by(
         event_id=event_id, 
@@ -137,7 +153,7 @@ def edit_rating(event_id):
         flash('Keine Bewertung gefunden.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-all'))
     
-    form = EventRatingForm(obj=rating)
+    form = EventRatingForm(obj=rating if request.method == 'GET' else None)
     if form.validate_on_submit():
         rating.food_rating = form.food_rating.data
         rating.drinks_rating = form.drinks_rating.data
@@ -149,11 +165,8 @@ def edit_rating(event_id):
         flash('Deine Bewertung wurde aktualisiert.', 'success')
         return redirect(url_for('events.detail', event_id=event_id, tab='ratings', _anchor='event-ratings-all'))
     
-    # GET oder Validierungsfehler → zurück in den Ratings-Tab mit Edit-Mode
-    if form.errors:
-        for field, errors in form.errors.items():
-            for error in errors:
-                flash(error, 'error')
+    if request.method == 'POST' and form.errors:
+        return _render_rating_error(event, form, edit=True)
     return redirect(url_for('events.detail', event_id=event_id, tab='ratings', edit_rating='1', _anchor='event-ratings-form'))
 
 @bp.route('/event/<int:event_id>/rating/delete', methods=['POST'])

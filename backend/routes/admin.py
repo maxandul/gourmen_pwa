@@ -11,6 +11,8 @@ from wtforms import StringField, SelectField, BooleanField, DateField, SubmitFie
 from wtforms.validators import DataRequired, Email, Length, Optional, ValidationError
 from sqlalchemy.exc import IntegrityError
 from backend.extensions import db
+from backend.forms.event_location import EventLocationForm
+from backend.services.event_location import EventLocationService
 from backend.forms.member_fields import optional_member_integer, optional_member_float
 from backend.models.member import Member, Role, Funktion, NATIONALITAET_CHOICES, ZIMMERWUNSCH_CHOICES
 from backend.models.event import Event, EventType, EventAudience
@@ -356,7 +358,7 @@ def _commit_member_form(form):
         return False
     return True
 
-class EventForm(FlaskForm):
+class EventForm(EventLocationForm):
     datum = DateField('Datum', validators=[DataRequired()])
     event_typ = SelectField('Event-Typ', choices=[
         (EventType.MONATSESSEN.value, 'Monatsessen'),
@@ -371,28 +373,6 @@ class EventForm(FlaskForm):
     ], validators=[DataRequired()], default=EventAudience.ALL.value)
     organisator_id = SelectField('Organisator', coerce=int, validators=[DataRequired()])
     
-    # Restaurant fields
-    restaurant = StringField('Restaurant/Location')
-    kueche = StringField('Küche/Beschreibung')
-    website = StringField('Website')
-    
-    # Google Places fields (hidden, populated by JavaScript)
-    place_id = StringField('Place ID')
-    place_name = StringField('Place Name')
-    place_address = StringField('Place Address')
-    place_lat = StringField('Place Latitude')
-    place_lng = StringField('Place Longitude')
-    place_types = StringField('Place Types')
-    place_website = StringField('Place Website')
-    place_maps_url = StringField('Place Maps URL')
-    place_price_level = StringField('Place Price Level')
-    place_street_number = StringField('Place Street Number')
-    place_route = StringField('Place Route')
-    place_postal_code = StringField('Place Postal Code')
-    place_locality = StringField('Place Locality')
-    place_country = StringField('Place Country')
-    
-    notizen = StringField('Notizen/Reservationsdetails')
     submit = SubmitField('Erstellen')
 
 @bp.route('/members')
@@ -600,6 +580,8 @@ def edit_member(member_id):
             DriveAccessService.deactivate(member)
             SecurityService.invalidate_password_links(member.id)
             SecurityService.invalidate_mfa_reset_links(member.id)
+        from backend.services.calendar_feed import CalendarFeedService
+        previous_calendar_name = member.display_spirit_rufname
         # Update all fields
         member.vorname = form.vorname.data
         member.nachname = form.nachname.data
@@ -641,6 +623,7 @@ def edit_member(member_id):
         member.role = Role(form.role.data)
         member.is_active = form.is_active.data
         
+        CalendarFeedService.refresh_organizer_events(member, previous_calendar_name)
         if _commit_member_form(form):
             if deactivating and not DriveAccessService.process_member(member.id, actor_id=current_user.id):
                 flash('Mitglied deaktiviert; der Drive-Entzug bleibt als Adminaufgabe offen.', 'warning')
@@ -821,33 +804,8 @@ def create_event():
             published=True
         )
         
-        # Set restaurant details
-        if form.restaurant.data:
-            event.restaurant = form.restaurant.data
-        if form.kueche.data:
-            event.kueche = form.kueche.data
-        if form.website.data:
-            event.website = form.website.data
-        _notizen = (form.notizen.data or '').strip()
-        event.notizen = _notizen if _notizen else None
-        
-        # Set Google Places data if available
-        if form.place_id.data or form.place_name.data or form.place_address.data:
-            event.place_id = form.place_id.data
-            event.place_name = form.place_name.data
-            event.place_address = form.place_address.data
-            event.place_lat = float(form.place_lat.data) if form.place_lat.data else None
-            event.place_lng = float(form.place_lng.data) if form.place_lng.data else None
-            event.place_types = json.loads(form.place_types.data) if form.place_types.data else None
-            event.place_website = form.place_website.data
-            event.place_maps_url = form.place_maps_url.data
-            event.place_price_level = int(form.place_price_level.data) if form.place_price_level.data else None
-            event.place_street_number = form.place_street_number.data
-            event.place_route = form.place_route.data
-            event.place_postal_code = form.place_postal_code.data
-            event.place_locality = form.place_locality.data
-            event.place_country = form.place_country.data
-        
+        EventLocationService.apply(event, form.validated_location)
+
         db.session.add(event)
         db.session.flush()  # Get event ID
         
@@ -1026,6 +984,8 @@ def merch():
     from sqlalchemy import func
     
     tab = request.args.get('tab', 'orders')
+    if tab not in ('orders','articles','supplier'):
+        tab = 'orders'
     sort_by = request.args.get('sort', 'member')
     valid_sorts = ['member', 'article']
     if sort_by not in valid_sorts:
@@ -1040,6 +1000,7 @@ def merch():
     delivered_orders = MerchOrder.query.filter_by(status=OrderStatus.GELIEFERT).count()
     
     orders = None
+    orders_pagination = None
     articles = None
     articles_data = None
     total_stats = None
@@ -1078,12 +1039,19 @@ def merch():
             )
         
         if sort_by == 'member':
-            orders = query.order_by(MerchOrder.created_at.desc()).all()
+            from sqlalchemy.orm import selectinload
+            page = max(1, request.args.get('page', 1, type=int) or 1)
+            orders_pagination = query.options(selectinload(MerchOrder.order_items)).order_by(
+                MerchOrder.created_at.desc(), MerchOrder.id.desc()
+            ).paginate(page=page, per_page=25, error_out=False)
+            last_page = max(1, orders_pagination.pages)
+            if page > last_page:
+                return redirect(url_for('admin.merch', tab='orders', sort=sort_by,
+                    status=status_filter, member_id=member_filter_id,
+                    member=member_filter or None, page=last_page))
+            orders = orders_pagination.items
         else:
             # sort_by == 'article' → aggregiert nach Artikel/Variante (wie Lieferanten-Tab)
-            if not status_filter:
-                status_filter = OrderStatus.BESTELLT.value
-                query = query.filter_by(status=OrderStatus.BESTELLT)
             orders_filtered = query.all()
             order_ids = [o.id for o in orders_filtered]
             
@@ -1249,6 +1217,7 @@ def merch():
         member_filter_id=member_filter_id,
         members_for_select=members_for_select,
         orders=orders,
+        orders_pagination=orders_pagination,
         orders_articles_data=orders_articles_data,
         orders_total_stats=orders_total_stats,
         orders_group_count=orders_group_count,

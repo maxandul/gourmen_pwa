@@ -889,3 +889,13 @@ anschliessend mit korrigierter Forderung auf 6710 verknuepft, Teilbeträge und
 Folgejahr erlaubt, keine automatische Ueberweisung. Ruecknahme erhaelt die
 Kette. Eigene Zahlungs-/Rueckzahlungsansicht filtert auf das Mitglied; voller
 Eventstand fuer Organisation/Finanz und Banklinks nur fuer Finanz-Leserecht.
+
+## Audit-Anschluss: begrenzte Indexlisten (12.11.2026, A-105)
+
+Der aktuelle Index behält seine lokalen Tabs und liefert je 25 Journal-/Beleg-/
+Posten-/Import-/Kommentar-/Beitragszeilen mit eigener Seitennavigation. Vollständige
+Kennzahlen, Mitgliedssummen, bestehende Service-Vollabfragen und CSV/PDF-Export
+bleiben unverändert. Neue Leseprojektion AccountingIndexService, keine neue
+Finanz-/Daten-/Rechtepolitik. Gruppensummen und reale Rückzahlungen werden über
+den ganzen bisherigen Bestand gebildet; nur detaillierte Listenmodelle/HTML sind
+begrenzt. [Vertrag und Nachweis](../initiatives/app-audit/ABS_03_BUCHHALTUNGSLISTEN.md).

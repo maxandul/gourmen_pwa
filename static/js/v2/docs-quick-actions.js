@@ -4,8 +4,10 @@
 (function () {
   'use strict';
 
-  function openDlg(el) {
+  function openDlg(el, trigger) {
     if (!el) return;
+    var filename = el.querySelector('[data-drive-quick-filename]');
+    if (filename) filename.textContent = trigger.getAttribute('data-filename') || 'Unbenannte Datei';
     if (typeof el.showModal === 'function') el.showModal(); else el.setAttribute('open', 'open');
   }
   function closeDlg(el) {
@@ -41,7 +43,7 @@
       if (form && dlg && inp && id) {
         form.action = '/docs/file/' + encodeURIComponent(id) + '/rename';
         inp.value = stemFromFilename(fname);
-        openDlg(dlg);
+        openDlg(dlg, renameBtn);
       }
       return;
     }
@@ -57,7 +59,7 @@
         mform.action = '/docs/file/' + encodeURIComponent(mid) + '/move';
         pid.value = '';
         lbl.textContent = 'Kein Ordner gewählt';
-        openDlg(mdlg);
+        openDlg(mdlg, moveBtn);
       }
       return;
     }
@@ -69,7 +71,7 @@
       var adlg = document.getElementById('drive-quick-archive-dialog');
       if (aform && adlg && aid) {
         aform.action = '/docs/file/' + encodeURIComponent(aid) + '/archive';
-        openDlg(adlg);
+        openDlg(adlg, archBtn);
       }
       return;
     }
@@ -85,7 +87,7 @@
         rform.action = '/docs/file/' + encodeURIComponent(rid) + '/restore';
         tid.value = '';
         rlbl.textContent = 'Kein Ordner gewählt';
-        openDlg(rdlg);
+        openDlg(rdlg, restBtn);
       }
     }
   });

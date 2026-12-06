@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}GGL - Gourmen Guessing League{% endblock %}
 
@@ -23,14 +19,14 @@
   <div class="page-content">
     <div class="card card--filter tool-surface">
       <div class="card__body">
-        <details id="ggl-filter-disclosure" class="disclosure">
+        <details data-disclosure-key="gourmen:gglFilterDisclosureOpen" id="ggl-filter-disclosure" class="disclosure">
           <summary class="disclosure__summary">
             {{ lucide_icon('chevron-down') }}
             Saison
             <span class="chip chip--info">{{ selected_season }}</span>
           </summary>
           <div class="disclosure__content">
-            <form method="GET" class="form">
+            <form data-disclosure-close method="GET" class="form">
               <input type="hidden" name="tab" value="{{ tab_param }}">
               <div class="form-row">
                 <div class="form-field">
@@ -47,36 +43,39 @@
                   {{ lucide_icon('funnel') }}
                   Filtern
                 </button>
-                <a class="btn btn--outline" href="{{ url_for('ggl.index', tab=tab_param, _anchor='gourmen-tabs') }}">Zurücksetzen</a>
+                <a data-disclosure-close class="btn btn--outline" href="{{ url_for('ggl.index', tab=tab_param, _anchor='gourmen-tabs') }}">Zurücksetzen</a>
               </div>
             </form>
           </div>
         </details>
       </div>
     </div>
-    <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Guessing League — Ansichten">
-      <nav class="tabs__nav" role="tablist">
+    <div data-tabs-mode="navigation" data-default-tab="performance" class="tabs tabs--panel" id="gourmen-tabs" aria-label="Guessing League — Ansichten">
+      <nav class="tabs__nav" aria-label="GGL-Ansichten">
         <a href="{{ url_for('ggl.index', tab='performance', season=selected_season, _anchor='gourmen-tabs') }}"
            data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'performance' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'performance' else 'false' }}">
+           data-tab="performance" id="tabs-ggl-tab-performance"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'performance' else '' }}"
+
+           {% if tab_param == 'performance' %}aria-current="page"{% endif %}>
           {{ lucide_icon('gauge') }}
           Performance
         </a>
         <a href="{{ url_for('ggl.index', tab='tabelle', season=selected_season, _anchor='gourmen-tabs') }}"
            data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'tabelle' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'tabelle' else 'false' }}">
+           data-tab="tabelle" id="tabs-ggl-tab-tabelle"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'tabelle' else '' }}"
+
+           {% if tab_param == 'tabelle' %}aria-current="page"{% endif %}>
           {{ lucide_icon('table-2') }}
           Tabelle
         </a>
         <a href="{{ url_for('ggl.index', tab='rennen', season=selected_season, _anchor='gourmen-tabs') }}"
            data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'rennen' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'rennen' else 'false' }}">
+           data-tab="rennen" id="tabs-ggl-tab-rennen"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'rennen' else '' }}"
+
+           {% if tab_param == 'rennen' %}aria-current="page"{% endif %}>
           {{ lucide_icon('chart-line') }}
           Spielverlauf
         </a>
@@ -84,7 +83,7 @@
 
       <div class="tabs__content">
         <!-- Tab: Performance (tab=performance; tab=aktuell → Redirect) -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'performance' else '' }}" role="tabpanel">
+        <div id="tabs-ggl-panel-performance" data-tab="performance" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'performance' else '' }}"  {% if tab_param != 'performance' %}hidden{% endif %}>
           {% if current_stats %}
           <div class="metrics-spotlight">
             <p class="metrics-spotlight__context">Saison <strong>{{ selected_season }}</strong></p>
@@ -115,7 +114,7 @@
         </div>
 
         <!-- Tab: Tabelle -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'tabelle' else '' }}" role="tabpanel">
+        <div id="tabs-ggl-panel-tabelle" data-tab="tabelle" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'tabelle' else '' }}"  {% if tab_param != 'tabelle' %}hidden{% endif %}>
           {% if season_ranking %}
           <div class="data-table-scroll-outer">
           <div class="table-responsive data-table-wrap data-table-scroll-inner">
@@ -160,7 +159,7 @@
         </div>
 
         <!-- Tab: Rennen -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'rennen' else '' }}" role="tabpanel">
+        <div id="tabs-ggl-panel-rennen" data-tab="rennen" class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'rennen' else '' }}"  {% if tab_param != 'rennen' %}hidden{% endif %}>
           {% if progression_data and progression_data.events|length > 0 %}
           <div class="card">
             <div class="card__header">
@@ -224,25 +223,23 @@
             </div>
           </div>
 
-          <div
+          <dialog
             id="ggl-chart-fullscreen-modal"
             class="modal"
             data-open="false"
             hidden
-            role="dialog"
-            aria-modal="true"
             aria-labelledby="ggl-chart-fullscreen-title">
             <div class="modal__backdrop" data-ggl-chart-modal-close></div>
             <div class="modal__container ggl-chart-modal__container">
               <div class="modal__header">
                 <h2 class="modal__title" id="ggl-chart-fullscreen-title">Chart-Vollbild</h2>
-                <button type="button" class="modal__close" data-ggl-chart-modal-close aria-label="Vollbild schließen">
+                <button type="button" class="modal__close" data-ggl-chart-modal-close autofocus aria-label="Vollbild schliessen">
                   {{ lucide_icon('x') }}
                 </button>
               </div>
               <div class="modal__body ggl-chart-modal__body" data-ggl-modal-body></div>
             </div>
-          </div>
+          </dialog>
 
           <script type="application/json" id="ggl-progression-data">
             {
@@ -258,7 +255,7 @@
           </script>
           <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
           <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-          <script src="{{ url_for('static', filename='js/v2/ggl-season.js') }}?v=2.0.14" defer></script>
+          <script src="{{ url_for('static', filename='js/v2/ggl-season.js') }}?v=2.0.15" defer></script>
           {% else %}
           <div class="alert alert--info" role="status">
             <svg class="alert__icon" aria-hidden="true">
@@ -276,62 +273,4 @@
     </div>
   </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-(function () {
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  function collapseDisclosureOnFilterSubmit(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var form = details.querySelector('form');
-    if (!form) return;
-    var method = (form.getAttribute('method') || 'get').toLowerCase();
-    if (method !== 'get') return;
-    form.addEventListener('submit', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnFilterReset(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var resetLink = details.querySelector('.form-actions a.btn');
-    if (!resetLink) return;
-    resetLink.addEventListener('click', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  bindDisclosure('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen');
-
-  /*
-   * Tab-Wechsel: volle Seiten-Navigation (data-force-navigation in tabs.js).
-   * Kein fetch + innerHTML: eingefügte <script>-Tags würden nicht laufen — Charts blieben leer.
-   */
-})();
-</script>
 {% endblock %}

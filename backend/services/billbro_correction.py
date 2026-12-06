@@ -78,12 +78,14 @@ class BillBroCorrectionService:
         parts = (pq.with_for_update() if lock else pq).all()
         # Year before claims matches accounting's year -> claim lock order.
         claim_years = db.session.query(MemberClaim.fiscal_year_id).filter_by(event_id=event.id)
-        yq = FiscalYear.query.filter(or_(FiscalYear.year == event.datum.year, FiscalYear.id.in_(claim_years))).order_by(FiscalYear.id).populate_existing()
+        booking_years = db.session.query(Booking.fiscal_year_id).filter_by(event_id=event.id)
+        yq = FiscalYear.query.filter(or_(FiscalYear.year == event.datum.year, FiscalYear.id.in_(claim_years), FiscalYear.id.in_(booking_years))).order_by(FiscalYear.id).populate_existing()
         years = (yq.with_for_update() if lock else yq).all()
-        cq = MemberClaim.query.filter_by(event_id=event.id).order_by(MemberClaim.id).populate_existing()
+        cq = MemberClaim.query.filter_by(event_id=event.id, billbro_component='share').filter(MemberClaim.is_current).order_by(MemberClaim.id).populate_existing()
         claims = (cq.with_for_update() if lock else cq).all()
         db.session.expire(event, ['participations'])
-        state = dict(event=record(event), participations=[record(p) for p in parts], claims=[record(c) for c in claims],
+        state = dict(retired_claims=[record(c) for c in MemberClaim.query.filter(MemberClaim.event_id==event.id, ~MemberClaim.is_current).order_by(MemberClaim.id)],
+                     settlement_claims=[record(c) for c in MemberClaim.query.filter_by(event_id=event.id, billbro_component='settlement').filter(MemberClaim.is_current).order_by(MemberClaim.id)], event=record(event), participations=[record(p) for p in parts], claims=[record(c) for c in claims],
                      years=[record(y) for y in years],
                      members=[dict(id=p.member_id, name=p.member.display_name, active=p.member.is_active) for p in parts],
                      history=[r.id for r in BillBroCorrection.query.filter_by(event_id=event.id).order_by(BillBroCorrection.id)])
@@ -123,6 +125,9 @@ class BillBroCorrectionService:
 
     @classmethod
     def validate(cls, event, parts, claims, years, proposed, *, paid_club_draft=False):
+        from backend.services.billbro_creditor_lifecycle import BillBroCreditorLifecycle
+        if BillBroCreditorLifecycle.blocks_ordinary_correction(event.id):
+            raise CorrectionError('G1-Ausgleichsevidenz erhalten: weitere Strukturkorrektur braucht den gesonderten Ausgleichsweg.')
         if event.gesamtbetrag_rappen is None or not event.rechnungsbetrag_rappen:
             raise CorrectionError('Dieser Weg benötigt einen vollständigen bestehenden Abschluss.')
         if not paid_club_draft and event.bill_paid_by == BillPaidBy.MITGLIED and (

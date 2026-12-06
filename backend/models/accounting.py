@@ -6,6 +6,7 @@ Beträge immer in Rappen als Integer, niemals Float.
 
 from datetime import datetime
 from enum import Enum
+from sqlalchemy.ext.hybrid import hybrid_property
 
 from backend.extensions import db
 
@@ -565,9 +566,18 @@ class MemberClaim(db.Model):
     )
     merch_order_id = db.Column(
         db.Integer,
-        db.ForeignKey('merch_orders.id', ondelete='CASCADE'),
+        db.ForeignKey('merch_orders_legacy.id', ondelete='CASCADE'),
         nullable=True, index=True,
     )
+    merch_v2_order_id = db.Column(db.Integer, db.ForeignKey('merch_orders.id', ondelete='RESTRICT'), unique=True)
+    merch_v2_order = db.relationship('MerchOrderV2')
+    superseded_by_correction_id = db.Column(db.Integer, db.ForeignKey('billbro_corrections.id', ondelete='RESTRICT'))
+    source_correction_id = db.Column(db.Integer, db.ForeignKey('billbro_corrections.id', ondelete='RESTRICT'))
+    settlement_credit_rappen = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    retained_rappen = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    billbro_component = db.Column(db.String(16), nullable=False, default='share', server_default='share')
+    superseding_correction = db.relationship('BillBroCorrection', foreign_keys=[superseded_by_correction_id])
+    source_correction = db.relationship('BillBroCorrection', foreign_keys=[source_correction_id])
     expected_rappen = db.Column(db.Integer, nullable=False)
     paid_rappen = db.Column(db.Integer, nullable=False, default=0)
     private_reminder_hidden = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
@@ -586,12 +596,29 @@ class MemberClaim(db.Model):
     event = db.relationship('Event', backref='claims')
     merch_order = db.relationship('MerchOrder', backref='claims')
 
+    __table_args__ = (
+        db.CheckConstraint('settlement_credit_rappen >= 0 AND (settlement_credit_rappen = 0 OR settlement_credit_rappen <= expected_rappen)', name='ck_claim_settlement_credit'),
+        db.CheckConstraint('retained_rappen >= 0 AND (retained_rappen = 0 OR retained_rappen <= paid_rappen)', name='ck_claim_retained'),
+        db.CheckConstraint("billbro_component IN ('share','settlement')", name='ck_claim_component'))
+
+    @hybrid_property
+    def is_current(self):
+        return self.superseded_by_correction_id is None
+
+    @is_current.expression
+    def is_current(cls):
+        return cls.superseded_by_correction_id.is_(None)
+
+    @property
+    def private_due_rappen(self):
+        return max(self.expected_rappen - (self.settlement_credit_rappen or 0), 0) if self.is_current else 0
+
     def __repr__(self):
         return f'<MemberClaim {self.id}: {self.claim_type.value} {self.member_id} {self.status.value}>'
 
     @property
     def open_rappen(self):
-        return max(self.expected_rappen - self.net_paid_rappen, 0)
+        return max(self.expected_rappen - (self.settlement_credit_rappen or 0) - self.net_paid_rappen, 0) if self.is_current else 0
 
     @property
     def refunded_rappen(self):
@@ -600,9 +627,15 @@ class MemberClaim(db.Model):
             return 0
         from backend.models.claim_refund_payment import ClaimRefundPayment
         from backend.models.bank_payment_allocation import BankPaymentAllocation
-        return db.session.query(db.func.coalesce(db.func.sum(BankPaymentAllocation.amount_rappen), 0)).join(
+        refunded = db.session.query(db.func.coalesce(db.func.sum(BankPaymentAllocation.amount_rappen), 0)).join(
             ClaimRefundPayment, ClaimRefundPayment.allocation_id == BankPaymentAllocation.id).filter(
             ClaimRefundPayment.claim_id == self.id, BankPaymentAllocation.reversal_id.is_(None)).scalar()
+        if self.merch_v2_order_id:
+            from backend.models.merch_v2 import MerchFinanceAllocation
+            refunded += db.session.query(db.func.coalesce(db.func.sum(BankPaymentAllocation.amount_rappen),0)).join(
+                MerchFinanceAllocation,MerchFinanceAllocation.allocation_id==BankPaymentAllocation.id).filter(
+                MerchFinanceAllocation.claim_id==self.id,MerchFinanceAllocation.kind=='member_refund',BankPaymentAllocation.reversal_id.is_(None)).scalar()
+        return refunded
 
     @property
     def net_paid_rappen(self):
@@ -610,7 +643,9 @@ class MemberClaim(db.Model):
 
     @property
     def refund_due_rappen(self):
-        return max(self.net_paid_rappen - self.expected_rappen, 0)
+        if not self.is_current:
+            return max(self.net_paid_rappen - (self.retained_rappen or 0), 0) if self.is_club_claim else 0
+        return max(self.net_paid_rappen - max(self.expected_rappen - (self.settlement_credit_rappen or 0), 0), 0)
 
     @property
     def expected_chf(self):
@@ -626,7 +661,7 @@ class MemberClaim(db.Model):
 
     @property
     def is_open(self):
-        return self.status in (ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)
+        return self.is_current and self.status in (ClaimStatus.OFFEN, ClaimStatus.TEILWEISE) and self.open_rappen > 0
 
     @property
     def is_club_claim(self):
@@ -646,6 +681,10 @@ class MemberClaim(db.Model):
 
     @property
     def status_display(self):
+        if not self.is_current:
+            return 'Ersetzt (Historie)'
+        if self.settlement_credit_rappen and self.net_paid_rappen == 0 and self.open_rappen == 0:
+            return 'Durch bestätigten Ausgleich abgedeckt'
         names = {
             ClaimStatus.OFFEN: 'Offen',
             ClaimStatus.TEILWEISE: 'Teilweise bezahlt',
@@ -664,6 +703,11 @@ class MemberClaim(db.Model):
         net = self.net_paid_rappen
         if net < 0:
             raise ValueError('Refunds exceed recorded receipts')
+        if not self.is_current:
+            if net < (self.retained_rappen or 0):
+                raise ValueError('G1 retained funds exceed remaining receipts')
+            return
+        net += self.settlement_credit_rappen or 0
         if net >= self.expected_rappen:
             self.status = ClaimStatus.BEGLICHEN
             self.settled_at = self.settled_at or settled or datetime.utcnow()

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% from 'events/_creditor_change_summary.html' import summary %}
+{% block title %}Ausgleich finanziell prüfen - Gourmen{% endblock %}
+{% block content %}<div class="container"><div class="page-header"><h1>Ausgleich finanziell prüfen</h1></div><div class="page-content">
+<p class="page-back"><a href="{{ url_for('billbro.creditor_change', event_id=event.id) }}">Zurück zu den Ausgleichsentwürfen</a></p>
+<p>Bestätigt wird der dokumentierte Klärungsstand. Bisherige Abrechnung, Bankzahlungen und Forderungen bleiben unverändert. Die Aktivierung eines neuen Zahlwegs ist ein separater Schritt.</p>
+{% if error %}<p class="form-field__error" role="alert">{{ error }}</p>{% endif %}
+{{ summary(preview if preview else plan.preview_json) }}
+{% if preview and preview.review_token %}<form method="POST" class="form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="review_token" value="{{ preview.review_token }}"><div class="form-field"><label class="form-field__label" for="review_reason">Finanzprüfvermerk</label><textarea class="form-field__textarea" id="review_reason" name="reason" maxlength="1000" required>{{ values.get('reason','') }}</textarea></div><button class="btn btn--primary" name="action" value="review">Klärungsstand bestätigen – Abrechnung bleibt unverändert</button></form>{% endif %}
+{% if plan.status == 'pending' %}<form method="POST" class="form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-field"><label class="form-field__label" for="return_reason">Grund für Rückgabe</label><textarea class="form-field__textarea" id="return_reason" name="reason" maxlength="900" required>{{ values.get('reason','') }}</textarea></div><button class="btn btn--outline" name="action" value="return">Zur Bearbeitung zurückgeben</button></form>{% endif %}
+</div></div>{% endblock %}

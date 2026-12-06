@@ -11,7 +11,7 @@ from flask import (
 from flask_login import current_user
 from backend.extensions import db
 from backend.models.member import Member
-from datetime import datetime
+from datetime import datetime, timezone
 
 from backend.services.monatsessen_stats import (
     get_landing_extras,
@@ -36,39 +36,24 @@ def landing():
         return redirect(url_for('dashboard.index'))
 
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         landing_extra = get_landing_extras(now)
-        teaser_rows, _, _, _, hitlist_baseline_total = get_landing_restaurant_table(
-            now,
-            page=1,
-            per_page=LANDING_HITLIST_TEASER,
-            query=None,
+        teaser_rows, _, _, _, restaurant_count = get_landing_restaurant_table(
+            now, page=1, per_page=LANDING_HITLIST_TEASER,
         )
-
-        # Public stats
         member_count = Member.query.filter_by(is_active=True).count()
-        
-        # Hero „Restaurant-Count“ = gleiche Regeln wie Hitlist (ohne Textsuche).
-        restaurant_count = hitlist_baseline_total
+    except Exception as exc:
+        _log_public_data_failure("Landingpage", exc)
+        return _unavailable_page('public/landing.html')
 
-        return render_template(
-            'public/landing.html',
-            member_count=member_count,
-            restaurant_count=restaurant_count,
-            next_essen_date=landing_extra['next_essen_date'],
-            next_essen_restaurant=landing_extra.get('next_essen_restaurant'),
-            hitlist_teaser_rows=teaser_rows,
-        )
-    except Exception:
-        # Fallback if database is not ready
-        return render_template(
-            'public/landing.html',
-            member_count=0,
-            restaurant_count=0,
-            next_essen_date=None,
-            next_essen_restaurant=None,
-            hitlist_teaser_rows=[],
-        )
+    return render_template(
+        'public/landing.html',
+        member_count=member_count,
+        restaurant_count=restaurant_count,
+        next_essen_date=landing_extra['next_essen_date'],
+        next_essen_restaurant=landing_extra.get('next_essen_restaurant'),
+        hitlist_teaser_rows=teaser_rows,
+    )
 
 
 @bp.route('/ueber-uns')
@@ -77,54 +62,48 @@ def about():
     return render_template('public/about.html')
 
 
+def _log_public_data_failure(surface, exc):
+    db.session.rollback()
+    current_app.logger.error("Öffentliche Datenabfrage fehlgeschlagen (%s, %s).", surface, type(exc).__name__)
+
+
+def _unavailable_page(template, **context):
+    response = make_response(render_template(template, data_unavailable=True, **context), 503)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @bp.route('/restaurants')
 def restaurants():
     """Öffentliche vollständige Gourmen-Hitlist mit Suche und Pagination."""
+    page = max(1, request.args.get('page', default=1, type=int))
+    table_query = (request.args.get('q') or '').strip()
+    hitlist_sort = (request.args.get('sort') or 'rating').strip().lower()
+    if hitlist_sort not in ('rating', 'recent', 'name'):
+        hitlist_sort = 'rating'
     try:
-        page_raw = request.args.get('page', '1')
-        try:
-            page = int(page_raw)
-        except (TypeError, ValueError):
-            page = 1
-        if page < 1:
-            page = 1
-
-        now = datetime.utcnow()
-        table_query = (request.args.get('q') or '').strip()
-        hitlist_sort = (request.args.get('sort') or 'rating').strip().lower()
-        if hitlist_sort not in ('rating', 'recent', 'name'):
-            hitlist_sort = 'rating'
-        table_rows, table_total, table_total_pages, table_page, hitlist_baseline_total = (
+        table_rows, table_total, table_total_pages, table_page, restaurant_count = (
             get_landing_restaurant_table(
-                now,
-                page=page,
-                per_page=RESTAURANTS_PER_PAGE,
-                query=table_query or None,
-                sort=hitlist_sort,
+                datetime.now(timezone.utc), page=page, per_page=RESTAURANTS_PER_PAGE,
+                query=table_query or None, sort=hitlist_sort,
             )
         )
+    except Exception as exc:
+        _log_public_data_failure("Hitlist", exc)
+        return _unavailable_page('public/restaurants.html', table_query=table_query,
+                                 hitlist_sort=hitlist_sort, table_page=page)
 
-        return render_template(
-            'public/restaurants.html',
-            table_rows=table_rows,
-            table_total=table_total,
-            table_page=table_page,
-            table_total_pages=table_total_pages,
-            table_query=table_query,
-            restaurant_count=hitlist_baseline_total,
-            hitlist_sort=hitlist_sort,
-        )
-    except Exception:
-        return render_template(
-            'public/restaurants.html',
-            table_rows=[],
-            table_total=0,
-            table_page=1,
-            table_total_pages=1,
-            table_query='',
-            restaurant_count=0,
-            hitlist_sort='rating',
-        )
+    return render_template(
+        'public/restaurants.html',
+        table_rows=table_rows,
+        table_total=table_total,
+        table_page=table_page,
+        table_total_pages=table_total_pages,
+        table_query=table_query,
+        restaurant_count=restaurant_count,
+        hitlist_sort=hitlist_sort,
+    )
+
 
 def _public_base_url() -> str:
     """Absolute Basis-URL fuer robots.txt und sitemap.xml."""
@@ -190,7 +169,7 @@ def sitemap_xml():
     erst gefunden und gecrawlt wird. In der Google Search Console einreichen.
     """
     base = _public_base_url()
-    lastmod = datetime.utcnow().date().isoformat()
+    lastmod = datetime.now(timezone.utc).date().isoformat()
 
     entries = []
     for endpoint, priority, changefreq in SITEMAP_ENDPOINTS:

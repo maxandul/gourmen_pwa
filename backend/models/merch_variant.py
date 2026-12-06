@@ -3,10 +3,10 @@ from backend.extensions import db
 
 class MerchVariant(db.Model):
     """Merch variant model - specific color/size combinations"""
-    __tablename__ = 'merch_variants'
+    __tablename__ = 'merch_variants_legacy'
     
     id = db.Column(db.Integer, primary_key=True)
-    article_id = db.Column(db.Integer, db.ForeignKey('merch_articles.id', ondelete='CASCADE'), 
+    article_id = db.Column(db.Integer, db.ForeignKey('merch_articles_legacy.id', ondelete='CASCADE'),
                           nullable=False, index=True)
     color = db.Column(db.String(50), nullable=False)
     size = db.Column(db.String(20), nullable=False)

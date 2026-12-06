@@ -17,19 +17,24 @@
   const maxMb = parseInt(modal.getAttribute('data-max-mb') || '100', 10);
   const allowedMimeTypes = new Set(JSON.parse(modal.getAttribute('data-allowed-mimes') || '[]'));
   const defaultFolder = modal.getAttribute('data-default-folder-id') || '';
+  const defaultFolderLabel = modal.getAttribute('data-default-folder-label') || 'Ordner';
+  const folderName = modal.querySelector('#docs-upload-folder-name');
+  const form = modal.querySelector('form');
 
   function syncDefaultFolder() {
     if (folderHidden && defaultFolder && !folderHidden.value) {
       folderHidden.value = defaultFolder;
     }
     if (folderLabel && folderHidden && folderHidden.value === defaultFolder) {
-      folderLabel.textContent = 'Dokumente (Root)';
+      folderLabel.textContent = defaultFolderLabel;
     }
   }
 
   function openModal() {
     syncDefaultFolder();
-    if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', 'open');
+    if (!modal.open) {
+      if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', 'open');
+    }
   }
   function closeModal() {
     if (typeof modal.close === 'function') modal.close(); else modal.removeAttribute('open');
@@ -37,6 +42,10 @@
 
   trigger.addEventListener('click', openModal);
   closers.forEach(function (btn) { btn.addEventListener('click', closeModal); });
+
+  if (form && folderName && folderLabel) {
+    form.addEventListener('submit', function () { folderName.value = folderLabel.textContent; });
+  }
 
   const maxBytes = maxMb * 1024 * 1024;
 
@@ -88,5 +97,11 @@
         handleFile(files[0]);
       }
     });
+  }
+
+  if (modal.getAttribute('data-reopen') === 'true') {
+    openModal();
+    const error = modal.querySelector('#docs-upload-error');
+    if (error) error.focus();
   }
 })();

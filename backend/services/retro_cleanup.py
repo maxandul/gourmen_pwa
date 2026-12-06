@@ -4,6 +4,7 @@ from backend.models.event import Event
 from backend.models.participation import Participation
 from backend.models.rating import EventRating
 from backend.models.member import Member
+from backend.services.event_rsvp import EventRsvpService
 
 
 class RetroCleanupService:
@@ -67,13 +68,7 @@ class RetroCleanupService:
     @classmethod
     def list_open_cleanup_events(cls, member_id: int) -> List[Event]:
         """Offene Bereinigungspositionen in derselben Reihenfolge wie cleanup_candidate_events."""
-        open_events: List[Event] = []
-        for event in cls.cleanup_candidate_events(member_id):
-            participation = cls._get_participation(event.id, member_id)
-            has_rating = cls._has_rating(event.id, member_id)
-            if cls._is_open(event, participation, has_rating, member_id):
-                open_events.append(event)
-        return open_events
+        return cls.get_cleanup_state(member_id)['open_events']
 
     @classmethod
     def get_upcoming_rsvp_prompt_event(cls, member_id: int) -> Optional[Event]:
@@ -83,7 +78,7 @@ class RetroCleanupService:
         q = cls._upcoming_events_query(member, join_dt).order_by(Event.datum.asc())
         for event in q:
             p = cls._get_participation(event.id, member_id)
-            if p is None or p.responded_at is None:
+            if not EventRsvpService.has_response(p):
                 return event
         return None
 
@@ -125,7 +120,7 @@ class RetroCleanupService:
 
     @classmethod
     def _is_completed(cls, event, participation, has_rating: bool, member_id: int) -> bool:
-        if not participation or not participation.responded_at:
+        if not EventRsvpService.has_response(participation):
             return False
 
         if not getattr(event, "allow_ratings", True):
@@ -141,24 +136,33 @@ class RetroCleanupService:
         return not cls._is_completed(event, participation, has_rating, member_id)
 
     @classmethod
-    def get_progress(cls, member_id: int) -> dict:
+    def get_cleanup_state(cls, member_id: int) -> dict:
+        """Fresh candidate/answer/rating snapshot; no cache and no writes."""
         events = cls.cleanup_candidate_events(member_id)
-        total = len(events)
-        completed = 0
-
-        for event in events:
-            participation = cls._get_participation(event.id, member_id)
-            has_rating = cls._has_rating(event.id, member_id)
-
-            if cls._is_completed(event, participation, has_rating, member_id):
-                completed += 1
-
-        pending = total - completed
+        ids = [event.id for event in events]
+        participations = {}
+        rated_ids = set()
+        if ids:
+            participations = {part.event_id: part for part in Participation.query.filter(
+                Participation.member_id == member_id, Participation.event_id.in_(ids)
+            ).all()}
+            rated_ids = {row[0] for row in EventRating.query.with_entities(EventRating.event_id).filter(
+                EventRating.participant_id == member_id, EventRating.event_id.in_(ids)
+            ).all()}
+        open_events = [event for event in events if cls._is_open(
+            event, participations.get(event.id), event.id in rated_ids, member_id
+        )]
         return {
-            "total": total,
-            "completed": completed,
-            "pending": pending,
+            'open_events': open_events,
+            'participations': participations,
+            'rated_event_ids': rated_ids,
+            'progress': {'total': len(events), 'completed': len(events)-len(open_events),
+                         'pending': len(open_events)},
         }
+
+    @classmethod
+    def get_progress(cls, member_id: int) -> dict:
+        return cls.get_cleanup_state(member_id)['progress']
 
     @classmethod
     def allows_cleanup_rsvp(cls, event) -> bool:

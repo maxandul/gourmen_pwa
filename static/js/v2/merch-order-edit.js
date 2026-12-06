@@ -53,6 +53,18 @@
       }
     });
 
+    // Creation must submit placeholders too, preserving row alignment when controls are disabled.
+    if (form.dataset && form.dataset.createOrder === 'true') {
+      form.addEventListener('submit', () => {
+        form.querySelectorAll('.variant-row').forEach((row) => {
+          ['.color-select', '.size-select', '.quantity-input'].forEach((selector) => {
+            const field = row.querySelector(selector);
+            if (field) field.disabled = false;
+          });
+        });
+      });
+    }
+
     // Delegation: Add variant
     form.addEventListener('click', (event) => {
       const addBtn = event.target.closest('.js-add-variant');
@@ -104,7 +116,7 @@
     const article = articleMap[articleId];
     if (!container || !article) return;
 
-    const newIndex = container.querySelectorAll('.variant-row').length;
+    const newIndex = Math.max(-1, ...Array.from(container.querySelectorAll('.variant-row'), row => Number(row.dataset.rowIndex))) + 1;
     const row = document.createElement('div');
     row.className = 'form-row variant-row';
     row.dataset.articleId = articleId;
@@ -120,8 +132,8 @@
 
     return `
       <div class="form-field">
-        <label class="form-field__label">Farbe</label>
-        <select name="color_${articleId}[]" 
+        <label class="form-field__label" for="merch-color-${articleId}-${rowIndex}">Farbe</label>
+        <select id="merch-color-${articleId}-${rowIndex}" name="color_${articleId}[]"
                 class="form-field__select color-select"
                 data-article-id="${articleId}"
                 data-row-index="${rowIndex}">
@@ -130,8 +142,8 @@
         </select>
       </div>
       <div class="form-field">
-        <label class="form-field__label">Größe</label>
-        <select name="size_${articleId}[]" 
+        <label class="form-field__label" for="merch-size-${articleId}-${rowIndex}">Grösse</label>
+        <select id="merch-size-${articleId}-${rowIndex}" name="size_${articleId}[]"
                 class="form-field__select size-select"
                 data-article-id="${articleId}"
                 data-row-index="${rowIndex}"
@@ -140,8 +152,8 @@
         </select>
       </div>
       <div class="form-field">
-        <label class="form-field__label">Anzahl</label>
-        <input type="number" 
+        <label class="form-field__label" for="merch-quantity-${articleId}-${rowIndex}">Anzahl</label>
+        <input id="merch-quantity-${articleId}-${rowIndex}" type="number"
                name="quantity_${articleId}[]" 
                min="0" 
                max="10" 
@@ -177,7 +189,7 @@
     Object.values(article.variantsMap).forEach((v) => {
       if (v.color === selectedColor) sizes.add(v.size);
     });
-    sizeSelect.innerHTML = '<option value="">Größe wählen</option>';
+    sizeSelect.innerHTML = '<option value="">Grösse wählen</option>';
     sizes.forEach((size) => {
       const opt = document.createElement('option');
       opt.value = size;
@@ -223,7 +235,7 @@
   function resetRow(sizeSelect, qty, priceEl) {
     if (sizeSelect) {
       sizeSelect.disabled = true;
-      sizeSelect.innerHTML = '<option value="">Größe wählen</option>';
+      sizeSelect.innerHTML = '<option value="">Grösse wählen</option>';
     }
     if (qty) {
       qty.disabled = true;

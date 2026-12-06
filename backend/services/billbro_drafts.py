@@ -7,6 +7,7 @@ from sqlalchemy import or_
 from backend.extensions import db
 from backend.models.accounting import Booking
 from backend.models.bank_payment_allocation import BankPaymentAllocation
+from backend.models.billbro_correction import BillBroCorrection
 from backend.models.billbro_correction_draft import BillBroCorrectionDraft
 from backend.services.area_permissions import AreaPermissionService
 from backend.services.billbro_correction import BillBroCorrectionService, CorrectionError, digest, record
@@ -14,6 +15,9 @@ from backend.services.ggl_rules import GGLService
 
 
 class BillBroDraftService(BillBroCorrectionService):
+    WORKFLOW = 'club_amount'
+    OPEN_STATUSES = ('pending',)
+
     @staticmethod
     def serializer():
         return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt='billbro-paid-draft-v2')
@@ -33,22 +37,34 @@ class BillBroDraftService(BillBroCorrectionService):
     @classmethod
     def load(cls, event_id, actor, lock=False):
         event, parts, claims, years, state = super().load(event_id, actor, lock=lock)
+        from backend.models.accounting import MemberClaim
+        evidence_claims = MemberClaim.query.filter_by(event_id=event_id).all()
         bookings = Booking.query.filter_by(event_id=event_id).order_by(Booking.id).populate_existing().all()
         allocations = BankPaymentAllocation.query.filter(or_(
-            BankPaymentAllocation.claim_id.in_([c.id for c in claims]),
+            BankPaymentAllocation.claim_id.in_([c.id for c in evidence_claims]),
             BankPaymentAllocation.booking_id.in_([b.id for b in bookings]))).order_by(BankPaymentAllocation.id).populate_existing().all()
         from backend.models.claim_refund_payment import ClaimRefundPayment
-        refunds = ClaimRefundPayment.query.filter(ClaimRefundPayment.claim_id.in_([c.id for c in claims])).order_by(ClaimRefundPayment.id).all()
+        refunds = ClaimRefundPayment.query.filter(ClaimRefundPayment.claim_id.in_([c.id for c in evidence_claims])).order_by(ClaimRefundPayment.id).all()
         state['claim_refund_payments'] = [record(r) for r in refunds]
         state['claim_refund_allocations'] = [record(r.allocation) for r in refunds]
+        from backend.models.billbro_settlement import BillBroSettlementObligation, BillBroSettlementPayment
+        obligations = BillBroSettlementObligation.query.filter_by(event_id=event_id).order_by(BillBroSettlementObligation.id).all()
+        from backend.models.billbro_creditor_reversal import BillBroCreditorReversal
+        state['creditor_reversals'] = [record(r) for r in BillBroCreditorReversal.query.join(
+            BillBroCorrection, BillBroCorrection.id == BillBroCreditorReversal.activation_id).filter(
+            BillBroCorrection.event_id == event_id).order_by(BillBroCreditorReversal.id)]
+        state['settlement_obligations'] = [record(o) for o in obligations]
+        links = BillBroSettlementPayment.query.filter(BillBroSettlementPayment.obligation_id.in_([o.id for o in obligations])).order_by(BillBroSettlementPayment.id).all()
+        state['settlement_payments'] = [record(p) for p in links]
         state['bookings'] = [record(b) for b in bookings]
         state['payment_allocations'] = [record(a) for a in allocations]
         state['payment_bookings'] = [record(a.effective_booking) for a in allocations if a.effective_booking]
         return event, parts, claims, years, state
 
-    @staticmethod
-    def pending_state(event_id):
-        return [d.id for d in BillBroCorrectionDraft.query.filter_by(event_id=event_id, status='pending').order_by(BillBroCorrectionDraft.id)]
+    @classmethod
+    def pending_state(cls, event_id):
+        return [d.id for d in BillBroCorrectionDraft.query.filter_by(event_id=event_id, workflow=cls.WORKFLOW).filter(
+            BillBroCorrectionDraft.status.in_(cls.OPEN_STATUSES)).order_by(BillBroCorrectionDraft.id)]
 
     @classmethod
     def validate(cls, event, parts, claims, years, proposed, state):
@@ -111,12 +127,12 @@ class BillBroDraftService(BillBroCorrectionService):
             proposed = payload['proposed']
             # Derive the stored preview from the exact locked business snapshot.
             display = cls.display(event, parts, claims, years, proposed, before)
-            for previous in BillBroCorrectionDraft.query.filter_by(event_id=event_id, status='pending').all():
+            for previous in BillBroCorrectionDraft.query.filter_by(event_id=event_id, workflow=cls.WORKFLOW).filter(BillBroCorrectionDraft.status.in_(cls.OPEN_STATUSES)).all():
                 previous.status = 'superseded'
                 previous.status_reason = 'Durch neueren Entwurf ersetzt.'
                 previous.status_actor_id = actor.id
                 previous.status_at = datetime.utcnow()
-            draft = BillBroCorrectionDraft(event_id=event_id, actor_id=actor.id, request_hash=request_hash,
+            draft = BillBroCorrectionDraft(event_id=event_id, actor_id=actor.id, workflow=cls.WORKFLOW, request_hash=request_hash,
                 before_json=before, proposal_json=proposed, preview_json=display, status='pending')
             db.session.add(draft)
             db.session.flush()
@@ -135,7 +151,7 @@ class BillBroDraftService(BillBroCorrectionService):
         try:
             event = cls.load(event_id, actor, lock=True)[0]
             cls.require_preparer(event, actor)
-            draft = BillBroCorrectionDraft.query.filter_by(id=draft_id, event_id=event_id).populate_existing().with_for_update().first()
+            draft = BillBroCorrectionDraft.query.filter_by(id=draft_id, event_id=event_id, workflow=cls.WORKFLOW).populate_existing().with_for_update().first()
             if not draft:
                 raise CorrectionError('Entwurf nicht gefunden.')
             if draft.status == 'withdrawn':

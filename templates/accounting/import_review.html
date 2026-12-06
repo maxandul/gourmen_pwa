@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% macro chf(rappen) -%}{{ "%.2f"|format((rappen or 0) / 100) }}{%- endmacro %}
 
 {% block title %}Kontoauszug prüfen - Gourmen{% endblock %}
@@ -127,7 +123,7 @@
                             <option value="0">–</option>
                             {% for claim in open_claims %}
                             <option value="{{ claim.id }}" {{ 'selected' if suggested_claims.get(tx.id) == claim.id else '' }}>
-                                {{ claim.member.display_name }} · {{ claim.type_display }} · offen CHF {{ chf(claim.open_rappen) }}
+                                {{ claim.member.display_name }} · {{ claim.type_display }}{% if claim.merch_v2_order %} · {{ claim.merch_v2_order.round.title }}{% endif %} · offen CHF {{ chf(claim.open_rappen) }}
                             </option>
                             {% endfor %}
                         </select>

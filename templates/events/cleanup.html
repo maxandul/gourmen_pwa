@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro event_type_icon(event_typ) -%}
 {% set v = event_typ.value %}
@@ -17,6 +13,8 @@
 {%- endmacro %}
 
 {% block title %}Bereinigung{% endblock %}
+
+{% from 'partials/_rating_fields.html' import rating_fields %}
 
 {% block content %}
 <div class="container">
@@ -152,37 +150,8 @@
             <div class="card__body">
                 <form method="POST" action="{{ url_for('ratings.rate_event', event_id=event.id) }}" class="form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="next" value="{{ url_for('events.cleanup') }}">
-                    <div class="form-row">
-                        <div class="form-field">
-                            <label class="form-field__label" for="food_rating_cleanup">Essen</label>
-                            <select id="food_rating_cleanup" name="food_rating" class="form-field__select" required>
-                                {% for score in [5,4,3,2,1] %}
-                                <option value="{{ score }}">{{ score }} / 5</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="drinks_rating_cleanup">Getränke</label>
-                            <select id="drinks_rating_cleanup" name="drinks_rating" class="form-field__select" required>
-                                {% for score in [5,4,3,2,1] %}
-                                <option value="{{ score }}">{{ score }} / 5</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="service_rating_cleanup">Service</label>
-                            <select id="service_rating_cleanup" name="service_rating" class="form-field__select" required>
-                                {% for score in [5,4,3,2,1] %}
-                                <option value="{{ score }}">{{ score }} / 5</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-field">
-                        <label class="form-field__label" for="highlights_rating_cleanup">Highlights (optional)</label>
-                        <textarea id="highlights_rating_cleanup" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?"></textarea>
-                    </div>
+                    <input type="hidden" name="next" value="{{ rating_next or url_for('events.cleanup') }}">
+                    {{ rating_fields(form, 'cleanup') }}
                     <div class="form-actions">
                         <button type="submit" class="btn btn--primary">
                             {{ lucide_icon('star') }}
