@@ -27,7 +27,7 @@ def test_standalone_cannot_use_an_uninitialized_database(tmp_path):
 def test_migration_graph_has_two_preserved_bases_and_one_current_head():
     from alembic.script import ScriptDirectory
     graph=ScriptDirectory('migrations')
-    assert graph.get_heads()==['d0120261206']
+    assert graph.get_heads()==['e1420261211']
     assert set(graph.get_bases())=={'49b1c0a8c9b1','4b01776b2e01'}
 
 
