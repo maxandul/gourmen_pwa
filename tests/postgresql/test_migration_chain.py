@@ -1,5 +1,6 @@
 """Original Alembic chain to the current head, including both historical bases."""
 import pytest
+from alembic import command
 from flask_migrate import upgrade
 from sqlalchemy import inspect,text
 from backend.extensions import db
@@ -93,7 +94,7 @@ def test_upgrade_keeps_existing_values_and_handles_partially_current_enum(pgapp)
     [(False, 'AUSFLUG', 'Cannot infer billbro_closed'),
      (True, 'ESSEN', 'Legacy enum label eventtype.ESSEN is in use')],
 )
-def test_upgrade_refuses_ambiguous_events_without_changes(pgapp, caplog, existing_column, event_type, message):
+def test_upgrade_refuses_ambiguous_events_without_changes(pgapp, existing_column, event_type, message):
     with pgapp.app_context():
         upgrade(revision='d0120261206')
         with db.engine.begin() as conn:
@@ -101,10 +102,9 @@ def test_upgrade_refuses_ambiguous_events_without_changes(pgapp, caplog, existin
                 conn.execute(text('ALTER TABLE events ADD COLUMN billbro_closed boolean NOT NULL DEFAULT false'))
             _insert_event(conn, event_type)
 
-        with pytest.raises(SystemExit) as stop:
-            upgrade()
-        assert stop.value.code == 1
-        assert message in caplog.text
+        config = pgapp.extensions['migrate'].migrate.get_config()
+        with pytest.raises(RuntimeError, match=message):
+            command.upgrade(config, 'head')
 
         with db.engine.connect() as conn:
             assert conn.execute(text('SELECT version_num FROM alembic_version')).scalar_one() == 'd0120261206'
