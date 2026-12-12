@@ -2,6 +2,8 @@
 
 Verbindliche UI-Konventionen für Gourmen PWA. Vor jeder Template-, CSS- oder JS-Änderung **diese Datei lesen**.
 
+**Gesamtkonzept zuerst:** Ebenen, Seitentypen, Aktionsregeln, Zustände und die Reihenfolge der UX-Pakete stehen in [`docs/UX_KONZEPT.md`](UX_KONZEPT.md). Diese Datei regelt die Umsetzung (Bausteine, Klassen, Cache-Buster).
+
 ## 1. Grundsatz-Entscheidungen
 
 | Thema | Entscheidung |

@@ -1,0 +1,434 @@
+# UX-Gesamtkonzept Gourmen-App
+
+Stand: 12.12.2026. **Status: vom Nutzer am 12.12.2026 abgenommen** (Grobkonzept;
+Details je Seite folgen pro UX-Paket).
+
+Dieses Dokument beschreibt, wie die App als Ganzes funktionieren soll: wo man
+etwas findet, wo man etwas bearbeitet und speichert, welche Rückmeldung man
+bekommt und wie Tabellen und Diagramme aussehen. Die Bereiche dürfen sich im
+Inhalt unterscheiden. Das Grundmuster bleibt aber überall gleich, damit man sich
+überall sofort zurechtfindet.
+
+**Für wen:** Maintainer und jeden Agenten, der Seiten umbaut. Vor jeder sichtbaren
+Änderung zuerst hier nachsehen, danach in `docs/UI.md` (Bausteine, CSS-Klassen,
+Cache-Buster).
+
+**Woher es kommt:** Fast nichts ist neu erfunden. Die Einzelmuster wurden im
+Oktober 2026 im App-Audit bereits bestätigt, liegen aber verstreut in
+`docs/initiatives/app-audit/` (vor allem `FORMULARE_ENTWURF.md`,
+`LISTEN_CHARTS_ENTWURF.md`, `INLINE_WARTESCHLANGE_ENTWURF.md`,
+`OBERFLAECHENENTWUERFE.md`, `BILLBRO_INTERAKTION.md`,
+`SEITENGELTUNG_GESAMTVORLAGE.md`). Dieses Dokument fasst sie zu einem Ganzen
+zusammen. Bei Widerspruch gilt dieses Dokument; die Entwürfe bleiben Hintergrund
+für Details. Fachregeln (F3–F6 Geldflüsse, offene F7 Merch und F8 Bewertungen/GGL)
+werden hier nicht geändert.
+
+---
+
+## 1. Ebenenmodell
+
+Jede Seite der App gehört zu genau **einer Ebene**. Daraus folgen Rückweg,
+markierter Bereich und Aufbau.
+
+| Ebene | Was sie ist | Beispiele | Rückweg |
+|---|---|---|---|
+| **Rahmen** | Immer sichtbar: Kopfzeile (Logo, Hell/Dunkel, Kontomenü) und Hauptnavigation mit vier Bereichen (unten auf Handy/Tablet, links ab 1024 px). | Dashboard · Events · GGL · Verein; Kontomenü: Profil, Sicherheit, Einstellungen, Abmelden | – |
+| **Ebene 1 – Bereich** | Startseite eines Bereichs, direkt über die Hauptnavigation oder das Kontomenü erreichbar. | Dashboard, Events, GGL, Verein; Profil, Sicherheit, Einstellungen | Kein Zurück-Link |
+| **Ebene 2 – Arbeitsbereich** | Ein Themenbereich unterhalb eines Hubs, mit eigener Liste oder eigenen Tabs. Gibt es nur dort, wo ein Bereich mehrere Themen bündelt (vor allem Verein). | Mitglieder, Buchhaltung, Merch-Shop, Meine Belege, Dokumente, Jahresplanung | «Zurück zu Verein» bzw. zum Bereich |
+| **Ebene 3 – Detail** | Genau ein Objekt mit Status, Infos und den Aktionen für dieses Objekt. | Event, Mitglied, Buchung, Bestellung, Artikel | «Zurück zu …» der Liste, aus der man kam (mit Filter und Position) |
+| **Ebene 4 – Aufgabe** | Eine abgeschlossene Tätigkeit: Formular, Assistent oder Warteschlange. Endet immer mit Speichern/Abschliessen oder Abbrechen. | Event bearbeiten, BillBro, Korrektur, Bereinigung, Bankimport prüfen | «Zum Event», «Zur Buchhaltung» usw. (das Objekt bzw. der Arbeitsbereich) |
+
+**Grundsätze**
+
+- **Zurück führt immer genau eine Ebene nach oben**, als `.page-back`-Link oben
+  links, mit dem Namen des Ziels («Zurück zu Events», «Zum Event»). Keine
+  Breadcrumbs. Formulierung einheitlich: «Zurück zu <Bereich>» bzw. «Zum/Zur <Objekt>».
+- **In der Hauptnavigation ist immer der Bereich markiert, zu dem die Seite
+  gehört**, auch auf Ebene 2–4 (z.B. Buchhaltung und Dokumente → Verein).
+- **Kontoseiten** (Profil, Sicherheit, Einstellungen) gehören zum Kontomenü, nicht
+  zu einem Bereich: In der Hauptnavigation ist nichts markiert, es gibt keinen
+  Zurück-Link. Ihre Unterseiten (Passwort ändern, 2FA einrichten) führen zur
+  jeweiligen Kontoseite zurück.
+- **Nur eine Hub-Ebene.** Ein Hub führt nie auf einen weiteren Hub.
+- Öffentliche Seiten (Startseite, Über uns, Hitlist) und Anmeldeseiten haben ihr
+  eigenes, bereits bestätigtes Muster und liegen ausserhalb dieses Modells.
+
+### 1.1 Seitenkarte (Ist-Stand und Zielzuordnung)
+
+«Abweichung» nennt, was heute nicht zum Modell passt (Details in Abschnitt 7).
+
+**Dashboard**
+
+| Seite | Adresse | Ebene | Seitentyp | Abweichung |
+|---|---|---|---|---|
+| Dashboard | `/dashboard/` | 1 | Startseite | Hero heute nur für die Vereinsreise |
+| Private Betragserinnerungen | `/member/private-reminders` | 2 | Liste | – |
+
+**Events**
+
+| Seite | Adresse | Ebene | Seitentyp | Abweichung |
+|---|---|---|---|---|
+| Events (Heute / Kommend / Archiv / Statistik) | `/events/` | 1 | Liste mit Hero | «Filter & Erfassen» mischt Neu-Knopf und Filter; 4 Tabs, auf dem Handy abgeschnitten; Tab «Heute» statt Hero |
+| Event-Statistik | `/events/stats`, Tab | 1 | Auswertung (Tab) | Chart-Vollbild ohne Tastaturführung |
+| Jahresplanung | `/events/year-planning` | 2 | Liste (Vergleichstabelle, direkt bearbeiten) | – |
+| Event | `/events/<id>` (Infos / BillBro / Bewertungen) | 3 | Detail | «Bearbeiten» als Klappe statt Knopf; Tabs auf dem Handy abgeschnitten |
+| Event erfassen | `/admin/events/new` | 4 | Formular | Liegt unter `/admin`, fast doppeltes Template zu Bearbeiten |
+| Event bearbeiten | `/events/<id>/edit` | 4 | Formular | – |
+| BillBro | Tab im Event, `/billbro/<id>/…` | 4 | Assistent | – (Muster bestätigt) |
+| BillBro-Korrektur, Entwürfe, Saldi | `/billbro/<id>/correction…` | 4 | Assistent | – |
+| Bereinigung | `/events/cleanup` | 4 | Warteschlange | springt nach Zusage teils zum falschen Event |
+| Vereinsreise Hamburg | `/events/hamburg2026` | 2 | Sonderseite | zeitlich begrenzt, nach Reise archivieren |
+
+**GGL**
+
+| Seite | Adresse | Ebene | Seitentyp | Abweichung |
+|---|---|---|---|---|
+| GGL (Performance / Tabelle / Rennen) | `/ggl/`, `/ggl/season/<id>` | 1 | Auswertung | Saisonwahl in Klappe; dritter Tab auf dem Handy abgeschnitten |
+
+**Verein**
+
+| Seite | Adresse | Ebene | Seitentyp | Abweichung |
+|---|---|---|---|---|
+| Verein | `/member/` | 1 | Hub | Gruppe «Member» heisst künftig «Für mich» |
+| Admin-Bereich | `/admin/` | (2) | zweiter Hub | **entfällt**; Drive-Aufgaben → Mitglieder, Kennzahlen → jeweilige Bereiche |
+| Mitglieder | `/admin/members` | 2 | Liste | fünf Aktionsknöpfe pro Zeile statt Detailseite |
+| Mitglied (neu) | – | 3 | Detail | **fehlt**: bündelt Stammdaten, sensible Daten, Sicherheit, Zugriffe, Wiederherstellung, Einladung |
+| Mitglied anlegen / bearbeiten | `/admin/members/new`, `…/edit` | 4 | Formular | – |
+| Sensible Daten, Reisedokumente, Zugriffe, Sicherheit, Einladung, Wiederherstellungslinks, Reset Passwort/2FA | `/admin/members/<id>/…` | 4 | Formular | heute nur aus der Liste erreichbar |
+| Buchhaltung (9 Tabs) | `/accounting/` | 2 | Arbeitsbereich | **9 Tabs** → 3 Arbeitsbereiche (bestätigt 10/2026); kein Bereich markiert |
+| Buchung | `/accounting/booking/<id>` | 3 | Detail | – |
+| Buchung erfassen, Beleg einreichen, Konto bearbeiten | `/accounting/booking/new`, `/receipt/upload`, `/accounts/<id>` | 4 | Formular | Beleg-Upload endet für Mitglieder auf gesperrter Seite |
+| Bankimport prüfen, Zahlungszuordnung | `/accounting/import/review`, `…/tx/<id>` | 4 | Warteschlange | fixierte Dateispalte verdeckt Inhalt auf dem Handy |
+| Revision | `/accounting/revision/<id>` | 3 | Detail | – |
+| Alte Kontenplan-/Statistikseiten | `/accounting/accounts`, `/accounting/stats` | – | Altlast | in Tabs aufgegangen, entfernen (U6) |
+| Meine Belege | `/member/receipts` | 2 | Liste | – |
+| Merch-Shop (Shop / Meine Bestellungen) | `/member/merch` | 2 | Liste mit Tabs | Zielversion v2 liegt auf Branch `phase/10-merch-wip` |
+| Bestellung | `/member/merch/order…` | 4 | Formular | leere Bestellung möglich; Doppel-Absenden |
+| Merch-Verwaltung | `/admin/merch` | 2 | Arbeitsbereich | Gruppierung verändert Statusfilter |
+| Artikel, Bestellung (Verwaltung) | `/admin/merch/articles/<id>`, `/orders/<id>` | 3 | Detail | – |
+| Artikel erfassen/bearbeiten | `/admin/merch/articles/…` | 4 | Formular | – |
+| Dokumente, Ordner | `/docs/`, `/docs/folder/<id>` | 2 | Liste (Baum) | kein Bereich markiert; tiefe Priorität (Verein nutzt Google Drive direkt) |
+| Dokument | `/docs/file/<id>` | 3 | Detail | – |
+| Klassifizieren, Löschungen | `/docs/classify/…`, `/docs/admin/deletions` | – | Altlast | Klassifizierung entfällt (Dokumente für alle offen) |
+
+**Konto (Kontomenü)**
+
+| Seite | Adresse | Ebene | Seitentyp | Abweichung |
+|---|---|---|---|---|
+| Profil (Profildaten / Sensible Daten) | `/member/profile` | 1 | Formular mit Tabs | «Zurück zum Dashboard»; Verein markiert |
+| Sicherheit | `/member/security` | 1 | Hub (Statusgruppen) | «Zurück zum Dashboard» |
+| Einstellungen (Kalender, Push, App) | `/member/technical` | 1 | Hub (Statusgruppen) | «Zurück zum Dashboard»; Technik-Status teils unsichtbar |
+| Passwort ändern, 2FA einrichten/ausschalten, Backup-Codes | `/auth/…` | 4 | Formular/Assistent | Abbrechen führt teils zum Profil statt zu Sicherheit |
+
+**Ausserhalb des Modells:** Anmeldung, Passwort vergessen, 2FA, Aktivierung
+(`/auth/…`), Fehlerseiten 403/404/500, Offline-Seite, öffentliche Seiten.
+Tote Route ohne Template: `/stats/` (U6).
+
+---
+
+## 2. Seitentypen
+
+Acht Seitentypen decken die ganze App ab. Jeder hat einen festen Aufbau von
+oben nach unten. Die Handy-Skizzen dazu liegen in der Unterhaltung vom 12.12.2026;
+hier die verbindliche Beschreibung.
+
+**Gemeinsamer Seitenkopf (alle Typen):** Zurück-Link (ausser Ebene 1) → Titel
+(`h1`, ohne Untertitel) → bei Bedarf eine Statuszeile (z.B. «Zugesagt · BillBro
+offen», «Geschäftsjahr 2026 · offen») → Hauptaktion als sichtbarer Knopf.
+Hauptaktion auf dem Handy volle Breite unter dem Titel, auf dem Desktop rechts
+neben dem Titel.
+
+### 2.1 Startseite (nur Dashboard)
+
+Persönlich: Was steht für mich an? Reihenfolge bestätigt (10/2026):
+1. **Hero**, falls heute oder jetzt etwas ansteht (siehe 2.3).
+2. **Zu erledigen:** nur eigene, wirklich fällige Aufgaben mit direktem Ziel
+   (Zu-/Absage, offener Beitrag, Bereinigung, Bewertung). Ohne Aufgaben
+   «Alles erledigt».
+3. **Zur Info:** kleine Kacheln (nächstes Event, letzter Anteil, GGL-Rang, Merch).
+4. **Private Erinnerungen** und Erkunden-Links.
+
+### 2.2 Hub (Verein, Konto-Seiten Sicherheit/Einstellungen)
+
+Gruppierte Liste von Einstiegen, keine Kennzahlen-Dashboards. Jede Zeile: Icon,
+Titel, eine Zeile Beschreibung oder Status, rechts optional eine kleine Zahl
+(z.B. «3 offen») und ein Pfeil. Gruppen im Verein-Hub: **Für mich** (Merch-Shop,
+Meine Belege, Dokumente) und **Verwaltung** (Mitglieder, Buchhaltung,
+Merch-Verwaltung; nur sichtbar mit passender Rolle). Grundlage: `.settings-nav`.
+
+### 2.3 Hero (Baustein, kein eigener Seitentyp)
+
+Ein hervorgehobener Block oben auf einer Ebene-1-Seite für etwas, das **heute
+oder jetzt** zählt. Höchstens ein Hero pro Seite (bei zwei Events am selben Tag
+gestapelt). Erscheint nur, solange der Anlass besteht, und wird serverseitig
+abgeschaltet, nicht per CSS versteckt.
+
+| Anlass | Wo | Hauptaktion |
+|---|---|---|
+| Heutiges Event | Dashboard und Events | «Zum Event», am Abend «BillBro» |
+| Laufende Merch-Runde | Dashboard | «Zum Shop» |
+| Vereinsreise | Dashboard | «Zur Reise» |
+
+Kein Hero für Dauerinformation (Rang, Saldo) und kein Hero auf Ebene 2–4.
+
+### 2.4 Liste
+
+Für Dinge, die man findet und öffnet: Events, Mitglieder, Buchungen, Belege,
+Bestellungen, Dokumente. Aufbau: Seitenkopf mit Hauptaktion («Event erfassen»)
+→ optional Tabs (höchstens 4) → **Filterleiste** (Suche, Status, Sortierung)
+direkt über der Liste → Liste/Tabelle → Seitenwechsel. Zeile antippen öffnet die
+Detailseite. Kein Löschen pro Zeile. Tabellenmuster in Abschnitt 5.
+
+### 2.5 Auswertung (GGL, Event-Statistik, Buchhaltungsstatistik)
+
+Zeitraum-/Saisonwahl als sichtbares Auswahlfeld oben (nicht in einer Klappe) →
+wenige Kennzahlen (2–4 Kacheln) → Diagramm → Tabelle mit allen Werten. Die eigene
+Zeile ist mit «Du» und dezenter Fläche markiert. Auswerten ändert nie Daten.
+
+### 2.6 Detail
+
+Ein Objekt. Seitenkopf mit Statuszeile, **eine** Hauptaktion je Zustand (z.B.
+«Teilnahme angeben», «BillBro starten», «Bewerten») und daneben «Bearbeiten»
+(für Berechtigte). Darunter Inhalt in Abschnitten oder höchstens 4 Tabs. Ganz
+unten **«Weitere Aktionen»**: Absagen, Archivieren, Löschen, Zurücksetzen, jeweils
+mit Folgenbeschreibung. Verlauf/Änderungen, falls vorhanden, ebenfalls unten.
+Optional «Vorher / Weiter» zum Blättern (Event).
+
+### 2.7 Formular (Neu und Bearbeiten)
+
+Eigene Seite, bestätigt (10/2026). Zurück-Link zum Objekt → Titel «Event
+bearbeiten» / «Event erfassen» → Felder in fachlichen Gruppen mit Labels über den
+Feldern, Pflichtfelder mit Stern → **am Ende** Speichern und Abbrechen. Handy:
+Speichern zuerst, beide volle Breite; Desktop: eine Zeile, Speichern rechts.
+Formularbreite auf dem Desktop etwa 786 px, nur kurze zusammengehörige Felder
+nebeneinander (Datum/Zeit, PLZ/Ort). Neu und Bearbeiten verwenden dasselbe
+Formular.
+
+### 2.8 Assistent (BillBro, Korrektur, 2FA-Einrichtung, Bestellung)
+
+Für Abläufe mit fester Reihenfolge. Zurück-Link zum Objekt → Titel →
+**Schrittleiste** (erledigt / aktuell / offen, mit Text) → pro Schritt eine
+Aufgabe → unten «Zurück» und «Weiter». Vor dem Abschluss eine **Vorschau** mit
+den Folgen (z.B. Anteile, Vorher/Nachher bei Korrektur), dann eine ausdrückliche
+Bestätigung. Unterbrechen ist erlaubt; beim Wiederkommen steht man im zuletzt
+offenen Schritt. Grundlage: `.billbro-workflow`, `BILLBRO_INTERAKTION.md`.
+
+### 2.9 Warteschlange (Bereinigung, Bankimport prüfen)
+
+Viele gleichartige Einträge nacheinander abarbeiten. Fortschritt oben («Eintrag 2
+von 5 · 1 erledigt · 1 übersprungen»), genau ein Eintrag im Fokus, Aktionen
+«Speichern und weiter», «Überspringen», «Vorheriger», «Letzte Änderung
+zurücknehmen». Am Ende «Durchgang beendet» mit den noch offenen Einträgen, kein
+falsches «Alles erledigt». Bestätigt (10/2026), `INLINE_WARTESCHLANGE_ENTWURF.md`.
+
+---
+
+## 3. Aktionsregeln
+
+**Die sechs Grundregeln (bestätigt 12.12.2026)**
+
+1. **Nur eine Hub-Ebene.** «Admin-Bereich» entfällt, Verein zeigt «Für mich» und
+   «Verwaltung» direkt.
+2. **Hero nur für heute/jetzt**, höchstens einer, oben auf Dashboard oder
+   Bereichsstart. Der Events-Tab «Heute» entfällt zugunsten des Heros.
+3. **Hauptaktion immer als sichtbarer Knopf unter dem Titel**, nie in einer
+   Filter-Klappe. Filter stehen getrennt direkt über der Liste.
+4. **Höchstens 4 Tabs, auf dem Handy alle sichtbar.** Mehr Themen werden zu
+   Unterseiten bzw. Arbeitsbereichen (Buchhaltung: Buchen / Planen und
+   auswerten / Abschliessen und prüfen).
+5. **Zurück eine Ebene hoch, markierter Bereich = eigener Bereich.**
+   Kontoseiten ohne markierten Bereich und ohne Zurück-Link.
+6. **Bearbeiten öffnet eine eigene Seite.** Löschen/Absagen nie neben Speichern,
+   sondern unter «Weitere Aktionen». Direkt in der Tabelle bearbeiten nur bei
+   kurzen Werten (Budget, Kontenplan, Jahresplanung).
+
+**Rangordnung der Knöpfe**
+
+| Art | Aussehen | Regel |
+|---|---|---|
+| Hauptaktion | `btn--primary` | Höchstens eine pro Seite bzw. pro Schritt; benennt das Ergebnis («Event erstellen», nicht «Absenden»). |
+| Nebenaktion | `btn--outline` | Bearbeiten, Abbrechen, Exportieren, Zurück im Assistenten. |
+| Gefahrenaktion | `btn--danger`, nur unter «Weitere Aktionen» | Löschen, Absagen, Zurücksetzen. Immer mit Bestätigung. |
+
+**Bestätigungen**
+
+- Ein kurzer Bestätigungsdialog nennt die Folge in einem Satz und hat zwei
+  benannte Knöpfe («Event absagen» / «Nicht absagen»). Escape = nicht ausführen.
+- Wo Geld, Rechte oder Zugänge betroffen sind, gibt es statt eines Dialogs eine
+  **Vorschauseite** (Vorher/Nachher) und eine ausdrückliche Bestätigung; bei
+  Sicherheitsaktionen zusätzlich das Passwort (U1w).
+- Rückgängig ist besser als nachfragen, wo es fachlich erlaubt ist (Bereinigung,
+  Inline-Budget). Für Finanzvorgänge gilt kein pauschales Rückgängig.
+
+**Nach dem Speichern**
+
+- Formular: zurück zur Detailseite, Erfolgsmeldung oben, Titel im Fokus.
+- Neu angelegt: zur neuen Detailseite (nicht zur Liste).
+- Direkt bearbeiten in der Tabelle: nur Zeile und Summe aktualisieren, Fokus
+  zurück auf «Bearbeiten» der Zeile.
+- Warteschlange: nächster Eintrag erst nach erfolgreichem Speichern.
+- Listen behalten Filter, Sortierung, Seite und Scrollposition beim Hin- und
+  Zurückgehen.
+- Ungespeicherte Änderungen: beim Verlassen fragen «Weiter bearbeiten» /
+  «Änderungen verwerfen». Kein automatisches Speichern.
+
+---
+
+## 4. Rückmeldungen und Zustände
+
+| Zustand | Darstellung |
+|---|---|
+| **Erfolg** | Kurze Meldung oben auf der Zielseite («Event gespeichert»), schliessbar, verschwindet beim nächsten Seitenwechsel. Kein «erfolgreich», kein Ausrufezeichen. |
+| **Fehler am Feld** | Meldung direkt unter dem Feld, Feld rot umrandet; zusätzlich Zusammenfassung oben mit Links zu den Feldern; erstes fehlerhaftes Feld im Fokus. Eingaben bleiben immer erhalten. |
+| **Speicherfehler** | Meldung oben über dem Formular, Eingaben erhalten, «Erneut versuchen». Bei unklarem Ergebnis (Geld!) nicht zum blinden Wiederholen auffordern, sondern aktuellen Stand anzeigen. |
+| **Leer (noch nichts da)** | Ruhiger Satz mit nächstem Schritt («Noch keine Belege. Beleg einreichen»), keine Nullstatistik. |
+| **Keine Treffer** | «Keine Treffer für diese Filter», Filter bleiben sichtbar, «Filter zurücksetzen». |
+| **Laden / Ladefehler** | Kurzer Ladehinweis; bei Fehler «Konnte nicht geladen werden» mit «Erneut versuchen». Nie als 0.00 oder leere Liste tarnen. |
+| **Gesperrt** (z.B. BillBro abgeschlossen, Jahr in Revision) | Werte lesbar, Eingaben aus, ein Satz mit Grund und wer es ändern kann. |
+| **Keine Berechtigung** | Aktion gar nicht anzeigen, wenn man sie nie haben kann. Ist sie nur jetzt nicht möglich, sichtbar mit Grund. Direktaufruf → Seite 403 mit Rückweg. Fehlende Rechte nie als «keine Daten» zeigen. |
+| **Offline** | Hinweis oben, bereits Eingegebenes bleibt, Speichern erst bei Verbindung. |
+
+Status immer auch als Text, nie nur als Farbe. Hell- und Dunkelmodus zeigen
+dieselbe Information.
+
+---
+
+## 5. Tabellen, Filter und Diagramme
+
+Bestätigt (10/2026), `LISTEN_CHARTS_ENTWURF.md`. Kurzfassung:
+
+| Muster | Wofür | Handy | Desktop |
+|---|---|---|---|
+| **Finden und öffnen** | Mitglieder, Buchungen, Events, Belege, Bestellungen | Ruhige Liste: Titel, wichtigster Status/Betrag, zweite Zeile; antippen öffnet Detail | Tabelle, erste Spalte als Link mit Pfeil (`.data-table__link`) |
+| **Werte vergleichen** | Budget/Ist, Jahresplanung, Kontenplan | Tabelle bleibt; nur sie scrollt seitlich, erste Spalte fixiert, Hinweis auf weitere Spalten | Volle Tabelle, Beträge rechtsbündig, Totalzeile |
+| **Rangliste** | GGL, Bewertungen | Schmale Tabelle: Rang, Name, Punkte; eigene Zeile «Du» | gleich, mehr Platz |
+
+**Filter:** Suche zuerst und volle Breite, daneben/darunter Status und
+Sortierung. Seltene Filter unter «Weitere Filter»; aktive Filter bleiben als
+Chips sichtbar. Filterwechsel → Seite 1. Die bisherige Klappe (`.tool-surface`)
+nur noch für seltene Filter, nie für Hauptaktionen oder Saisonwahl.
+
+**Diagramme:**
+- Balken für Vergleiche (Budget), gemeinsamer Nullpunkt, Überschreitung benannt.
+- Linien für Verläufe (GGL), Einheit und Zeitraum beschriftet; Rangdiagramm mit
+  Rang 1 oben.
+- Jedes Diagramm hat die Werte auch als Tabelle (aufklappbar).
+- Vergrössern öffnet einen Dialog mit Tastaturführung; Escape schliesst.
+- Keine erfundenen Nullwerte; ohne Daten ein Satz statt einer leeren Kurve.
+- **Offen:** elf Mitglieder gleichzeitig als Linien. Vorschlag: eigene Linie plus
+  eine wählbare Vergleichsperson, alle anderen grau; bei der GGL-Umsetzung
+  zeigen und entscheiden.
+
+**Mobil vs. Desktop:** Unter etwa 650 px Inhaltsbreite Listen statt Tabellen
+(nur Muster «Finden und öffnen»). Die Seite selbst scrollt nie seitlich, nur
+einzelne Vergleichstabellen. Ab 1024 px Sidebar; der Inhalt darf rechts nie
+abgeschnitten werden.
+
+---
+
+## 6. Erlaubte Abweichungen je Bereich
+
+**Darf je nach Inhalt abweichen**
+
+- Inhalt und Reihenfolge der Abschnitte einer Detailseite (Event hat BillBro und
+  Bewertungen, Buchung hat Beleg und Verlauf).
+- Anzahl und Namen der Tabs (höchstens 4).
+- Welches Tabellenmuster und welcher Diagrammtyp (nach Zweck, Abschnitt 5).
+- Bereichstypische Bausteine wie BillBro-Schrittleiste, Budget-Balken,
+  Merch-Variantenwahl, Dokumentbaum.
+- Kennzahlen-Kacheln auf Auswertungen und in Arbeitsbereichen (nicht im Hub).
+- Hero-Inhalt je Anlass.
+- Rollenabhängige Aktionen (Organisator, Schatzmeister, Revisor, Admin).
+
+**Darf nie abweichen**
+
+- Rahmen: Kopfzeile, vier Bereiche, Kontomenü, Hell/Dunkel.
+- Seitenkopf: Zurück-Link oben links, `h1` ohne Untertitel, Hauptaktion darunter.
+- Zurück eine Ebene hoch; markierter Bereich korrekt.
+- Speichern/Abbrechen am Formularende; Gefahrenaktionen nur unter «Weitere Aktionen».
+- Höchstens eine Hauptaktion je Seite bzw. Schritt.
+- Fehler am Feld, Eingaben bleiben erhalten.
+- Filter getrennt von Aktionen.
+- Leer-, Lade-, Fehler- und Gesperrt-Zustände nach Abschnitt 4.
+- Designsystem gemäss `docs/UI.md` (Tokens, BEM, Lucide-Icons, ss statt Eszett).
+
+Wer davon abweichen will, braucht einen Nutzerentscheid und einen Eintrag im
+Entscheidungslog (Abschnitt 9).
+
+---
+
+## 7. Ist-Abgleich und UX-Pakete
+
+### 7.1 Querschnitt (alle Seiten)
+
+| Abweichung heute | Befunde |
+|---|---|
+| Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich | A-002 |
+| Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop | A-014, A-100 |
+| Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert, auf dem Handy abgeschnitten | A-003, A-004, A-015 |
+| Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert | A-005, A-019 |
+| Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug | A-017, A-018 |
+| Flash-Meldung lässt sich nicht schliessen | A-120 |
+| Theme-Schalter und Zustand laufen auseinander | A-098 |
+| Chart-Vollbild ohne Tastaturführung | A-016 |
+| Login: «Angemeldet bleiben» unter den Feldern, Autofill meldet vorher an | Nutzerwunsch 12.12.2026 |
+| Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte | A-006, A-007, A-099 |
+
+### 7.2 Je Bereich
+
+| Bereich | Abweichungen vom Konzept | Befunde (U3 fachlich, U4 Oberfläche) |
+|---|---|---|
+| **Events** | Neu-Knopf in Klappe; Tab «Heute» statt Hero; Event-Detail «Bearbeiten» als Klappe; Erfassen und Bearbeiten fast doppelt; Archiv-Seitenwechsel ohne Stil | U4: A-020, A-122. U3: A-027 optionale Felder nicht leerbar, A-038 Bearbeiten ändert Uhrzeit, A-039 Places-Felder, A-028 Bereinigung springt falsch, A-034 Jahresplanung, A-041 Bewertung vor Event, A-045/A-047 deaktivierte Bewertungen, A-044 RSVP-Reminder (teils U1e) |
+| **Dashboard und GGL** | Hero nur für Reise; Saisonwahl in Klappe; GGL-Rang im Dashboard anders als in der Tabelle; Linien für elf Mitglieder offen | U3: A-021 exakter Tipp falsch eingereiht, A-022 Ergebnisse nicht aktualisiert, A-032 Rang bei Gleichstand (= U3-02), A-040 unterschiedliche Teilnehmendenbestände. U4: A-016 |
+| **Verein, Mitglieder, Konto** | Hub im Hub; keine Mitglied-Detailseite; Kontoseiten-Rückwege; Technik-Status unsichtbar | U4: A-002, A-119. U3: A-084/A-085 (in U1l–U1n behandelt, beim Umbau nachprüfen), A-139 (U1x/U1y) |
+| **Buchhaltung** | 9 Tabs statt 3 Arbeitsbereiche; Beleg-Upload endet gesperrt; Importtabelle verdeckt auf dem Handy; alte Parallelseiten | U3: A-072. U4: A-123. Altlast: `accounts.html`, `stats.html` (U6) |
+| **Merch** | Zielversion v2 auf separatem Branch; Gruppierung verändert Filter; leere/doppelte Bestellung | U4: A-056. U3: A-048, A-052 (A-051/A-054 in U2-13/14). Abhängig von F7 und v2-Entscheid |
+| **Dokumente** | kein Bereich markiert; Suche vermischt Fehler und Leerzustand; Ordnerwahl | U3: A-091, A-092, A-127–A-132, A-134–A-136 (A-093 in U1-R04c). U4: A-126. Tiefe Priorität |
+| **Öffentliche Seiten** | eigenes Muster; Datenfehler als leere Ergebnisse | U3: A-094, A-095, A-096 |
+
+Die Zuordnung beruht auf den Titeln in `PAKETREGISTER.csv`; vor jedem Paket die
+Befunde in `FINDINGS.md` nachlesen und prüfen, ob sie durch U1/U2 schon erledigt sind.
+
+### 7.3 Priorisierte UX-Pakete
+
+Grundsatz aus der Release-Lehre: **erst die gemeinsamen Bausteine, dann Bereich
+für Bereich**, jedes Paket klein genug für einen eigenen Release, vor dem Release
+auf Staging vom Nutzer getestet. So sieht nach jedem Paket ein ganzer Bereich
+stimmig aus, nicht nur ein Detail.
+
+| # | Paket | Inhalt | Warum hier |
+|---|---|---|---|
+| **UX-1** | Rahmen und Bausteine | Login-Checkbox vor den Feldern; Rückweg- und Markierungsregel auf allen Seiten (A-002); Desktop nicht abschneiden (A-014, A-100); Flash schliessen (A-120); Theme (A-098); gemeinsamer Seitenkopf mit Hauptaktion; Tab-Baustein (max. 4, URL, Zurück, Tastatur: A-003, A-004, A-015); Filterleiste getrennt von Aktionen (A-005, A-019); Formularfelder mit Feldfehlern (A-017, A-018); Chart-Dialog (A-016) | Wirkt sofort auf jeder Seite und ist Voraussetzung für alle Bereichspakete. Login betrifft alle Mitglieder. |
+| **UX-2** | Events | Hero statt Tab «Heute»; Neu-Knopf; Detail mit Knopf «Bearbeiten» und «Weitere Aktionen»; ein Formular für Neu/Bearbeiten (A-020, A-027, A-038, A-039); Archiv (A-122); Bereinigung (A-028); Jahresplanung (A-034); Bewertungen (A-041, A-045, A-047) | Meistgenutzter Bereich, jeden Monat (BillBro). |
+| **UX-3** | Dashboard und GGL | Hero-Regel auf dem Dashboard; Saisonwahl sichtbar; GGL-Fachfehler (A-021, A-022, A-032 = U3-02, A-040); Verlauf für elf Mitglieder entscheiden | Sichtbar für alle; GGL-Fehler betreffen die Wertung. F8 vorher klären. |
+| **UX-4** | Verein und Konto | Hub ohne «Admin-Bereich»; Mitglied-Detailseite; Kontoseiten (Profil, Sicherheit, Einstellungen) nach Regel 5; A-119 | Wenige Nutzer täglich, aber die Orientierung im ganzen Verein-Bereich hängt daran. |
+| **UX-5** | Buchhaltung | 3 Arbeitsbereiche statt 9 Tabs; Beleg-Upload (A-072); Import auf dem Handy (A-123); Altseiten entfernen | Betrifft vor allem Schatzmeister/Revision; Entwürfe schon bestätigt. |
+| **UX-6** | Merch | Nach Entscheid v1 vs. v2 und F7; A-048, A-052, A-056 | Hängt an offenen Fachentscheiden. |
+| **UX-7** | Dokumente | Restliche Dokumentbefunde, Altlast Klassifizierung | Verein nutzt Google Drive direkt; tiefe Priorität. |
+| – | Öffentliche Seiten | A-094–A-096 | Separat, wenn Bedarf. |
+
+UX-1 darf in zwei Releases geteilt werden: **UX-1a** (Login, Rückwege,
+Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
+(Seitenkopf, Tabs, Filterleiste, Formularfelder: neue gemeinsame Bausteine).
+
+---
+
+## 8. Arbeitsweise für spätere Pakete
+
+1. Dieses Dokument und `docs/UI.md` lesen; betroffene Befunde in `FINDINGS.md`.
+2. Pro Paket nur den genannten Bereich umbauen, dafür vollständig nach den
+   Seitentypen.
+3. Handy, Tablet, Desktop sowie Hell und Dunkel prüfen.
+4. Abweichungstabelle (Abschnitt 7) nachführen: erledigte Zeilen streichen.
+5. Staging, Test durch den Nutzer, erst dann Release.
+
+---
+
+## 9. Entscheidungslog
+
+| Datum | Entscheidung | Quelle |
+|---|---|---|
+| 10/2026 | App-Rahmen, Dashboard-Reihenfolge, Eventdetail, Buchhaltung in 3 Bereichen, Formular-, Listen-/Chart- und Warteschlangenmuster bestätigt | App-Audit-Entwürfe |
+| 12.12.2026 | Ebenenmodell (Rahmen, Ebene 1–4) und acht Seitentypen bestätigt | Nutzer |
+| 12.12.2026 | Sechs Grundregeln (Abschnitt 3) bestätigt, inkl. Wegfall «Admin-Bereich» und Events-Tab «Heute», Kontoseiten ohne markierten Bereich | Nutzer |
+| 12.12.2026 | Gesamtdokument und Paketreihenfolge UX-1 bis UX-7 abgenommen | Nutzer |
