@@ -31,13 +31,13 @@
     {% if prev_event or next_event %}
     <nav class="event-detail-nav page-actions page-actions--inline" aria-label="Event wechseln">
         {% if prev_event %}
-        <a href="{{ url_for('events.detail', event_id=prev_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__prev" aria-label="Vorheriges Event">
+        <a href="{{ url_for('events.detail', event_id=prev_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__prev" data-tab-sync aria-label="Vorheriges Event">
             {{ lucide_icon('chevron-left') }}
             Vorher
         </a>
         {% endif %}
         {% if next_event %}
-        <a href="{{ url_for('events.detail', event_id=next_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__next" aria-label="Nächstes Event">
+        <a href="{{ url_for('events.detail', event_id=next_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__next" data-tab-sync aria-label="Nächstes Event">
             Weiter
             {{ lucide_icon('chevron-right') }}
         </a>

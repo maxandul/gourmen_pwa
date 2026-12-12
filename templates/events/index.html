@@ -740,7 +740,7 @@
                     <div class="modal__container events-stats-chart-modal__container">
                         <div class="modal__header">
                             <h2 class="modal__title" id="events-stats-chart-fullscreen-title">Chart-Vollbild</h2>
-                            <button type="button" class="modal__close" data-events-stats-modal-close aria-label="Vollbild schließen">
+                            <button type="button" class="modal__close" data-events-stats-modal-close aria-label="Vollbild schliessen">
                                 {{ lucide_icon('x') }}
                             </button>
                         </div>
@@ -750,7 +750,7 @@
 
                 <script type="application/json" id="events-monatsessen-charts-data">{{ ms.charts_json|tojson }}</script>
                 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-                <script src="{{ url_for('static', filename='js/v2/events-monatsessen-stats.js') }}?v=1.2.5" defer></script>
+                <script src="{{ url_for('static', filename='js/v2/events-monatsessen-stats.js') }}?v=1.2.6" defer></script>
                 {% else %}
                 <div class="empty-state" role="status">
                     <div class="empty-state__icon" aria-hidden="true">

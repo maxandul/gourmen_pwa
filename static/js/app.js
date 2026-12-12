@@ -144,6 +144,37 @@ function initializeFlashMessages() {
     updateFlashMessagesPosition();
 }
 
+// Feldfehler (UX-1b-1, A-018): Jede `.form-field__error` gehoert zum Eingabefeld
+// im selben `.form-field`. Hier zentral verknuepfen (aria-invalid,
+// aria-describedby) und das erste fehlerhafte Feld fokussieren, damit
+// Screenreader und Tastatur direkt beim Fehler landen.
+let fieldErrorUid = 0;
+function initializeFieldErrors() {
+    const errors = document.querySelectorAll('.form-field .form-field__error');
+    let firstInvalid = null;
+    errors.forEach(error => {
+        if (!error.textContent.trim()) return;
+        const field = error.closest('.form-field');
+        const input = field && field.querySelector(
+            'input:not([type="hidden"]), select, textarea'
+        );
+        if (!input) return;
+        if (!error.id) {
+            error.id = (input.id || ('field-' + (++fieldErrorUid))) + '-error';
+        }
+        const described = (input.getAttribute('aria-describedby') || '')
+            .split(/\s+/).filter(Boolean);
+        if (!described.includes(error.id)) described.push(error.id);
+        input.setAttribute('aria-describedby', described.join(' '));
+        input.setAttribute('aria-invalid', 'true');
+        if (!firstInvalid && !input.disabled) firstInvalid = input;
+    });
+    const focusTaken = document.activeElement && document.activeElement !== document.body;
+    if (firstInvalid && !focusTaken) {
+        firstInvalid.focus({ preventScroll: false });
+    }
+}
+
 // Star Rating System
 function initializeStarRatings() {
     const starRatings = document.querySelectorAll('.star-rating');
@@ -478,6 +509,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize flash messages
     initializeFlashMessages();
     
+    // Feldfehler mit Feldern verknuepfen (vor anderen Initialisierungen,
+    // damit ein Fehler dort die Verknuepfung nicht verhindert)
+    initializeFieldErrors();
+
     // Initialize star ratings
     initializeStarRatings();
     

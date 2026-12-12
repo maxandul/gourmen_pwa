@@ -1077,7 +1077,7 @@ a.btn:active {
   font-weight: var(--font-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
+  color: var(--color-text-tertiary);
 }
 
 .metrics-insight-panel__list {
@@ -5308,7 +5308,7 @@ a.card--dash-tile__hit {
   max-width: 40rem;
   line-height: 1.45;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
 }
 
 .cleanup-undo-form {
@@ -5336,7 +5336,7 @@ a.card--dash-tile__hit {
 
 .cleanup-step-nav__counter {
   margin: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
 
