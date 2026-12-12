@@ -7,6 +7,9 @@
 {% block content %}
 <div class="container">
     <div class="page-header">
+        <p class="page-back">
+            <a href="{{ url_for('member.security') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Sicherheit</span></a>
+        </p>
         <h1>
             {{ lucide_icon('shield-check') }}
             2FA einrichten

@@ -24,6 +24,13 @@
                 <form method="POST" class="form">
                     {{ form.hidden_tag() }}
 
+                    {# Vor den Feldern (UX-1a): Passwort-Autofill kann das Formular
+                       sofort absenden, die Wahl muss also vorher moeglich sein. #}
+                    <div class="form-field" style="display: flex; align-items: center; gap: var(--space-2);">
+                        {{ form.remember_me(class="form-field__checkbox") }}
+                        {{ form.remember_me.label }}
+                    </div>
+
                     <div class="form-field">
                         {{ form.email.label(class="form-field__label") }}
                         {{ form.email(class="form-field__input", type="email", autocomplete="email", autocapitalize="none", autocorrect="off", spellcheck="false") }}
@@ -46,11 +53,6 @@
                             {% endfor %}
                         </span>
                         {% endif %}
-                    </div>
-
-                    <div class="form-field" style="display: flex; align-items: center; gap: var(--space-2);">
-                        {{ form.remember_me(class="form-field__checkbox") }}
-                        {{ form.remember_me.label }}
                     </div>
 
                     <div class="form-actions">

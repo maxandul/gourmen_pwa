@@ -68,4 +68,33 @@
       closeDrawer();
     }
   });
+
+  /* A-100: Ab 1024px blendet CSS den Drawer aus. Ein offener Modal-Dialog
+     bliebe sonst unsichtbar aktiv und blockiert die Desktop-Links. Deshalb
+     beim Breitenwechsel echt schliessen; Fokus nicht auf den dann
+     versteckten Menue-Knopf, sondern auf den ersten Desktop-Link. */
+  var desktop = window.matchMedia('(min-width: 1024px)');
+  function onBreakpoint(e) {
+    if (!e.matches || !dialog.open) {
+      return;
+    }
+    var hadFocus = dialog.contains(document.activeElement);
+    dialog.close();
+    setExpanded(false);
+    if (hadFocus) {
+      var target = document.querySelector('.public-topnav__nav--desktop a');
+      if (target) {
+        try {
+          target.focus();
+        } catch (e3) {
+          /* Fokus optional */
+        }
+      }
+    }
+  }
+  if (typeof desktop.addEventListener === 'function') {
+    desktop.addEventListener('change', onBreakpoint);
+  } else if (typeof desktop.addListener === 'function') {
+    desktop.addListener(onBreakpoint);
+  }
 })();

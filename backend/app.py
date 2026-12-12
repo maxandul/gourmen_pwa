@@ -209,6 +209,16 @@ def register_context_processors(app):
         return dict(config=app.config)
 
     @app.context_processor
+    def inject_nav_area():
+        """Markierter Bereich in Sidebar und Bottom-Nav (UX-Konzept Regel 5, A-002)."""
+        from flask import has_request_context
+        from backend.services.navigation import nav_area_for
+
+        if not has_request_context():
+            return dict(nav_area=None)
+        return dict(nav_area=nav_area_for(request.endpoint))
+
+    @app.context_processor
     def inject_seo():
         """Canonical-URL und Indexierungs-Flag fuer die Meta-Tags in base.html.
 

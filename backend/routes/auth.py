@@ -276,7 +276,7 @@ def enroll_2fa():
     mfa_data = MemberMFA.query.filter_by(member_id=current_user.id).first()
     if mfa_data and mfa_data.is_totp_enabled:
         flash('2FA ist bereits aktiviert', 'info')
-        return redirect(url_for('member.profile'))
+        return redirect(url_for('member.security'))
     
     # Generate new secret only if not already in session
     if '2fa_secret' not in session:
@@ -298,7 +298,7 @@ def enroll_2fa():
             mfa_data = MemberMFA.query.filter_by(member_id=user.id).populate_existing().first()
             if mfa_data and mfa_data.is_totp_enabled:
                 flash('2FA ist bereits aktiviert', 'info')
-                return redirect(url_for('member.profile'))
+                return redirect(url_for('member.security'))
             if not mfa_data:
                 mfa_data = MemberMFA(member_id=user.id)
                 db.session.add(mfa_data)
@@ -349,7 +349,7 @@ def disable_2fa():
     mfa_data = MemberMFA.query.filter_by(member_id=current_user.id).first()
     if not mfa_data or not mfa_data.is_totp_enabled:
         flash('2FA ist nicht aktiviert', 'info')
-        return redirect(url_for('member.profile'))
+        return redirect(url_for('member.security'))
     
     step_up_form = StepUpForm()
     if (step_up_form.validate_on_submit()
@@ -359,7 +359,7 @@ def disable_2fa():
             abort(403)
         mfa_data = MemberMFA.query.filter_by(member_id=user.id).populate_existing().first()
         if not mfa_data or not mfa_data.is_totp_enabled:
-            return redirect(url_for('member.profile'))
+            return redirect(url_for('member.security'))
         if current_user.check_password(step_up_form.password.data):
             # Disable 2FA
             mfa_data.is_totp_enabled = False
@@ -381,7 +381,7 @@ def disable_2fa():
             SecurityService.log_audit_event(AuditAction.DISABLE_MFA, 'member_mfa', current_user.id)
             
             flash('2FA erfolgreich deaktiviert', 'success')
-            return redirect(url_for('member.profile'))
+            return redirect(url_for('member.security'))
         else:
             flash('Ungültiges Passwort', 'error')
     
@@ -476,7 +476,7 @@ def change_password():
                             or url_for('dashboard.index'))
         else:
             session.pop('password_change_return', None)
-            return redirect(url_for('member.profile'))
+            return redirect(url_for('member.security'))
     
     return render_template('auth/change_password.html', form=form)
 
@@ -691,4 +691,4 @@ def remember_device():
 def backup_codes():
     """Legacy entry: codes are only issued in the confirmed enrollment POST."""
     flash('Backup-Codes werden nur nach der 2FA-Einrichtung angezeigt. Falls du sie verloren hast, kannst du 2FA deaktivieren und neu einrichten.', 'info')
-    return redirect(url_for('member.profile'))
+    return redirect(url_for('member.security'))

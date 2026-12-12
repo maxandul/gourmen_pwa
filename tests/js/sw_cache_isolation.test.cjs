@@ -7,6 +7,8 @@ const source = fs.readFileSync('static/sw.js', 'utf8');
 const version = source.match(/const VERSION = '([^']+)'/)[1];
 const current = `gourmen-static-v${version}`;
 const offline = source.match(/'\/static\/offline\.[a-f0-9]+\.html'/)[0].slice(1,-1);
+// Aktuelles CSS-Bundle aus sw.js lesen statt Hash fest einzutragen (bricht sonst bei jedem Cache-Buster).
+const cssBundle = source.match(/'\/static\/css\/main-v2\.[a-f0-9]+\.css'/)[0].slice(1,-1);
 const publicResponse = body => new Response(body, {headers: {'Cache-Control':'public, max-age=3600'}});
 function fixture() {
     const handlers = {}, stores = new Map(), calls = [], lifecycle = [];
@@ -90,7 +92,7 @@ test('static install and offline resources survive; HTML fallback scoped to curr
     assert.ok(f.lifecycle.includes('skip'));
     assert.ok(f.stores.get(current).size > 10);
     f.setFetch(async () => {throw Error('offline');});
-    assert.equal(await (await f.dispatch('/static/css/main-v2.fa47ba3e.css')).response.text(),'static');
+    assert.equal(await (await f.dispatch(cssBundle)).response.text(),'static');
     assert.equal(await (await f.dispatch('/dashboard/',{Accept:'text/html'})).response.text(),'static');
     const api=(await f.dispatch('/api/example')).response;
     assert.equal(api.status,503); assert.equal((await api.json()).error,'offline');
