@@ -365,14 +365,14 @@ Entscheidungslog (Abschnitt 9).
 |---|---|
 | ~~Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich~~ **erledigt UX-1a** (zentrale Zuordnung `nav_area`) | A-002 |
 | ~~Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop~~ **erledigt UX-1a** | A-014, A-100 |
-| Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert, auf dem Handy abgeschnitten | A-003, A-004, A-015 |
+| ~~Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert~~ **erledigt UX-1b-1**; offen: auf dem Handy abgeschnitten (UX-1b-3, max. 4 Tabs) | A-003, A-004, A-015 |
 | Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert | A-005, A-019 |
-| Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug | A-017, A-018 |
+| ~~Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug~~ **erledigt UX-1b-1**; offen: Fehlerzusammenfassung oben (Baustein Formularfeld, UX-1b-3) | A-017, A-018 |
 | ~~Flash-Meldung lässt sich nicht schliessen~~ **erledigt UX-1a** (Fehler/Warnung bleiben bis zum Schliessen) | A-120 |
 | ~~Theme-Schalter und Zustand laufen auseinander~~ **erledigt UX-1a** (Standard Hell, kein Systemmodus) | A-098 |
-| Chart-Vollbild ohne Tastaturführung | A-016 |
+| ~~Chart-Vollbild ohne Tastaturführung~~ **erledigt UX-1b-1** | A-016 |
 | ~~Login: «Angemeldet bleiben» unter den Feldern, Autofill meldet vorher an~~ **erledigt UX-1a** | Nutzerwunsch 12.12.2026 |
-| Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte | A-006, A-007, A-099 |
+| Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte (A-099 auf aktiven Seiten **erledigt UX-1b-1**; Rest in ungenutzten Bausteinen → UX-1b-2) | A-006, A-007, A-099 |
 
 ### 7.2 Je Bereich
 
@@ -416,6 +416,16 @@ Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
 Nicht enthalten und weiterhin offen: Rückwege anderer Bereiche ausser Konto
 (z.B. Bereinigung «Zurück zum Dashboard», UX-2), eigene Zugriffe aus
 Sicherheit markieren Verein (`admin.member_area_permissions`, UX-4).
+
+**UX-1b in drei Pakete geteilt (Nutzerentscheid 13.12.2026, Reihenfolge):**
+**UX-1b-1** unsichtbare Fehler in Bausteinen (Tabs A-003/A-004/A-015,
+Chart-Dialog A-016, Formularfelder A-017/A-018, Designwerte A-099) – umgesetzt
+13.12.2026 auf eigenem Branch; **UX-1b-2** CSS-Sanierung ohne sichtbare
+Änderung (A-006, A-007) mit automatischem Bildvergleich; **UX-1b-3** sichtbare
+Bausteine (Seitenkopf mit Hauptaktion, Tabs auf dem Handy, Filterleiste
+A-005/A-019, Fehlerzusammenfassung) über die Musterseite entscheiden.
+Abweichung von Abschnitt 8 (CSS zuerst) bewusst: Fehler sind klein und sofort
+spürbar.
 
 ---
 
@@ -473,4 +483,5 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 12.12.2026 | Sechs Grundregeln (Abschnitt 3) bestätigt, inkl. Wegfall «Admin-Bereich» und Events-Tab «Heute», Kontoseiten ohne markierten Bereich | Nutzer |
 | 12.12.2026 | Gesamtdokument und Paketreihenfolge UX-1 bis UX-7 abgenommen | Nutzer |
 | 12.12.2026 | Arbeitsweise in drei Schichten und Form des Seitensteckbriefs (Probe Eventdetail) bestätigt | Nutzer |
+| 13.12.2026 | UX-1b in drei Pakete geteilt, Fehler vor CSS-Sanierung | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

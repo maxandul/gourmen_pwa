@@ -555,6 +555,13 @@ Lesefehlerbehandlung. Regression: `tests/routes/test_sensitive_data_preservation
   vom Blueprint-Muster abweicht (z.B. Kontoseite oder Route unter `/admin`,
   die fachlich zu Events gehört): Eintrag in `_ENDPOINT_AREAS` in
   `backend/services/navigation.py` plus Testfall in `tests/services/test_navigation.py`.
+- **Tabs**: kein seitenspezifisches Tab-JavaScript; `tabs.js` übernimmt
+  ARIA, Tastatur und History. Links oder Formularfelder ausserhalb der Tabs,
+  die den aktiven Tab mitführen sollen, bekommen `data-tab-sync`.
+- **Formularfelder**: Label per `for` an die tatsächliche Feld-ID; Fehler als
+  `.form-field__error` im selben `.form-field` (Verknüpfung macht `app.js`).
+- **Modale Dialoge**: `.modal[aria-modal="true"][data-open]` – Fokusführung
+  nicht selbst bauen, `focus-trap.js` übernimmt sie.
 
 ## Tests
 

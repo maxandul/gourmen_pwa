@@ -228,7 +228,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.form` | – | Formular-Container |
-| `.form-field` | – | Form-Feld (Label + Input + Error) |
+| `.form-field` | – | Form-Feld (Label + Input + Error). Label immer per `for` mit der Feld-ID verbinden (auch bei überschriebener `id`: `field.label(for_=...)`; dynamische Zeilen mit eindeutiger ID je Zeile). `.form-field__error` im selben `.form-field` wird von `app.js` (`initializeFieldErrors`) per `aria-describedby`/`aria-invalid` mit dem Feld verknüpft; das erste fehlerhafte Feld erhält den Fokus (UX-1b-1, A-017/A-018). |
 | `.form-field__required` | – | Pflichtfeld-Kennzeichnung (z.B. roter Stern direkt am Label; `aria-hidden` wenn ergänzend zu serverseitiger Validierung) |
 | `.form-actions` | – | Buttons-Container am Form-Ende |
 | `.merch-variant-picks` | `__legend`, `__list`, `__item`, `__pill`, `__native` (mit `.sr-only`), `__face`, `__edit` | Merch-Artikelform: Farben/Grössen als **Pillen**; Verknüpfung zu Stammdaten-Seiten; `templates/admin/merch_v2/article_form.html` |
@@ -242,15 +242,16 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.merch-lookup-list` | `__item` | Farben/Grössen-Stammdaten: Liste statt Tabelle |
 | `.merch-lookup-create` | `__row`, `__field`, `__actions` | Neue Zeile Stammdaten (Eingabe + Anlegen nebeneinander) |
 | `.merch-lookup-row` | `__slug`, `__field`, `__actions` | Umbenennen-Zeile pro Eintrag |
-| `partials/_form_macros.html` | `required_mark(field)`, `field_errors(field)` | Wiederverwendbare Jinja-Makros für Pflicht-Stern (über `field.flags.required`) und erste Validierungsmeldung |
+| `partials/_form_macros.html` | `required_mark(field)`, `field_errors(field)` | Wiederverwendbare Jinja-Makros für Pflicht-Stern (über `field.flags.required`) und erste Validierungsmeldung (mit `id="<feld-id>-error"`) |
 
 ### 5.7 Tabs / Disclosure
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.tabs` | `--panel` | Tab-Container (mit `--panel` für Bereichs-Tabs wie Events/GGL) |
-| `.tabs__nav` / `.tabs__tab` | – | Tab-Navigation |
+| `.tabs__nav` / `.tabs__tab` | – | Tab-Navigation. Verhalten zentral in `static/js/v2/tabs.js` (UX-1b-1): **Tab-Widget**, wenn gleich viele Tabs wie `.tabs__panel` und nicht alle `data-force-navigation` – W3C-Tab-Muster (ARIA-Verknüpfung, Pfeiltasten/Pos1/Ende, Enter/Leertaste), URL-Parameter `tab` inkl. Browser-Zurück auf den Standard-Tab. Sonst **Seitennavigation**: Tab-Rollen werden entfernt, aktiver Link `aria-current="page"`. Elemente mit `data-tab-sync` (Links/Formularfelder) übernehmen den aktiven `tab` (A-003, A-004, A-015). |
 | `.disclosure` | – | Aufklappbares Element (für Tool-Strip) |
+| `.modal` | `__backdrop`, `__container`, `__header`, `__title`, `__close`; Zustand `data-open` + `hidden`, `role="dialog" aria-modal="true"` | Chart-Vollbild (Events, GGL, Buchhaltung). Fokusführung zentral in `focus-trap.js` (`initModalFocusManagement`): Fokus auf `.modal__close`, Tab bleibt im Dialog, Fokus zurück zum Auslöser (UX-1b-1, A-016). Seitenskripte schalten nur `data-open`. |
 
 ### 5.7.1 Topbar Auto-Hide (Mobile + Tablet)
 

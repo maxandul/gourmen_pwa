@@ -10,7 +10,9 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | Paket | Inhalt | Status |
 |---|---|---|
 | UX-1a | Login-Checkbox, Rückwege/Markierung (A-002), Desktop-Breite (A-014, A-100), Flash (A-120), Theme (A-098) | umgesetzt auf Branch, Staging-Test offen |
-| UX-1b | Seitenkopf, Tabs, Filterleiste, Formularfelder, Chart-Dialog, CSS-Grundsanierung | pending |
+| UX-1b-1 | Unsichtbare Fehler: Tabs (A-003/004/015), Chart-Dialog (A-016), Formularfelder (A-017/018), Designwerte (A-099) | umgesetzt auf Branch `claude/ux-1b1-bausteine`, Staging-Test offen |
+| UX-1b-2 | CSS-Sanierung ohne sichtbare Änderung (A-006, A-007), Bildvergleich | pending |
+| UX-1b-3 | Sichtbare Bausteine über Musterseite: Seitenkopf, Tabs Handy, Filterleiste (A-005/019), Fehlerzusammenfassung | pending |
 | UX-2 | Events | pending (Probe-Steckbrief Eventdetail vorhanden) |
 | UX-3 | Dashboard und GGL | pending |
 | UX-4 | Verein und Konto | pending |
