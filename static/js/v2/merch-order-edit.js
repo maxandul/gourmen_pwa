@@ -30,11 +30,26 @@
       const sizeSelect = row.querySelector('.size-select');
       const qtyInput = row.querySelector('.quantity-input');
       if (colorSelect && sizeSelect && qtyInput) {
+        const initialQuantity = qtyInput.value;
+        const initialSize = colorSelect.dataset.preselectSize || sizeSelect.value;
         // Falls Größe schon gesetzt, sicherstellen, dass Optionen korrekt sind
         handleColorChange(colorSelect, articleMap, true);
         if (colorSelect.value && sizeSelect.value) {
           handleSizeChange(sizeSelect, articleMap);
         }
+        // Initialization must retain saved values and rejected POST input.
+        if (initialSize && !sizeSelect.value) {
+          const option = document.createElement('option');
+          option.value = initialSize;
+          option.textContent = initialSize + ' (nicht verfügbar)';
+          sizeSelect.appendChild(option);
+          sizeSelect.value = initialSize;
+          sizeSelect.disabled = false;
+        }
+        if (colorSelect.value || initialSize || (initialQuantity && initialQuantity !== '0')) {
+          qtyInput.disabled = false;
+        }
+        qtyInput.value = initialQuantity;
       }
     });
 
@@ -74,7 +89,7 @@
     articles.forEach((article) => {
       const variantsMap = {};
       (article.variants || []).forEach((v) => {
-        variantsMap[`${v.color}_${v.size}`] = v;
+        variantsMap[JSON.stringify([v.color, v.size])] = v;
       });
       map[article.id] = {
         colors: article.available_colors || [],
@@ -195,7 +210,7 @@
     resetRow(null, qty, priceEl);
 
     if (color && size) {
-      const variant = article.variantsMap[`${color}_${size}`];
+      const variant = article.variantsMap[JSON.stringify([color, size])];
       if (variant) {
         qty.disabled = false;
         qty.dataset.price = variant.price;

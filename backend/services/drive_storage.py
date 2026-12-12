@@ -4,8 +4,8 @@ Authoritative Spezifikation: docs/capabilities/drive.md (Drive-Browser-Modell).
 
 Authentifiziert via Service-Account-Key aus `GOOGLE_SERVICE_ACCOUNT_KEY`
 (Base64-encoded JSON), arbeitet auf dem Shared Drive `GOOGLE_DRIVE_ID`.
-Alle Schreib-Operationen sind atomar (Drive + DB) oder werfen explizite
-Fehler.
+Drive und lokale DB bilden keine gemeinsame Transaktion. Kritische externe
+Loeschaktionen verwenden ein dauerhaftes lokales Intent-/Abschlussjournal.
 
 Strikte App-Regel: Routes rufen Services, Services rufen Models und externe
 APIs. Routes enthalten keine Drive-Aufrufe direkt.
@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import binascii
 import io
+import hashlib
 import json
 import logging
 import re
@@ -379,6 +380,27 @@ _drive_retry = retry(
 
 class DriveStorageService:
     """Service-Layer fuer Google Shared Drive Operations."""
+
+    @classmethod
+    def _require_document_permission(cls, document, actor, *, write=False):
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        check = Policy.can_manage_document if write else Policy.can_read_document
+        if not check(actor, document, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
+            raise DriveValidationError('Dokumentzugriff nicht erlaubt.')
+
+    @staticmethod
+    def _require_folder_write(folder_id, actor):
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        if not Policy.can_manage_item(actor, folder_id, is_folder=True):
+            raise DriveValidationError('Zielordner nicht erlaubt.')
+
+    @classmethod
+    def classification_metadata(cls, drive_id):
+        drive = cls._build_drive()
+        meta = cls._drive_file_meta(drive, drive_id)
+        if meta.get('trashed') or not cls._folder_reachable_from_root(drive, drive_id, cls.get_root_id()):
+            raise DriveValidationError('Objekt liegt nicht im Vereins-Drive.')
+        return dict(meta, is_folder=meta.get('mimeType') == GOOGLE_FOLDER_MIME)
 
     # -- Auth / Client ------------------------------------------------------
 
@@ -802,6 +824,14 @@ class DriveStorageService:
         mime_type: str | None = None,
     ) -> Document:
         """Laedt nach Drive hoch und legt den Document-Datensatz an."""
+        cls._require_folder_write(drive_folder_id, uploader)
+        if event_id is not None:
+            from backend.models.event import Event
+            event = db.session.get(Event, event_id)
+            if (uploader is None or not uploader.is_active or event is None
+                    or not event.is_visible_to(uploader)):
+                raise DriveValidationError("Eventzuordnung nicht erlaubt.")
+
         try:
             from googleapiclient.errors import HttpError
             from googleapiclient.http import MediaIoBaseUpload
@@ -860,6 +890,15 @@ class DriveStorageService:
                 last_seen_at=datetime.utcnow(),
             )
             db.session.add(document)
+            from backend.services.document_permissions import DocumentPermissionService as Policy
+            from backend.models.document_policy import DocumentPolicy, DocumentPolicyChange
+            folder_policy = Policy.policy(drive_folder_id)
+            if folder_policy:
+                file_policy = DocumentPolicy(drive_id=document.drive_file_id, is_folder=False,
+                    access_level=folder_policy.access_level, maintenance_scope=folder_policy.maintenance_scope)
+                db.session.add(file_policy)
+                db.session.add(DocumentPolicyChange(drive_id=document.drive_file_id, actor_id=uploader.id,
+                    reason='Upload: explizite Zielordnerzuordnung uebernommen.', before=None, after=file_policy.snapshot()))
             db.session.commit()
         except Exception:
             db.session.rollback()
@@ -927,6 +966,49 @@ class DriveStorageService:
         )
         logger.info("Drive-Ordner «%s» unter %s angelegt", name, parent_id)
         return created["id"]
+
+    @classmethod
+    def reserve_file_id(cls):
+        """Reserve only; caller must persist this ID before creating any file."""
+        return cls._build_drive().files().generateIds(count=1, space='drive', type='files').execute()['ids'][0]
+
+    @classmethod
+    def upload_reserved_pdf(cls, payload, file_id, folder_id, filename_stem):
+        """Create at most one binary file; retry verifies exact persisted content."""
+        from googleapiclient.errors import HttpError
+        from googleapiclient.http import MediaIoBaseUpload
+        if not isinstance(payload, bytes) or not payload:
+            raise DriveValidationError('PDF-Inhalt fehlt.')
+        cls.validate_upload(len(payload), 'application/pdf', filename_stem)
+        drive = cls._build_drive()
+
+        def metadata():
+            try:
+                return drive.files().get(
+                    fileId=file_id, fields='id,mimeType,parents,trashed,md5Checksum',
+                    supportsAllDrives=True).execute()
+            except HttpError as exc:
+                if exc.resp.status == 404:
+                    return None
+                raise
+
+        meta = metadata()
+        if meta is None:
+            body = dict(id=file_id, name=sanitize_drive_filename(filename_stem, 'pdf'),
+                        parents=[folder_id], mimeType='application/pdf')
+            try:
+                cls._drive_create_file(drive, body, MediaIoBaseUpload(
+                    io.BytesIO(payload), mimetype='application/pdf', resumable=False))
+            except HttpError as exc:
+                if exc.resp.status != 409:
+                    raise
+            meta = metadata()
+        # Check binary checksum, not merely a caller-controlled app property.
+        if (not meta or meta.get('id') != file_id or meta.get('trashed')
+                or meta.get('mimeType') != 'application/pdf' or folder_id not in meta.get('parents', [])
+                or meta.get('md5Checksum') != hashlib.md5(payload).hexdigest()):
+            raise DriveValidationError('Berichtsdatei weicht ab. Bestehende Datei nicht ersetzen.')
+        return meta
 
     @classmethod
     def upload_bytes(
@@ -1087,8 +1169,9 @@ class DriveStorageService:
         return meta.get("name") or "Unbenannt"
 
     @classmethod
-    def download_document(cls, document: Document) -> tuple[bytes, str, str]:
+    def download_document(cls, document: Document, *, reader: Member) -> tuple[bytes, str, str]:
         """Bytes, MIME, Original-Dateiname aus Drive."""
+        cls._require_document_permission(document, reader)
         try:
             from googleapiclient.http import MediaIoBaseDownload
         except ImportError as exc:
@@ -1096,6 +1179,10 @@ class DriveStorageService:
 
         drive = cls._build_drive()
         meta = cls._drive_file_meta(drive, document.drive_file_id)
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        parent = (meta.get('parents') or [None])[0]
+        if not Policy.can_read_file_at(reader, document.drive_file_id, parent, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
+            raise DriveValidationError('Aktueller Dateiordner nicht erlaubt.')
         name = meta.get("name") or "download"
         mime = meta.get("mimeType") or "application/octet-stream"
 
@@ -1144,11 +1231,19 @@ class DriveStorageService:
         *,
         audit_move: bool = True,
     ) -> None:
+        cls._require_document_permission(document, moved_by, write=True)
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        is_shared_archive = new_parent_id == cls._archive_folder_id_config()
+        if not (is_shared_archive and Policy.can_read_folder(moved_by, new_parent_id, root_id=cls.get_root_id())):
+            cls._require_folder_write(new_parent_id, moved_by)
         cls.assert_is_folder_in_drive(new_parent_id)
         drive = cls._build_drive()
         meta = cls._drive_file_meta(drive, document.drive_file_id)
         parents = meta.get("parents") or []
         old_parent_id = parents[0] if parents else document.drive_parent_id
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        if not Policy.can_read_file_at(moved_by, document.drive_file_id, old_parent_id, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
+            raise DriveValidationError('Aktueller Dateiordner nicht erlaubt.')
         if old_parent_id == new_parent_id:
             return
         cls._move_drive_file(
@@ -1172,6 +1267,7 @@ class DriveStorageService:
 
     @classmethod
     def archive_document(cls, document: Document, archived_by: Member) -> None:
+        cls._require_document_permission(document, archived_by, write=True)
         archive_id = cls._archive_folder_id_required()
         if cls.document_is_under_archive(document):
             return
@@ -1200,6 +1296,8 @@ class DriveStorageService:
         target_folder_id: str,
         restored_by: Member,
     ) -> None:
+        cls._require_document_permission(document, restored_by, write=True)
+        cls._require_folder_write(target_folder_id, restored_by)
         cls.assert_is_folder_in_drive(target_folder_id)
         archive_id = cls._archive_folder_id_required()
         if not cls.document_is_under_archive(document):
@@ -1224,46 +1322,68 @@ class DriveStorageService:
         )
 
     @classmethod
-    def permanently_delete_document(
-        cls, document: Document, deleted_by: Member
-    ) -> None:
+    def permanently_delete_document(cls, document: Document, deleted_by: Member, *,
+                                    confirm_filename: str, retention_confirmed: bool, retention_reason: str) -> None:
+        from backend.models.accounting import Receipt
+        from backend.models.audit_event import AuditEvent
+        from backend.models.document_deletion import DocumentDeletionRequest
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        from sqlalchemy.exc import SQLAlchemyError
+        if not deleted_by or not deleted_by.id:
+            raise DriveValidationError('Nur Systemadmin darf endgueltig loeschen.')
+        actor = Member.query.filter_by(id=deleted_by.id).populate_existing().with_for_update().one()
+        if not actor.is_active or not actor.is_admin():
+            raise DriveValidationError('Nur Systemadmin darf endgueltig loeschen.')
+        document = Document.query.filter_by(id=document.id).populate_existing().with_for_update().one()
+        cls._require_document_permission(document, actor, write=True)
+        policy = Policy.policy(document.drive_file_id)
+        if (not policy or policy.is_folder or policy.access_level not in Policy.ACCESS_LEVELS
+                or policy.maintenance_scope not in Policy.MAINTENANCE_SCOPES):
+            raise DriveValidationError('Vor dem Loeschen muss die Datei zugeordnet sein.')
+        if document.event_id or Receipt.query.filter_by(drive_file_id=document.drive_file_id).first():
+            raise DriveValidationError('Verknuepfte Eventdokumente oder Belege duerfen hier nicht geloescht werden.')
+        reason = (retention_reason or '').strip()
+        if retention_confirmed is not True or not reason or len(reason) > 500:
+            raise DriveValidationError('Aufbewahrungspruefung mit Begruendung bestaetigen.')
+        if db.session.get(DocumentDeletionRequest, document.drive_file_id):
+            raise DriveValidationError('Loeschauftrag bereits vorhanden. Ausgang zuerst separat abklaeren.')
+        if not cls.document_is_under_archive(document):
+            raise DriveValidationError('Endgueltiges Loeschen ist nur im Archiv moeglich.')
         drive = cls._build_drive()
-        drive_name = cls.fetch_drive_filename(document)
-        snapshot = {
-            "id": document.id,
-            "drive_filename": drive_name,
-            "drive_file_id": document.drive_file_id,
-            "drive_parent_id": document.drive_parent_id,
-            "uploader_id": document.uploader_id,
-            "created_at": document.created_at.isoformat()
-            if document.created_at
-            else None,
-        }
-
+        meta = cls._drive_file_meta(drive, document.drive_file_id)
+        filename = meta.get('name') or 'Unbenannt'
+        live_parent = (meta.get('parents') or [None])[0]
+        archive_id = cls._archive_folder_id_required()
+        if not live_parent or not cls._folder_has_ancestor(drive, live_parent, archive_id):
+            raise DriveValidationError('Die Datei befindet sich nicht mehr im Archiv.')
+        if confirm_filename != filename:
+            raise DriveValidationError('Dateiname stimmt nicht ueberein.')
+        request_record = DocumentDeletionRequest(drive_file_id=document.drive_file_id,
+            document_id=document.id, actor_id=actor.id, filename=filename, reason=reason)
+        snapshot = {'id':document.id, 'drive_file_id':document.drive_file_id,
+                    'drive_parent_id':document.drive_parent_id, 'uploader_id':document.uploader_id,
+                    'classification':policy.snapshot()}
         try:
-            drive.files().update(
-                fileId=document.drive_file_id,
-                body={"trashed": True},
-                supportsAllDrives=True,
-            ).execute()
+            db.session.add(request_record)
+            db.session.commit()  # Durable intent before the external operation.
+        except SQLAlchemyError as exc:
+            db.session.rollback()
+            raise DriveError('Loeschauftrag konnte nicht gespeichert werden.') from exc
+        try:
+            drive.files().update(fileId=request_record.drive_file_id,
+                body={'trashed': True}, supportsAllDrives=True).execute()
+            db.session.delete(document)
+            request_record.status = 'completed'
+            request_record.completed_at = datetime.utcnow()
+            db.session.add(AuditEvent(actor_id=actor.id, action=AuditAction.DOCUMENT_PERMANENTLY_DELETED,
+                entity='document', entity_id=snapshot['id'],
+                extra_json={'snapshot':snapshot, 'retention_reviewed':True, 'retention_reason':reason}))
+            db.session.commit()
         except Exception as exc:
-            logger.error(
-                "Drive-Trash fehlgeschlagen fuer document %s: %s",
-                document.id,
-                exc,
-            )
-            raise
-
-        db.session.delete(document)
-        db.session.commit()
-
-        SecurityService.log_audit_event(
-            AuditAction.DOCUMENT_PERMANENTLY_DELETED,
-            entity="document",
-            entity_id=snapshot["id"],
-            actor_id=deleted_by.id if deleted_by else None,
-            extra_data={"snapshot": snapshot},
-        )
+            db.session.rollback()
+            # The durable pending record deliberately blocks a blind retry after an
+            # ambiguous remote response or failed local completion transaction.
+            raise DriveError('Loeschauftrag hat einen ungeklaerten Ausgang. Nicht erneut senden; separat abklaeren.') from exc
 
     @classmethod
     def rename_document(
@@ -1272,6 +1392,7 @@ class DriveStorageService:
         new_filename_stem: str,
         renamed_by: Member,
     ) -> None:
+        cls._require_document_permission(document, renamed_by, write=True)
         stem = (new_filename_stem or "").strip()
         if not stem:
             raise DriveValidationError("Dateiname ist erforderlich.")
@@ -1282,6 +1403,10 @@ class DriveStorageService:
 
         drive = cls._build_drive()
         existing = cls._drive_file_meta(drive, document.drive_file_id)
+        from backend.services.document_permissions import DocumentPermissionService as Policy
+        parent = (existing.get('parents') or [None])[0]
+        if not Policy.can_read_file_at(renamed_by, document.drive_file_id, parent, root_id=current_app.config.get('GOOGLE_DRIVE_ID')):
+            raise DriveValidationError('Aktueller Dateiordner nicht erlaubt.')
         old_name = existing.get("name") or ""
         ext = old_name.rsplit(".", 1)[-1] if "." in old_name else None
         new_filename = sanitize_drive_filename(stem, ext)
@@ -1495,6 +1620,55 @@ class DriveStorageService:
         return report
 
     # -- Member-Lifecycle ---------------------------------------------------
+
+    @staticmethod
+    def _membership_permissions(drive, drive_id, email):
+        """Read every page; listing failures must never mean permission absent."""
+        matches = []
+        page_token = None
+        while True:
+            page = drive.permissions().list(
+                fileId=drive_id, supportsAllDrives=True,
+                fields='nextPageToken,permissions(id,emailAddress,type,role)',
+                pageToken=page_token,
+            ).execute()
+            matches.extend(permission for permission in page.get('permissions', [])
+                           if permission.get('type') == 'user'
+                           and (permission.get('emailAddress') or '').lower() == email.lower())
+            page_token = page.get('nextPageToken')
+            if not page_token:
+                return matches
+
+    @classmethod
+    def apply_membership(cls, drive_id, email, action):
+        """Idempotent outbox transport. No DB writes, audit helper or commits."""
+        from googleapiclient.errors import HttpError
+
+        if action not in ('invite', 'revoke'):
+            raise DriveValidationError('Unbekannte Drive-Aktion.')
+        drive = cls._build_drive()
+        permissions = cls._membership_permissions(drive, drive_id, email)
+        if action == 'invite':
+            if not permissions:
+                # Do not blindly retry a timed-out create: the next outbox
+                # attempt must list first in case Google already applied it.
+                drive.permissions().create(
+                    fileId=drive_id, supportsAllDrives=True, sendNotificationEmail=False,
+                    body={'type': 'user', 'role': 'fileOrganizer', 'emailAddress': email},
+                ).execute()
+            return
+        for permission in permissions:
+            try:
+                drive.permissions().delete(fileId=drive_id, permissionId=permission['id'],
+                                           supportsAllDrives=True).execute()
+            except HttpError as exc:
+                if exc.resp.status != 404:
+                    raise
+                # A missing drive or lost API access can also yield 404.
+                if cls._membership_permissions(drive, drive_id, email):
+                    raise
+        if cls._membership_permissions(drive, drive_id, email):
+            raise DriveError('Drive-Widerruf noch nicht bestaetigt.')
 
     @classmethod
     def invite_member_to_drive(cls, member: Member) -> None:

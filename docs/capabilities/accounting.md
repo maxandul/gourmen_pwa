@@ -37,7 +37,7 @@ Aus `STRATEGY_2026.md`:
 | Schatzmeister | «Ich lade den monatlichen ZKB-Kontoauszug (CSV) hoch und bekomme alle neuen Transaktionen als Buchungsvorschläge — mit erkannten Mitgliedern, Konten und offenen Posten.» |
 | Schatzmeister | «Ich sehe pro Mitglied, welche Beträge (Beiträge, Essensanteile, Merch) noch offen sind und was wann bezahlt wurde.» |
 | Mitglied | «Ich sehe auf dem Dashboard meine offenen Posten; nach Eingang und Verbuchung meiner Zahlung stehen sie auf 'beglichen'.» |
-| Mitglied | «Wenn ich eine Event-Rechnung privat bezahlt habe, bestätige ich in der App die Eingänge der Anteile der anderen.» |
+| Mitglied | «Private Zahlungen sind der App unbekannt. Ich kann nur meine eigene Betragserinnerung aus- oder wiederanzeigen.» |
 | Organisator | «Beim BillBro-Start gebe ich an, ob mit dem Vereinskonto bezahlt wird oder welches Mitglied die Rechnung übernimmt.» |
 
 ## 3. Architektur-Entscheide
@@ -148,6 +148,14 @@ updated_at      : DateTime
 ```
 
 **Beträge immer in Rappen als Integer.** Niemals Float. Anzeige mit Division durch 100, Runden nur beim Display.
+
+App-Audit U2-01: Anlage und Bearbeitung validieren rappengetreue positive Werte
+(bis 2147483647 Rappen entsprechend der vorhandenen Integer-Spalte) und Datum
+innerhalb des gewaehlten Jahres. Keine Fuenf-Rappen-Rundung im Buchungsformular;
+ungueltige Eingaben bleiben mit Feldfehler sichtbar. Bankimport nutzt dieselbe
+Servicegrenze und waehlt das Jahr des Bankbuchungsdatums. Historische Werte bleiben
+erhalten. Importatomaritaet und Revisionshistorie sind separate Folgepakete.
+
 
 ### 4.4 `Receipt` (Beleg)
 
@@ -714,3 +722,170 @@ GET  /member/claims (bzw. Dashboard)     → Eigene offene Posten mit Status
 - **Merch-Verknüpfung**: `Receipt.suggested_event_id` ist vorhanden; eine `suggested_merch_order_id` kann bei Phase 10 ergänzt werden ohne Modell-Bruch.
 - **Datenschutz**: Buchungen und Belege enthalten Finanzdaten von Mitgliedern. Zugriff strikt nach Sektion 5. `vorlagen_buchhaltung/` ist in `.gitignore`.
 - **Framework-Frage**: React + Tailwind vs. Flask/Jinja2 ist als Open Decision in STRATEGY_2026.md festgehalten. Accounting-Modul wird zunächst in Jinja2 umgesetzt — ein späterer Frontend-Umbau betrifft Routes und Templates, nicht das Datenmodell.
+
+
+## App-Audit U2-02a: Speichergrenze der Importverbuchung
+
+Haupt-/Zusatzbuchung, Forderungsfortschreibung, Alias, Bankstatus und ein neu
+benoetigtes Zahlungsjahr werden zusammen committet oder zurueckgerollt.
+Original-POST-Wiederholung nach fehlendem Aufrundungskonto erzeugt keine halbe
+Buchung. Bereits verarbeitete Bankzeilen sind gesperrt; Status-/Loeschwege teilen
+Importkopfsperre und frischen Zeilenstand. Reale PostgreSQL-Konkurrenz bleibt offen.
+Die bislang automatische Ueberzahlungsbehandlung wird im naechsten Teilpaket
+U2-02b durch die bestaetigte explizite F5-Auswahl ersetzt; keine Gesamtfreigabe
+von Importlogik oder historischen Zahlungsdaten durch diesen Transaktionsnachweis.
+
+
+## App-Audit U2-02b1: Einzelposten-Zuordnung (ersetzt automatische Aufrundung)
+
+Nur Eingaenge tilgen Einnahmeforderungen. Konto, Schuldner und Event werden
+serverseitig gemeinsam validiert. Ueberzahlung benoetigt ausdrueckliche Wahl
+als freiwillige Aufrundung fuer Essen/Merch; ohne passende Wahl bleibt die
+Bankbewegung unbearbeitet. Forderung erhaelt nur ihren Anteil, Rest steht in
+eigener Buchung. Aliase nur nach ausdruecklicher Bankzahler-Bestaetigung.
+Weitergehende Sammel-/Restzuordnung ist noch U2-02b2, keine Rueckzahlung ausgeloest.
+
+
+## App-Audit U2-02b2: Mehrfachzuordnung und offener Rest
+
+Ein Bankeingang kann nacheinander Forderungen mehrerer Mitglieder/Jahre tilgen;
+jede Zuordnung besitzt Betrag, Forderung, Buchung und sichtbare Historie. Auch
+Ausgaben lassen sich auf mehrere Sachposten aufteilen. Originalbankbewegung
+bleibt einmal bestehen. Optimistische Formularversion plus DB-Sperren verhindert
+blindes Wiederholen. Gebuchter Anteil und Rest werden getrennt gezeigt.
+Rueckzahlungsbedarf kann ohne Ausgabe vorgemerkt werden und bleibt im Abgleich
+offen; keine echte Bankzahlung oder automatische Einnahmenbuchung dafuer.
+
+`/accounting/import/tx/<id>/allocations` zeigt den ganzen Zuordnungsstand,
+Buchungsdetails verlinken zur Bankbewegung. Finanzleser sehen ihn, Finanzbearbeiter
+koennen neue positive Anteile bestaetigen. Abgelehnte Eingaben bleiben sichtbar.
+Neue Einzelverbuchungen nutzen dasselbe Journal. Historisch verbuchte Bewegungen
+bleiben ohne erfundenes Zuordnungsjournal; bestehende unklare Teilbuchungen werden
+fuer gezielten Abgleich gesperrt. Freies Editieren verbundener Importbuchungen,
+Ignorieren und Loeschen zugeordneter Bewegungen sind gesperrt. Korrektur und
+Rueckzahlungsvollzug folgen separat, ebenso PostgreSQL- und Browserabnahme.
+
+
+## App-Audit U2-03a: CSV vor Import validieren
+
+Ungültige Zahlen, Datums-/Spaltenfehler und unvollständige Sammelgruppen werden
+vor allen DB-Schreibvorgängen abgewiesen, mit konkretem Datensatz/Feld. CHF-Details
+bleiben exakt; keine automatische Hochrechnung bei Differenz. Fremdwährungs-
+aufteilung verlangt passende Anzahl, einheitliche Währung und ausgewiesenen
+Originalgesamtbetrag. Bankreferenzlose Identität bleibt eigener Folgevertrag U2-03b.
+
+
+## App-Audit U2-03b: Mehrdeutige Referenzen
+
+Vollstaendige referenzlose Zeilen und ihre mehrfachen Vorkommen bleiben getrennt.
+Exakter Datei-Wiederimport erkennt vorhandene Zeilen, eine referenzlose Kollision
+mit anderer Datei oder altem Ersatzschluessel verlangt dagegen gezielten Abgleich.
+Abweichende Daten unter gleicher Bankreferenz werden ebenfalls nicht still
+uebersprungen. Gesamter Import bleibt bei Fehler ohne Teilbestand; Fingerprint
+wird additiv gespeichert, historische Dateien werden nicht nachtraeglich gehasht.
+Diese Grenze beweist keine Bankidentitaet bei zwei vollstaendig identischen
+Dateien mit angeblich verschiedenen Bewegungen; solche Faelle manuell klaeren.
+
+
+## App-Audit U2-04a: Budget und Belegzuordnung in Revision
+
+Budgetpflege endet bereits bei IN_REVIEW, nicht erst bei CLOSED. Auch die
+Oberflaeche zeigt dann keine Bearbeitungsformulare. Belege koennen nur zwischen
+offenen Jahren umgehaengt werden; ein offenes Ziel hebt die Quellsperre nicht auf.
+Jahresdaten werden vor betroffenen Mutationen und Revisionswechseln frisch gesperrt.
+Budgetbetraege sind exakt in Rappen, Null erlaubt. Revisionshistorie, begruendete
+Ruecknahme und erhaltener Bericht folgen als U2-04b/c, weiterhin keine Gesamtfreigabe.
+
+
+## App-Audit U2-04b: Fassungen und Wiederöffnung
+
+Vorlage friert Journal, Budget, Kontobezeichnungen und Belegreferenzen in einer
+neuen Fassung ein. Unter Abschluss ist die Historie erreichbar. Schatzmeister
+oder Systemadmin nimmt mit Grund zur Bearbeitung zurueck, auch nach Abschluss;
+Revisorzustimmung ist nicht erforderlich. Danach ist eine neue Vorlage und
+Bestaetigung erforderlich. Rechnungspruefer bestaetigt regulaer, Admin sichtbar
+stellvertretend. Ein Schatzmeister ohne Adminrolle darf nicht bestaetigen.
+
+Explizite offene Beanstandungen verhindern die Bestaetigung; Hinweise und
+fehlende Belege allein nicht. Kommentare/Fassungsbezug und Erledigung mit
+Person/Zeit bleiben erhalten. Alte Bestaetigungen/Berichte bleiben lesbar,
+Alt-Pruefstaende werden nicht rekonstruiert. Alter IN_REVIEW-Stand muss vor
+Bestaetigung begruendet zurueckgenommen und erneut vorgelegt werden.
+Stabile Abschlussauswertungen und wiederholbare Berichte folgen U2-04c.
+
+### U2-04c1: Auswertungen eingefrorener Fassungen
+
+IN_REVIEW/CLOSED verwenden die eingereichten Summen, Kontobezeichnungen und
+Anfangssalden; PDF einer alten Bestaetigung verwendet deren Fassung auch nach
+Wiederoeffnung. Differenz zum aktuellen Vorjahresjournal wird sichtbar; vor
+Bestaetigung ist dann Ruecknahme/neue Vorlage erforderlich. Bereits abgeschlossene
+Folgejahre werden nicht still umgeschrieben. Altabschluesse ohne Snapshot sind
+als solche gekennzeichnet; kein nachtraeglicher historischer Saldo erfunden.
+
+
+## App-Audit U2-04c2: Bericht gezielt wiederholen
+
+Prueffassungen zeigen Berichtstatus/Versuchszahl und eine Wiederholungsaktion
+fuer Schatzmeister, Rechnungspruefer und Admin. Fachliche Bestaetigung bleibt
+bei PDF-/Drive-/DB-Fehler erhalten. Auch eine inzwischen zurueckgenommene
+bestaetigte Fassung kann ihren eigenen Bericht erhalten. Keine Berechtigung
+zur Revision durch reine Finanzdelegation.
+
+Persistierte PDF-Bytes und feste Drive-ID verhindern neue Dateien bei erneutem
+Versuch. Nach unklarem Erfolg wird die vorhandene Datei inhaltlich geprueft.
+Abweichende/verschobene/geloeschte Datei wird nicht ersetzt. Laufender Versuch
+ist fuenf Minuten geschuetzt; danach erneut versuchbar. Altbestandsberichte
+bleiben erhalten, ohne rekonstruierten PDF-Inhalt. Reale Drive-Abnahme offen.
+
+
+## App-Audit U2-02c1: Zuordnungen begruendet zuruecknehmen
+
+Zuordnungsstand verlinkt eine Vorschau aller aktuellen Anteile. Mit Grund und
+aktueller Version gemeinsam zuruecknehmen: bankseitiger Originalbetrag bleibt
+zur erneuten Zuordnung offen, alte Buchungen und Belege bleiben lesbar.
+Forderungen verlieren nur die dieser Bewegung zugeordneten Zahlungsanteile.
+Die Ruecknahme steht mit Person/Zeit/Grund im Verlauf. Jahres-Ist/Export zaehlen
+nur aktive Buchungen; alte Prueffassungen und Berichte bleiben unveraendert.
+Neue Zuordnung anschliessend im bestehenden Teilbetragsformular. Vorgemerkte
+Erstattung war keine Zahlung und kann mit zurueckgenommen werden.
+Tatsaechlicher Erstattungsabgleich folgt c2; keine Bankueberweisung ausgeloest.
+
+Rueckzahlungsueberschuss: Eine Vormerkung mit Mitglied kann ausdruecklich auf
+3620 bestaetigt werden. Eingang und noch offener Rueckzahlungsbedarf sind getrennt
+sichtbar; keine automatische Ueberweisung. Tatsaechlicher Ausgangsabgleich auf
+6710 folgt in U2-02c2b.
+
+U2-02c2b ergaenzt den tatsaechlichen Ausgangsabgleich auf 6710: Teilzahlungen
+und Jahreswechsel, ausgehende Bankbewegung explizit waehlen, offene Betraege
+und beidseitige Historienlinks. Eingangszuordnung kann erst nach Ruecknahme
+aktiver verknuepfter Ausgangszuordnungen zurueckgenommen werden.
+
+U2-05: Inaktive historische Konten bleiben in Budget/Ist und Gruppen sichtbar.
+Historische gegenlaeufige Buchungen werden im Live-Ist saldiert; neue
+Buchungen muessen zur Kontoart passen. Budgetvorschlag nutzt denselben
+Vorjahres-Ist wie die Jahresansicht. Alte Prueffassungen behalten ihren
+gesicherten Berechnungsstand; Korrektur durch neue begruendete Vorlage.
+
+
+### App-Audit U2-17c1b1: Zahlungsbilanz nach Forderungskorrektur
+
+Bruttoeingang in MemberClaim bleibt erhalten. ClaimRefundPayment verknuepft
+tatsaechliche Ausgangszuordnungen mit Forderung/Korrektur; rueckgenommene
+Zuordnungen bleiben Historie. Offen/Status/Netto-Mitgliederuebersicht beachten
+aktive Rueckfluesse. Eingangsueberschuss (3620) bleibt getrennt; Senkung eines
+bereits verbuchten Anteils erzeugt keine neue Einnahme. Freigabe und zugehoeriger
+6710-Abgleich folgen c1b2. Die aelteren Privatbestaetigungsregeln in 11.6 sind
+durch B01/B02 ersetzt: private Erinnerung, kein verifizierter Zahlungsstatus;
+Legacy-Route ist seit U3-01/B02 ohne Mutation stillgelegt (HTTP 410). Eigene
+Erinnerungen koennen aus-/wiederangezeigt werden; Vereinsuebersichten enthalten
+nur Vereinsposten. Alte private Zahlungswerte bleiben historisch erhalten.
+
+
+U2-17c1b2: Aktueller Vereinskorrekturentwurf kann durch accounting_write mit
+Eventzugriff finanziell bestaetigt oder mit Grund zurueckgegeben werden.
+Forderungs-IDs, Bruttoeingang und Bankbelege bleiben erhalten. Abgeschlossene
+Event-/Forderungsjahre sperren die Korrektur. Tatsächlicher Bankausgang wird
+anschliessend mit korrigierter Forderung auf 6710 verknuepft, Teilbeträge und
+Folgejahr erlaubt, keine automatische Ueberweisung. Ruecknahme erhaelt die
+Kette. Eigene Zahlungs-/Rueckzahlungsansicht filtert auf das Mitglied; voller
+Eventstand fuer Organisation/Finanz und Banklinks nur fuer Finanz-Leserecht.

@@ -75,11 +75,18 @@ Gewichte sind pro Event in `Event.weights_used_json` konfigurierbar (Default: 0.
 2. Trinkgeld berechnen nach tip_rule (z.B. "7pct_round10" = 7% auf 10er gerundet)
 3. Gesamtbetrag = Rechnung + Trinkgeld
 4. Gewichte aller Teilnehmenden summieren (z.B. 3×0.7 + 5×1.0 + 2×1.3 = 9.7)
-5. Anteil pro Rolle = Gesamtbetrag × (Gewicht / Summe)
-6. Rundung nach rounding_rule (z.B. "ceil_10" = aufrunden auf 10er Rappen)
+5. Exakter Anteil pro Person = Gesamtbetrag × (Gewicht / Summe)
+6. Ganze Rappen abrunden, Rest nach groesstem Rechenrest verteilen
+7. Bei gleichem Rechenrest erhaelt die kleinere Mitglied-ID zuerst einen Rappen
 ```
 
-Resultat-Felder am Event: `betrag_sparsam_rappen`, `betrag_normal_rappen`, `betrag_allin_rappen`.
+Bestaetigt am 18.10.2026: Die Summe der individuellen Anteile entspricht exakt
+dem bestaetigten Gesamtbetrag (100 CHF / 3 = 33.34 + 33.33 + 33.33).
+Massgeblich ist `Participation.calculated_share_rappen`, auch bei null.
+Neue Abschluesse verwenden `rounding_rule=largest_remainder_rappen`.
+Die Eventfelder `betrag_sparsam_rappen`, `betrag_normal_rappen`,
+`betrag_allin_rappen` enthalten nur bei einheitlichen Kategorieanteilen einen Wert;
+sonst zeigt die UI die Spanne. Historische Abschluesse werden nicht neu berechnet.
 
 ### BillBro-Schätzspiel (nur Monatsessen / GGL)
 
@@ -96,7 +103,7 @@ Bei Vorstandssitzungen (und anderen Nicht-GGL-Events) wählen Teilnehmende nur d
 Der Organisator gibt an, wie die Rechnung beglichen wird (`Event.bill_paid_by`):
 
 - **Vereinskonto** (`VEREINSKONTO`) – bei Finalisierung entstehen pro Teilnehmer offene Posten (`MemberClaim`, Typ `ESSENSANTEIL`); Rücküberweisungen werden über den ZKB-Import den Posten zugeordnet, Aufrundungen landen auf Konto `3315`.
-- **Mitglied** (`MITGLIED`) – ein teilnehmendes Mitglied legt privat aus (`Event.bill_payer_member_id`); die Anteile laufen **nicht** über die Vereinsbuchhaltung. Der Auslegende bestätigt eingegangene Zahlungen der anderen direkt in der App (Dashboard).
+- **Mitglied** (`MITGLIED`) – ein teilnehmendes Mitglied legt privat aus (`Event.bill_payer_member_id`); die Anteile laufen **nicht** über die Vereinsbuchhaltung. Bestaetigtes Ziel B01/B02: Die App zeigt eine persoenliche Betragserinnerung ohne verifizierten privaten Zahlungsstatus. Der noch vorhandene Legacy-Eingangsbestaetigungsweg ist damit kein Zielablauf und muss im B02-Folgepaket ersetzt werden.
 
 ## GGL – Gourmen Guessing League
 
@@ -186,6 +193,7 @@ Der Verein nutzt ein **Google Shared Drive** als zentralen Dokumentenspeicher fu
 - **Archiv-Ordner** – dedizierter Folder im Shared Drive; seine Drive-File-ID steht in `DRIVE_ARCHIVE_FOLDER_ID`. *Archivieren* verschiebt die Datei dorthin (kein separates DB-Status-Feld).
 - **Auto-Sync** – pro Detail-Aufruf (und verwandte Pfade): prueft Existenz der Datei und Obsoleszenz von `drive_parent_id`; Import/Removal bei Resync.
 - **Admin-Re-Sync** – rekursiver Walk ab Root: neue Drive-Dateien mit DB-Zeilen verknuepfen, verschwundene Eintraege bereinigen.
+- **Offene Drive-Aufgabe** – dauerhaft gespeicherter Entzug oder Invite einer konkreten Google-Adresse. Bei externem Fehler in der Adminübersicht wiederholbar; ein Entzug ist erst nach Drive-Bestätigung abgeschlossen. Alte Entzüge haben Vorrang vor neuen Einladungen.
 
 ### Audit-Aktionen (zusaetzlich zu Sektion «Audit-Aktionen»)
 
@@ -256,7 +264,10 @@ Preis-Felder unterscheiden zwischen `supplier_price_rappen` (was der Verein an d
 
 ### `MerchOrder.status`
 
-Default `BESTELLT`, weitere Werte je nach Workflow (`AUSGELIEFERT` etc. – im Code nachschauen).
+Bestehender Ablauf: `BESTELLT` (Anzeige Offen), `WIRD_GELIEFERT` (Bestellt),
+`GELIEFERT` (Geliefert). Vorwaertswechsel speichern Forderung und Status atomar;
+einfache Rueckschritte sind gesperrt. Geliefert behauptet keine Zahlung und
+keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
 
 ### `Event.published`, `Event.allow_ratings`, `Event.billbro_closed`
 
@@ -274,3 +285,89 @@ Default `BESTELLT`, weitere Werte je nach Workflow (`AUSGELIEFERT` etc. – im C
 - **Keine automatische Beitrags-Einforderung**: Mitgliederbeiträge entstehen als offene Posten (`MemberClaim`) und werden über den ZKB-Import abgeglichen; es gibt aber kein aktives Mahnwesen und keine Payment-Integration (TWINT kommt erst in Phase 6)
 - **Keine externen Auth-Provider**: Login ist Eigenbau (Email + Passwort + 2FA)
 - **Keine native App**: nur PWA (installierbar, aber HTML/JS unter der Haube)
+
+## Bewertungs-Leserecht (U1-R02, 18.10.2026)
+
+Alle Mitglieder mit Eventzugriff duerfen Einzelbewertungen samt Namen und
+Kommentaren lesen. Teilnahme betrifft das Schreiben, nicht das Lesen.
+Oeffentlich bleiben nur freigegebene Aggregate aus publizierten all-Events;
+Board-Eventdetails werden auch ueber Statistiken/Teaser nicht veroeffentlicht.
+
+## Zusaetzliche Bereichsfreigabe
+
+Gezielte, durch Systemadmin vergebene und widerrufbare Zusatzberechtigung eines
+Mitglieds (F2). Ergaenzt Vereinsfunktion/Organisation, ist kein Systemadminstatus.
+Vergabe-/Entzugsverlauf bleibt erhalten. Erste Umsetzung: Reisedokumente lesen,
+weiterhin mit erneuter Identitaetsbestaetigung und begrenzter Feldmenge.
+
+Ein Wechsel der Eventorganisation bedeutet keine Zu- oder Absage. Bestehende
+Teilnahmen, Schaetzungen und Anteile beider Mitglieder bleiben erhalten.
+Ein neues Organisationsmitglied ohne Teilnahme muss diese separat angeben.
+
+
+Unbezahlte BillBro-Korrektur (U2-17b1): Die Organisation kann Gesamtbetrag
+und Zahlweg mit Grund/Vorschau korrigieren. Alte und neue Forderungen bleiben
+in der Korrekturhistorie nachvollziehbar; nur die neuen Posten sind aktuell.
+Zahlungen, Buchungen oder abgeschlossene Posten verlangen den gesonderten
+Finanzkorrekturweg. Restaurantrechnung/Teilnahmen bleiben in b1 unveraendert.
+
+U2-17b2 erweitert diesen Weg um die Restaurantrechnung: GGL-Differenzen,
+Raenge und Punkte vorab vergleichen und gemeinsam bestaetigen. Gleichstaende
+bleiben als halbe Raenge/Punkte gespeichert; Schätzungen bleiben unveraendert.
+
+U2-17b3a erlaubt im selben unbezahlten Korrekturweg neue Ess-Typen der bereits
+anwesenden Personen. Alle Einzelanteile werden summengleich neu verteilt.
+Urspruengliche Teilnahmeantwort, Schaetzungen und GGL-Werte bleiben erhalten.
+
+
+GGL-Anschlusspruefung U2-17b2: Halbe Gesamtpunkte bleiben auch in persoenlichen
+Punkteabstaenden erhalten. Persoenliche Saisonansicht und Tabelle verwenden
+denselben berechneten Saisonrang; eine Listenposition ist bei Gleichstand
+kein zusaetzlicher Rang. Gespeicherte Eventergebnisse werden nicht neu berechnet.
+
+
+U2-17b3b trennt urspruengliche Zu-/Absage von tatsaechlicher BillBro-Anwesenheit.
+Keine Antwort ist ein eigener Zustand, auch wenn die Organisation Anwesenheit
+erfasst. Abwesende erhalten keinen Essensanteil und keine aktiven GGL-Punkte;
+ihre vorhandenen Eingaben bleiben erhalten. Unbezahlte Korrektur zeigt auch
+Anwesenheits- und GGL-Folgen vor Bestaetigung; bezahlte Korrektur bleibt separat.
+Legacy-Werte ohne explizite Anwesenheit werden weiter wie bisher ausgewertet;
+es wird keine unbekannte historische Antwort erfunden.
+
+
+U2-17c0: Bei privatem Ausgangszahlweg ist paid=0 kein Unbezahlt-Nachweis.
+Unbezahlte Korrektur verlangt deshalb eine ausdrueckliche Erklaerung nach
+Klaerung plus Vermerk. Die Historie benennt dies als Erklaerung der Organisation,
+nicht als Banknachweis. Bekannte Zahlungen bleiben gesperrt; keine laufende
+private Zahlungskontrolle und keine automatische Zahlung werden eingefuehrt.
+
+
+Vereinskorrekturentwurf (U2-17c1a): gespeicherter Vorschlag der Organisation
+mit Grund, alten/neuen Anteilen, erfassten Zahlungen sowie Mehrforderung oder
+Rueckzahlungsbedarf. Er aendert die laufende Abrechnung noch nicht. Rueckzug
+oder neuerer Entwurf bleibt im Verlauf; Finanzberechtigte koennen mit
+Eventzugriff lesen. Finanzielle Bestaetigung und tatsaechlicher Ausgang sind
+getrennte Schritte des Folgepakets. Kein automatischer Zahlungsauftrag.
+
+
+Zahlungsbilanz eines korrigierten Vereinspostens: erfasster Bruttoeingang und
+tatsaechlicher Rueckfluss bleiben getrennt erhalten. Verbleibender Nettoeingang
+deckt den korrigierten Sollbetrag. Nur ein positiver Rest ist noch zu zahlen
+oder zurueckzuzahlen. Beispiel: 84 Eingang, 6 Rueckfluss, spaeter 90 Soll
+ergibt 12 offen. Das ist keine neue Buchung und keine doppelte Einnahme.
+
+
+U2-17c1b2 aktiviert die ausdrueckliche Finanzbestaetigung eines aktuellen
+Vereinsentwurfs bei unveraendertem Glaeubiger. Die Abrechnung wird erst dann
+wirksam; bisherige Zahlungseingaenge/Forderungs-IDs bleiben. Ein Soll 0
+loescht keinen bezahlten Posten. Rueckzahlungsbedarf ist getrennt von einer
+tatsaechlichen Rueckzahlung: erst zugeordneter Bankausgang auf 6710 reduziert
+ihn. Folgejahresausgang bleibt in seinem Zahlungsjahr. Eigene Betraege sind
+fuer das Mitglied lesbar, andere Posten nicht allein durch diesen Zugang.
+Private Faelle und bezahlter Glaeubigerwechsel sind weiterhin gesondert.
+
+Private Betragserinnerung (U3-01/B02): eigenes Ausblenden ist keine Zahlung.
+Die App kennt private Zahlungen nicht. Wiederanzeigen ist jederzeit moeglich;
+Betrags-/Empfaengerwechsel zeigt die Erinnerung erneut, Textaenderung nicht.
+Legacy-Zahlungswerte bleiben Historie; bereits erlassene Posten werden nicht
+als neue Erinnerung wiederbelebt. Bezahlter Glaeubigerwechsel bleibt G1.

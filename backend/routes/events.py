@@ -1,3 +1,5 @@
+from backend.routes.billbro_guard import before_billbro_finalization
+from backend.services.area_permissions import AreaPermissionService
 import json
 from datetime import datetime, date, timedelta
 from dateutil.relativedelta import relativedelta
@@ -52,6 +54,7 @@ def _cleanup_rsvp_undo_available() -> bool:
     payload = session.get(CLEANUP_RSVP_UNDO_SESSION_KEY)
     return bool(
         payload
+        and payload.get('after')
         and payload.get('member_id') == current_user.id
     )
 
@@ -62,6 +65,11 @@ def _get_visible_event_or_404(event_id: int) -> Event:
     if not event.is_visible_to(current_user):
         abort(403)
     return event
+
+
+def _can_send_participation_reminders(event: Event) -> bool:
+    """Shared sender permission after the event visibility check."""
+    return current_user.is_admin() or event.organisator_id == current_user.id
 
 
 # Push Notification API Routes
@@ -92,7 +100,7 @@ def send_participation_reminders(event_id):
         event = _get_visible_event_or_404(event_id)
         
         # Nur Organisator oder Admin kann Erinnerungen senden
-        if current_user.id != event.organisator_id and not current_user.is_admin():
+        if not _can_send_participation_reminders(event):
             return jsonify({'error': 'Keine Berechtigung'}), 403
         
         result = PushNotificationService.send_participation_reminder_to_members(event_id)
@@ -392,6 +400,7 @@ def index():
     context['archiv_search_q'] = archiv_search_q
     context['archiv_filter_args'] = archiv_filter_args
 
+    context['can_create_event'] = AreaPermissionService.has_scope(current_user, 'travel_manage')
     return render_template('events/index.html', **context)
 
 @bp.route('/year-planning')
@@ -489,7 +498,7 @@ def cleanup():
 
     can_rate = (
         event.allow_ratings
-        and ((participation and participation.teilnahme) or event.organisator_id == current_user.id)
+        and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id)
         and not has_rating
     )
     rating_form = EventRatingForm()
@@ -513,32 +522,18 @@ def cleanup():
 @login_required
 def cleanup_undo_rsvp():
     """Stellt die Teilnahme-Zeile vor der letzten Zu-/Absage in der Bereinigung wieder her."""
-    payload = session.pop(CLEANUP_RSVP_UNDO_SESSION_KEY, None)
-    if not payload or payload.get('member_id') != current_user.id:
-        flash('Nichts zum Rückgängigmachen.', 'info')
+    from backend.services.cleanup_participation import CleanupParticipationService, CleanupConflict, CleanupFailure
+    payload = session.get(CLEANUP_RSVP_UNDO_SESSION_KEY)
+    try:
+        event_id = CleanupParticipationService.undo(payload, current_user)
+    except CleanupConflict as exc:
+        session.pop(CLEANUP_RSVP_UNDO_SESSION_KEY, None)
+        flash(str(exc), 'error')
         return redirect(url_for('events.cleanup'))
-
-    event_id = payload['event_id']
-    prev = payload['prev']
-    participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event_id,
-    ).first()
-
-    if not prev['had_row']:
-        if participation:
-            db.session.delete(participation)
-        db.session.commit()
-    else:
-        if not participation:
-            flash('Eintrag nicht gefunden — Rückgängig nicht möglich.', 'error')
-            return redirect(url_for('events.cleanup'))
-        participation.teilnahme = prev['teilnahme']
-        if prev.get('responded_at'):
-            participation.responded_at = datetime.fromisoformat(prev['responded_at'])
-        else:
-            participation.responded_at = None
-        db.session.commit()
+    except CleanupFailure as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('events.cleanup'))
+    session.pop(CLEANUP_RSVP_UNDO_SESSION_KEY, None)
 
     flash('Die letzte Zu-/Absage wurde rückgängig gemacht.', 'success')
     open_events = RetroCleanupService.list_open_cleanup_events(current_user.id)
@@ -562,38 +557,13 @@ def cleanup_rsvp(event_id):
         flash('Dieses Event gehört nicht zur Datenbereinigung.', 'error')
         return redirect(url_for('events.cleanup'))
 
-    participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event_id
-    ).first()
-
-    if participation:
-        prev = {
-            'had_row': True,
-            'teilnahme': participation.teilnahme,
-            'responded_at': participation.responded_at.isoformat() if participation.responded_at else None,
-        }
-    else:
-        prev = {'had_row': False}
-
-    if not participation:
-        participation = Participation(
-            member_id=current_user.id,
-            event_id=event_id,
-            teilnahme=(status == 'yes')
-        )
-        db.session.add(participation)
-
-    participation.teilnahme = (status == 'yes')
-    participation.responded_at = datetime.utcnow()
-
-    db.session.commit()
-
-    session[CLEANUP_RSVP_UNDO_SESSION_KEY] = {
-        'member_id': current_user.id,
-        'event_id': event_id,
-        'prev': prev,
-    }
+    from backend.services.cleanup_participation import CleanupParticipationService, CleanupConflict, CleanupFailure
+    try:
+        payload = CleanupParticipationService.apply(event_id, current_user, status)
+    except (CleanupConflict, CleanupFailure) as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('events.cleanup'))
+    session[CLEANUP_RSVP_UNDO_SESSION_KEY] = payload
     session.modified = True
 
     focus = (
@@ -609,7 +579,7 @@ def enable_event_ratings(event_id):
     """Erlaubt Bewertungen für ein Event."""
     event = _get_visible_event_or_404(event_id)
 
-    if not (current_user.is_admin() or event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Keine Berechtigung.', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
 
@@ -624,7 +594,7 @@ def disable_event_ratings(event_id):
     """Verhindert Bewertungen für ein Event."""
     event = _get_visible_event_or_404(event_id)
 
-    if not (current_user.is_admin() or event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Keine Berechtigung.', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
 
@@ -658,9 +628,9 @@ def detail(event_id):
         .all()
     )
 
-    is_organizer = (current_user.is_admin() or event.organisator_id == current_user.id)
+    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
     billbro_form = None
-    if (participation and participation.teilnahme) or is_organizer:
+    if (participation and participation.billbro_attending) or is_organizer:
         billbro_form = BillBroForm()
 
     ratings = event.get_ratings()
@@ -668,7 +638,7 @@ def detail(event_id):
     user_rating = next((r for r in ratings_sorted if r.participant_id == current_user.id), None)
     average_ratings = event.get_average_ratings()
     # Bewertungen nur wenn erlaubt und für bestätigte Teilnehmende oder den tatsächlichen Organisator
-    can_rate = (event.allow_ratings and ((participation and participation.teilnahme) or event.organisator_id == current_user.id))
+    can_rate = (event.allow_ratings and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id))
     rating_edit_mode = request.args.get('edit_rating') == '1' if (user_rating and can_rate) else False
 
     # Navigation: vorheriges/nächstes Event (stabile Sortierung: datum, id)
@@ -701,7 +671,15 @@ def detail(event_id):
         .first()
     )
     
+    from backend.models.accounting import MemberClaim
+    from backend.services.private_reminders import PrivateReminderService
+    private_reminders = PrivateReminderService.rows(current_user,include_hidden=True,event_id=event_id)
+    has_own_billbro_claim = MemberClaim.query.filter_by(event_id=event_id,member_id=current_user.id,creditor_member_id=None).first() is not None
     return render_template('events/detail.html', 
+                         has_own_billbro_claim=has_own_billbro_claim,
+                         private_reminders=private_reminders,
+                         can_read_billbro_drafts=AreaPermissionService.has_scope(current_user, 'accounting_read'),
+                         is_organizer=is_organizer,
                          event=event, 
                          participation=participation,
                          participations=participations,
@@ -726,23 +704,23 @@ def billbro_sync(event_id):
         member_id=current_user.id,
         event_id=event_id,
     ).first()
-    is_organizer = event.organisator_id == current_user.id
-    can_access = (participation and participation.teilnahme) or is_organizer
+    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
+    can_access = (participation and participation.billbro_attending) or is_organizer
     if not can_access:
         return jsonify({'error': 'forbidden'}), 403
 
-    attending = sum(1 for p in event.participations if p.teilnahme)
+    attending = sum(1 for p in event.participations if p.billbro_attending)
     if event.supports_ggl:
         ready = sum(
             1
             for p in event.participations
-            if p.teilnahme and p.guess_bill_amount_rappen is not None
+            if p.billbro_attending and p.guess_bill_amount_rappen is not None
         )
     else:
         ready = sum(
             1
             for p in event.participations
-            if p.teilnahme and p.esstyp is not None
+            if p.billbro_attending and p.esstyp is not None
         )
     resp = jsonify(
         billbro_closed=event.billbro_closed,
@@ -753,6 +731,9 @@ def billbro_sync(event_id):
         guesses=ready,
         esstyp_ready=ready,
         supports_ggl=event.supports_ggl,
+        rounding_rule=event.rounding_rule,
+        own_share_rappen=next((event.billbro_stored_share(p) for p in event.participations
+                              if p.member_id == current_user.id and p.billbro_attending), None),
         betrag_sparsam_rappen=event.betrag_sparsam_rappen,
         betrag_normal_rappen=event.betrag_normal_rappen,
         betrag_allin_rappen=event.betrag_allin_rappen,
@@ -768,17 +749,22 @@ def edit(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check permissions
-    if not (current_user.is_admin() or event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Keine Berechtigung zum Bearbeiten dieses Events', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
     form = EventForm(obj=event)
+    if not current_user.is_admin() and event.event_typ == EventType.AUSFLUG and AreaPermissionService.has_scope(current_user, 'travel_manage'):
+        form.event_typ.choices = [('AUSFLUG', 'Ausflug')]
+        if request.method == 'GET':
+            form.event_typ.data = 'AUSFLUG'
+
     kuechen_suggestions = Event.suggested_kueche_labels()
     
     # Load organizer choices
     active_members = Member.query.filter_by(is_active=True).order_by(Member.nachname, Member.vorname).all()
     form.organisator_id.choices = [(m.id, m.display_name) for m in active_members]
-    if event.audience:
+    if request.method == 'GET' and event.audience:
         form.audience.data = event.audience_value
     
     if form.validate_on_submit():
@@ -847,31 +833,8 @@ def edit(event_id):
                 event.place_locality = form.place_locality.data
                 event.place_country = form.place_country.data
             
-            # Handle organizer change and participation updates
-            if old_organizer_id != new_organizer_id:
-                # Remove old organizer from participants (they are usually unavailable)
-                old_organizer_participation = Participation.query.filter_by(
-                    member_id=old_organizer_id,
-                    event_id=event.id
-                ).first()
-                
-                if old_organizer_participation:
-                    db.session.delete(old_organizer_participation)
-                
-                # Add new organizer as participant (if not already participating)
-                new_organizer_participation = Participation.query.filter_by(
-                    member_id=new_organizer_id,
-                    event_id=event.id
-                ).first()
-                
-                if not new_organizer_participation:
-                    new_organizer_participation = Participation(
-                        member_id=new_organizer_id,
-                        event_id=event.id,
-                        teilnahme=True,
-                        responded_at=datetime.utcnow()
-                    )
-                    db.session.add(new_organizer_participation)
+            # Organizational responsibility does not imply an attendance change.
+            # Preserve both members' participation, guesses and financial history.
 
             after_cal = CalendarFeedService.calendar_relevant_state(event)
             CalendarFeedService.bump_sequence_if_changed(event, before_cal, after_cal)
@@ -891,7 +854,7 @@ def edit(event_id):
                         'new_organizer_name': new_organizer.display_name if new_organizer else 'Unbekannt'
                     }
                 )
-                flash(f'Event erfolgreich bearbeitet. Organisator geändert: {old_organizer.display_name if old_organizer else "Unbekannt"} → {new_organizer.display_name if new_organizer else "Unbekannt"}. Alter Organisator als Teilnehmer entfernt, neuer Organisator automatisch als Teilnehmer hinzugefügt.', 'success')
+                flash(f'Event erfolgreich bearbeitet. Organisator geändert: {old_organizer.display_name if old_organizer else "Unbekannt"} → {new_organizer.display_name if new_organizer else "Unbekannt"}. Bestehende Zu- und Absagen bleiben unverändert; fehlende Teilnahme bitte separat angeben.', 'success')
             else:
                 flash('Event erfolgreich bearbeitet', 'success')
             
@@ -931,31 +894,19 @@ def delete(event_id):
         flash('Vergangene Events können nicht gelöscht werden', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
-    # Delete all participations for this event
-    participations = Participation.query.filter_by(event_id=event_id).all()
-    for participation in participations:
-        db.session.delete(participation)
-    
-    # Log audit event before deletion
-    from backend.services.security import SecurityService, AuditAction
-    SecurityService.log_audit_event(
-        AuditAction.EVENT_DELETE, 'event', event_id,
-        extra_data={
-            'event_title': event.restaurant or f"{event.event_typ.value if hasattr(event.event_typ, 'value') else str(event.event_typ)} am {event.display_date}",
-            'event_date': event.datum.isoformat(),
-            'deleted_by': current_user.display_name
-        }
-    )
-    
-    # Delete the event
-    db.session.delete(event)
-    db.session.commit()
-    
+    from backend.services.event_deletion import EventDeletionService, EventDeletionError
+    try:
+        EventDeletionService.delete(event_id, current_user)
+    except EventDeletionError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('events.detail', event_id=event_id))
+
     flash('Event erfolgreich gelöscht', 'success')
     return redirect(url_for('events.index'))
 
 @bp.route('/<int:event_id>/rsvp', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def rsvp(event_id):
     """RSVP for event - simple toggle"""
     event = _get_visible_event_or_404(event_id)
@@ -1015,8 +966,8 @@ def send_rsvp_reminder(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (current_user.is_admin or event.organisator_id == current_user.id):
-        flash('Nur der Organisator kann Erinnerungen senden', 'error')
+    if not _can_send_participation_reminders(event):
+        flash('Nur der Organisator oder ein Admin kann Erinnerungen senden', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
     # Use PushNotificationService to send reminders
@@ -1102,4 +1053,4 @@ def stats():
     return redirect(url_for('events.index', tab='stats'))
 
 # Import here to avoid circular imports
-from datetime import datetime 
+from datetime import datetime

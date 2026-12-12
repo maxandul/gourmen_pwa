@@ -1,3 +1,5 @@
+from backend.routes.billbro_guard import before_billbro_finalization
+from backend.services.area_permissions import AreaPermissionService
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, abort
 from flask_login import login_required, current_user
@@ -7,8 +9,9 @@ from wtforms.validators import DataRequired, Optional
 from backend.extensions import db
 from backend.models.event import BillPaidBy, Event
 from backend.models.participation import Participation, Esstyp
-from backend.services.accounting import AccountingService, AccountingError
+from backend.services.accounting import AccountingService
 from backend.services.money import MoneyService
+from backend.services.billbro_shares import BillBroShareService, ShareError
 from backend.services.ggl_rules import GGLService
 from backend.services.security import SecurityService, AuditAction
 from backend.services.notifier import NotifierService
@@ -21,86 +24,23 @@ def _get_visible_event_or_404(event_id: int) -> Event:
     return event
 
 
-def round_to_5_rappen(amount_rappen):
-    """Round amount to nearest 5 Rappen (Swiss currency rule)"""
-    return int(round(amount_rappen / 5) * 5)
-
-def calculate_weighted_shares(event, gesamtbetrag_rappen):
-    """Calculate weighted shares for BillBro participants"""
-    sparsam_count = 0
-    normal_count = 0
-    allin_count = 0
-    
-    for participation in event.participations:
-        if participation.teilnahme and participation.esstyp:
-            if participation.esstyp == Esstyp.SPARSAM:
-                sparsam_count += 1
-            elif participation.esstyp == Esstyp.NORMAL:
-                normal_count += 1
-            elif participation.esstyp == Esstyp.ALLIN:
-                allin_count += 1
-    
-    total_participants = sparsam_count + normal_count + allin_count
-    
-    if total_participants > 0:
-        # Calculate weighted total
-        weighted_total = (sparsam_count * event.billbro_sparsam_weight + 
-                         normal_count * event.billbro_normal_weight + 
-                         allin_count * event.billbro_allin_weight)
-        
-        # Calculate shares based on weights
-        if sparsam_count > 0:
-            event.betrag_sparsam_rappen = round_to_5_rappen(gesamtbetrag_rappen * event.billbro_sparsam_weight / weighted_total)
-        else:
-            event.betrag_sparsam_rappen = None
-            
-        if normal_count > 0:
-            event.betrag_normal_rappen = round_to_5_rappen(gesamtbetrag_rappen * event.billbro_normal_weight / weighted_total)
-        else:
-            event.betrag_normal_rappen = None
-            
-        if allin_count > 0:
-            event.betrag_allin_rappen = round_to_5_rappen(gesamtbetrag_rappen * event.billbro_allin_weight / weighted_total)
-        else:
-            event.betrag_allin_rappen = None
-        
-        # Update calculated shares for each participation
-        for participation in event.participations:
-            if participation.teilnahme and participation.esstyp:
-                if participation.esstyp == Esstyp.SPARSAM:
-                    participation.calculated_share_rappen = event.betrag_sparsam_rappen
-                elif participation.esstyp == Esstyp.NORMAL:
-                    participation.calculated_share_rappen = event.betrag_normal_rappen
-                elif participation.esstyp == Esstyp.ALLIN:
-                    participation.calculated_share_rappen = event.betrag_allin_rappen
-
 bp = Blueprint('billbro', __name__)
 
 
-def _sync_billbro_claims(event) -> None:
-    """Essensanteil-Claims anlegen, sobald Anteile und Zahlweg feststehen.
+def _amount_error(event, field, message):
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify(error=message, errors={field or 'gesamtbetrag_manual': message}), 400
+    return render_template('events/billbro_amount_error.html', event=event, field=field, error=message,
+        value=request.form.get(field, '') if field else '', esstyp=request.form.get('esstyp', ''),
+        labels={'guess_amount': 'Schätzung (CHF)', 'rechnungsbetrag': 'Rechnungsbetrag (CHF)',
+                'gesamtbetrag_manual': 'Gesamtbetrag (CHF)'}), 400
 
-    Idempotent; wird bei Finalisierung und beim Setzen des Zahlwegs gerufen.
-    """
-    if event.bill_paid_by is None or not event.gesamtbetrag_rappen:
-        return
-    try:
-        created = AccountingService.create_claims_for_billbro(event)
-    except AccountingError as exc:
-        flash(str(exc), 'error')
-        return
-    if created:
-        if event.is_paid_by_club:
-            flash(
-                f'{len(created)} offene Posten angelegt – die Anteile gehen aufs Vereinskonto.',
-                'success',
-            )
-        else:
-            payer = event.bill_payer.display_name if event.bill_payer else 'das Mitglied'
-            flash(
-                f'{len(created)} offene Posten angelegt – die Anteile gehen direkt an {payer}.',
-                'success',
-            )
+
+def _valid_total(event, total):
+    return (type(event.rechnungsbetrag_rappen) is int and
+            0 < event.rechnungsbetrag_rappen <= MoneyService.MAX_RAPPEN and
+            type(total) is int and event.rechnungsbetrag_rappen <= total <= MoneyService.MAX_RAPPEN)
+
 
 class BillBroForm(FlaskForm):
     esstyp = SelectField('Ess-Typ', choices=[
@@ -131,7 +71,7 @@ def index():
     ).first()
     
     # Allow organizer to access BillBro even if not participating
-    is_organizer = event.organisator_id == current_user.id
+    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
     
     if not participation and not is_organizer:
         flash('Du nimmst nicht an diesem Event teil.', 'error')
@@ -155,6 +95,7 @@ def index():
 
 @bp.route('/<int:event_id>/compute', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def compute(event_id):
     """Save Esstyp (and optional GGL guess for Monatsessen)."""
     event = _get_visible_event_or_404(event_id)
@@ -164,7 +105,7 @@ def compute(event_id):
         event_id=event_id
     ).first()
     
-    if not participation or not participation.teilnahme:
+    if not participation or not participation.billbro_attending:
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return jsonify({'error': 'Keine Teilnahme'}), 400
         flash('Keine Teilnahme', 'error')
@@ -183,17 +124,12 @@ def compute(event_id):
         flash('Bitte wähle einen Ess-Typ.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
-    participation.esstyp = Esstyp(form.esstyp.data)
-    participation.responded_at = datetime.utcnow()
-
     guess_rappen = None
     if event.supports_ggl:
-        guess_rappen = MoneyService.to_rappen(form.guess_amount.data)
-        if guess_rappen is None:
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return jsonify({'error': 'Ungültiger Betrag'}), 400
-            flash('Ungültiger Schätzbetrag', 'error')
-            return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+        try:
+            guess_rappen = MoneyService.parse_positive_rappen(form.guess_amount.data)
+        except ValueError as exc:
+            return _amount_error(event, 'guess_amount', str(exc))
 
         existing_guess = Participation.query.filter_by(
             event_id=event_id,
@@ -217,6 +153,8 @@ def compute(event_id):
         participation.rank = None
         participation.points = None
     
+    participation.esstyp = Esstyp(form.esstyp.data)
+    participation.responded_at = datetime.utcnow()
     db.session.commit()
     
     SecurityService.log_audit_event(
@@ -252,28 +190,23 @@ def compute(event_id):
 
 @bp.route('/<int:event_id>/enter_bill', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def enter_bill(event_id):
     """Enter actual bill amount (organizer only)"""
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den Rechnungsbetrag eingeben', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
-    rechnungsbetrag = request.form.get('rechnungsbetrag')
-    if not rechnungsbetrag:
-        flash('Rechnungsbetrag erforderlich', 'error')
-        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
-    
-    # Convert to Rappen
-    rechnungsbetrag_rappen = MoneyService.to_rappen(rechnungsbetrag)
-    if rechnungsbetrag_rappen is None:
-        flash('Ungültiger Rechnungsbetrag', 'error')
-        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
-    
+    try:
+        rechnungsbetrag_rappen = MoneyService.parse_positive_rappen(request.form.get('rechnungsbetrag'))
+    except ValueError as exc:
+        return _amount_error(event, 'rechnungsbetrag', str(exc))
+
     # Calculate tip (for display, but don't set gesamtbetrag yet)
-    tip_rappen = int(rechnungsbetrag_rappen * 0.07)  # 7% tip
+    tip_rappen = rechnungsbetrag_rappen * 7 // 100  # 7% tip
     
     # Update event with bill amount and suggested tip
     event.rechnungsbetrag_rappen = rechnungsbetrag_rappen
@@ -283,7 +216,7 @@ def enter_bill(event_id):
     if event.supports_ggl:
         participations = Participation.query.filter_by(
             event_id=event_id,
-            teilnahme=True
+            billbro_attending=True
         ).filter(
             Participation.guess_bill_amount_rappen.isnot(None)
         ).all()
@@ -310,11 +243,12 @@ def enter_bill(event_id):
 
 @bp.route('/<int:event_id>/set_payment', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def set_payment(event_id):
     """Zahlweg der Rechnung festlegen: Vereinskonto oder Mitglied (Organisator)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den Zahlweg festlegen', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -326,7 +260,7 @@ def set_payment(event_id):
     payer_member_id = request.form.get('payer_member_id', type=int)
     if paid_by == BillPaidBy.MITGLIED.value:
         payer_participates = any(
-            p.teilnahme and p.member_id == payer_member_id
+            p.billbro_attending and p.member_id == payer_member_id
             for p in event.participations
         )
         if not payer_member_id or not payer_participates:
@@ -360,7 +294,6 @@ def set_payment(event_id):
             'die Anteile gehen direkt an ihn.',
             'success',
         )
-    _sync_billbro_claims(event)
     return redirect(url_for(
         'events.detail', event_id=event_id, tab='billbro', _anchor='billbro-payment',
     ))
@@ -377,12 +310,12 @@ def start_session(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann BillBro starten', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
-    # Get all participating members (teilnahme=True)
-    participating_members = [p.member_id for p in event.participations if p.teilnahme]
+    # Get all participating members (billbro_attending=True)
+    participating_members = [p.member_id for p in event.participations if p.billbro_attending]
     
     if not participating_members:
         flash('Keine Teilnehmer gefunden', 'error')
@@ -419,14 +352,14 @@ def send_reminder(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann Erinnerungen senden', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Get participants who haven't guessed yet
     pending_participants = []
     for participation in event.participations:
-        if (participation.teilnahme and 
+        if (participation.billbro_attending and
             participation.guess_bill_amount_rappen is None):
             pending_participants.append(participation.member_id)
     
@@ -461,7 +394,7 @@ def set_total(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den Gesamtbetrag festlegen', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
@@ -472,29 +405,26 @@ def set_total(event_id):
     gesamtbetrag_manual = request.form.get('gesamtbetrag_manual')
     if not gesamtbetrag_manual:
         # If no manual amount provided, use automatic calculation
-        auto_total = event.rechnungsbetrag_rappen + event.trinkgeld_rappen
+        auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
         gesamtbetrag_rappen = ((auto_total + 999) // 1000) * 1000  # Round to next 10 CHF
     else:
         # Use manual amount
-        gesamtbetrag_rappen = MoneyService.to_rappen(gesamtbetrag_manual)
-        if gesamtbetrag_rappen is None:
-            flash('Ungültiger Gesamtbetrag', 'error')
-            return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+        try:
+            gesamtbetrag_rappen = MoneyService.parse_positive_rappen(gesamtbetrag_manual)
+        except ValueError as exc:
+            return _amount_error(event, 'gesamtbetrag_manual', str(exc))
         
         if gesamtbetrag_rappen < event.rechnungsbetrag_rappen:
-            flash('Gesamtbetrag kann nicht kleiner als Rechnungsbetrag sein', 'error')
-            return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+            return _amount_error(event, 'gesamtbetrag_manual', 'Gesamtbetrag kann nicht kleiner als Rechnungsbetrag sein.')
     
-    # Update event with final total
-    event.gesamtbetrag_rappen = gesamtbetrag_rappen
-    # Recalculate actual tip based on final total
-    event.trinkgeld_rappen = gesamtbetrag_rappen - event.rechnungsbetrag_rappen
-    
-    # Calculate individual shares based on weights
-    calculate_weighted_shares(event, gesamtbetrag_rappen)
-    
-    db.session.commit()
-    
+    if not _valid_total(event, gesamtbetrag_rappen):
+        return _amount_error(event, None, 'Gesamtbetrag liegt ausserhalb des gültigen Bereichs. Rechnung und Trinkgeld prüfen.')
+
+    try:
+        BillBroShareService.finalize(event, gesamtbetrag_rappen, current_user)
+    except ShareError as exc:
+        return _amount_error(event, 'gesamtbetrag_manual' if request.form.get('gesamtbetrag_manual') else None, str(exc))
+
     # Log audit event
     SecurityService.log_audit_event(
         AuditAction.BILLBRO_SET_TOTAL, 'event', event.id,
@@ -508,16 +438,16 @@ def set_total(event_id):
     
     is_manual = gesamtbetrag_manual is not None
     flash(f'Gesamtbetrag {"manuell " if is_manual else "automatisch "}festgelegt und Anteile berechnet', 'success')
-    _sync_billbro_claims(event)
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-share'))
 
 @bp.route('/<int:event_id>/undo_final', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def undo_final(event_id):
     """Reopen finalization to allow adjusting totals again (organizer only)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann die Finalisierung aufheben', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -556,7 +486,7 @@ def accept_suggested_total(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den Gesamtbetrag festlegen', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
@@ -565,19 +495,17 @@ def accept_suggested_total(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Calculate suggested total (rounded to next 10 CHF)
-    auto_total = event.rechnungsbetrag_rappen + event.trinkgeld_rappen
+    auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
     gesamtbetrag_rappen = ((auto_total + 999) // 1000) * 1000
     
-    # Update event with final total
-    event.gesamtbetrag_rappen = gesamtbetrag_rappen
-    # Recalculate actual tip based on final total
-    event.trinkgeld_rappen = gesamtbetrag_rappen - event.rechnungsbetrag_rappen
-    
-    # Calculate individual shares based on weights
-    calculate_weighted_shares(event, gesamtbetrag_rappen)
-    
-    db.session.commit()
-    
+    if not _valid_total(event, gesamtbetrag_rappen):
+        return _amount_error(event, None, 'Gesamtbetrag liegt ausserhalb des gültigen Bereichs. Rechnung und Trinkgeld prüfen.')
+
+    try:
+        BillBroShareService.finalize(event, gesamtbetrag_rappen, current_user)
+    except ShareError as exc:
+        return _amount_error(event, 'gesamtbetrag_manual' if request.form.get('gesamtbetrag_manual') else None, str(exc))
+
     # Log audit event
     SecurityService.log_audit_event(
         AuditAction.BILLBRO_SET_TOTAL, 'event', event.id,
@@ -591,16 +519,16 @@ def accept_suggested_total(event_id):
     )
     
     flash('Vorgeschlagenen Gesamtbetrag akzeptiert und Anteile berechnet', 'success')
-    _sync_billbro_claims(event)
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-share'))
 
 @bp.route('/<int:event_id>/reset_bill', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def reset_bill(event_id):
     """Reset bill and totals to start over (organizer only)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den BillBro zurücksetzen', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -658,7 +586,7 @@ def share_whatsapp(event_id):
     if event.supports_ggl:
         participations = Participation.query.filter_by(
             event_id=event_id,
-            teilnahme=True
+            billbro_attending=True
         ).filter(
             Participation.guess_bill_amount_rappen.isnot(None)
         ).order_by(Participation.rank.asc()).all()
@@ -673,47 +601,19 @@ def share_whatsapp(event_id):
     # Add individual shares with participant details
     message += f"\n💸 Anteile pro Person:\n"
 
-    # Get all participating members grouped by esstyp
-    sparsam_participants = []
-    normal_participants = []
-    allin_participants = []
+    for kind, key, label in BillBroShareService.GROUPS:
+        message += f"{label}:\n"
+        participants = sorted((p for p in event.participations if p.billbro_attending and p.esstyp == kind), key=lambda p: p.member_id)
+        if not participants:
+            message += "  Keine Teilnehmenden\n"
+        for part in participants:
+            name = part.member.rufname or part.member.vorname
+            if part.member.spirit_animal:
+                name = f"{part.member.spirit_animal} {name}"
+            share = BillBroShareService.stored_share(event, part)
+            amount = f"{share / 100:.2f} CHF" if share is not None else 'Nicht berechnet'
+            message += f"  • {name}: {amount}\n"
 
-    for participation in event.participations:
-        if participation.teilnahme and participation.esstyp:
-            member_info = ""
-            if participation.member.spirit_animal:
-                member_info += f"{participation.member.spirit_animal} "
-            member_info += f"{participation.member.rufname or participation.member.vorname}"
-            
-            if participation.esstyp == Esstyp.SPARSAM:
-                sparsam_participants.append(member_info)
-            elif participation.esstyp == Esstyp.NORMAL:
-                normal_participants.append(member_info)
-            elif participation.esstyp == Esstyp.ALLIN:
-                allin_participants.append(member_info)
-
-    # Add shares with participant lists
-    if event.betrag_sparsam_rappen and sparsam_participants:
-        message += f"Sparsam: {event.betrag_sparsam_rappen / 100:.2f} CHF\n"
-        for participant in sparsam_participants:
-            message += f"  • {participant}\n"
-    else:
-        message += "Sparsam: Nicht berechnet\n"
-
-    if event.betrag_normal_rappen and normal_participants:
-        message += f"Normal: {event.betrag_normal_rappen / 100:.2f} CHF\n"
-        for participant in normal_participants:
-            message += f"  • {participant}\n"
-    else:
-        message += "Normal: Nicht berechnet\n"
-
-    if event.betrag_allin_rappen and allin_participants:
-        message += f"All-In: {event.betrag_allin_rappen / 100:.2f} CHF\n"
-        for participant in allin_participants:
-            message += f"  • {participant}\n"
-    else:
-        message += "All-In: Nicht berechnet\n"
-    
     # Encode for WhatsApp
     import urllib.parse
     encoded_message = urllib.parse.quote(message)
@@ -723,6 +623,7 @@ def share_whatsapp(event_id):
 
 @bp.route('/<int:event_id>/update_guess', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def update_guess(event_id):
     """Reset Esstyp / GGL guess so the member can re-enter."""
     event = _get_visible_event_or_404(event_id)
@@ -733,7 +634,7 @@ def update_guess(event_id):
         event_id=event_id
     ).first()
     
-    if not participation or not participation.teilnahme:
+    if not participation or not participation.billbro_attending:
         flash('Du nimmst nicht an diesem Event teil.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -761,6 +662,7 @@ def update_guess(event_id):
 
 @bp.route('/<int:event_id>/record_guess/<int:member_id>', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def record_guess(event_id, member_id):
     """Record guess for specific member (organizer only)"""
     event = _get_visible_event_or_404(event_id)
@@ -770,7 +672,7 @@ def record_guess(event_id, member_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann Schätzungen eingeben', 'error')
         return redirect(url_for('billbro.index', event_id=event_id))
     
@@ -779,22 +681,24 @@ def record_guess(event_id, member_id):
         event_id=event_id
     ).first()
     
-    if not participation or not participation.teilnahme:
+    if not participation or not participation.billbro_attending:
         flash('Teilnehmer nicht gefunden', 'error')
         return redirect(url_for('billbro.calculator', event_id=event_id))
     
     esstyp = request.form.get('esstyp')
     guess_amount = request.form.get('guess_amount')
     
-    if not esstyp or not guess_amount:
+    if not esstyp:
         flash('Ess-Typ und Schätzung erforderlich', 'error')
         return redirect(url_for('billbro.calculator', event_id=event_id))
     
     # Convert to Rappen
-    guess_rappen = MoneyService.to_rappen(guess_amount)
-    if guess_rappen is None:
-        flash('Ungültiger Betrag', 'error')
-        return redirect(url_for('billbro.calculator', event_id=event_id))
+    try:
+        guess_rappen = MoneyService.parse_positive_rappen(guess_amount)
+    except ValueError as exc:
+        return _amount_error(event, 'guess_amount', str(exc))
+    if esstyp not in {item.value for item in Esstyp}:
+        return _amount_error(event, 'guess_amount', 'Gültigen Ess-Typ auswählen und Schätzung erneut eingeben.')
 
     # Check for duplicate guesses (same event, different member)
     existing_guess = Participation.query.filter_by(
@@ -839,7 +743,7 @@ def calculator(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann den Rechner verwenden', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
@@ -852,14 +756,14 @@ def export_pdf(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check permissions (organizer or admin)
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Keine Berechtigung für PDF-Export', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
     # Get all participations with guesses
     participations = Participation.query.filter_by(
         event_id=event_id,
-        teilnahme=True
+        billbro_attending=True
     ).filter(
         Participation.guess_bill_amount_rappen.isnot(None)
     ).order_by(Participation.diff_amount_rappen.asc()).all()
@@ -869,111 +773,40 @@ def export_pdf(event_id):
     flash('PDF-Export noch nicht implementiert', 'info')
     return redirect(url_for('billbro.results', event_id=event_id))
 
+def _mark_attendance(event_id, member_id, attending):
+    from backend.services.billbro_attendance import BillBroAttendanceService, AttendanceError
+    try:
+        BillBroAttendanceService.mark(event_id, member_id, current_user, attending)
+    except AttendanceError as exc:
+        flash(str(exc), 'error')
+    else:
+        flash('Anwesenheit gespeichert. Die ursprüngliche Antwort bleibt erhalten.', 'success')
+    return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-attendance'))
+
+
 @bp.route('/<int:event_id>/mark_absent/<int:member_id>', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def mark_absent(event_id, member_id):
-    """Mark member as absent (organizer only)"""
-    event = _get_visible_event_or_404(event_id)
-    
-    # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
-        flash('Nur der Organisator kann Teilnehmer abmelden', 'error')
-        return redirect(url_for('billbro.index', event_id=event_id))
-    
-    participation = Participation.query.filter_by(
-        member_id=member_id,
-        event_id=event_id
-    ).first()
-    
-    # Create participation record if it doesn't exist
-    if not participation:
-        from backend.models.member import Member
-        member = Member.query.get_or_404(member_id)
-        participation = Participation(
-            member_id=member_id,
-            event_id=event_id,
-            teilnahme=False
-        )
-        db.session.add(participation)
-    
-    # Mark as absent
-    participation.teilnahme = False
-    # Clear BillBro data when marking absent
-    participation.esstyp = None
-    participation.guess_bill_amount_rappen = None
-    participation.diff_amount_rappen = None
-    participation.rank = None
-    participation.calculated_share_rappen = None
-    participation.responded_at = None
-    
-    db.session.commit()
-    
-    # Log audit event
-    SecurityService.log_audit_event(
-        AuditAction.BILLBRO_MARK_ABSENT, 'participation', participation.id,
-        extra_data={
-            'event_id': event_id,
-            'member_id': member_id,
-            'member_name': participation.member.display_name
-        }
-    )
-    
-    flash(f'{participation.member.display_name} als nicht anwesend markiert', 'success')
-    return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-attendance'))
+    return _mark_attendance(event_id, member_id, False)
+
 
 @bp.route('/<int:event_id>/mark_present/<int:member_id>', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def mark_present(event_id, member_id):
-    """Mark member as present again (organizer only)"""
-    event = _get_visible_event_or_404(event_id)
-    
-    # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
-        flash('Nur der Organisator kann Teilnehmer anmelden', 'error')
-        return redirect(url_for('billbro.index', event_id=event_id))
-    
-    participation = Participation.query.filter_by(
-        member_id=member_id,
-        event_id=event_id
-    ).first()
-    
-    # Create participation record if it doesn't exist
-    if not participation:
-        from backend.models.member import Member
-        member = Member.query.get_or_404(member_id)
-        participation = Participation(
-            member_id=member_id,
-            event_id=event_id,
-            teilnahme=True
-        )
-        db.session.add(participation)
-    
-    # Mark as present
-    participation.teilnahme = True
-    
-    db.session.commit()
-    
-    # Log audit event
-    SecurityService.log_audit_event(
-        AuditAction.BILLBRO_MARK_PRESENT, 'participation', participation.id,
-        extra_data={
-            'event_id': event_id,
-            'member_id': member_id,
-            'member_name': participation.member.display_name
-        }
-    )
-    
-    flash(f'{participation.member.display_name} wieder angemeldet', 'success')
-    return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-attendance'))
+    return _mark_attendance(event_id, member_id, True)
+
 
 @bp.route('/<int:event_id>/toggle_status', methods=['POST'])
 @login_required
+@before_billbro_finalization
 def toggle_billbro_status(event_id):
     """Toggle BillBro status (close/reopen) - organizer only"""
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not (event.organisator_id == current_user.id):
+    if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur der Organisator kann BillBro-Status ändern', 'error')
         return redirect(url_for('billbro.index', event_id=event_id))
     
@@ -986,7 +819,10 @@ def toggle_billbro_status(event_id):
         else:
             flash('BillBro wieder geöffnet - Teilnehmer können den Ess-Typ ändern', 'success')
     else:
-        # Close BillBro
+        # Record actual attendance without inventing an RSVP.
+        for part in event.participations:
+            if part.billbro_attendance is None:
+                part.billbro_attendance = part.billbro_attending
         event.billbro_closed = True
         if event.supports_ggl:
             flash('BillBro abgeschlossen - Schätzungen können nicht mehr geändert werden', 'success')
@@ -1006,3 +842,143 @@ def toggle_billbro_status(event_id):
 
     billbro_anchor = 'billbro-enter-bill' if event.billbro_closed else 'billbro-attendance'
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor=billbro_anchor))
+
+@bp.route('/<int:event_id>/correction', methods=['GET', 'POST'])
+@login_required
+def correction(event_id):
+    """Explicit unpaid correction: prepare, inspect, then confirm."""
+    from backend.services.billbro_correction import BillBroCorrectionService, CorrectionError
+    from backend.models.billbro_correction import BillBroCorrection
+    event = _get_visible_event_or_404(event_id)
+    if not AreaPermissionService.can_manage_event(current_user, event):
+        abort(403)
+    values = request.form if request.method == 'POST' else dict(
+        total=f'{(event.gesamtbetrag_rappen or 0) / 100:.2f}',
+        invoice=f'{(event.rechnungsbetrag_rappen or 0) / 100:.2f}',
+        paid_by=event.bill_paid_by.value if event.bill_paid_by else '',
+        payer_member_id=str(event.bill_payer_member_id or ''), reason='')
+    preview = None
+    error = None
+    if request.method == 'POST':
+        try:
+            if request.form.get('action') == 'confirm':
+                _, changed = BillBroCorrectionService.confirm(event_id, current_user, request.form.get('preview_token'))
+                flash('Korrektur mit Historie gespeichert.' if changed else 'Diese Korrektur wurde bereits gespeichert.', 'success')
+                return redirect(url_for('billbro.correction', event_id=event_id))
+            preview = BillBroCorrectionService.preview(event_id, current_user, request.form)
+        except CorrectionError as exc:
+            db.session.rollback()
+            error = str(exc)
+    correction_parts = BillBroCorrectionService.candidates(event, list(event.participations))
+    members = {p.member_id: p.member.display_name for p in correction_parts}
+    history = BillBroCorrection.query.filter_by(event_id=event_id).order_by(BillBroCorrection.id.desc()).all()
+    return render_template('events/billbro_correction.html', event=event, values=values,
+                           preview=preview, error=error, members=members, history=history, correction_parts=correction_parts), 400 if error else 200
+
+
+@bp.route('/<int:event_id>/correction-drafts', methods=['GET', 'POST'])
+@login_required
+def correction_drafts(event_id):
+    from backend.services.billbro_drafts import BillBroDraftService
+    from backend.services.billbro_correction import CorrectionError, digest
+    from backend.models.billbro_correction_draft import BillBroCorrectionDraft
+    event = _get_visible_event_or_404(event_id)
+    try:
+        BillBroDraftService.require_actor(event, current_user)
+    except CorrectionError:
+        abort(403)
+    can_prepare = AreaPermissionService.can_manage_event(current_user, event)
+    if request.method == 'POST' and not can_prepare:
+        abort(403)
+    values = request.form if request.method == 'POST' else dict(
+        invoice=f'{(event.rechnungsbetrag_rappen or 0)/100:.2f}',
+        total=f'{(event.gesamtbetrag_rappen or 0)/100:.2f}', paid_by='vereinskonto', reason='')
+    preview, error = None, None
+    if request.method == 'POST':
+        try:
+            action = request.form.get('action', 'preview')
+            if action == 'save':
+                _, changed = BillBroDraftService.save(event_id, current_user, request.form.get('preview_token'))
+                flash('Entwurf gespeichert. Die Abrechnung bleibt unverändert.' if changed else 'Entwurf war bereits gespeichert.', 'success')
+                return redirect(url_for('billbro.correction_drafts', event_id=event_id))
+            if action == 'withdraw':
+                BillBroDraftService.withdraw(event_id, request.form.get('draft_id', type=int), current_user, request.form.get('withdraw_reason'))
+                flash('Entwurf zurückgezogen. Die Abrechnung bleibt unverändert.', 'success')
+                return redirect(url_for('billbro.correction_drafts', event_id=event_id))
+            if action != 'preview':
+                raise CorrectionError('Unbekannte Entwurfsaktion.')
+            preview = BillBroDraftService.preview(event_id, current_user, request.form)
+        except CorrectionError as exc:
+            db.session.rollback()
+            error = str(exc)
+    correction_parts = BillBroDraftService.candidates(event, list(event.participations))
+    drafts = BillBroCorrectionDraft.query.filter_by(event_id=event_id).order_by(BillBroCorrectionDraft.id.desc()).all()
+    state_hash = digest(BillBroDraftService.load(event_id, current_user)[4])
+    return render_template('events/billbro_drafts.html', event=event, values=values, preview=preview,
+        error=error, can_prepare=can_prepare, can_approve=AreaPermissionService.has_scope(current_user, 'accounting_write'), paid_draft=True, correction_parts=correction_parts,
+        members={p.member_id:p.member.display_name for p in correction_parts}, drafts=drafts,
+        current={d.id: digest(d.before_json) == state_hash for d in drafts}), 400 if error else 200
+
+
+@bp.route('/<int:event_id>/correction-drafts/<int:draft_id>/approve', methods=['GET','POST'])
+@login_required
+def correction_approval(event_id,draft_id):
+    from backend.services.billbro_finance import BillBroFinanceService as Service
+    from backend.services.billbro_correction import CorrectionError
+    event=_get_visible_event_or_404(event_id)
+    try:
+        Service.require_actor(event,current_user)
+    except CorrectionError:
+        abort(403)
+    try:
+        draft=Service.get_draft(event_id,draft_id)
+    except CorrectionError:
+        abort(404)
+    error=None
+    if request.method=='POST':
+        try:
+            if request.form.get('action')=='return':
+                Service.return_draft(event_id,draft_id,current_user,request.form.get('reason'))
+                flash('Entwurf mit Grund zur Bearbeitung zurueckgegeben. Abrechnung unveraendert.','success')
+            elif request.form.get('action')=='approve':
+                _,changed=Service.approve(event_id,draft_id,current_user,request.form.get('approval_token'))
+                flash('Finanzkorrektur bestaetigt. Keine Ueberweisung ausgeloest.' if changed else 'Bereits bestaetigt; keine zweite Aenderung.','success')
+            else:
+                raise CorrectionError('Unbekannte Aktion.')
+            return redirect(url_for('billbro.correction_drafts',event_id=event_id))
+        except CorrectionError as exc:
+            error=str(exc)
+    preview=None
+    try:
+        preview=Service.approval_preview(event_id,draft_id,current_user)
+    except CorrectionError as exc:
+        error=error or str(exc)
+    return render_template('events/billbro_approval.html',event=event,draft=draft,preview=preview,
+        error=error,values=request.form),400 if error else 200
+
+
+@bp.route('/<int:event_id>/correction-balances')
+@login_required
+def correction_balances(event_id):
+    from backend.services.billbro_drafts import BillBroDraftService
+    from backend.services.billbro_correction import CorrectionError
+    from backend.models.accounting import MemberClaim
+    from backend.models.bank_payment_allocation import BankPaymentAllocation
+    from backend.models.claim_refund_payment import ClaimRefundPayment
+    event=_get_visible_event_or_404(event_id)
+    can_view_all = (AreaPermissionService.can_manage_event(current_user,event) or
+                    AreaPermissionService.has_scope(current_user,'accounting_read'))
+    query=MemberClaim.query.filter_by(event_id=event_id,creditor_member_id=None)
+    if not can_view_all:
+        query=query.filter_by(member_id=current_user.id)
+    claims=query.order_by(MemberClaim.member_id).all()
+    if not can_view_all and not claims:
+        abort(403)
+    receipts={c.id:[] for c in claims}; refunds={c.id:[] for c in claims}
+    for row in BankPaymentAllocation.query.filter(BankPaymentAllocation.claim_id.in_(receipts),BankPaymentAllocation.kind=='claim').order_by(BankPaymentAllocation.id):
+        receipts[row.claim_id].append(row)
+    for row in ClaimRefundPayment.query.filter(ClaimRefundPayment.claim_id.in_(refunds)).order_by(ClaimRefundPayment.id):
+        refunds[row.claim_id].append(row)
+    return render_template('events/billbro_balances.html',event=event,claims=claims,receipts=receipts,refunds=refunds,
+        can_view_all=can_view_all, can_approve=AreaPermissionService.has_scope(current_user,'accounting_write'),
+        can_read_finance=AreaPermissionService.has_scope(current_user,'accounting_read'))

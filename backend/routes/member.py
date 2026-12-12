@@ -1,20 +1,29 @@
-from datetime import datetime, timedelta
+from backend.services.primary_email import PrimaryEmailService
+from datetime import datetime
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app, abort
 from flask_login import login_required, current_user
 from flask_wtf import FlaskForm
-from wtforms import StringField, SubmitField, SelectField, TextAreaField, DateField, IntegerField, FloatField, BooleanField, HiddenField
-from wtforms.validators import DataRequired, Email, Optional
+from wtforms import StringField, SubmitField, SelectField, TextAreaField, DateField, BooleanField, HiddenField
+from wtforms.validators import DataRequired, Email, Optional, ValidationError
+from sqlalchemy.exc import IntegrityError
 from backend.extensions import db
+from backend.services.google_email_verification import GoogleEmailVerificationService
+from backend.services.drive_access import DriveAccessService
+from backend.forms.member_fields import optional_member_integer, optional_member_float
 from backend.models.member import Member, Funktion, NATIONALITAET_CHOICES, ZIMMERWUNSCH_CHOICES
 from backend.models.member_sensitive import MemberSensitive
-from backend.models.auth_token import AuthToken, AuthTokenPurpose
-from backend.services.security import SecurityService, AuditAction, require_step_up
+from backend.services.security import SecurityService, SensitiveDataReadError, AuditAction, require_step_up
 from backend.services.mail import MailService
 
 bp = Blueprint('member', __name__, url_prefix='/member')
 
 class ProfileForm(FlaskForm):
+    def validate_email(self, field):
+        # Match normalized login lookup and database uniqueness, including inactive accounts.
+        if PrimaryEmailService.query(field.data).filter(Member.id != current_user.id).first():
+            raise ValidationError('Diese E-Mail-Adresse wird bereits verwendet.')
+
     # Personal data
     vorname = StringField(
         'Vorname/n (wie im Pass/ID)',
@@ -29,6 +38,7 @@ class ProfileForm(FlaskForm):
     rufname = StringField('Rufname')
     email = StringField(
         'E-Mail',
+        filters=[PrimaryEmailService.normalize],
         validators=[DataRequired(), Email()],
         render_kw={'aria-required': 'true'},
     )
@@ -44,9 +54,9 @@ class ProfileForm(FlaskForm):
     ort = StringField('Ort')
     
     # Physical data
-    koerpergroesse = IntegerField('Körpergröße (cm)', validators=[Optional()])
-    koerpergewicht = IntegerField('Körpergewicht (kg)', validators=[Optional()])
-    schuhgroesse = FloatField('Schuhgröße (EU)', validators=[Optional()])
+    koerpergroesse = optional_member_integer('Körpergrösse (cm)')
+    koerpergewicht = optional_member_integer('Körpergewicht (kg)')
+    schuhgroesse = optional_member_float('Schuhgrösse (EU)')
     
     # Clothing data
     kleider_oberteil = StringField('Kleidergröße Oberteil')
@@ -80,7 +90,10 @@ class SensitiveDataForm(FlaskForm):
 @login_required
 def index():
     """Member main overview page (Verein-Hub)."""
-    return render_template('member/index.html')
+    from backend.services.area_permissions import AreaPermissionService
+    return render_template('member/index.html',
+                           can_manage_merch=AreaPermissionService.has_scope(current_user, 'merch_manage'),
+                           can_read_accounting=AreaPermissionService.has_scope(current_user, 'accounting_read'))
 
 
 @bp.route('/receipts')
@@ -153,38 +166,34 @@ def profile():
         # User has step-up access, initialize sensitive form
         sensitive_form = SensitiveDataForm(prefix='sensitive')
         
-        # Get or create sensitive data record
+        # Read existing data before GET or POST; unreadable data must not be overwritten.
         sensitive_data = MemberSensitive.query.filter_by(member_id=current_user.id).first()
+        if sensitive_data:
+            try:
+                sensitive_data_decrypted = SecurityService.read_member_sensitive(sensitive_data.payload_encrypted)
+            except SensitiveDataReadError as error:
+                flash(str(error), 'error')
+                return render_template('errors/500.html'), 500
+        else:
+            sensitive_data_decrypted = {}
         
         if request.method == 'GET':
             # Set active_tab field based on query parameter
             sensitive_form.active_tab.data = request.args.get('tab', 'sensitive')
             
             if sensitive_data:
-                try:
-                    sensitive_data_decrypted = SecurityService.decrypt_json(sensitive_data.payload_encrypted)
-                    
-                    # Populate form
-                    sensitive_form.pass_nummer.data = sensitive_data_decrypted.get('pass_nummer', '')
-                    sensitive_form.pass_ausgestellt.data = sensitive_data_decrypted.get('pass_ausgestellt', '')
-                    sensitive_form.pass_ablauf.data = sensitive_data_decrypted.get('pass_ablauf', '')
-                    sensitive_form.id_nummer.data = sensitive_data_decrypted.get('id_nummer', '')
-                    sensitive_form.id_ausgestellt.data = sensitive_data_decrypted.get('id_ausgestellt', '')
-                    sensitive_form.id_ablauf.data = sensitive_data_decrypted.get('id_ablauf', '')
-                    sensitive_form.allergien.data = sensitive_data_decrypted.get('allergien', '')
-                    
-                    # Log access
-                    SecurityService.log_audit_event(
-                        AuditAction.READ_SENSITIVE_SELF, 'member_sensitive', current_user.id
-                    )
-                except Exception as e:
-                    # If decryption fails, clear the corrupted data
-                    flash('Sensible Daten waren beschädigt und wurden zurückgesetzt.', 'warning')
-                    db.session.delete(sensitive_data)
-                    db.session.commit()
-                    sensitive_data_decrypted = {}
-            else:
-                sensitive_data_decrypted = {}
+                # Populate form only after a successful read.
+                sensitive_form.pass_nummer.data = sensitive_data_decrypted.get('pass_nummer', '')
+                sensitive_form.pass_ausgestellt.data = sensitive_data_decrypted.get('pass_ausgestellt', '')
+                sensitive_form.pass_ablauf.data = sensitive_data_decrypted.get('pass_ablauf', '')
+                sensitive_form.id_nummer.data = sensitive_data_decrypted.get('id_nummer', '')
+                sensitive_form.id_ausgestellt.data = sensitive_data_decrypted.get('id_ausgestellt', '')
+                sensitive_form.id_ablauf.data = sensitive_data_decrypted.get('id_ablauf', '')
+                sensitive_form.allergien.data = sensitive_data_decrypted.get('allergien', '')
+
+                SecurityService.log_audit_event(
+                    AuditAction.READ_SENSITIVE_SELF, 'member_sensitive', current_user.id
+                )
         
         elif sensitive_form.validate_on_submit():
             # Update sensitive data
@@ -230,11 +239,14 @@ def profile():
                 for error in errors:
                     flash(f'{field}: {error}', 'error')
         else:
+            locked_member = SecurityService.lock_credential_member(current_user.id)
+            if not locked_member or not locked_member.is_active:
+                abort(403)
             # Personal data
             current_user.vorname = form.vorname.data
             current_user.nachname = form.nachname.data
             current_user.rufname = form.rufname.data
-            current_user.email = form.email.data
+            SecurityService.update_primary_email(current_user, form.email.data)
             current_user.telefon = form.telefon.data
             current_user.geburtsdatum = form.geburtsdatum.data
             current_user.nationalitaet = form.nationalitaet.data
@@ -260,9 +272,18 @@ def profile():
             current_user.spirit_animal = form.spirit_animal.data
             current_user.fuehrerschein = form.fuehrerschein.data
             
-            db.session.commit()
-            flash('Profil erfolgreich aktualisiert', 'success')
-            return redirect(url_for('member.profile', tab='profile'))
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                if PrimaryEmailService.query(form.email.data).filter(Member.id != current_user.id).first():
+                    form.email.errors.append('Diese E-Mail-Adresse wird bereits verwendet.')
+                    flash('Bitte überprüfe die E-Mail-Adresse.', 'error')
+                else:
+                    flash('Profil konnte nicht gespeichert werden. Bitte versuche es erneut.', 'error')
+            else:
+                flash('Profil erfolgreich aktualisiert', 'success')
+                return redirect(url_for('member.profile', tab='profile'))
     
     return render_template('member/profile.html', 
                          form=form,
@@ -313,14 +334,9 @@ def merch():
     from backend.models.merch_variant import MerchVariant
     from backend.models.merch_order import MerchOrder
     
-    # Get active articles
-    articles = MerchArticle.query.filter_by(is_active=True).all()
-    # Enrich articles with variants and available colors (used by template/JS)
-    for article in articles:
-        variants = MerchVariant.query.filter_by(article_id=article.id, is_active=True).all()
-        article.variants = variants
-        article.available_colors = sorted({v.color for v in variants}) if variants else []
-    
+    from backend.services.merch_catalogue import catalogue_context
+    catalogue = catalogue_context()
+
     # Get user's orders
     user_orders = MerchOrder.query.filter_by(member_id=current_user.id).order_by(MerchOrder.created_at.desc()).all()
     selected_order_id = request.args.get('order_id', type=int)
@@ -334,7 +350,7 @@ def merch():
     
     return render_template(
         'member/merch/index.html',
-        articles=articles,
+        **catalogue,
         orders=user_orders,
         selected_order=selected_order,
         selected_order_id=selected_order_id
@@ -383,12 +399,8 @@ def merch_order():
                     
                     if quantity > 0 and color and size:
                         # Find the variant
-                        variant = MerchVariant.query.filter_by(
-                            article_id=article.id,
-                            color=color,
-                            size=size,
-                            is_active=True
-                        ).first()
+                        from backend.services.merch_variants import MerchVariantService
+                        variant = MerchVariantService.find_active(article.id, color, size)
                         
                         if variant:
                             # Create order item
@@ -403,6 +415,9 @@ def merch_order():
                                 total_supplier_price_rappen=quantity * variant.supplier_price_rappen,
                                 total_profit_rappen=quantity * (variant.member_price_rappen - variant.supplier_price_rappen)
                             )
+                            item.article = article
+                            item.variant = variant
+                            item.capture_description()
                             db.session.add(item)
                             
                             total_member_price += item.total_member_price_rappen
@@ -422,17 +437,8 @@ def merch_order():
             db.session.rollback()
             flash(f'Fehler beim Aufgeben der Bestellung: {str(e)}', 'error')
     
-    # GET request - show form
-    # Get active articles with their variants
-    articles = MerchArticle.query.filter_by(is_active=True).all()
-    
-    # Get all variants for each article and prepare available colors
-    for article in articles:
-        article.variants = MerchVariant.query.filter_by(article_id=article.id, is_active=True).all()
-        # Get unique colors for this article
-        article.available_colors = list(set([variant.color for variant in article.variants]))
-    
-    return render_template('member/merch/order.html', articles=articles)
+    from backend.services.merch_catalogue import catalogue_context
+    return render_template('member/merch/order.html', **catalogue_context())
 
 @bp.route('/merch/orders')
 @login_required
@@ -456,104 +462,29 @@ def merch_order_detail(order_id):
 @bp.route('/merch/order/<int:order_id>/edit', methods=['GET', 'POST'])
 @login_required
 def merch_order_edit(order_id):
-    """Edit merch order (only if status is BESTELLT)"""
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_variant import MerchVariant
     from backend.models.merch_order import MerchOrder, OrderStatus
-    from backend.models.merch_order_item import MerchOrderItem
-    
-    # Load the order and verify ownership + status
+    from backend.services.merch_order_edit import MerchOrderEditService, OrderEditError
     order = MerchOrder.query.filter_by(id=order_id, member_id=current_user.id).first_or_404()
-    
-    # Check if order can be edited
     if order.status != OrderStatus.BESTELLT:
         flash('Diese Bestellung kann nicht mehr bearbeitet werden.', 'error')
         return redirect(url_for('member.merch', tab='orders', order_id=order_id))
-    
+    error = None
     if request.method == 'POST':
         try:
-            # Delete old order items
-            MerchOrderItem.query.filter_by(order_id=order.id).delete()
-            
-            total_member_price = 0
-            total_supplier_price = 0
-            total_profit = 0
-            
-            # Process each article (now with multiple variants per article)
-            for article in MerchArticle.query.filter_by(is_active=True).all():
-                # Get arrays of colors, sizes, and quantities for this article
-                colors = request.form.getlist(f'color_{article.id}[]')
-                sizes = request.form.getlist(f'size_{article.id}[]')
-                quantities = request.form.getlist(f'quantity_{article.id}[]')
-                
-                # Process each variant row for this article
-                for color, size, quantity_str in zip(colors, sizes, quantities):
-                    quantity = int(quantity_str or 0)
-                    
-                    if quantity > 0 and color and size:
-                        # Find the variant
-                        variant = MerchVariant.query.filter_by(
-                            article_id=article.id,
-                            color=color,
-                            size=size,
-                            is_active=True
-                        ).first()
-                        
-                        if variant:
-                            # Create new order item
-                            item = MerchOrderItem(
-                                order_id=order.id,
-                                article_id=article.id,
-                                variant_id=variant.id,
-                                quantity=quantity,
-                                unit_member_price_rappen=variant.member_price_rappen,
-                                unit_supplier_price_rappen=variant.supplier_price_rappen,
-                                total_member_price_rappen=quantity * variant.member_price_rappen,
-                                total_supplier_price_rappen=quantity * variant.supplier_price_rappen,
-                                total_profit_rappen=quantity * (variant.member_price_rappen - variant.supplier_price_rappen)
-                            )
-                            db.session.add(item)
-                            
-                            total_member_price += item.total_member_price_rappen
-                            total_supplier_price += item.total_supplier_price_rappen
-                            total_profit += item.total_profit_rappen
-            
-            # Update order totals
-            order.total_member_price_rappen = total_member_price
-            order.total_supplier_price_rappen = total_supplier_price
-            order.total_profit_rappen = total_profit
-            
-            db.session.commit()
-            flash('Bestellung erfolgreich aktualisiert!', 'success')
-            return redirect(url_for('member.merch', tab='orders', order_id=order.id))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'Fehler beim Aktualisieren der Bestellung: {str(e)}', 'error')
-    
-    # GET request - show form with existing data
-    articles = MerchArticle.query.filter_by(is_active=True).all()
-    
-    # Prepare existing order data (now supporting multiple items per article)
-    existing_items = {}  # article_id -> list of items
-    for item in order.order_items:
-        if item.article_id not in existing_items:
-            existing_items[item.article_id] = []
-        existing_items[item.article_id].append({
-            'color': item.variant.color,
-            'size': item.variant.size,
-            'quantity': item.quantity
-        })
-    
-    # Get all variants for each article
-    for article in articles:
-        article.variants = MerchVariant.query.filter_by(article_id=article.id, is_active=True).all()
-        article.available_colors = list(set([variant.color for variant in article.variants]))
-        
-        # Pre-fill existing data if available (now as a list)
-        article.existing_items = existing_items.get(article.id, [])
-    
-    return render_template('member/merch/order_edit.html', articles=articles, order=order)
+            changed = MerchOrderEditService.save(order_id, current_user, request.form)
+            flash('Bestellung gespeichert. Bestehende Stückpreise bleiben erhalten.' if changed else 'Bestellung unverändert; gespeicherte Preise bleiben erhalten.', 'success')
+            return redirect(url_for('member.merch', tab='orders', order_id=order_id))
+        except OrderEditError as exc:
+            error = str(exc)
+    try:
+        context = MerchOrderEditService.context(order)
+    except OrderEditError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('member.merch', tab='orders', order_id=order_id))
+    if error:
+        context['existing_items'] = MerchOrderEditService.posted_items(request.form)
+    return render_template('member/merch/order_edit.html', **context, order=order,
+                           edit_error=error), 400 if error else 200
 
 
 # ---------------------------------------------------------------------------
@@ -585,18 +516,16 @@ def google_email_save():
         flash('Bitte gib eine gueltige E-Mail-Adresse ein.', 'error')
         return redirect(url_for('member.profile', tab='profile'))
 
-    changed = (current_user.google_email or '').lower() != new_email
-    current_user.google_email = new_email
-    if changed:
-        current_user.google_email_verified = False
-        current_user.google_email_verified_at = None
-    db.session.commit()
-
-    if not changed and current_user.google_email_verified:
-        flash('Die Google-Login-Adresse ist bereits verifiziert.', 'info')
+    delivery, error = GoogleEmailVerificationService.issue(
+        current_user.id, email=new_email, request_ip=request.remote_addr,
+    )
+    if error:
+        flash('Die Google-Login-Adresse ist bereits verifiziert.' if error == 'verified'
+              else 'Die Verifikation konnte nicht gestartet werden.', 'info')
         return redirect(url_for('member.profile', tab='profile'))
 
-    _send_google_email_verification(current_user)
+    DriveAccessService.process_member(delivery.id)
+    _send_google_email_verification(delivery)
     flash(
         'Wir haben eine Verifikationsmail an «' + new_email + '» geschickt. '
         'Klicke den Link in der Mail, um die Adresse zu bestaetigen.',
@@ -608,14 +537,14 @@ def google_email_save():
 @bp.route('/google-email/resend', methods=['POST'])
 @login_required
 def google_email_resend():
-    if not current_user.google_email:
-        flash('Bitte trage zuerst eine Google-Login-Adresse ein.', 'error')
+    delivery, error = GoogleEmailVerificationService.issue(
+        current_user.id, request_ip=request.remote_addr,
+    )
+    if error:
+        flash('Die Adresse ist bereits verifiziert.' if error == 'verified'
+              else 'Bitte trage zuerst eine Google-Login-Adresse ein.', 'info')
         return redirect(url_for('member.profile', tab='profile'))
-    if current_user.google_email_verified:
-        flash('Die Adresse ist bereits verifiziert.', 'info')
-        return redirect(url_for('member.profile', tab='profile'))
-
-    _send_google_email_verification(current_user)
+    _send_google_email_verification(delivery)
     flash('Verifikationsmail wurde erneut gesendet.', 'success')
     return redirect(url_for('member.profile', tab='profile'))
 
@@ -623,11 +552,7 @@ def google_email_resend():
 @bp.route('/google-email/verify/<token>')
 def google_email_verify(token):
     """Bestaetige die Google-Login-Adresse und richte Drive-Mitgliedschaft ein."""
-    from backend.routes.auth import _resolve_auth_token
-
-    auth_token, error = _resolve_auth_token(
-        token, AuthTokenPurpose.GOOGLE_EMAIL_VERIFY
-    )
+    user, error = GoogleEmailVerificationService.consume(token)
     if error == 'missing':
         flash('Ungueltiger oder abgelaufener Verifikations-Link.', 'error')
         return redirect(url_for('auth.login'))
@@ -638,16 +563,6 @@ def google_email_verify(token):
         flash('Verifikations-Link ist abgelaufen.', 'error')
         return redirect(url_for('auth.login'))
 
-    user = Member.query.get(auth_token.member_id)
-    if not user or not user.is_active or not user.google_email:
-        flash('Ungueltiger Verifikations-Link.', 'error')
-        return redirect(url_for('auth.login'))
-
-    user.google_email_verified = True
-    user.google_email_verified_at = datetime.utcnow()
-    auth_token.used_at = datetime.utcnow()
-    db.session.commit()
-
     SecurityService.log_audit_event(
         AuditAction.GOOGLE_EMAIL_VERIFIED,
         entity='member',
@@ -656,25 +571,13 @@ def google_email_verify(token):
         extra_data={'google_email': user.google_email},
     )
 
-    # Drive-Invite ausloesen, sofern Feature-Flag aktiv ist und der Service
-    # konfiguriert ist. Bei nicht-konfiguriertem Feature-Flag ist der Klick
-    # weiterhin nuetzlich (die Verifikation merkt sich, der Invite passiert
-    # spaeter beim Cutover).
-    invited_message = ''
-    if current_app.config.get('DRIVE_FEATURE_ENABLED'):
-        try:
-            from backend.services.drive_storage import (
-                DriveStorageService,
-                DriveError,
-            )
-            DriveStorageService.invite_member_to_drive(user)
-            invited_message = ' Du hast jetzt Zugriff auf das Vereins-Drive.'
-        except DriveError as exc:  # pragma: no cover – Live-API
-            current_app.logger.warning(
-                'Drive-Invite nach Verify fehlgeschlagen fuer member %s: %s',
-                user.id, exc,
-            )
-            invited_message = ' Drive-Mitgliedschaft konnte gerade nicht angelegt werden – wir holen das nach.'
+    completed = DriveAccessService.process_member(user.id)
+    fresh = db.session.get(Member, user.id)
+    if (completed and fresh.is_active and fresh.google_email_verified
+            and fresh.google_email == user.google_email):
+        invited_message = ' Du hast jetzt Zugriff auf das Vereins-Drive.'
+    else:
+        invited_message = ' Der Drive-Zugang ist noch nicht bestätigt. Offene Aufgaben sieht die Administration.'
 
     flash(
         'Deine Google-Login-Adresse wurde verifiziert.' + invited_message,
@@ -683,17 +586,9 @@ def google_email_verify(token):
     return redirect(url_for('member.profile', tab='profile'))
 
 
-def _send_google_email_verification(user: Member) -> None:
-    """Erzeuge Token und versende Verifikations-Mail an `user.google_email`."""
-    from backend.routes.auth import _issue_auth_token
-
-    token = _issue_auth_token(
-        member_id=user.id,
-        purpose=AuthTokenPurpose.GOOGLE_EMAIL_VERIFY,
-        expires_in=timedelta(days=7),
-        request_ip=request.remote_addr,
-    )
-    db.session.commit()
+def _send_google_email_verification(user) -> None:
+    """Send only to the immutable address snapshot used for token issuance."""
+    token = user.token
     verify_url = url_for(
         'member.google_email_verify', token=token, _external=True
     )
@@ -793,3 +688,30 @@ def calendar_feed_disable():
 
 # Import here to avoid circular imports
 from datetime import datetime  # noqa: E402, F811 – legacy import, vom Profile-Block weiterhin benoetigt
+
+
+@bp.route('/private-reminders')
+@login_required
+def private_reminders():
+    from backend.services.private_reminders import PrivateReminderService
+    return render_template('member/private_reminders.html',reminders=PrivateReminderService.rows(current_user,include_hidden=True),error=None)
+
+
+@bp.route('/private-reminders/<int:claim_id>',methods=['POST'])
+@login_required
+def private_reminder_toggle(claim_id):
+    from backend.services.private_reminders import PrivateReminderService,ReminderError
+    try:
+        PrivateReminderService.toggle(claim_id,current_user,request.form.get('action'),request.form.get('reminder_token'))
+    except ReminderError as exc:
+        return render_template('member/private_reminders.html',reminders=PrivateReminderService.rows(current_user,include_hidden=True),error=str(exc)),400
+    hidden=request.form.get('action')=='hide'
+    flash('Erinnerung ausgeblendet. Keine Zahlung bestaetigt.' if hidden else 'Erinnerung wieder sichtbar. Keine Zahlung bestaetigt.','success')
+    destination=request.form.get('return_to')
+    if destination=='dashboard':
+        return redirect(url_for('dashboard.index',hidden_reminder=claim_id if hidden else None))
+    if destination=='event':
+        claim=PrivateReminderService.query(current_user).filter_by(id=claim_id).first()
+        if claim and claim.event and claim.event.is_visible_to(current_user):
+            return redirect(url_for('events.detail',event_id=claim.event_id,tab='billbro'))
+    return redirect(url_for('member.private_reminders'))

@@ -10,6 +10,8 @@
 {% block title %}Buchung – Gourmen{% endblock %}
 
 {% block content %}
+{% if booking.reversal %}<div class="container"><p role="status">Zurückgenommene Importbuchung: {{ booking.reversal.reason }}. Diese Buchung bleibt im Verlauf erhalten und zählt nicht mehr zum Jahres-Ist.</p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.reversal.bank_transaction_id) }}">Aktuellen Zuordnungsstand öffnen</a></div>{% endif %}
+
 <div class="container">
     <div class="page-header">
         <p class="page-back">
@@ -118,6 +120,13 @@
             </div>
         </div>
 
+        {% if booking.refund_confirmation %}
+        <p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.refund_confirmation.allocation.bank_transaction_id) }}">Bestätigten Überschuss und offenen Rückzahlungsbedarf ansehen</a></p>
+        {% endif %}
+        {% if booking.payment_allocation %}
+        <p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.payment_allocation.bank_transaction_id) }}">Bankbewegung und Zuordnungen ansehen</a></p>
+        <p class="text-secondary">Diese Buchung gehört zu einer Bankzuordnung. Freies Bearbeiten ist gesperrt, damit Zahlungsstand und Journal zusammenbleiben.</p>
+        {% endif %}
         {# Inline-Bearbeitung #}
         {% if can_edit and form %}
         <div class="card">
@@ -137,7 +146,7 @@
                             <label class="form-field__label" for="{{ form.amount_chf.id }}">{{ form.amount_chf.label.text }}{{ required_mark(form.amount_chf) }}</label>
                             {{ form.amount_chf(class='form-field__input', inputmode='decimal', placeholder='z. B. 300.00') }}
                             {{ field_errors(form.amount_chf) }}
-                            <span class="form-field__help">In CHF, Schritt 0.05 (5 Rappen).</span>
+                            <span class="form-field__help">In CHF, rappengetreu (z. B. 19.99).</span>
                         </div>
                         <div class="form-field">
                             <label class="form-field__label" for="{{ form.direction.id }}">{{ form.direction.label.text }}</label>
@@ -194,13 +203,18 @@
                         </span>
                         <span class="info-row__value">
                             {{ comment.text }}
+{% if comment.blocking %}<br><strong>Beanstandung</strong>{% else %}<br>Hinweis{% endif %}
+{% if comment.revision %} · Fassung {{ comment.revision.version }}{% endif %}
                             {% if comment.resolved %}
                             <br><span class="chip chip--success">Erledigt</span>
                             {% else %}
-                            <form method="POST" action="{{ url_for('accounting.comment_resolve', comment_id=comment.id) }}" class="form">
+                            {% if (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
+<form method="POST" action="{{ url_for('accounting.comment_resolve', comment_id=comment.id) }}" class="form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
                                 <button type="submit" class="btn btn--outline btn--sm">Als erledigt markieren</button>
                             </form>
+{% endif %}
                             {% endif %}
                         </span>
                     </div>
@@ -209,8 +223,13 @@
                 <p class="text-secondary">Noch keine Kommentare zu dieser Buchung.</p>
                 {% endif %}
 
-                <form method="POST" action="{{ url_for('accounting.year_comment', fiscal_year_id=fiscal_year.id) }}" class="form">
+                {% if (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
+<form method="POST" action="{{ url_for('accounting.year_comment', fiscal_year_id=fiscal_year.id) }}" class="form">
                     {{ comment_form.hidden_tag() }}
+{% if fiscal_year.is_in_review and (is_reviewer or current_user.is_admin()) %}
+<div class="form-field"><label><input type="checkbox" name="blocking" value="1"> Blockierende Beanstandung</label></div>
+{% endif %}
+<input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
                     <input type="hidden" name="booking_id" value="{{ booking.id }}">
                     <div class="form-field">
                         <label class="form-field__label" for="booking-comment-text">Neuer Kommentar</label>
@@ -222,6 +241,7 @@
                         </button>
                     </div>
                 </form>
+{% endif %}
             </div>
         </div>
     </div>

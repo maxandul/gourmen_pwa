@@ -1,25 +1,49 @@
+from backend.services.primary_email import PrimaryEmailService
+from backend.services.area_permissions import AreaPermissionService
 import json
-import hashlib
-import secrets
 from datetime import datetime, timedelta
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app, abort
 from flask_login import login_required, current_user
 from flask_wtf import FlaskForm
 from flask_wtf.csrf import generate_csrf
 
 from wtforms import StringField, SelectField, BooleanField, DateField, SubmitField, PasswordField, FieldList
-from wtforms.validators import DataRequired, Email, Length, Optional
+from wtforms.validators import DataRequired, Email, Length, Optional, ValidationError
+from sqlalchemy.exc import IntegrityError
 from backend.extensions import db
+from backend.forms.member_fields import optional_member_integer, optional_member_float
 from backend.models.member import Member, Role, Funktion, NATIONALITAET_CHOICES, ZIMMERWUNSCH_CHOICES
 from backend.models.event import Event, EventType, EventAudience
 from backend.models.member_mfa import MemberMFA
 from backend.models.mfa_backup_code import MFABackupCode
 from backend.models.auth_token import AuthToken, AuthTokenPurpose
 from backend.models.audit_event import AuditEvent
-from backend.services.security import SecurityService, AuditAction, require_step_up
+from backend.services.security import SecurityService, SensitiveDataReadError, AuditAction, require_step_up
 from backend.services.mail import MailService
+from backend.services.action_confirmation import ActionConfirmationService
+from backend.services.onboarding import OnboardingService
+from backend.services.member_sensitive import MemberSensitiveService
+from backend.models.drive_access_task import DriveAccessTask
+from backend.services.drive_access import DriveAccessService, OPEN_STATUSES
 
 bp = Blueprint('admin', __name__)
+
+
+def merch_manager_required(f):
+    from functools import wraps
+
+    @wraps(f)
+    def guarded(*args, **kwargs):
+        if not current_user.is_authenticated or not AreaPermissionService.has_scope(current_user, 'merch_manage'):
+            abort(403)
+        return f(*args, **kwargs)
+    return guarded
+
+
+@bp.context_processor
+def merch_permissions():
+    return {'can_manage_merch': current_user.is_authenticated and
+            AreaPermissionService.has_scope(current_user, 'merch_manage')}
 
 
 def normalize_to_month_start(value):
@@ -120,8 +144,29 @@ def index():
         audit_events_count=audit_events_count,
         active_articles_count=active_articles_count,
         pending_orders_count=pending_orders_count,
+        drive_tasks=(DriveAccessTask.query.filter(DriveAccessTask.status.in_(OPEN_STATUSES))
+                     .order_by(DriveAccessTask.created_at, DriveAccessTask.id).all()
+                     if current_user.is_admin() else []),
         total_revenue_chf=total_revenue_chf
     )
+
+
+@bp.route('/drive-access/<int:member_id>/retry', methods=['POST'])
+@login_required
+@admin_required
+def retry_drive_access(member_id):
+    """Retry stored work only; the browser cannot supply an address or operation."""
+    if not current_user.is_active:
+        abort(403)
+    Member.query.get_or_404(member_id)
+    success = DriveAccessService.process_member(
+        member_id, bind_missing_drive=request.form.get('bind_missing_drive') == 'yes',
+        actor_id=current_user.id,
+    )
+    flash('Drive-Aufgaben abgeschlossen.' if success else
+          'Drive-Aufgaben bleiben offen. Bitte prüfe die Konfiguration und versuche es erneut.',
+          'success' if success else 'warning')
+    return redirect(url_for('admin.index'))
 
 
 @bp.route('/mail/test')
@@ -170,6 +215,15 @@ def mail_test():
     return redirect(url_for('admin.index'))
 
 class MemberForm(FlaskForm):
+    editing_member_id = None  # Set only by the edit route, never from submitted fields.
+
+    def validate_email(self, field):
+        query = PrimaryEmailService.query(field.data)
+        if self.editing_member_id is not None:
+            query = query.filter(Member.id != self.editing_member_id)
+        if query.first():
+            raise ValidationError('Diese E-Mail-Adresse wird bereits verwendet.')
+
     # Basic info
     vorname = StringField(
         'Vorname',
@@ -184,6 +238,7 @@ class MemberForm(FlaskForm):
     rufname = StringField('Rufname')
     email = StringField(
         'E-Mail',
+        filters=[PrimaryEmailService.normalize],
         validators=[DataRequired(), Email()],
         render_kw={'aria-required': 'true'},
     )
@@ -217,9 +272,9 @@ class MemberForm(FlaskForm):
     vorstandsmitglied = BooleanField('Vorstandsmitglied')
     
     # Physical data
-    koerpergroesse = StringField('Körpergrösse (cm)')
-    koerpergewicht = StringField('Körpergewicht (kg)')
-    schuhgroesse = StringField('Schuhgrösse')
+    koerpergroesse = optional_member_integer('Körpergrösse (cm)', text_input=True)
+    koerpergewicht = optional_member_integer('Körpergewicht (kg)', text_input=True)
+    schuhgroesse = optional_member_float('Schuhgrösse', text_input=True)
     
     # Clothing
     kleider_oberteil = StringField('Kleider Oberteil')
@@ -254,6 +309,52 @@ class MemberCreateForm(MemberForm):
         validators=[DataRequired(), Length(min=12)],
         render_kw={'aria-required': 'true', 'autocomplete': 'new-password'},
     )
+
+
+def _validate_admin_continuity(member, form):
+    """Keep an active admin; serialize member edits before checking the fresh count."""
+    # Lock admins in a stable order, then use a new READ COMMITTED snapshot.
+    # Counting alone would allow two admins to remove each other concurrently.
+    Member.query.filter_by(role=Role.ADMIN).order_by(Member.id).with_for_update().all()
+    Member.query.filter_by(id=member.id).with_for_update().first()
+    actor = current_user._get_current_object()
+    db.session.refresh(actor)
+    if member is not actor:
+        db.session.refresh(member)
+    if not actor.is_active or not actor.is_admin():
+        db.session.rollback()
+        abort(403)
+    removes_admin = form.role.data != Role.ADMIN.value or not form.is_active.data
+    if member.is_active and member.is_admin() and removes_admin:
+        active_count = Member.query.filter_by(role=Role.ADMIN, is_active=True).count()
+        if active_count <= 1:
+            message = 'Mindestens ein aktiver Admin muss erhalten bleiben.'
+            if form.role.data != Role.ADMIN.value:
+                form.role.errors.append(message)
+            if not form.is_active.data:
+                form.is_active.errors.append(message)
+            db.session.rollback()
+            flash(message + ' Bitte übertrage die Adminrolle zuerst an ein anderes aktives Mitglied.', 'error')
+            return False
+    return True
+
+
+def _commit_member_form(form):
+    """Keep member conflicts recoverable before any onboarding or audit follow-up."""
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        query = PrimaryEmailService.query(form.email.data)
+        if form.editing_member_id is not None:
+            query = query.filter(Member.id != form.editing_member_id)
+        if query.first():
+            form.email.errors.append('Diese E-Mail-Adresse wird bereits verwendet.')
+            flash('Bitte überprüfe die E-Mail-Adresse.', 'error')
+        else:
+            flash('Mitglied konnte nicht gespeichert werden. Bitte versuche es erneut.', 'error')
+        return False
+    return True
 
 class EventForm(FlaskForm):
     datum = DateField('Datum', validators=[DataRequired()])
@@ -300,7 +401,8 @@ class EventForm(FlaskForm):
 def members():
     """Admin members list"""
     members = Member.query.order_by(Member.nachname, Member.vorname).all()
-    return render_template('admin/members.html', members=members)
+    return render_template('admin/members.html', members=members,
+                           can_read_travel=MemberSensitiveService.can_read_travel(current_user))
 
 
 
@@ -312,6 +414,9 @@ def create_member():
     form = MemberCreateForm()
     
     if form.validate_on_submit():
+        if not ActionConfirmationService.check(
+                'member_create', None, request.form.get('action_password'), admin=True):
+            return render_template('admin/create_member.html', form=form)
         member = Member(
             # Basic info
             vorname=form.vorname.data,
@@ -336,9 +441,9 @@ def create_member():
             vorstandsmitglied=form.vorstandsmitglied.data,
             
             # Physical data
-            koerpergroesse=int(form.koerpergroesse.data) if form.koerpergroesse.data and form.koerpergroesse.data.strip() and form.koerpergroesse.data.strip() != '' else None,
-            koerpergewicht=int(form.koerpergewicht.data) if form.koerpergewicht.data and form.koerpergewicht.data.strip() and form.koerpergewicht.data.strip() != '' else None,
-            schuhgroesse=float(form.schuhgroesse.data) if form.schuhgroesse.data and form.schuhgroesse.data.strip() and form.schuhgroesse.data.strip() != '' else None,
+            koerpergroesse=form.koerpergroesse.data,
+            koerpergewicht=form.koerpergewicht.data,
+            schuhgroesse=form.schuhgroesse.data,
             
             # Clothing
             kleider_oberteil=form.kleider_oberteil.data or None,
@@ -359,7 +464,9 @@ def create_member():
         member.set_password(initial_password)
         
         db.session.add(member)
-        db.session.commit()
+        onboarding_token, onboarding_row = OnboardingService.prepare(member)
+        if not _commit_member_form(form):
+            return render_template('admin/create_member.html', form=form)
 
         # Save sensitive data from request (encrypted)
         try:
@@ -378,65 +485,52 @@ def create_member():
                 sensitive = MemberSensitive(member_id=member.id, payload_encrypted=encrypted)
                 db.session.add(sensitive)
                 db.session.commit()
-        except Exception as e:
-            # don't fail creation; log and continue
-            from flask import current_app
-            current_app.logger.error(f"Failed to save sensitive data for member {member.id}: {e}")
+        except Exception:
+            db.session.rollback()
+            current_app.logger.warning('Sensitive data could not be saved during member creation')
+            flash('Mitglied erstellt; geschützte Angaben konnten nicht gespeichert werden.', 'warning')
         
-        onboarding_token = secrets.token_urlsafe(32)
-        onboarding_token_row = AuthToken(
-            member_id=member.id,
-            token_hash=hashlib.sha256(onboarding_token.encode('utf-8')).hexdigest(),
-            purpose=AuthTokenPurpose.ONBOARDING,
-            expires_at=datetime.utcnow() + timedelta(days=7),
-            request_ip=request.remote_addr,
-        )
-        db.session.add(onboarding_token_row)
-
-        activation_url = url_for('auth.activate', token=onboarding_token, _external=True)
-        onboarding_html = render_template(
-            'emails/onboarding.html',
-            display_name=member.display_name,
-            activation_url=activation_url,
-            valid_for='7 Tage',
-        )
-        onboarding_text = (
-            f"Hallo {member.display_name}\n\n"
-            "Dein Gourmen-Account wurde erstellt.\n"
-            f"Aktiviere deinen Account hier: {activation_url}\n\n"
-            "Der Link ist 7 Tage gueltig."
-        )
-        mail_result = MailService.send(
-            to=member.email,
-            subject='Willkommen bei Gourmen - Account aktivieren',
-            html=onboarding_html,
-            text=onboarding_text,
-            tags={'type': 'onboarding', 'member_id': str(member.id)},
-        )
-
-        SecurityService.log_audit_event(
-            AuditAction.ADMIN_CREATE_MEMBER, 'member', member.id
-        )
-        SecurityService.log_audit_event(
-            AuditAction.SEND_ONBOARDING_MAIL,
-            'member',
-            member.id,
-            extra_data={
-                'success': mail_result.get('success', False),
-                'message_id': mail_result.get('message_id'),
-                'error': mail_result.get('error'),
-                'admin_id': current_user.id,
-            },
-        )
-        db.session.commit()
-
-        if mail_result.get('success'):
-            flash('Mitglied erstellt und Onboarding-Mail versendet.', 'success')
+        status = OnboardingService.deliver(onboarding_row.id, onboarding_token, current_user.id, created=True)
+        if status == 'accepted':
+            flash('Mitglied erstellt. Die Einladung wurde vom Maildienst angenommen.', 'success')
         else:
-            flash('Mitglied erstellt, aber Onboarding-Mail fehlgeschlagen.', 'warning')
+            flash('Mitglied erstellt. Einladungsversand nicht bestätigt; bitte den Einladungsstatus prüfen.', 'warning')
         return redirect(url_for('admin.members'))
     
     return render_template('admin/create_member.html', form=form)
+
+@bp.route('/members/<int:member_id>/onboarding', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def onboarding(member_id):
+    member = Member.query.get_or_404(member_id)
+    form = FlaskForm()
+    if form.validate_on_submit():
+        if ActionConfirmationService.check('onboarding_resend', member,
+                                           request.form.get('action_password'), admin=True):
+            member = SecurityService.lock_credential_member(member_id)
+            if not OnboardingService.eligible(member, OnboardingService.latest(member_id)):
+                db.session.rollback()
+                flash('Erneute Einladung ist für diesen Kontostand nicht möglich. '
+                      'Bitte nutze bei Bedarf die Wiederherstellung.', 'error')
+            else:
+                try:
+                    raw, row = OnboardingService.prepare(member, replace=True)
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    current_app.logger.warning('Onboarding replacement could not be persisted')
+                    flash('Einladung konnte nicht vorbereitet werden. Es wurde keine Mail versendet.', 'error')
+                else:
+                    status = OnboardingService.deliver(row.id, raw, current_user.id)
+                    flash('Einladung vom Maildienst angenommen.' if status == 'accepted'
+                          else 'Einladungsversand nicht bestätigt. Bitte prüfe den Status.',
+                          'success' if status == 'accepted' else 'warning')
+                    return redirect(url_for('admin.onboarding', member_id=member_id))
+    row = OnboardingService.latest(member_id)
+    return render_template('admin/onboarding.html', member=member, form=form, invitation=row,
+                           eligible=OnboardingService.eligible(member, row))
+
 
 @bp.route('/members/<int:member_id>/edit', methods=['GET', 'POST'])
 @login_required
@@ -445,6 +539,7 @@ def edit_member(member_id):
     """Edit member"""
     member = Member.query.get_or_404(member_id)
     form = MemberForm()
+    form.editing_member_id = member.id
 
     if request.method == 'POST':
         zw_for_choices = request.form.get('zimmerwunsch')
@@ -475,9 +570,9 @@ def edit_member(member_id):
         form.funktion.data = member.funktion if member.funktion else Funktion.MEMBER.value
         form.beitritt.data = member.beitritt
         form.vorstandsmitglied.data = member.vorstandsmitglied
-        form.koerpergroesse.data = str(member.koerpergroesse) if member.koerpergroesse else ''
-        form.koerpergewicht.data = str(member.koerpergewicht) if member.koerpergewicht else ''
-        form.schuhgroesse.data = str(member.schuhgroesse) if member.schuhgroesse else ''
+        form.koerpergroesse.data = member.koerpergroesse
+        form.koerpergewicht.data = member.koerpergewicht
+        form.schuhgroesse.data = member.schuhgroesse
         form.kleider_oberteil.data = member.kleider_oberteil
         form.kleider_hosen.data = member.kleider_hosen
         form.kleider_cap.data = member.kleider_cap
@@ -491,12 +586,25 @@ def edit_member(member_id):
             form.role.data = str(member.role)
         form.is_active.data = member.is_active
     
-    if form.validate_on_submit():
+    if form.validate_on_submit() and _validate_admin_continuity(member, form):
+        old_access = (member.role.value, getattr(member.funktion, 'value', member.funktion),
+                      bool(member.vorstandsmitglied), member.is_active)
+        new_access = (form.role.data, form.funktion.data or None,
+                      bool(form.vorstandsmitglied.data), form.is_active.data)
+        if old_access != new_access:
+            if not ActionConfirmationService.check('permissions', member, request.form.get('action_password'), admin=True):
+                return render_template('admin/edit_member_enhanced.html', form=form, member=member)
+            member.rotate_auth_generation()
+        deactivating = member.is_active and not form.is_active.data
+        if deactivating:
+            DriveAccessService.deactivate(member)
+            SecurityService.invalidate_password_links(member.id)
+            SecurityService.invalidate_mfa_reset_links(member.id)
         # Update all fields
         member.vorname = form.vorname.data
         member.nachname = form.nachname.data
         member.rufname = form.rufname.data or None
-        member.email = form.email.data
+        SecurityService.update_primary_email(member, form.email.data)
         member.telefon = form.telefon.data or None
         
         # Personal data
@@ -515,9 +623,9 @@ def edit_member(member_id):
         member.vorstandsmitglied = form.vorstandsmitglied.data
         
         # Physical data
-        member.koerpergroesse = int(form.koerpergroesse.data) if form.koerpergroesse.data and form.koerpergroesse.data.strip() and form.koerpergroesse.data.strip() != '' else None
-        member.koerpergewicht = int(form.koerpergewicht.data) if form.koerpergewicht.data and form.koerpergewicht.data.strip() and form.koerpergewicht.data.strip() != '' else None
-        member.schuhgroesse = float(form.schuhgroesse.data) if form.schuhgroesse.data and form.schuhgroesse.data.strip() and form.schuhgroesse.data.strip() != '' else None
+        member.koerpergroesse = form.koerpergroesse.data
+        member.koerpergewicht = form.koerpergewicht.data
+        member.schuhgroesse = form.schuhgroesse.data
         
         # Clothing
         member.kleider_oberteil = form.kleider_oberteil.data or None
@@ -533,14 +641,14 @@ def edit_member(member_id):
         member.role = Role(form.role.data)
         member.is_active = form.is_active.data
         
-        db.session.commit()
-        
-        SecurityService.log_audit_event(
-            AuditAction.ADMIN_EDIT_MEMBER, 'member', member.id
-        )
-        
-        flash('Mitglied erfolgreich bearbeitet', 'success')
-        return redirect(url_for('admin.members'))
+        if _commit_member_form(form):
+            if deactivating and not DriveAccessService.process_member(member.id, actor_id=current_user.id):
+                flash('Mitglied deaktiviert; der Drive-Entzug bleibt als Adminaufgabe offen.', 'warning')
+            SecurityService.log_audit_event(
+                AuditAction.ADMIN_EDIT_MEMBER, 'member', member.id
+            )
+            flash('Mitglied erfolgreich bearbeitet', 'success')
+            return redirect(url_for('admin.members'))
 
     cal_audit = (
         AuditEvent.query.filter_by(
@@ -560,6 +668,67 @@ def edit_member(member_id):
         calendar_feed_active_since=calendar_feed_active_since,
     )
 
+@bp.route('/members/<int:member_id>/area-permissions', methods=['GET', 'POST'])
+@login_required
+def member_area_permissions(member_id):
+    from flask import after_this_request
+    from sqlalchemy.exc import SQLAlchemyError
+    from backend.models.member_area_grant import MemberAreaGrant
+    from backend.services.area_permissions import AreaPermissionService
+
+    @after_this_request
+    def private_response(response):
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    if not current_user.is_admin() and (request.method != 'GET' or current_user.id != member_id):
+        abort(403)
+    member = Member.query.get_or_404(member_id)
+    form = FlaskForm()
+    if form.validate_on_submit():
+        try:
+            if AreaPermissionService.replace_grants(member, request.form.getlist('scopes'), request.form.get('action_password')):
+                db.session.commit()
+                flash('Bereichsfreigaben gespeichert. Das Mitglied muss sich erneut anmelden.', 'success')
+                return redirect(url_for('admin.member_area_permissions', member_id=member.id))
+        except ValueError as error:
+            db.session.rollback()
+            flash(str(error), 'error')
+        except SQLAlchemyError:
+            db.session.rollback()
+            flash('Bereichsfreigaben konnten nicht gespeichert werden.', 'error')
+    grants = MemberAreaGrant.query.filter_by(member_id=member.id).order_by(MemberAreaGrant.id.desc()).all()
+    return render_template('admin/member_area_permissions.html', member=member, form=form,
+                           scopes=AreaPermissionService.SCOPES, grants=grants,
+                           active_scopes={g.scope for g in grants if g.revoked_at is None})
+
+
+@bp.route('/members/<int:member_id>/travel-documents', methods=['GET'])
+@login_required
+def member_travel_documents(member_id):
+    from flask import after_this_request
+
+    @after_this_request
+    def private_response(response):
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response
+
+    if not MemberSensitiveService.can_read_travel(current_user):
+        abort(403)
+    if not SecurityService.check_step_up_access():
+        return redirect(url_for('auth.step_up', next=url_for('admin.member_travel_documents', member_id=member_id)))
+    member = Member.query.get_or_404(member_id)
+    try:
+        fields = MemberSensitiveService.read_travel(current_user, member_id)
+    except SensitiveDataReadError:
+        return render_template('errors/500.html'), 500
+    SecurityService.log_audit_event(AuditAction.READ_SENSITIVE_OTHERS,
+                                   'member_sensitive', member_id,
+                                   extra_data={'field_scope': 'travel_documents'})
+    return render_template('admin/member_travel_documents.html', member=member, fields=fields)
+
+
 @bp.route('/members/<int:member_id>/sensitive', methods=['GET', 'POST'])
 @login_required
 @admin_required
@@ -570,25 +739,23 @@ def member_sensitive(member_id):
     
     from backend.models.member_sensitive import MemberSensitive
     sensitive_data = MemberSensitive.query.filter_by(member_id=member_id).first()
+
+    # Guard both reads and stale/direct form submissions before any mutation.
+    if sensitive_data:
+        try:
+            data = SecurityService.read_member_sensitive(sensitive_data.payload_encrypted)
+        except SensitiveDataReadError as error:
+            flash(str(error), 'error')
+            return render_template('errors/500.html'), 500
+    else:
+        data = {}
     
     if request.method == 'GET':
-        if sensitive_data:
-            try:
-                data = SecurityService.decrypt_json(sensitive_data.payload_encrypted)
-            except Exception as e:
-                # If decryption fails, clear the corrupted data
-                flash('Sensible Daten waren beschädigt und wurden zurückgesetzt.', 'warning')
-                db.session.delete(sensitive_data)
-                db.session.commit()
-                data = {}
-        else:
-            data = {}
-        
         SecurityService.log_audit_event(
             AuditAction.READ_SENSITIVE_OTHERS, 'member_sensitive', member_id
         )
         
-        return render_template('admin/member_sensitive.html', member=member, data=data)
+        return render_template('admin/member_sensitive.html', member=member, data=data, form=FlaskForm())
     
     elif request.method == 'POST':
         data = {
@@ -624,10 +791,16 @@ def member_sensitive(member_id):
 
 @bp.route('/events/new', methods=['GET', 'POST'])
 @login_required
-@admin_required
 def create_event():
-    """Create new event"""
+    """Create an event within the actor's area."""
+    if not AreaPermissionService.has_scope(current_user, 'travel_manage'):
+        abort(403)
     form = EventForm()
+    if not current_user.is_admin():
+        form.event_typ.choices = [('AUSFLUG', 'Ausflug')]
+        if request.method == 'GET':
+            form.event_typ.data = 'AUSFLUG'
+
     kuechen_suggestions = Event.suggested_kueche_labels()
     
     # Populate organisator choices
@@ -707,12 +880,12 @@ def create_event():
 @bp.route('/members/<int:member_id>/reset-password', methods=['GET', 'POST'])
 @login_required
 @admin_required
-@require_step_up
 def reset_member_password(member_id):
     """Reset member password"""
     member = Member.query.get_or_404(member_id)
     
-    if request.method == 'POST':
+    if (request.method == 'POST'
+            and ActionConfirmationService.check('admin_password', member, request.form.get('action_password'), admin=True)):
         # Check confirmation
         if request.form.get('confirm') != 'RESET':
             flash('Bitte gib "RESET" ein, um zu bestätigen.', 'error')
@@ -722,7 +895,9 @@ def reset_member_password(member_id):
         new_password = SecurityService.generate_secure_password()
         
         # Update member password
+        SecurityService.lock_credential_member(member.id)
         member.set_password(new_password)
+        SecurityService.invalidate_password_links(member.id)
         db.session.commit()
         
         # Log audit event
@@ -744,19 +919,22 @@ def reset_member_password(member_id):
 @bp.route('/members/<int:member_id>/reset-2fa', methods=['GET', 'POST'])
 @login_required
 @admin_required
-@require_step_up
 def reset_member_2fa(member_id):
     """Reset member 2FA"""
     member = Member.query.get_or_404(member_id)
     
-    if request.method == 'POST':
+    if (request.method == 'POST'
+            and ActionConfirmationService.check('admin_mfa', member, request.form.get('action_password'), admin=True)):
         # Check confirmation
         if request.form.get('confirm') != 'RESET':
             flash('Bitte gib "RESET" ein, um zu bestätigen.', 'error')
             return render_template('admin/reset_member_2fa.html', member=member)
         
+        SecurityService.lock_credential_member(member.id)
+        SecurityService.invalidate_mfa_reset_links(member.id)
+        member.rotate_auth_generation()
         # Get MFA data
-        mfa_data = MemberMFA.query.filter_by(member_id=member.id).first()
+        mfa_data = MemberMFA.query.filter_by(member_id=member.id).populate_existing().first()
         
         if mfa_data and mfa_data.is_totp_enabled:
             # Disable 2FA
@@ -778,6 +956,7 @@ def reset_member_2fa(member_id):
             
             flash(f'2FA für {member.display_name} wurde zurückgesetzt.', 'success')
         else:
+            db.session.commit()
             flash(f'2FA für {member.display_name} war nicht aktiviert.', 'info')
         
         return redirect(url_for('admin.member_security_overview', member_id=member.id))
@@ -836,7 +1015,7 @@ def show_temp_password():
 # Admin Merch Routes
 @bp.route('/merch')
 @login_required
-@verein_member_required
+@merch_manager_required
 def merch():
     """Admin Merch Übersicht mit Tabs (Bestellungen, Lieferanten, Artikel)"""
     from backend.models.merch_article import MerchArticle
@@ -1081,14 +1260,14 @@ def merch():
 
 @bp.route('/merch/orders')
 @login_required
-@verein_member_required
+@merch_manager_required
 def merch_orders():
     """Admin merch orders management (redirect to new tabbed view)."""
     return redirect(url_for('admin.merch', tab='orders'))
 
 @bp.route('/merch/orders/<int:order_id>')
 @login_required
-@verein_member_required
+@merch_manager_required
 def merch_order_detail(order_id):
     """Admin order detail"""
     from backend.models.merch_order import MerchOrder
@@ -1099,92 +1278,33 @@ def merch_order_detail(order_id):
 
 @bp.route('/merch/orders/<int:order_id>/status', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def update_order_status(order_id):
-    """Update order status"""
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    
-    print(f"DEBUG: Route reached - Order ID: {order_id}, Method: {request.method}")
-    next_url = request.form.get('next')
-    
-    if request.method == 'POST':
-        try:
-            order = MerchOrder.query.get_or_404(order_id)
-            new_status = request.form.get('status')
-            
-            print(f"DEBUG: Order ID: {order_id}, New Status: {new_status}")
-            print(f"DEBUG: Request method: {request.method}")
-            print(f"DEBUG: Request form: {dict(request.form)}")
-            
-            if new_status in [status.value for status in OrderStatus]:
-                old_status = order.status.value
-                order.status = OrderStatus(new_status)
-                
-                if new_status == OrderStatus.GELIEFERT.value:
-                    order.delivered_at = datetime.utcnow()
-                
-                db.session.commit()
+    """Both legacy endpoints share the same atomic status operation."""
+    from backend.models.merch_order import MerchOrder
+    from backend.services.merch_order_status import MerchOrderStatusService, MerchStatusError
 
-                # Offener Posten für die Mitglieder-Zahlung (Phase 4b, idempotent)
-                if new_status in (OrderStatus.WIRD_GELIEFERT.value, OrderStatus.GELIEFERT.value):
-                    from backend.services.accounting import AccountingService
-                    AccountingService.create_claim_for_merch_order(order)
-                
-                flash(f'Bestellstatus von {old_status} zu {new_status} geändert', 'success')
-            else:
-                flash('Ungültiger Status', 'error')
-                
-        except Exception as e:
-            print(f"DEBUG: Error in update_order_status: {str(e)}")
-            flash(f'Fehler beim Aktualisieren des Status: {str(e)}', 'error')
-        
-        if next_url and next_url.startswith('/'):
-            return redirect(next_url)
-        return redirect(url_for('admin.merch_order_detail', order_id=order_id))
-    
-    # GET request - just redirect back
+    MerchOrder.query.get_or_404(order_id)
+    if request.method == 'POST':
+        next_url = SecurityService.local_return_target(request.form.get('next'))
+        try:
+            changed = MerchOrderStatusService.change(order_id, current_user, request.form.get('status'))
+            flash('Bestellstatus und Forderung gespeichert.' if changed else 'Bestellstatus ist unverändert.', 'success')
+        except MerchStatusError as exc:
+            flash(str(exc), 'error')
+        return redirect(next_url or url_for('admin.merch_order_detail', order_id=order_id))
     return redirect(url_for('admin.merch_order_detail', order_id=order_id))
 
 @bp.route('/merch/orders/<int:order_id>/status-update', methods=['POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def update_order_status_alt(order_id):
-    """Alternative update order status route"""
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    
-    try:
-        order = MerchOrder.query.get_or_404(order_id)
-        new_status = request.form.get('status')
-        
-        print(f"DEBUG ALT: Order ID: {order_id}, New Status: {new_status}")
-        
-        if new_status in [status.value for status in OrderStatus]:
-            old_status = order.status.value
-            order.status = OrderStatus(new_status)
-            
-            if new_status == OrderStatus.GELIEFERT.value:
-                order.delivered_at = datetime.utcnow()
-            
-            db.session.commit()
-
-            # Offener Posten für die Mitglieder-Zahlung (Phase 4b, idempotent)
-            if new_status in (OrderStatus.WIRD_GELIEFERT.value, OrderStatus.GELIEFERT.value):
-                from backend.services.accounting import AccountingService
-                AccountingService.create_claim_for_merch_order(order)
-            
-            flash(f'Bestellstatus von {old_status} zu {new_status} geändert', 'success')
-        else:
-            flash('Ungültiger Status', 'error')
-            
-    except Exception as e:
-        print(f"DEBUG ALT: Error in update_order_status: {str(e)}")
-        flash(f'Fehler beim Aktualisieren des Status: {str(e)}', 'error')
-    
-    return redirect(url_for('admin.merch_order_detail', order_id=order_id))
+    """Compatibility endpoint, with the same permissions and transaction."""
+    return update_order_status(order_id)
 
 @bp.route('/merch/articles/<int:article_id>')
 @login_required
-@verein_member_required
+@merch_manager_required
 def merch_article_detail(article_id):
     """Admin article detail"""
     from backend.models.merch_article import MerchArticle
@@ -1197,150 +1317,73 @@ def merch_article_detail(article_id):
 
 @bp.route('/merch/articles/new', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def create_merch_article():
-    """Create new merch article"""
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_variant import MerchVariant
-    
+    from backend.services.merch_variants import MerchVariantService
+    from backend.services.merch_prices import MerchPriceError
+    article = None
     if request.method == 'POST':
         try:
-            # Get selected colors and sizes
-            colors = request.form.getlist('colors')
-            sizes = request.form.getlist('sizes')
-            
-            if not colors:
-                flash('Bitte wähle mindestens eine Farbe aus.', 'error')
-                return render_template('admin/merch/article_form.html', article=None)
-            
-            if not sizes:
-                flash('Bitte wähle mindestens eine Größe aus.', 'error')
-                return render_template('admin/merch/article_form.html', article=None)
-            
-            # Create article
-            article = MerchArticle(
-                name=request.form.get('name'),
-                description=request.form.get('description'),
-                base_supplier_price_rappen=int(float(request.form.get('base_supplier_price_chf')) * 100),
-                base_member_price_rappen=int(float(request.form.get('base_member_price_chf')) * 100),
-                image_url=request.form.get('image_url') or None,
-                is_active=request.form.get('is_active') == 'on'
-            )
-            
-            db.session.add(article)
-            db.session.flush()  # Get article ID
-            
-            # Automatically create all variants (color × size combinations)
-            variant_count = 0
-            for color in colors:
-                for size in sizes:
-                    variant = MerchVariant(
-                        article_id=article.id,
-                        color=color,
-                        size=size,
-                        supplier_price_rappen=article.base_supplier_price_rappen,
-                        member_price_rappen=article.base_member_price_rappen,
-                        is_active=True
-                    )
-                    db.session.add(variant)
-                    variant_count += 1
-            
-            db.session.commit()
-            
-            flash(f'Artikel "{article.name}" mit {variant_count} Varianten erfolgreich erstellt!', 'success')
+            article, count = MerchVariantService.save(request.form, current_user)
+            flash(f'Artikel "{article.name}" mit {count} aktiven Varianten gespeichert. Bestehende Ausführungspreise bleiben erhalten.', 'success')
             return redirect(url_for('admin.merch_article_detail', article_id=article.id))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'Fehler beim Erstellen des Artikels: {str(e)}', 'error')
-    
+        except MerchPriceError as exc:
+            return render_template('admin/merch/article_form.html', article=article,
+                price_errors=exc.errors, existing_colors=request.form.getlist('colors'),
+                existing_sizes=request.form.getlist('sizes')), 400
     return render_template('admin/merch/article_form.html', article=None)
 
 @bp.route('/merch/articles/<int:article_id>/edit', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def edit_merch_article(article_id):
-    """Edit merch article"""
     from backend.models.merch_article import MerchArticle
     from backend.models.merch_variant import MerchVariant
-    
+    from backend.services.merch_variants import MerchVariantService
+    from backend.services.merch_prices import MerchPriceError
     article = MerchArticle.query.get_or_404(article_id)
-    
     if request.method == 'POST':
         try:
-            # Get selected colors and sizes
-            colors = request.form.getlist('colors')
-            sizes = request.form.getlist('sizes')
-            
-            if not colors:
-                flash('Bitte wähle mindestens eine Farbe aus.', 'error')
-                return render_template('admin/merch/article_form.html', article=article, 
-                                     existing_colors=[], existing_sizes=[])
-            
-            if not sizes:
-                flash('Bitte wähle mindestens eine Größe aus.', 'error')
-                return render_template('admin/merch/article_form.html', article=article,
-                                     existing_colors=colors, existing_sizes=[])
-            
-            # Update article
-            article.name = request.form.get('name')
-            article.description = request.form.get('description')
-            article.base_supplier_price_rappen = int(float(request.form.get('base_supplier_price_chf')) * 100)
-            article.base_member_price_rappen = int(float(request.form.get('base_member_price_chf')) * 100)
-            article.image_url = request.form.get('image_url') or None
-            article.is_active = request.form.get('is_active') == 'on'
-            article.updated_at = datetime.utcnow()
-            
-            # Delete existing variants
-            MerchVariant.query.filter_by(article_id=article.id).delete()
-            
-            # Create new variants with updated combinations
-            variant_count = 0
-            for color in colors:
-                for size in sizes:
-                    variant = MerchVariant(
-                        article_id=article.id,
-                        color=color.strip(),
-                        size=size.strip(),
-                        supplier_price_rappen=article.base_supplier_price_rappen,
-                        member_price_rappen=article.base_member_price_rappen,
-                        is_active=True
-                    )
-                    db.session.add(variant)
-                    variant_count += 1
-            
-            db.session.commit()
-            
-            flash(f'Artikel "{article.name}" mit {variant_count} Varianten erfolgreich aktualisiert!', 'success')
-            return redirect(url_for('member.merch', tab='shop'))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'Fehler beim Aktualisieren des Artikels: {str(e)}', 'error')
-    
-    # GET request - load existing variants and extract unique colors/sizes
-    variants = MerchVariant.query.filter_by(article_id=article_id).all()
-    existing_colors = sorted(list(set([v.color for v in variants])))
-    existing_sizes = sorted(list(set([v.size for v in variants])))
-    
-    return render_template('admin/merch/article_form.html', 
-                         article=article,
-                         existing_colors=existing_colors,
-                         existing_sizes=existing_sizes)
+            article, count = MerchVariantService.save(request.form, current_user, article_id)
+            flash(f'Artikel "{article.name}" mit {count} aktiven Varianten gespeichert. Bestehende Ausführungspreise bleiben erhalten.', 'success')
+            return redirect(url_for('admin.merch_article_detail', article_id=article.id))
+        except MerchPriceError as exc:
+            return render_template('admin/merch/article_form.html', article=article,
+                price_errors=exc.errors, existing_colors=request.form.getlist('colors'),
+                existing_sizes=request.form.getlist('sizes')), 400
+    variants = MerchVariant.query.filter_by(article_id=article_id, is_active=True).all()
+    return render_template('admin/merch/article_form.html', article=article,
+        existing_colors=sorted({v.color for v in variants}), existing_sizes=sorted({v.size for v in variants}))
 
 @bp.route('/merch/articles/<int:article_id>/variants/new', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def create_merch_variant(article_id):
     """Legacy: Variants werden über die Artikel-Form gepflegt."""
     return redirect(url_for('admin.edit_merch_article', article_id=article_id))
 
 @bp.route('/merch/variants/<int:variant_id>/edit', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@merch_manager_required
 def edit_merch_variant(variant_id):
     """Legacy: Varianten-Bearbeitung entfällt, bitte Artikel-Form nutzen."""
     from backend.models.merch_variant import MerchVariant
     variant = MerchVariant.query.get_or_404(variant_id)
     return redirect(url_for('admin.edit_merch_article', article_id=variant.article_id))
 
+
+
+@bp.route('/members/<int:member_id>/recovery-links')
+@login_required
+@admin_required
+def recovery_links(member_id):
+    from flask import after_this_request
+    @after_this_request
+    def private(response):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response
+    member = Member.query.get_or_404(member_id)
+    rows = AuthToken.query.filter(AuthToken.member_id==member.id,
+        AuthToken.purpose.in_([AuthTokenPurpose.PASSWORD_RESET,AuthTokenPurpose.MFA_RESET])).order_by(AuthToken.id.desc()).limit(20).all()
+    return render_template('admin/recovery_links.html',member=member,rows=rows)

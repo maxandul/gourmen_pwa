@@ -1,8 +1,10 @@
+from backend.services.primary_email import PrimaryEmailService
+from backend.services.recovery_links import RecoveryLinkService
 import hashlib
 import secrets
 from datetime import datetime, timedelta
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app, abort, make_response
 from flask_login import login_user, logout_user, login_required, current_user
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, BooleanField, SubmitField
@@ -14,11 +16,32 @@ from backend.models.mfa_backup_code import MFABackupCode
 from backend.models.auth_token import AuthToken, AuthTokenPurpose
 from backend.services.security import SecurityService, AuditAction
 from backend.services.mail import MailService
+from backend.services.password_change import PasswordChangeService
+from backend.services.authentication import AuthenticationService
+from backend.services.action_confirmation import ActionConfirmationService
+from backend.services.onboarding import OnboardingService
 
 bp = Blueprint('auth', __name__)
 
+
+@bp.app_context_processor
+def action_confirmation_context():
+    return {'action_confirmation_token': ActionConfirmationService.issue}
+
+
+@bp.after_app_request
+def protect_confirmation_responses(response):
+    if request.endpoint in {'auth.change_password', 'auth.enroll_2fa', 'auth.disable_2fa',
+                            'admin.reset_member_password', 'admin.reset_member_2fa',
+                            'admin.edit_member', 'admin.create_member', 'admin.onboarding',
+                            'auth.reset_password', 'auth.reset_2fa', 'auth.activate'}:
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
+
+
 class LoginForm(FlaskForm):
-    email = StringField('E-Mail', validators=[DataRequired(), Email()])
+    email = StringField('E-Mail', filters=[PrimaryEmailService.normalize], validators=[DataRequired(), Email()])
     password = PasswordField('Passwort', validators=[DataRequired()])
     remember_me = BooleanField('Angemeldet bleiben')
     submit = SubmitField('Anmelden')
@@ -48,7 +71,7 @@ class ChangePasswordForm(FlaskForm):
     submit = SubmitField('Passwort ändern')
 
 class ForgotPasswordForm(FlaskForm):
-    email = StringField('E-Mail', validators=[DataRequired(), Email()])
+    email = StringField('E-Mail', filters=[PrimaryEmailService.normalize], validators=[DataRequired(), Email()])
     submit = SubmitField('Zurücksetzen-Link senden')
 
 class ResetPasswordForm(FlaskForm):
@@ -63,11 +86,26 @@ class ResetPasswordForm(FlaskForm):
     submit = SubmitField('Passwort zurücksetzen')
 
 
+class ConfirmMFAResetForm(FlaskForm):
+    confirm = BooleanField(
+        'Ich möchte die Zwei-Faktor-Anmeldung zurücksetzen.',
+        validators=[DataRequired(message='Bitte bestätige das Zurücksetzen.')],
+    )
+    submit = SubmitField('2FA jetzt zurücksetzen')
+
+
 def _hash_auth_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _issue_auth_token(member_id: int, purpose: AuthTokenPurpose, expires_in: timedelta, request_ip: str | None):
+    if purpose in RecoveryLinkService.PURPOSES:
+        raw, _ = RecoveryLinkService.prepare(member_id,purpose,expires_in,request_ip)
+        return raw
+    if purpose == AuthTokenPurpose.ONBOARDING:
+        SecurityService.lock_credential_member(member_id)
+        SecurityService.invalidate_password_links(member_id,purpose=purpose)
+    member = db.session.get(Member, member_id)
     token = secrets.token_urlsafe(32)
     token_hash = _hash_auth_token(token)
     token_row = AuthToken(
@@ -76,67 +114,72 @@ def _issue_auth_token(member_id: int, purpose: AuthTokenPurpose, expires_in: tim
         purpose=purpose,
         expires_at=datetime.utcnow() + expires_in,
         request_ip=request_ip,
+        recipient_email=member.email if member else None,
+        issued_generation=member.auth_generation if member and purpose == AuthTokenPurpose.ONBOARDING else None,
     )
     db.session.add(token_row)
     return token
 
 
-def _resolve_auth_token(raw_token: str, purpose: AuthTokenPurpose):
+def _resolve_auth_token(raw_token: str, purpose: AuthTokenPurpose, *, lock=False):
     token_hash = _hash_auth_token(raw_token)
     auth_token = AuthToken.query.filter_by(token_hash=token_hash, purpose=purpose).first()
+    if auth_token and lock:
+        user = SecurityService.lock_credential_member(auth_token.member_id)
+        if not user or not user.is_active:
+            return None, "missing"
+        auth_token = AuthToken.query.filter_by(token_hash=token_hash, purpose=purpose).populate_existing().first()
     if not auth_token:
         return None, "missing"
     if auth_token.used_at is not None:
         return None, "used"
     if auth_token.expires_at < datetime.utcnow():
         return None, "expired"
+    member = db.session.get(Member, auth_token.member_id)
+    if not member or not member.is_active:
+        return None, "missing"
+    if purpose in (AuthTokenPurpose.PASSWORD_RESET, AuthTokenPurpose.MFA_RESET, AuthTokenPurpose.ONBOARDING):
+        if not auth_token.recipient_email or SecurityService.normalized_primary_email(auth_token.recipient_email) != SecurityService.normalized_primary_email(member.email):
+            return None, "missing"
+    if purpose == AuthTokenPurpose.ONBOARDING and not OnboardingService.matches(member, auth_token):
+        return None, "missing"
     return auth_token, None
 
 @bp.route('/login', methods=['GET', 'POST'])
 @limiter.limit("5 per minute", methods=['POST'])
 def login():
     """Login page"""
+    # Visiting/retrying login abandons any previous password/MFA attempt.
+    session.pop('pending_2fa_user_id', None)
+    session.pop('pending_2fa_next', None)
+    session.pop('pending_2fa_generation', None)
     if current_user.is_authenticated:
         return redirect(url_for('dashboard.index'))
     
     form = LoginForm()
     if form.validate_on_submit():
-        user = Member.query.filter_by(email=form.email.data, is_active=True).first()
+        user = PrimaryEmailService.find_active(form.email.data)
+        if user:
+            user = SecurityService.lock_credential_member(user.id)
         
-        if user and user.check_password(form.password.data):
+        if user and user.is_active and user.check_password(form.password.data):
             # Check if 2FA is enabled
             mfa_data = MemberMFA.query.filter_by(member_id=user.id).first()
             if mfa_data and mfa_data.is_totp_enabled:
                 # Check if device is remembered
-                remembered_device = session.get('remembered_device')
-                if remembered_device and remembered_device.get('user_id') == user.id:
-                    # Check if device token is still valid
-                    import time
-                    current_timestamp = int(time.time())
-                    expires_at_timestamp = remembered_device['expires_at']
-                    
-                    if current_timestamp < expires_at_timestamp:
-                        # Device is remembered, skip 2FA
-                        login_user(user, remember=True)  # Always remember when device is remembered
-                        
-                        # Log audit event
-                        SecurityService.log_audit_event(
-                            AuditAction.LOGIN, 'member', user.id,
-                            extra_data={'ip': request.remote_addr, 'remembered_device': True}
-                        )
-                        
-                        next_page = request.args.get('next')
-                        if not next_page or not next_page.startswith('/'):
-                            # Check if user needs to change password
-                            if user.needs_password_change:
-                                flash('Bitte ändere dein Passwort bei der ersten Anmeldung.', 'info')
-                                next_page = url_for('auth.change_password')
-                            else:
-                                next_page = url_for('dashboard.index')
-                        return redirect(next_page)
+                if AuthenticationService.trusted_device(user):
+                    login_user(user, remember=True)
+                    SecurityService.log_audit_event(
+                        AuditAction.LOGIN, 'member', user.id,
+                        extra_data={'ip': request.remote_addr, 'remembered_device': True}
+                    )
+                    next_page = SecurityService.local_return_target(request.args.get('next'))
+                    return redirect(PasswordChangeService.after_login_target(user, next_page))
                 
                 # Device not remembered, require 2FA
                 session['pending_2fa_user_id'] = user.id
+                session['pending_2fa_generation'] = user.auth_generation
+                session['pending_2fa_next'] = SecurityService.local_return_target(request.args.get('next'))
                 return redirect(url_for('auth.verify_2fa'))
             
             # No 2FA enabled, login normally
@@ -148,15 +191,8 @@ def login():
                 extra_data={'ip': request.remote_addr}
             )
             
-            next_page = request.args.get('next')
-            if not next_page or not next_page.startswith('/'):
-                # Check if user needs to change password
-                if user.needs_password_change:
-                    flash('Bitte ändere dein Passwort bei der ersten Anmeldung.', 'info')
-                    next_page = url_for('auth.change_password')
-                else:
-                    next_page = url_for('dashboard.index')
-            return redirect(next_page)
+            next_page = SecurityService.local_return_target(request.args.get('next'))
+            return redirect(PasswordChangeService.after_login_target(user, next_page))
         else:
             flash('Ungültige E-Mail oder Passwort', 'error')
     
@@ -173,24 +209,23 @@ def logout():
 @bp.route('/2fa/verify', methods=['GET', 'POST'])
 def verify_2fa():
     """2FA verification"""
+    # Capture before login_user clears authentication intermediates.
+    return_target = SecurityService.local_return_target(session.get('pending_2fa_next'))
     user_id = session.get('pending_2fa_user_id')
     if not user_id:
+        session.pop('pending_2fa_next', None)
         return redirect(url_for('auth.login'))
     
-    user = Member.query.get(user_id)
-    if not user:
-        session.pop('pending_2fa_user_id', None)
+    user = SecurityService.lock_credential_member(user_id)
+    generation = session.get('pending_2fa_generation')
+    if not user or not user.is_active or generation != user.auth_generation:
+        SecurityService.clear_auth_transients(current_app)
         return redirect(url_for('auth.login'))
     
     mfa_data = MemberMFA.query.filter_by(member_id=user.id).first()
     if not mfa_data or not mfa_data.is_totp_enabled:
-        session.pop('pending_2fa_user_id', None)
-        login_user(user)
-        # Check if user needs to change password
-        if user.needs_password_change:
-            flash('Bitte ändere dein Passwort bei der ersten Anmeldung.', 'info')
-            return redirect(url_for('auth.change_password'))
-        return redirect(url_for('dashboard.index'))
+        SecurityService.clear_auth_transients(current_app)
+        return redirect(url_for('auth.login'))
     
     totp_form = TOTPForm()
     backup_form = BackupCodeForm()
@@ -199,72 +234,36 @@ def verify_2fa():
         # Verify TOTP
         secret = SecurityService.decrypt_json(mfa_data.totp_secret_encrypted)
         if SecurityService.verify_totp(secret, totp_form.token.data):
-            session.pop('pending_2fa_user_id', None)
-            
-            # Check if user wants to remember this device
-            remember_device = request.form.get('remember_device')
-            if remember_device:
-                device_token = secrets.token_urlsafe(32)
-                import time
-                # ~100 Jahre (effectively unlimited) - Unix Timestamp für Zeitzonenunabhängigkeit
-                expires_at_timestamp = int(time.time()) + (36500 * 24 * 3600)
-                session['remembered_device'] = {
-                    'user_id': user.id,
-                    'device_token': device_token,
-                    'expires_at': expires_at_timestamp
-                }
-                login_user(user, remember=True)  # Always remember when device is remembered
-            else:
-                login_user(user, remember=False)
-            
+            remember_device = bool(request.form.get('remember_device'))
             mfa_data.last_verified_at = datetime.utcnow()
             db.session.commit()
+            if not AuthenticationService.complete_login(user, generation, remember=remember_device):
+                return redirect(url_for('auth.login'))
+            if remember_device:
+                AuthenticationService.issue_device_trust(user)
             
             SecurityService.log_audit_event(AuditAction.LOGIN, 'member', user.id)
             
-            next_page = request.args.get('next')
-            if not next_page or not next_page.startswith('/'):
-                # Check if user needs to change password
-                if user.needs_password_change:
-                    flash('Bitte ändere dein Passwort bei der ersten Anmeldung.', 'info')
-                    next_page = url_for('auth.change_password')
-                else:
-                    next_page = url_for('dashboard.index')
-            return redirect(next_page)
+            return redirect(PasswordChangeService.after_login_target(user, return_target))
         else:
             flash('Ungültiger Code', 'error')
     
     elif backup_form.validate_on_submit():
         # Verify backup code
         backup_code = backup_form.backup_code.data.upper()
-        valid_code = MFABackupCode.query.filter_by(
-            member_id=user.id,
-            code_hash=SecurityService.hash_backup_code(backup_code)
-        ).filter(
-            MFABackupCode.used_at.is_(None),
-            MFABackupCode.revoked_at.is_(None)
-        ).first()
+        backup_code_id = SecurityService.consume_backup_code(user.id, backup_code)
         
-        if valid_code:
+        if backup_code_id is not None:
             session.pop('pending_2fa_user_id', None)
-            login_user(user, remember=True)  # Always remember when using backup code
-            valid_code.used_at = datetime.utcnow()
-            db.session.commit()
+            if not AuthenticationService.complete_login(user, generation, remember=True):
+                return redirect(url_for('auth.login'))
             
             SecurityService.log_audit_event(
                 AuditAction.USE_BACKUP_CODE, 'member', user.id,
-                extra_data={'backup_code_id': valid_code.id}
+                extra_data={'backup_code_id': backup_code_id}
             )
             
-            # Check if user needs to change password
-            if user.needs_password_change:
-                flash('Bitte ändere dein Passwort bei der ersten Anmeldung.', 'info')
-                return redirect(url_for('auth.change_password'))
-            
-            next_page = request.args.get('next')
-            if not next_page or not next_page.startswith('/'):
-                next_page = url_for('dashboard.index')
-            return redirect(next_page)
+            return redirect(PasswordChangeService.after_login_target(user, return_target))
         else:
             flash('Ungültiger Backup-Code', 'error')
     
@@ -275,12 +274,7 @@ def verify_2fa():
 def enroll_2fa():
     """Enroll 2FA - Simplified version"""
     mfa_data = MemberMFA.query.filter_by(member_id=current_user.id).first()
-    if not mfa_data:
-        mfa_data = MemberMFA(member_id=current_user.id)
-        db.session.add(mfa_data)
-        db.session.commit()
-    
-    if mfa_data.is_totp_enabled:
+    if mfa_data and mfa_data.is_totp_enabled:
         flash('2FA ist bereits aktiviert', 'info')
         return redirect(url_for('member.profile'))
     
@@ -288,25 +282,49 @@ def enroll_2fa():
     if '2fa_secret' not in session:
         secret = SecurityService.generate_totp_secret()
         session['2fa_secret'] = secret
-        current_app.logger.info(f"2FA Debug: Generated NEW secret for {current_user.email}: {secret}")
+        current_app.logger.info('MFA enrollment started')
     else:
         secret = session['2fa_secret']
-        current_app.logger.info(f"2FA Debug: Using EXISTING secret for {current_user.email}: {secret}")
+        current_app.logger.info('MFA enrollment resumed')
     
     totp_form = TOTPForm()
     
-    if totp_form.validate_on_submit():
+    if (totp_form.validate_on_submit()
+            and ActionConfirmationService.check('mfa_enroll', current_user, request.form.get('action_password'))):
         if SecurityService.verify_totp(secret, totp_form.token.data):
+            user = SecurityService.lock_credential_member(current_user.id)
+            if not user or not user.is_active:
+                abort(403)
+            mfa_data = MemberMFA.query.filter_by(member_id=user.id).populate_existing().first()
+            if mfa_data and mfa_data.is_totp_enabled:
+                flash('2FA ist bereits aktiviert', 'info')
+                return redirect(url_for('member.profile'))
+            if not mfa_data:
+                mfa_data = MemberMFA(member_id=user.id)
+                db.session.add(mfa_data)
             # Enable 2FA
             mfa_data.totp_secret_encrypted = SecurityService.encrypt_json(secret)
             mfa_data.is_totp_enabled = True
             mfa_data.activated_at = datetime.utcnow()
             mfa_data.last_verified_at = datetime.utcnow()
+            user.rotate_auth_generation()
+            generation = user.auth_generation
             
-            # Clear the secret from session
+            try:
+                codes = SecurityService.replace_backup_codes(user.id)
+                SecurityService.invalidate_mfa_reset_links(user.id)
+                # Render before commit so rendering failures cannot strand activation.
+                response = make_response(render_template('auth/backup_codes.html', backup_codes=codes))
+                response.headers['Cache-Control'] = 'no-store'
+                response.headers['Referrer-Policy'] = 'no-referrer'
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                raise
+
             session.pop('2fa_secret', None)
-            
-            db.session.commit()
+            if not AuthenticationService.retain_current(user, generation):
+                return redirect(url_for('auth.login'))
             
             # Log audit event
             SecurityService.log_audit_event(
@@ -315,7 +333,7 @@ def enroll_2fa():
             )
             
             flash('2FA erfolgreich aktiviert!', 'success')
-            return redirect(url_for('auth.backup_codes'))
+            return response
         else:
             flash('Ungültiger Code. Bitte versuche es erneut.', 'error')
     
@@ -334,7 +352,14 @@ def disable_2fa():
         return redirect(url_for('member.profile'))
     
     step_up_form = StepUpForm()
-    if step_up_form.validate_on_submit():
+    if (step_up_form.validate_on_submit()
+            and ActionConfirmationService.check('mfa_disable', current_user, step_up_form.password.data)):
+        user = SecurityService.lock_credential_member(current_user.id)
+        if not user or not user.is_active:
+            abort(403)
+        mfa_data = MemberMFA.query.filter_by(member_id=user.id).populate_existing().first()
+        if not mfa_data or not mfa_data.is_totp_enabled:
+            return redirect(url_for('member.profile'))
         if current_user.check_password(step_up_form.password.data):
             # Disable 2FA
             mfa_data.is_totp_enabled = False
@@ -346,7 +371,12 @@ def disable_2fa():
             for code in backup_codes:
                 code.revoked_at = datetime.utcnow()
             
+            SecurityService.invalidate_mfa_reset_links(current_user.id)
+            user.rotate_auth_generation()
+            generation = user.auth_generation
             db.session.commit()
+            if not AuthenticationService.retain_current(user, generation):
+                return redirect(url_for('auth.login'))
             
             SecurityService.log_audit_event(AuditAction.DISABLE_MFA, 'member_mfa', current_user.id)
             
@@ -361,76 +391,37 @@ def disable_2fa():
 @login_required
 def step_up():
     """Step-up authentication"""
-    # Get next page from multiple sources for robustness
-    # Use a list comprehension to filter out empty strings
-    next_candidates = [
+    # Validate every source, including values saved by older app versions.
+    next_candidates = (
         request.args.get('next'),
         request.form.get('next'),
         request.form.get('next_url'),
-        session.get('step_up_next')
-    ]
-    next_page = next((page for page in next_candidates if page and page.strip()), None)
-    
-    # Debug logging
-    current_app.logger.info(f"Step-up called with next_page: {next_page}")
-    current_app.logger.info(f"Request args: {dict(request.args)}")
-    current_app.logger.info(f"Request form: {dict(request.form)}")
-    current_app.logger.info(f"Session step_up_next: {session.get('step_up_next')}")
-    
-    # Store next page in session for reliability (only on GET or if not already set)
-    if next_page and next_page.startswith('/'):
+        session.pop('step_up_next', None),
+    )
+    next_page = next((target for candidate in next_candidates
+                      if (target := SecurityService.local_return_target(candidate))), None)
+    if next_page:
         session['step_up_next'] = next_page
-        current_app.logger.info(f"Stored next_page in session: {next_page}")
-    elif not session.get('step_up_next'):
-        current_app.logger.info(f"Invalid or missing next_page: {next_page}")
-    
-    # If user already has step-up access, redirect to the requested page
+
+    # Form data and return URLs can contain passwords or tokens.
+    current_app.logger.info('Step-up authentication requested')
+
     if SecurityService.check_step_up_access():
-        # Use session-stored next page if available
-        stored_next = session.get('step_up_next')
-        if stored_next:
-            session.pop('step_up_next', None)  # Clear after use
-            current_app.logger.info(f"Already authenticated, redirecting to stored next: {stored_next}")
-            return redirect(stored_next)
-        elif next_page and next_page.startswith('/'):
-            current_app.logger.info(f"Already authenticated, redirecting to next: {next_page}")
-            return redirect(next_page)
-        else:
-            current_app.logger.info("Already authenticated, no next page, redirecting to dashboard")
-            return redirect(url_for('dashboard.index'))
-    
+        session.pop('step_up_next', None)
+        return redirect(next_page or url_for('dashboard.index'))
+
     form = StepUpForm()
     if form.validate_on_submit():
         if current_user.check_password(form.password.data):
-            # Grant step-up access BEFORE redirect
             SecurityService.grant_step_up_access()
             SecurityService.log_audit_event(AuditAction.LOGIN, 'member', current_user.id)
-            
-            # Get the final next page to redirect to
-            final_next = session.get('step_up_next') or next_page
-            
-            # Debug logging
-            current_app.logger.info(f"Step-up successful for user {current_user.id}")
-            current_app.logger.info(f"Next page from form: {next_page}")
-            current_app.logger.info(f"Next page from session: {session.get('step_up_next')}")
-            current_app.logger.info(f"Final next page: {final_next}")
-            
-            # Clear session after reading
+            current_app.logger.info('Step-up authentication succeeded')
             session.pop('step_up_next', None)
-            
-            # Redirect to the final next page
-            if final_next and final_next.startswith('/'):
-                current_app.logger.info(f"Redirecting to: {final_next}")
-                return redirect(final_next)
-            else:
-                current_app.logger.info("No valid next page, redirecting to dashboard")
-                return redirect(url_for('dashboard.index'))
+            return redirect(next_page or url_for('dashboard.index'))
         else:
             flash('Ungültiges Passwort', 'error')
-    
-    # Always pass the next page to the template (prefer session value)
-    template_next = session.get('step_up_next') or next_page
-    return render_template('auth/step_up.html', form=form, next=template_next)
+
+    return render_template('auth/step_up.html', form=form, next=next_page)
 
 @bp.route('/change-password', methods=['GET', 'POST'])
 @login_required
@@ -438,7 +429,11 @@ def change_password():
     """Change password for logged in user"""
     form = ChangePasswordForm()
     
-    if form.validate_on_submit():
+    if (form.validate_on_submit()
+            and ActionConfirmationService.check('password_change', current_user, form.current_password.data)):
+        user = SecurityService.lock_credential_member(current_user.id)
+        if not user or not user.is_active:
+            abort(403)
         # Verify current password
         if not current_user.check_password(form.current_password.data):
             flash('Aktuelles Passwort ist falsch', 'error')
@@ -459,8 +454,13 @@ def change_password():
         was_first_login = current_user.password_changed_at is None
         
         # Update password
+        trust = AuthenticationService.trusted_device(user)
         current_user.set_password(form.new_password.data)
+        generation = user.auth_generation
+        SecurityService.invalidate_password_links(current_user.id)
         db.session.commit()
+        if not AuthenticationService.retain_current(user, generation, trust=trust):
+            return redirect(url_for('auth.login'))
         
         # Log audit event
         SecurityService.log_audit_event(
@@ -472,8 +472,10 @@ def change_password():
         
         # Redirect based on whether this was first login or normal password change
         if was_first_login:
-            return redirect(url_for('dashboard.index'))
+            return redirect(PasswordChangeService.consume_target(current_user.id)
+                            or url_for('dashboard.index'))
         else:
+            session.pop('password_change_return', None)
             return redirect(url_for('member.profile'))
     
     return render_template('auth/change_password.html', form=form)
@@ -481,54 +483,16 @@ def change_password():
 @bp.route('/forgot-password', methods=['GET', 'POST'])
 @limiter.limit("3 per hour", methods=['POST'])
 def forgot_password():
-    """Request password reset by mail without user enumeration."""
+    """Request a durable, address-bound reset without account enumeration."""
     if current_user.is_authenticated:
         return redirect(url_for('dashboard.index'))
-
     form = ForgotPasswordForm()
     if form.validate_on_submit():
-        user = Member.query.filter_by(email=form.email.data, is_active=True).first()
-
+        user = PrimaryEmailService.find_active(form.email.data)
         if user:
-            token = _issue_auth_token(
-                member_id=user.id,
-                purpose=AuthTokenPurpose.PASSWORD_RESET,
-                expires_in=timedelta(hours=1),
-                request_ip=request.remote_addr,
-            )
-            reset_url = url_for('auth.reset_password', token=token, _external=True)
-            html = render_template(
-                'emails/password_reset.html',
-                display_name=user.display_name,
-                reset_url=reset_url,
-                valid_for='1 Stunde',
-            )
-            text = (
-                f"Hallo {user.display_name}\n\n"
-                "Du hast eine Anfrage zum Zuruecksetzen deines Passworts gestellt.\n"
-                f"Setze dein Passwort ueber diesen Link zurueck: {reset_url}\n\n"
-                "Der Link ist 1 Stunde gueltig.\n"
-                "Falls du das nicht warst, kannst du diese Mail ignorieren."
-            )
-            MailService.send_async(
-                to=user.email,
-                subject='Gourmen Passwort zuruecksetzen',
-                html=html,
-                text=text,
-                tags={'type': 'password_reset', 'member_id': str(user.id)},
-            )
-            SecurityService.log_audit_event(
-                AuditAction.REQUEST_PASSWORD_RESET,
-                'member',
-                user.id,
-                extra_data={'ip': request.remote_addr},
-                actor_id=user.id,
-            )
-            db.session.commit()
-
-        flash('Wenn die Adresse existiert, wurde eine Mail versendet.', 'success')
+            RecoveryLinkService.request(user.id, AuthTokenPurpose.PASSWORD_RESET, request.remote_addr)
+        flash('Wenn die Adresse fuer eine Wiederherstellung verwendet werden kann, erhaeltst du einen Link. Bitte pruefe auch den Spamordner.', 'success')
         return redirect(url_for('auth.login'))
-
     return render_template('auth/forgot_password.html', form=form)
 
 @bp.route('/reset-password/<token>', methods=['GET', 'POST'])
@@ -563,8 +527,12 @@ def reset_password(token):
             return render_template('auth/reset_password.html', form=form, token=token)
         
         # Update password
+        auth_token, token_error = _resolve_auth_token(token, AuthTokenPurpose.PASSWORD_RESET, lock=True)
+        if token_error:
+            flash('Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.', 'error')
+            return redirect(url_for('auth.login'))
         user.set_password(form.new_password.data)
-        auth_token.used_at = datetime.utcnow()
+        SecurityService.invalidate_password_links(user.id)
         db.session.commit()
 
         # Log audit event
@@ -583,60 +551,16 @@ def reset_password(token):
 @bp.route('/2fa/reset-request', methods=['GET', 'POST'])
 @limiter.limit("3 per hour")
 def request_2fa_reset():
-    """Request 2FA reset via email"""
+    """Request a durable reset with the same neutral public response."""
     if current_user.is_authenticated:
         return redirect(url_for('dashboard.index'))
-    
-    form = ForgotPasswordForm()  # Reuse existing form
-    
+    form = ForgotPasswordForm()
     if form.validate_on_submit():
-        user = Member.query.filter_by(email=form.email.data, is_active=True).first()
-        
+        user = PrimaryEmailService.find_active(form.email.data)
         if user:
-            # Check if user has 2FA enabled
-            mfa_data = MemberMFA.query.filter_by(member_id=user.id).first()
-            if mfa_data and mfa_data.is_totp_enabled:
-                token = _issue_auth_token(
-                    member_id=user.id,
-                    purpose=AuthTokenPurpose.MFA_RESET,
-                    expires_in=timedelta(hours=1),
-                    request_ip=request.remote_addr,
-                )
-                reset_url = url_for('auth.reset_2fa', token=token, _external=True)
-                html = render_template(
-                    'emails/2fa_reset.html',
-                    display_name=user.display_name,
-                    reset_url=reset_url,
-                    valid_for='1 Stunde',
-                )
-                text = (
-                    f"Hallo {user.display_name}\n\n"
-                    "Du hast einen 2FA-Reset angefordert.\n"
-                    f"Setze 2FA ueber diesen Link zurueck: {reset_url}\n\n"
-                    "Der Link ist 1 Stunde gueltig."
-                )
-                MailService.send_async(
-                    to=user.email,
-                    subject='Gourmen 2FA zuruecksetzen',
-                    html=html,
-                    text=text,
-                    tags={'type': '2fa_reset', 'member_id': str(user.id)},
-                )
-                
-                # Log audit event
-                SecurityService.log_audit_event(
-                    AuditAction.REQUEST_2FA_RESET, 'member', user.id,
-                    extra_data={'ip': request.remote_addr},
-                    actor_id=user.id,
-                )
-                db.session.commit()
-            else:
-                # Don't reveal if 2FA is enabled or not
-                pass
-        
-        flash('Wenn die Adresse existiert, wurde eine Mail versendet.', 'success')
+            RecoveryLinkService.request(user.id, AuthTokenPurpose.MFA_RESET, request.remote_addr)
+        flash('Wenn die Adresse fuer eine Wiederherstellung verwendet werden kann, erhaeltst du einen Link. Bitte pruefe auch den Spamordner.', 'success')
         return redirect(url_for('auth.login'))
-    
     return render_template('auth/request_2fa_reset.html', form=form)
 
 @bp.route('/2fa/reset/<token>', methods=['GET', 'POST'])
@@ -661,7 +585,19 @@ def reset_2fa(token):
         flash('Ungültiger 2FA Reset-Link', 'error')
         return redirect(url_for('auth.login'))
     
-    # Disable 2FA
+    form = ConfirmMFAResetForm()
+    if not form.validate_on_submit():
+        response = current_app.make_response(render_template('auth/reset_2fa.html', form=form))
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response
+
+    auth_token, token_error = _resolve_auth_token(token, AuthTokenPurpose.MFA_RESET, lock=True)
+    if token_error:
+        flash('Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.', 'error')
+        return redirect(url_for('auth.login'))
+
+    # Disable 2FA only after explicit, CSRF-protected confirmation.
     mfa_data = MemberMFA.query.filter_by(member_id=user.id).first()
     if mfa_data:
         mfa_data.is_totp_enabled = False
@@ -672,7 +608,8 @@ def reset_2fa(token):
         # Delete backup codes
         MFABackupCode.query.filter_by(member_id=user.id).delete()
         
-    auth_token.used_at = datetime.utcnow()
+    SecurityService.invalidate_mfa_reset_links(user.id)
+    user.rotate_auth_generation()
     db.session.commit()
     
     # Log audit event
@@ -715,8 +652,13 @@ def activate(token):
             flash(message, 'error')
             return render_template('auth/reset_password.html', form=form, token=token)
 
+        auth_token, token_error = _resolve_auth_token(token, AuthTokenPurpose.ONBOARDING, lock=True)
+        if token_error:
+            flash('Dieser Link ist nicht mehr gültig. Bitte fordere einen neuen an.', 'error')
+            return redirect(url_for('auth.login'))
         user.set_password(form.new_password.data)
-        auth_token.used_at = datetime.utcnow()
+        generation = user.auth_generation
+        SecurityService.invalidate_password_links(user.id)
         db.session.commit()
 
         SecurityService.log_audit_event(
@@ -726,7 +668,12 @@ def activate(token):
             extra_data={'ip': request.remote_addr},
             actor_id=user.id,
         )
-        login_user(user, remember=False)
+        # Activation must not bypass an existing second factor.
+        mfa_data = MemberMFA.query.filter_by(member_id=user.id).first()
+        if mfa_data and mfa_data.is_totp_enabled:
+            return redirect(url_for('auth.login'))
+        if not AuthenticationService.complete_login(user, generation, remember=False):
+            return redirect(url_for('auth.login'))
         flash('Account aktiviert. Willkommen bei Gourmen!', 'success')
         return redirect(url_for('dashboard.index'))
 
@@ -736,42 +683,12 @@ def activate(token):
 @bp.route('/2fa/remember-device', methods=['POST'])
 @login_required
 def remember_device():
-    """Remember this device for 2FA"""
-    # Generate device token
-    device_token = secrets.token_urlsafe(32)
-    import time
-    expires_at_timestamp = int(time.time()) + (36500 * 24 * 3600)  # ~100 years (effectively unlimited)
-    
-    # Store in session
-    session['remembered_device'] = {
-        'user_id': current_user.id,
-        'device_token': device_token,
-        'expires_at': expires_at_timestamp
-    }
-    
-    flash('Dieses Gerät wird dauerhaft gemerkt. 2FA wird nur bei neuen Geräten erforderlich.', 'success')
-    return redirect(url_for('dashboard.index')) 
+    """Legacy entry cannot mint trust from a login session alone."""
+    abort(403)
 
 @bp.route('/2fa/backup-codes')
 @login_required
 def backup_codes():
-    """Show backup codes after 2FA enrollment"""
-    # Generate new backup codes if they don't exist
-    backup_codes = MFABackupCode.query.filter_by(member_id=current_user.id).all()
-    if not backup_codes:
-        # Generate new backup codes
-        codes = SecurityService.generate_backup_codes()
-        for code in codes:
-            backup_code = MFABackupCode(
-                member_id=current_user.id,
-                code_hash=SecurityService.hash_backup_code(code)
-            )
-            db.session.add(backup_code)
-        db.session.commit()
-        
-        # Return the plain codes for display
-        return render_template('auth/backup_codes.html', backup_codes=codes)
-    
-    # If backup codes already exist, show a message
-    flash('Backup-Codes wurden bereits generiert. Falls du sie verloren hast, kannst du 2FA deaktivieren und neu einrichten.', 'info')
-    return redirect(url_for('member.profile')) 
+    """Legacy entry: codes are only issued in the confirmed enrollment POST."""
+    flash('Backup-Codes werden nur nach der 2FA-Einrichtung angezeigt. Falls du sie verloren hast, kannst du 2FA deaktivieren und neu einrichten.', 'info')
+    return redirect(url_for('member.profile'))

@@ -403,6 +403,43 @@ Folgende Klassen existieren historisch und sollen **nicht in neuen Komponenten**
 
 Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** mit `grep` verifizieren.
 
+### Bestehende Komponenten: MFA-Reset-Bestätigung (U1k)
+
+`auth/reset_2fa.html` verwendet Container, Page-Header, Card, Form-Field,
+Form-Actions und vorhandene Danger-/Outline-Buttons. Native Checkbox mit
+zugeordnetem Label, explizite Folgenbeschreibung und Abbrechen-Link;
+keine neuen Klassen, Styles oder Icons. PWA-Version lokal auf 3.16.3 erhöht.
+
+### Bestehende Komponenten: offene Drive-Aufgaben (U1s)
+
+Auf dem lokalen Auditbranch ist `admin/index.html` weiterhin die aktive
+Adminübersicht (abweichende Aussagen zur späteren Hub-Zielversion oben sind hier
+historische Zielangaben). Sie zeigt Admins offene Entzüge/Invites als `card` mit
+`card__body`, Formular und `btn--outline`. Keine neuen Klassen oder Styles;
+lange Adressen/Drive-IDs erhalten native `wbr`-Umbruchstellen. Status, Versuche,
+Fehlerhinweis und Wiederholung pro Mitglied; fehlende Drive-Zuordnung muss mit
+einer beschrifteten Checkbox bestätigt werden. PWA-Version lokal 3.16.4.
+
+### Bestehende Komponenten: Aktionsbestätigung (U1w)
+
+`partials/_action_confirmation.html` ergänzt die sechs vorhandenen Sicherheits-
+formulare mit einem verborgenen Aktionsnachweis. MFA-Einrichtung und Adminaktionen
+zeigen das Passwortfeld des Handelnden über bestehende `form-field`-Klassen;
+Passwortwechsel/MFA-Deaktivierung nutzen ihr vorhandenes Passwortfeld. Bei
+Mitgliedsbearbeitung erklärt der Hilfetext, dass nur Berechtigungsänderungen
+zusätzliches Passwort benötigen. Kein neues CSS, keine neue UI-Klasse.
+PWA-Version lokal 3.16.5, PWA-Fingerprint und Templateverweis nachgeführt.
+Visuelle Mobile-/Desktop-/Hell-/Dunkel-Abnahme bleibt separat offen.
+
+U1x ergänzt dasselbe Pflicht-Passwortfeld in `admin/create_member.html` für die
+Anlage einschliesslich initialer Rechte. Keine neuen Klassen oder Styles.
+PWA-Version 3.16.6 mit neuem Fingerprint; Geräte-/Darstellungsabnahme bleibt offen.
+
+U1y verlinkt aus der Mitgliedsbearbeitung auf `admin/onboarding.html`: bestehende
+Card-/Form-/Button-Klassen, Empfängeradresse, ehrlicher Versandstatus und frische
+Passwortbestätigung für eine neue Einladung. Keine neue CSS-Klasse. PWA 3.16.7;
+funktionale Templateprüfung ersetzt keine Geräte-/Hell-/Dunkel-Abnahme.
+
 ## 6. Verbote
 
 - ❌ **Keine Inline-Styles** in HTML ausser mit explizitem User-OK + Begründung im Commit
@@ -428,7 +465,7 @@ python scripts/update_pwa_version.py 3.6.1
 
 Das Skript aktualisiert:
 
-- `static/sw.js`: `const VERSION = '...'` (daraus leiten sich `CACHE_NAME` / `STATIC_CACHE` / `DYNAMIC_CACHE` ab)
+- `static/sw.js`: `const VERSION = '...'` (daraus leiten sich `CACHE_NAME` / `STATIC_CACHE`; dynamische Caches entfallen seit U1z ab)
 - `static/js/pwa.js`: `const PWA_VERSION = '...'`
 - `templates/base.html`: alle `?v=...` Querystrings
 
@@ -442,14 +479,14 @@ Das aktualisiert `static/asset-manifest.json` und schreibt die gehashten Kopien 
 
 - `templates/partials/_head_stylesheets.html` (CSS)
 - `templates/partials/_head_deferred_scripts.html` (`pwa.js`)
-- `static/sw.js` (`STATIC_ASSETS` und der Pfad zur `offline.<hash>.html` in `networkOnlyHtml`/`networkFirst`)
+- `static/sw.js` (`STATIC_ASSETS` und der Pfad zur `offline.<hash>.html` in `networkOnly`)
 - `templates/offline.html`, `static/offline.html`
 
 ### C) Update kommt automatisch beim User an
 
 Dank `skipWaiting()` + `clients.claim()` + `controllerchange`-Reload-Guard (siehe `docs/ARCHITECTURE.md` → „Service-Worker Caching-Strategie") braucht der User **keinen** manuellen Cache-Clear. Innerhalb von max. 5 Minuten (oder beim nächsten Tab-Fokus) installiert sich der neue SW, claimt die Page und reloadet einmal.
 
-HTML wird vom SW grundsätzlich nicht mehr gecacht (`networkOnlyHtml`-Strategie) – Template-Änderungen sind also auch ohne Hash-Änderung sofort sichtbar, sobald der neue SW aktiv ist. Trotzdem die Version bumpen, damit der neue SW überhaupt erkannt wird und seinen Activate-Lifecycle durchläuft.
+HTML wird vom SW grundsätzlich nicht mehr gecacht (`networkOnly`-Strategie) – Template-Änderungen sind also auch ohne Hash-Änderung sofort sichtbar, sobald der neue SW aktiv ist. Trotzdem die Version bumpen, damit der neue SW überhaupt erkannt wird und seinen Activate-Lifecycle durchläuft.
 
 ### Wann bumpen
 
@@ -495,3 +532,62 @@ Die `/demo/design-system`-Route zeigt visuell alle Komponenten. Aktuell Stand pr
 - Component Registry initial aus Phase-0a des Redesigns (siehe `docs/initiatives/_archive/2025_redesign/REDESIGN.md`).
 - Cache-Buster-Workflow ursprünglich aus `UPDATE_CHECKLIST.md` (jetzt obsolet, Inhalt hier integriert).
 - Token-System aus `static/css/v2/tokens.css` (Stand 2025-01-29).
+
+
+### Bestehende Komponenten: BillBro-Korrektur (U2-17b1)
+
+Korrektur vorbereiten ersetzt die alten Finalisierung-aufheben/Reset-Aktionen
+im abgeschlossenen Event. Eigene Seite mit vorhandenen form-field/form-actions,
+info-row und disclosure-Klassen: Grund und neue Werte, ausdrueckliche Vorschau,
+separate Bestaetigung, Abbrechen und lesbarer Verlauf. Keine neue CSS-Klasse.
+Gesamtbetrag/Zahlweg sind b1; Rechnung/Teilnahme/GGL folgen getrennt. Keine
+Zahlung oder automatische Nachricht. PWA 3.16.37 / pwa.c4809d76.js.
+Funktionale Templatepruefung ersetzt keine reale Geraete-/Darstellungsabnahme.
+
+U2-17b2 ergaenzt Restaurantrechnung und lesbare GGL-Vorher-/Nachher-Werte
+in derselben Korrekturseite/Verlauf. Eventrangliste zeigt gespeicherten Rang
+statt Listenposition; keine neue CSS-Klasse. PWA 3.16.38 / pwa.34b2a6b8.js.
+
+U2-17b3a ergaenzt vorhandene Ess-Typ-Selects je anwesender Person sowie alte/neue
+Typen in Vorschau und Verlauf. Ungueltige Eingaben korrigierbar erhalten und
+escapen; keine neue UI-Klasse. PWA 3.16.39 / pwa.7dd2c898.js.
+
+
+U2-17b3b zeigt Anwesenheit getrennt von urspruenglicher Antwort und erlaubt
+Anwesend/Abwesend sowie Ess-Typ in der Korrekturvorschau. Organisator-Check
+verwendet vorhandene info-row/form/button-Klassen; RSVP-Selects behalten
+Keine-Antwort-Zustand. Verlauf zeigt Anwesenheit/Antwort/Ess-Typ und GGL.
+Keine neue CSS-Klasse. PWA 3.16.40 / pwa.3be7ee61.js; reale Darstellungsabnahme offen.
+
+
+U2-17c0 ergaenzt im privaten Ausgangsfall native Checkbox und Klaerungsvermerk
+mit vorhandenen form-field-Klassen. Vorschau und Verlauf unterscheiden die
+Erklaerung von einem Banknachweis. Keine neue Klasse. PWA 3.16.41 /
+pwa.a93228ba.js; funktionale Templates geprueft, reale Geraeteabnahme offen.
+
+
+U2-17c1a verwendet fuer Vereinsentwuerfe dieselben Formularfelder als Partial,
+info-row, disclosure und bestehende Buttons. Gespeicherte Entwuerfe zeigen
+Anteile/Anwesenheit/Ess-Typ/GGL, Zahlungsstand, offenen Betrag und moeglichen
+Rueckzahlungsbedarf; ausdruecklich noch keine wirksame Abrechnung. Veralteter
+Ausgangsstand wird sichtbar. Keine neue CSS-Klasse. PWA 3.16.42 /
+pwa.96f8a9f1.js; Browser/Geraete und Hell-/Dunkel-Abnahme weiterhin offen.
+
+
+U2-17c1b1 ergaenzt die vorhandene Entwurfszeile um Bruttoeingang, tatsaechlichen
+Rueckfluss und Nettoeingang; keine neue Klasse. PWA 3.16.43 / pwa.1286f295.js.
+Finanzfreigabe/Bankabgleich folgt in c1b2, reale Darstellungsabnahme offen.
+
+
+U2-17c1b2 ergaenzt Finanz-Pruefansicht, Rueckgabe mit Grund, Zahlungsuebersicht
+und 6710-Abgleich im vorhandenen Bankformular. Gemeinsames Vorschau-Macro,
+form-field, info-row, disclosure, card und btn; keine neue CSS-Klasse.
+Persoenlicher Einstieg auch fuer nachtraeglich Abwesende mit eigenem Posten.
+Banklinks nur bei Finanz-Leserecht. PWA 3.16.44 / pwa.e8bff355.js.
+Funktionale Templates getestet; reale Geraete-/Hell-/Dunkel-Abnahme offen.
+
+U3-01/B02 verwendet card, form, btn, page-back und form-field__error fuer
+eigene private Erinnerungen auf Dashboard, Event und eigener Liste. Keine neue
+CSS-Klasse. Ausblenden entfernt auch den Betrag aus der Dashboard-Kachel
+Letzter Anteil; direkte Wiederaufnahme und eigene Liste bleiben erreichbar.
+PWA 3.16.45 / pwa.9af46541.js. Funktionale Tests sind keine Geraeteabnahme.

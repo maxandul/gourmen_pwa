@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import json
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -20,6 +21,7 @@ from datetime import date, datetime, timedelta
 from backend.extensions import db
 from backend.models.accounting import (
     Account,
+    AccountKind,
     BankStatementImport,
     BankTransaction,
     BankTransactionStatus,
@@ -96,14 +98,17 @@ def normalize_bank_text(text: str) -> str:
 
 def parse_chf_to_rappen(raw: str) -> int:
     """'1626.01' → 162601. Toleriert Tausender-Apostrophe."""
-    cleaned = (raw or '').replace("'", '').replace('’', '').strip()
-    if not cleaned:
-        raise ValueError('Leerer Betrag')
-    sign = -1 if cleaned.startswith('-') else 1
-    cleaned = cleaned.lstrip('+-')
-    whole, _, fraction = cleaned.partition('.')
-    fraction = (fraction + '00')[:2]
-    return sign * (int(whole or 0) * 100 + int(fraction))
+    cleaned = (raw or '').strip()
+    if not re.fullmatch(r"[+-]?(?:[0-9]+|[0-9]{1,3}(?:['’][0-9]{3})+)(?:\.[0-9]{1,2})?",cleaned):
+        raise ValueError('Ungültiges Zahlenformat; ganze Rappen erwartet')
+    cleaned = cleaned.replace("'",'').replace('’','')
+    negative = cleaned.startswith('-')
+    whole, _, fraction = cleaned.lstrip('+-').partition('.')
+    rappen = int(whole)*100+int((fraction+'00')[:2])
+    if rappen > 2_147_483_647:
+        raise ValueError('Betrag ausserhalb des unterstützten Bereichs')
+    return -rappen if negative else rappen
+
 
 
 class BankImportError(AccountingValidationError):
@@ -162,8 +167,11 @@ class BankImportService:
         EUR-Detail-Beträge werden proportional auf den CHF-Parent verteilt.
         """
         text = cls._decode(payload)
-        reader = csv.reader(io.StringIO(text), delimiter=';', quotechar='"')
-        rows = [row for row in reader if any((cell or '').strip() for cell in row)]
+        reader = csv.reader(io.StringIO(text), delimiter=';', quotechar='"', strict=True)
+        try:
+            rows = [row for row in reader if any((cell or '').strip() for cell in row)]
+        except csv.Error as exc:
+            raise BankImportError('Ungültige CSV-Struktur; Anführungszeichen und Spalten prüfen.') from exc
         if not rows:
             raise BankImportError('Die Datei enthält keine Daten.')
 
@@ -173,6 +181,10 @@ class BankImportService:
                 'Unerwartetes CSV-Format – ZKB-Export mit Header '
                 '«Datum;Buchungstext;…» erwartet.'
             )
+        required = {'Datum','Buchungstext','Whg','Betrag Detail','ZKB-Referenz',
+                    'Belastung CHF','Gutschrift CHF','Valuta','Zahlungszweck','Details'}
+        if len(header)!=len(set(header)) or not required.issubset(header):
+            raise BankImportError('CSV-Spalten fehlen oder sind doppelt. Vollständigen ZKB-Export verwenden.')
         col = {name: idx for idx, name in enumerate(header)}
 
         def cell(row, name):
@@ -184,7 +196,22 @@ class BankImportService:
         parsed: list[ParsedRow] = []
         current_parent: ParsedRow | None = None
 
-        for row in rows[1:]:
+        for number, row in enumerate(rows[1:], start=2):
+            if len(row)!=len(header):
+                raise BankImportError(f'Datensatz {number}: Spaltenzahl stimmt nicht.')
+            def amount(value, field):
+                try:
+                    result=parse_chf_to_rappen(value)
+                    if result<=0:
+                        raise ValueError('Nicht positiv')
+                    return result
+                except (ValueError, OverflowError) as exc:
+                    raise BankImportError(f'Datensatz {number}, {field}: positiver Betrag in ganzen Rappen erforderlich.') from exc
+            def parsed_date(value, field):
+                try:
+                    return cls._parse_date(value)
+                except BankImportError as exc:
+                    raise BankImportError(f'Datensatz {number}, {field}: gültiges Datum TT.MM.JJJJ erforderlich.') from exc
             datum = cell(row, 'Datum')
             buchungstext = cell(row, 'Buchungstext')
             belastung = cell(row, 'Belastung CHF')
@@ -193,17 +220,18 @@ class BankImportService:
             if not datum:
                 # Detail-Zeile einer Sammelbuchung
                 if current_parent is None:
-                    logger.warning('Detail-Zeile ohne Parent übersprungen: %s', buchungstext)
-                    continue
+                    raise BankImportError(f'Datensatz {number}: Detail ohne Sammelbuchung.')
                 betrag_detail = cell(row, 'Betrag Detail')
                 if not betrag_detail:
-                    continue
+                    raise BankImportError(f'Datensatz {number}, Betrag Detail: Betrag fehlt.')
+                if belastung or gutschrift or cell(row, 'ZKB-Referenz'):
+                    raise BankImportError(f'Datensatz {number}: widersprüchliche Detail-Zeile.')
                 whg = cell(row, 'Whg') or 'CHF'
                 detail = ParsedRow(
                     zkb_ref=None,
                     booked_date=current_parent.booked_date,
                     valuta=current_parent.valuta,
-                    amount_rappen=parse_chf_to_rappen(betrag_detail),
+                    amount_rappen=amount(betrag_detail, 'Betrag Detail'),
                     direction=current_parent.direction,
                     currency=whg,
                     amount_original=f'{whg} {betrag_detail}' if whg != 'CHF' else None,
@@ -215,16 +243,15 @@ class BankImportService:
                 current_parent.detail_rows.append(detail)
                 continue
 
-            if not belastung and not gutschrift:
-                # Fusszeilen / Summenzeilen ohne Betrag überspringen
-                continue
+            if bool(belastung)==bool(gutschrift):
+                raise BankImportError(f'Datensatz {number}: genau Belastung oder Gutschrift erforderlich.')
 
             direction = BookingDirection.IN if gutschrift else BookingDirection.OUT
             main = ParsedRow(
                 zkb_ref=cell(row, 'ZKB-Referenz') or None,
-                booked_date=cls._parse_date(datum),
-                valuta=cls._parse_date(cell(row, 'Valuta')),
-                amount_rappen=parse_chf_to_rappen(gutschrift or belastung),
+                booked_date=parsed_date(datum, 'Datum'),
+                valuta=parsed_date(cell(row, 'Valuta'), 'Valuta'),
+                amount_rappen=amount(gutschrift or belastung, 'Gutschrift CHF' if gutschrift else 'Belastung CHF'),
                 direction=direction,
                 currency='CHF',
                 amount_original=None,
@@ -237,7 +264,15 @@ class BankImportService:
             current_parent = main if COLLECTIVE_PATTERN.match(buchungstext) else None
 
         for parent in parsed:
-            if parent.detail_rows:
+            group=COLLECTIVE_PATTERN.match(parent.buchungstext)
+            if not group and re.match(r'^(Belastungen|Gutschriften) eBanking',parent.buchungstext,re.IGNORECASE):
+                raise BankImportError('Sammelbuchung: eindeutige Detailanzahl fehlt.')
+            if group:
+                expected=BookingDirection.OUT if group.group(1).lower()=='belastungen' else BookingDirection.IN
+                if parent.direction!=expected:
+                    raise BankImportError('Sammelbuchung: Zahlungsrichtung widerspricht dem Kopf.')
+                if int(group.group(2))<=0 or len(parent.detail_rows)!=int(group.group(2)):
+                    raise BankImportError('Sammelbuchung: angekündigte Detailanzahl stimmt nicht.')
                 cls._distribute_parent_amount(parent)
         return parsed
 
@@ -245,26 +280,39 @@ class BankImportService:
     def _distribute_parent_amount(parent: ParsedRow) -> None:
         """Detail-Beträge proportional auf den CHF-Parent-Betrag verteilen.
 
-        Bei CHF-Details, deren Summe dem Parent entspricht, bleibt alles wie
-        erfasst. Bei Fremdwährung (oder Rundungs-Differenzen) wird der
-        CHF-Betrag anteilig verteilt; die letzte Zeile erhält den Rest.
+        CHF-Details müssen exakt dem Parent entsprechen. Fremdwährungsdetails
+        benötigen einen passenden ausgewiesenen Originalgesamtbetrag; erst
+        danach wird CHF anteilig verteilt, letzte Zeile erhält den Rest.
         """
         detail_sum = sum(d.amount_rappen for d in parent.detail_rows)
-        if detail_sum == parent.amount_rappen:
+        currencies={detail.currency for detail in parent.detail_rows}
+        if len(currencies)!=1:
+            raise BankImportError('Sammelbuchung: gemischte Währungen sind nicht eindeutig zuordenbar.')
+        currency=next(iter(currencies))
+        if currency=='CHF':
+            if detail_sum!=parent.amount_rappen:
+                raise BankImportError('Sammelbuchung: CHF-Details stimmen nicht mit dem Bankbetrag überein.')
             return
-        if detail_sum <= 0:
-            return
-        remaining = parent.amount_rappen
+        original=re.search(r",\s*([A-Z]{3})\s+([0-9'’.]+)\s*$",parent.buchungstext)
+        if not original or original.group(1)!=currency:
+            raise BankImportError('Sammelbuchung: eindeutiger Originalgesamtbetrag mit Währung fehlt.')
+        try:
+            declared=parse_chf_to_rappen(original.group(2))
+        except ValueError as exc:
+            raise BankImportError('Sammelbuchung: ungültiger Originalgesamtbetrag.') from exc
+        if detail_sum!=declared or detail_sum<=0:
+            raise BankImportError('Sammelbuchung: Fremdwährungsdetails sind nicht vollständig.')
+        remaining=parent.amount_rappen
         for detail in parent.detail_rows[:-1]:
-            share = round(parent.amount_rappen * detail.amount_rappen / detail_sum)
-            if detail.currency == 'CHF':
-                detail.amount_original = f'CHF {detail.amount_rappen / 100:.2f}'
-            detail.amount_rappen = share
-            remaining -= share
-        last = parent.detail_rows[-1]
-        if last.currency == 'CHF':
-            last.amount_original = f'CHF {last.amount_rappen / 100:.2f}'
-        last.amount_rappen = remaining
+            numerator=parent.amount_rappen*detail.amount_rappen
+            share=(2*numerator+detail_sum)//(2*detail_sum)
+            if share<=0 or share>=remaining:
+                raise BankImportError('Sammelbuchung: positive Rappenaufteilung nicht möglich.')
+            detail.amount_rappen=share
+            remaining-=share
+        if remaining<=0:
+            raise BankImportError('Sammelbuchung: positiver Restbetrag fehlt.')
+        parent.detail_rows[-1].amount_rappen=remaining
 
     # -- Import -----------------------------------------------------------
 
@@ -277,59 +325,79 @@ class BankImportService:
         bestimmt; der Import hängt am Jahr der neuesten Zeile.
         """
         filename = (file.filename or '').strip() or 'kontoauszug.csv'
-        parsed = cls.parse_csv(file.read())
+        payload = file.read()
+        parsed = cls.parse_csv(payload)
         if not parsed:
             raise BankImportError('Keine Transaktionen in der Datei gefunden.')
+        fingerprint = hashlib.sha256(payload).hexdigest()
+        try:
+            return cls._store_statement(parsed, filename, fingerprint, imported_by)
+        except AccountingValidationError:
+            db.session.rollback()
+            raise
+        except Exception:
+            db.session.rollback()
+            raise BankImportError('Import nicht bestätigt. Bestehenden Importstand vor Wiederholung prüfen.') from None
 
+    @classmethod
+    def _store_statement(cls, parsed, filename, fingerprint, imported_by):
         newest = max(p.booked_date for p in parsed)
-        fiscal_year = AccountingService.get_or_create_fiscal_year(newest.year)
-
-        statement = BankStatementImport(
-            fiscal_year_id=fiscal_year.id,
-            filename=filename,
-            imported_by=imported_by.id,
-        )
+        fiscal_year = AccountingService.get_or_create_fiscal_year(newest.year,commit=False)
+        statement = BankStatementImport(fiscal_year_id=fiscal_year.id,filename=filename,
+                                        imported_by=imported_by.id,source_fingerprint=fingerprint)
         db.session.add(statement)
         db.session.flush()
-
         row_count, new_count, duplicate_count = 0, 0, 0
+        occurrences = {}
         for parent_row in parsed:
             row_count += 1 + len(parent_row.detail_rows)
-            line_key = parent_row.zkb_ref or cls._content_key(parent_row)
-            if BankTransaction.query.filter_by(line_key=line_key).first():
+            if parent_row.zkb_ref:
+                line_key = parent_row.zkb_ref
+                if len(line_key)>50:
+                    raise BankImportError('Bankreferenz ist zu lang für das unterstützte Exportformat.')
+            else:
+                base = cls._content_key(parent_row)
+                occurrences[base] = occurrences.get(base,0)+1
+                line_key = f'{base}#{occurrences[base]}'
+                if len(line_key)>50:
+                    raise BankImportError('Zu viele identische referenzlose Zeilen; Import gezielt aufteilen.')
+                legacy = BankTransaction.query.filter_by(line_key=cls._legacy_content_key(parent_row)).first()
+                if legacy:
+                    raise BankImportError('Referenzlose Zahlung überschneidet alten Ersatzschlüssel. Bestand zuerst gezielt abgleichen.')
+            existing = BankTransaction.query.filter_by(line_key=line_key).first()
+            if existing:
+                if (not parent_row.zkb_ref
+                        and existing.statement_import.source_fingerprint!=fingerprint):
+                    raise BankImportError('Referenzlose Zahlung aus anderer Datei ist mehrdeutig. Bestand zuerst gezielt abgleichen.')
+                details = sorted(existing.detail_lines,key=lambda item:item.line_key)
+                expected = {f'{line_key}#{index}': row.raw for index,row in enumerate(parent_row.detail_rows,start=1)}
+                if existing.raw_json!=parent_row.raw or {row.line_key:row.raw_json for row in details}!=expected:
+                    raise BankImportError('Bekannte Bankreferenz enthält abweichende Daten. Bestand zuerst gezielt abgleichen.')
                 duplicate_count += 1 + len(parent_row.detail_rows)
                 continue
-
-            parent_tx = cls._create_transaction(
-                statement, parent_row, line_key=line_key, parent=None,
-            )
+            parent_tx = cls._create_transaction(statement,parent_row,line_key=line_key,parent=None)
             new_count += 1
             if parent_row.detail_rows:
-                # Parent wird durch seine Detail-Zeilen repräsentiert
                 parent_tx.status = BankTransactionStatus.IGNORED
                 db.session.flush()
-                for index, detail_row in enumerate(parent_row.detail_rows, start=1):
-                    cls._create_transaction(
-                        statement, detail_row,
-                        line_key=f'{line_key}#{index}', parent=parent_tx,
-                    )
+                for index,detail_row in enumerate(parent_row.detail_rows,start=1):
+                    cls._create_transaction(statement,detail_row,line_key=f'{line_key}#{index}',parent=parent_tx)
                     new_count += 1
-
-        statement.row_count = row_count
-        statement.new_count = new_count
-        statement.duplicate_count = duplicate_count
+        statement.row_count,statement.new_count,statement.duplicate_count = row_count,new_count,duplicate_count
         db.session.commit()
-        logger.info(
-            'Kontoauszug %s importiert: %s Zeilen, %s neu, %s Duplikate',
-            filename, row_count, new_count, duplicate_count,
-        )
+        logger.info('Kontoauszug importiert: %s Zeilen, %s neu, %s Duplikate',row_count,new_count,duplicate_count)
         return statement
 
     @staticmethod
     def _content_key(row: ParsedRow) -> str:
-        """Deterministischer Dedup-Schlüssel für Zeilen ohne ZKB-Referenz."""
+        # Preserve every original field, including purpose/details and true repetitions.
+        basis = json.dumps([row.raw,[item.raw for item in row.detail_rows]],ensure_ascii=False,separators=(',',':'))
+        return 'H2'+hashlib.sha256(basis.encode('utf-8')).hexdigest()[:40]
+
+    @staticmethod
+    def _legacy_content_key(row: ParsedRow) -> str:
         basis = f'{row.booked_date}|{row.amount_rappen}|{row.direction.value}|{row.buchungstext}'
-        return 'H' + hashlib.sha1(basis.encode('utf-8')).hexdigest()[:32]
+        return 'H'+hashlib.sha1(basis.encode('utf-8')).hexdigest()[:32]
 
     @classmethod
     def _create_transaction(cls, statement: BankStatementImport, row: ParsedRow,
@@ -486,10 +554,15 @@ class BankImportService:
     # -- Verbuchen -----------------------------------------------------------
 
     @classmethod
-    def get_transaction(cls, tx_id: int) -> BankTransaction:
+    def get_transaction(cls, tx_id: int, *, lock=False) -> BankTransaction:
         tx = db.session.get(BankTransaction, tx_id)
         if tx is None:
             raise BankImportError('Transaktion nicht gefunden.')
+        if lock:
+            cls.get_statement(tx.import_id, lock=True)
+            tx = BankTransaction.query.filter_by(id=tx_id).populate_existing().with_for_update().first()
+            if tx is None:
+                raise BankImportError('Transaktion nicht mehr vorhanden.')
         return tx
 
     @classmethod
@@ -497,14 +570,32 @@ class BankImportService:
                          member_id: int | None = None,
                          event_id: int | None = None,
                          claim_id: int | None = None,
-                         booked_by: Member) -> Booking:
+                         booked_by: Member, excess_action=None, learn_payer_alias=False) -> Booking:
         """Bestätigte Transaktion verbuchen.
 
         Erzeugt eine Booking (payment_ref = line_key), schreibt eine
-        zugeordnete Claim fort und verbucht Überzahlungen als
-        ausserordentliche Einnahme (Spec 11.5).
+        zugeordnete Claim nur um ihren Anteil fort. Überzahlungen erfordern
+        eine ausdrückliche Restzuordnung; ohne sie bleibt die Bewegung offen.
         """
-        tx = cls.get_transaction(tx_id)
+        try:
+            booking = cls._stage_transaction(tx_id, account_id=account_id, member_id=member_id,
+                event_id=event_id, claim_id=claim_id, booked_by=booked_by,
+                excess_action=excess_action, learn_payer_alias=learn_payer_alias)
+            db.session.commit()
+            return booking
+        except AccountingValidationError:
+            db.session.rollback()
+            raise
+        except Exception:
+            db.session.rollback()
+            raise BankImportError(
+                'Verbuchung nicht bestätigt. Vor erneutem Versuch den Importstatus prüfen.'
+            ) from None
+
+    @classmethod
+    def _stage_transaction(cls, tx_id, *, account_id, member_id, event_id, claim_id, booked_by,
+                           excess_action, learn_payer_alias):
+        tx = cls.get_transaction(tx_id, lock=True)
         if not tx.is_pending:
             raise BankImportError('Transaktion ist bereits verarbeitet.')
         if tx.is_collective:
@@ -512,7 +603,26 @@ class BankImportService:
                 'Sammelbuchung wird über ihre Detail-Zeilen verbucht.'
             )
 
-        fiscal_year = AccountingService.get_or_create_fiscal_year(tx.booked_date.year)
+        from backend.services.payment_allocations import PaymentAllocationService
+        if PaymentAllocationService.rows(tx):
+            raise BankImportError('Bereits teilweise zugeordnet. Bitte die Teilzuordnung verwenden.')
+        if Booking.query.filter_by(payment_ref=tx.line_key).first():
+            raise BankImportError('Historische Buchung ohne Zuordnungsjournal: zuerst gezielt abgleichen.')
+        if excess_action not in (None, '', 'rounding', 'defer'):
+            raise BankImportError('Ungültige Restzuordnung.')
+        if excess_action == 'defer':
+            raise BankImportError('Keine Buchung: Bankbewegung bleibt zur Klärung offen.')
+        account = db.session.get(Account, account_id)
+        expected_kind = AccountKind.INCOME if tx.direction == BookingDirection.IN else AccountKind.EXPENSE
+        if not account or not account.is_active or account.kind != expected_kind:
+            raise BankImportError('Konto muss aktiv sein und zur Zahlungsrichtung passen.')
+        if member_id is not None and db.session.get(Member, member_id) is None:
+            raise BankImportError('Mitglied nicht gefunden.')
+        if event_id is not None and db.session.get(Event, event_id) is None:
+            raise BankImportError('Event nicht gefunden.')
+
+        fiscal_year = AccountingService.get_or_create_fiscal_year(tx.booked_date.year, commit=False)
+        fiscal_year = FiscalYear.query.filter_by(id=fiscal_year.id).populate_existing().with_for_update().one()
         if fiscal_year.status != FiscalYearStatus.OPEN:
             raise BankImportError(
                 f'Jahr {fiscal_year.year} ist nicht offen – keine Buchungen möglich.'
@@ -520,7 +630,9 @@ class BankImportService:
 
         claim = None
         if claim_id:
-            claim = db.session.get(MemberClaim, claim_id)
+            if tx.direction != BookingDirection.IN:
+                raise BankImportError('Nur Zahlungseingänge können einen offenen Posten begleichen.')
+            claim = MemberClaim.query.filter_by(id=claim_id).populate_existing().with_for_update().first()
             if claim is None:
                 raise BankImportError('Offener Posten nicht gefunden.')
             if not claim.is_club_claim:
@@ -529,18 +641,32 @@ class BankImportService:
                 )
             if not claim.is_open:
                 raise BankImportError('Dieser Posten ist bereits beglichen.')
-            if member_id is None:
-                member_id = claim.member_id
+            if member_id is not None and member_id != claim.member_id:
+                raise BankImportError('Gewähltes Mitglied passt nicht zum offenen Posten.')
+            if event_id is not None and event_id != claim.event_id:
+                raise BankImportError('Gewählter Event passt nicht zum offenen Posten.')
+            if account.code != CLAIM_ACCOUNT_CODES.get(claim.claim_type):
+                raise BankImportError('Konto passt nicht zur Art des offenen Postens.')
+            member_id = claim.member_id
+            event_id = claim.event_id
 
         description = cls._booking_description(tx)
         main_amount = tx.amount_rappen
         rounding_amount = 0
-        if claim is not None and tx.direction == BookingDirection.IN:
+        if claim is not None:
+            if claim.open_rappen <= 0:
+                raise BankImportError('Dieser Posten hat keinen offenen Betrag.')
             overpay = tx.amount_rappen - claim.open_rappen
-            rounding_code = ROUNDING_ACCOUNT_CODES.get(claim.claim_type)
-            if overpay > 0 and rounding_code:
+            if overpay > 0:
+                rounding_code = ROUNDING_ACCOUNT_CODES.get(claim.claim_type)
+                if excess_action != 'rounding' or not rounding_code:
+                    raise BankImportError('Überzahlung zuerst ausdrücklich zuordnen oder später klären.')
                 main_amount = claim.open_rappen
                 rounding_amount = overpay
+        if excess_action == 'rounding' and not rounding_amount:
+            raise BankImportError('Keine passende Überzahlung für eine freiwillige Aufrundung vorhanden.')
+        if learn_payer_alias and (member_id is None or tx.direction != BookingDirection.IN):
+            raise BankImportError('Bankzahler-Zuordnung benötigt einen Eingang und ein Mitglied.')
 
         booking = AccountingService.create_booking(
             fiscal_year_id=fiscal_year.id,
@@ -552,16 +678,20 @@ class BankImportService:
             event_id=event_id or (claim.event_id if claim else None),
             member_id=member_id,
             created_by=booked_by,
-            payment_ref=tx.line_key,
+            payment_ref=tx.line_key, commit=False,
         )
 
+        rounding_booking = None
         if rounding_amount > 0:
             rounding_account_id = cls._account_id_by_code(
                 ROUNDING_ACCOUNT_CODES[claim.claim_type]
             )
             if rounding_account_id is None:
                 raise BankImportError('Aufrundungs-Konto fehlt im Kontenplan.')
-            AccountingService.create_booking(
+            rounding_account = db.session.get(Account, rounding_account_id)
+            if not rounding_account.is_active or rounding_account.kind != AccountKind.INCOME:
+                raise BankImportError('Aufrundungs-Konto muss aktiv und ein Einnahmenkonto sein.')
+            rounding_booking = AccountingService.create_booking(
                 fiscal_year_id=fiscal_year.id,
                 booking_date=tx.booked_date,
                 description=f'{description} (Aufrundung)',
@@ -571,27 +701,35 @@ class BankImportService:
                 event_id=event_id or (claim.event_id if claim else None),
                 member_id=member_id,
                 created_by=booked_by,
-                payment_ref=tx.line_key,
+                payment_ref=tx.line_key, commit=False,
             )
 
         if claim is not None:
-            claim.register_payment(tx.amount_rappen)
+            claim.register_payment(main_amount)
 
-        if member_id and tx.direction == BookingDirection.IN:
+        if learn_payer_alias and member_id and tx.direction == BookingDirection.IN:
             counterparty = cls.extract_counterparty(tx)
             if counterparty:
                 cls.learn_alias(member_id, counterparty)
 
+        tx.allocation_version += 1
+        PaymentAllocationService.record(tx,booking,'claim' if claim else 'booking',booked_by.id,
+            claim_id=claim.id if claim else None,member_id=member_id)
+        if rounding_booking:
+            PaymentAllocationService.record(tx,rounding_booking,'rounding',booked_by.id,
+                claim_id=claim.id,member_id=member_id,position=1)
         tx.status = BankTransactionStatus.BOOKED
         tx.booking_id = booking.id
-        db.session.commit()
         return booking
 
     @classmethod
     def ignore_transaction(cls, tx_id: int) -> BankTransaction:
-        tx = cls.get_transaction(tx_id)
+        tx = cls.get_transaction(tx_id, lock=True)
         if not tx.is_pending:
             raise BankImportError('Transaktion ist bereits verarbeitet.')
+        from backend.services.payment_allocations import PaymentAllocationService
+        if PaymentAllocationService.rows(tx):
+            raise BankImportError('Zugeordnete Bankbewegung kann nicht ignoriert werden.')
         tx.status = BankTransactionStatus.IGNORED
         db.session.commit()
         return tx
@@ -599,7 +737,7 @@ class BankImportService:
     @classmethod
     def reopen_transaction(cls, tx_id: int) -> BankTransaction:
         """Ignorierte Transaktion zurück auf pending (kein Booking-Undo)."""
-        tx = cls.get_transaction(tx_id)
+        tx = cls.get_transaction(tx_id, lock=True)
         if tx.status != BankTransactionStatus.IGNORED or tx.is_collective:
             raise BankImportError('Nur ignorierte Zeilen können zurückgeholt werden.')
         tx.status = BankTransactionStatus.PENDING
@@ -614,11 +752,16 @@ class BankImportService:
         Dateinamen zurück. line_keys werden freigegeben → erneuter Upload
         derselben Datei ist danach wieder möglich.
         """
-        statement = cls.get_statement(import_id)
+        statement = cls.get_statement(import_id, lock=True)
+        transactions = BankTransaction.query.filter_by(import_id=import_id).populate_existing().with_for_update().all()
         booked = [
-            tx for tx in statement.transactions
+            tx for tx in transactions
             if tx.status == BankTransactionStatus.BOOKED
         ]
+        from backend.models.bank_payment_allocation import BankPaymentAllocation
+        allocated = BankPaymentAllocation.query.filter(BankPaymentAllocation.bank_transaction_id.in_([tx.id for tx in transactions])).first()
+        if allocated:
+            raise BankImportError('Import hat gespeicherte Zuordnungen und kann nicht gelöscht werden.')
         if booked:
             raise BankImportError(
                 f'Import «{statement.filename}» hat bereits {len(booked)} '
@@ -655,8 +798,9 @@ class BankImportService:
         )
 
     @staticmethod
-    def get_statement(import_id: int) -> BankStatementImport:
-        statement = db.session.get(BankStatementImport, import_id)
+    def get_statement(import_id: int, *, lock=False) -> BankStatementImport:
+        statement = (BankStatementImport.query.filter_by(id=import_id).populate_existing()
+                     .with_for_update().first() if lock else db.session.get(BankStatementImport, import_id))
         if statement is None:
             raise BankImportError('Import nicht gefunden.')
         return statement

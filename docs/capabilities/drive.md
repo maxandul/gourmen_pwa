@@ -1,3 +1,13 @@
+> Rechte-Update 12.12.2026 (Vereinsentscheid): «alle sehen alles» bleibt.
+> Nicht zugeordnete Dateien/Ordner sind fuer alle aktiven Mitglieder lesbar;
+> eine Admin-Zuordnung dient nur noch der bewussten Einschraenkung
+> (Vorstand/Finanzen). Belege und Eventsichtbarkeit bleiben geschuetzt. Die
+> Regel vom 18.10.2026 (Altbestand nur Systemadmin) ist ersetzt. Explizite
+> Datei-/Ordnerrechte gemaess
+> [R04c-Vertrag](../initiatives/app-audit/U1_R04C_DOKUMENTRECHTE.md).
+> R04c1 ist die lokale Grundlage; R04c2 bindet die Dokumentrouten an. Direkte
+> Drive-Freigaben sind damit weder geaendert noch abgenommen.
+
 # Capability: Vereinsdokumente in Google Shared Drive
 
 > **Zweck**: Mitglieder verwalten Vereinsdokumente (Statuten, Protokolle, Verträge, Belege, Fotos) in der PWA – hochladen, anzeigen, organisieren, archivieren. Speicherort ist ein **Google Shared Drive**, das im Workspace-Starter-Konto `kontakt@gourmen.ch` lebt. Editieren von Office-Dokumenten erfolgt über den Drive-Web-View («Öffnen»-Aktion in der App), nicht in der App selbst.
@@ -122,6 +132,14 @@ Beim Backfill (siehe Sektion 16) wird `google_email = email` gesetzt mit `google
 
 Falls das Mitglied eine andere Adresse einträgt: Verifikations-Mail an die neue Adresse, danach Drive-Einladung.
 
+Lokaler U1o-Stand (12.10.2026, A-088): Bestätigungslinks sind an die konkrete
+Adresse gebunden, einmalig und sieben Tage gültig. Speichern einer neuen Adresse
+oder erneutes Senden ersetzt alte Links desselben Kontos/Zwecks. Alte Links ohne
+Adressbindung funktionieren nicht mehr; erneut senden. Mail und Einladung
+verwenden genau den beim Ausstellen bzw. Bestätigen geprüften Adressstand.
+[Prüfungen und Grenzen](../initiatives/app-audit/U1O_GOOGLE_VERIFIKATION.md).
+Der Entzug alter Freigaben (A-089) bleibt noch umzusetzen.
+
 ### 4.7 Reminder bei nicht verifizierten Mitgliedern
 
 Default ist **Geduld**. Nicht verifizierte Mitglieder verbleiben im «App-Reader-only»-Modus – sie sehen Vorschauen via Service-Account-Vermittlung, können aber nicht öffnen oder editieren.
@@ -240,6 +258,17 @@ class Document(db.Model):
 ### 6.2 `Member`-Erweiterung
 
 Bleibt wie in Phase 3 implementiert (siehe `backend/models/member.py`): `google_email`, `google_email_verified`, `google_email_verified_at`. Kein neuer Migration-Schritt durch den Refactor.
+
+**Audit-Nachtrag U1s (12.10.2026):** Separate additive Tabelle
+`drive_access_tasks`, Revision `a08920261012`, für Entzug/Invite mit festem
+Mitglieds-/Adress-/Drive-Bezug. Adresswechsel und Deaktivierung speichern den
+Entzug atomar lokal; Verifikation speichert den Invite. Externe Ausführung erfolgt
+danach mit wiederholbarer Adminaufgabe, keine verteilte DB-/Drive-Transaktion.
+Dieser Lifecycle-Vertrag ist eine gezielte Ausnahme vom unten beschriebenen
+«Drive zuerst, DB danach»-Dateiworkflow. Details in `docs/CONVENTIONS.md` und
+`docs/initiatives/app-audit/U1S_DRIVE_WIDERRUF.md`. Migration ohne Backfill;
+Downgrade entfernt die Aufgabenhistorie und darf nicht mit offenen Aufgaben
+als betrieblich verlustfrei behandelt werden.
 
 ### 6.3 Indexes
 
@@ -981,3 +1010,14 @@ Konsequent: kein Eszett (ß), Umlaute (ä/ö/ü) verwenden.
 - *List-Folder-Performance bei grossen Folders*: Drive `files.list` mit Pagination unterstuetzt, aber wenn ein Folder >1000 Files hat, koennen mehrere API-Calls noetig sein. Im MVP nicht relevant; bei Bedarf serverseitiges Paging im Template einbauen.
 - *DRIVE_ARCHIVE_FOLDER_ID-Drift*: Wenn der Vorstand den `/Archiv/`-Folder in Drive umbenennt oder verschiebt, bleibt die Env-Variable trotzdem gueltig (Folder-ID ist stabil). Wenn der Folder ganz geloescht wird, bricht die Archivieren-Aktion — Health-Check beim App-Start, Fail-Fast mit Admin-Notice.
 - *Folder-Picker bei sehr tiefer Hierarchie*: Tree-View kann mobile unhandlich werden. Falls Tiefe >4 Ebenen, evtl. ein separater Modal-Pfad (Breadcrumb-basierte Navigation) statt Tree.
+
+
+## App-Audit U2-04c2: idempotenter Revisionsbericht
+
+Spezialisierter Berichtstransport reserviert per generateIds eine Datei-ID,
+die lokal vor Create persistiert wird. Bei Wiederholung prueft Get die ID,
+PDF-MIME, Parent, Papierkorbstatus und binaren MD5-Checksum. 404 fuehrt nur zum
+Create derselben ID, 409 zur erneuten Pruefung. Kein Rename-Collision-Fallback
+und kein Ueberschreiben/Loeschen bestehender Dateien. Lokale Discovery-Datei
+der installierten Google-Bibliothek bestaetigt Parameter/Checksum; echte
+Shared-Drive-Funktion und Berechtigungen bleiben extern abzunehmen.

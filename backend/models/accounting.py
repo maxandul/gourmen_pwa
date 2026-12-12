@@ -58,6 +58,7 @@ class FiscalYear(db.Model):
     end_date = db.Column(db.Date, nullable=False)
     status = db.Column(db.Enum(FiscalYearStatus), default=FiscalYearStatus.OPEN, nullable=False)
     closed_at = db.Column(db.DateTime)
+    review_version = db.Column(db.Integer, nullable=False, default=0)
     # Jahresbeitrag pro Mitglied in Rappen (2026: 84000) – Basis für
     # Beitrags-Claims und Budget-Vorschlag (Spec Sektion 11.7 / 11.11).
     membership_fee_rappen = db.Column(db.Integer)
@@ -68,6 +69,16 @@ class FiscalYear(db.Model):
 
     def __repr__(self):
         return f'<FiscalYear {self.year}: {self.status.value}>'
+
+    @property
+    def revision_approval(self):
+        if not self.is_closed:
+            return None
+        if self.review_version:
+            from backend.models.accounting_revision import AccountingRevision
+            return AccountingRevision.query.filter_by(
+                fiscal_year_id=self.id, version=self.review_version, state='approved').first()
+        return self.legacy_revision_approval
 
     @property
     def is_open(self):
@@ -175,6 +186,8 @@ class Booking(db.Model):
         db.ForeignKey('fiscal_years.id', ondelete='RESTRICT'),
         nullable=False, index=True,
     )
+    reversal_id = db.Column(db.Integer, db.ForeignKey('bank_allocation_reversals.id', ondelete='RESTRICT'))
+    reversal = db.relationship('BankAllocationReversal')
     booking_date = db.Column(db.Date, nullable=False)
     description = db.Column(db.String(255), nullable=False)
     amount_rappen = db.Column(db.Integer, nullable=False)
@@ -283,6 +296,8 @@ class Receipt(db.Model):
 
     @property
     def status_display(self):
+        if self.booking and self.booking.reversal_id:
+            return 'Zuordnung zurückgenommen'
         return 'Verbucht' if self.is_booked else 'Ausstehend'
 
     @property
@@ -315,10 +330,16 @@ class RevisionComment(db.Model):
     text = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     resolved = db.Column(db.Boolean, default=False, nullable=False)
+    revision_id = db.Column(db.Integer, db.ForeignKey('accounting_revisions.id', ondelete='RESTRICT'))
+    blocking = db.Column(db.Boolean, default=False, nullable=False)
+    resolved_by = db.Column(db.Integer, db.ForeignKey('members.id', ondelete='RESTRICT'))
+    resolved_at = db.Column(db.DateTime)
+    revision = db.relationship('AccountingRevision')
+    resolver = db.relationship('Member', foreign_keys=[resolved_by])
 
     booking = db.relationship('Booking', backref='revision_comments')
     fiscal_year = db.relationship('FiscalYear', backref='revision_comments')
-    author = db.relationship('Member')
+    author = db.relationship('Member', foreign_keys=[author_id])
 
     def __repr__(self):
         return f'<RevisionComment {self.id} by {self.author_id}>'
@@ -343,7 +364,7 @@ class RevisionApproval(db.Model):
     approved_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     report_drive_id = db.Column(db.String(255))
 
-    fiscal_year = db.relationship('FiscalYear', backref=db.backref('revision_approval', uselist=False))
+    fiscal_year = db.relationship('FiscalYear', backref=db.backref('legacy_revision_approval', uselist=False))
     reviewer = db.relationship('Member')
 
     def __repr__(self):
@@ -361,6 +382,8 @@ class BankStatementImport(db.Model):
         db.ForeignKey('fiscal_years.id', ondelete='RESTRICT'),
         nullable=False, index=True,
     )
+    source_fingerprint = db.Column(db.String(64))
+    __table_args__ = (db.Index('ix_bank_import_source_fingerprint','source_fingerprint'),)
     filename = db.Column(db.String(255), nullable=False)
     imported_by = db.Column(
         db.Integer,
@@ -396,7 +419,7 @@ class BankStatementImport(db.Model):
     @property
     def can_delete(self):
         """Löschbar nur solange keine Zeile verbucht ist."""
-        return self.booked_count == 0
+        return self.booked_count == 0 and not any(tx.payment_allocations for tx in self.transactions)
 
 
 class BankTransaction(db.Model):
@@ -420,6 +443,7 @@ class BankTransaction(db.Model):
         nullable=True, index=True,
     )
     line_key = db.Column(db.String(60), unique=True, nullable=False, index=True)
+    allocation_version = db.Column(db.Integer,nullable=False,default=0,server_default='0')
     booked_date = db.Column(db.Date, nullable=False)
     valuta = db.Column(db.Date)
     amount_rappen = db.Column(db.Integer, nullable=False)
@@ -546,6 +570,9 @@ class MemberClaim(db.Model):
     )
     expected_rappen = db.Column(db.Integer, nullable=False)
     paid_rappen = db.Column(db.Integer, nullable=False, default=0)
+    private_reminder_hidden = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    private_reminder_changed = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    private_reminder_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     status = db.Column(
         db.Enum(ClaimStatus), default=ClaimStatus.OFFEN, nullable=False, index=True,
     )
@@ -564,7 +591,26 @@ class MemberClaim(db.Model):
 
     @property
     def open_rappen(self):
-        return max(self.expected_rappen - self.paid_rappen, 0)
+        return max(self.expected_rappen - self.net_paid_rappen, 0)
+
+    @property
+    def refunded_rappen(self):
+        """Active real outflows only; never subtract them from gross receipts."""
+        if self.id is None:
+            return 0
+        from backend.models.claim_refund_payment import ClaimRefundPayment
+        from backend.models.bank_payment_allocation import BankPaymentAllocation
+        return db.session.query(db.func.coalesce(db.func.sum(BankPaymentAllocation.amount_rappen), 0)).join(
+            ClaimRefundPayment, ClaimRefundPayment.allocation_id == BankPaymentAllocation.id).filter(
+            ClaimRefundPayment.claim_id == self.id, BankPaymentAllocation.reversal_id.is_(None)).scalar()
+
+    @property
+    def net_paid_rappen(self):
+        return self.paid_rappen - self.refunded_rappen
+
+    @property
+    def refund_due_rappen(self):
+        return max(self.net_paid_rappen - self.expected_rappen, 0)
 
     @property
     def expected_chf(self):
@@ -611,8 +657,16 @@ class MemberClaim(db.Model):
     def register_payment(self, amount_rappen, settled=None):
         """Zahlungseingang fortschreiben; Status-Übergang offen → teilweise → beglichen."""
         self.paid_rappen += amount_rappen
-        if self.paid_rappen >= self.expected_rappen:
+        self.sync_payment_status(settled=settled)
+
+    def sync_payment_status(self, settled=None):
+        """Reconcile status after changing a claim, receipt, or refund allocation."""
+        net = self.net_paid_rappen
+        if net < 0:
+            raise ValueError('Refunds exceed recorded receipts')
+        if net >= self.expected_rappen:
             self.status = ClaimStatus.BEGLICHEN
-            self.settled_at = settled or datetime.utcnow()
-        elif self.paid_rappen > 0:
-            self.status = ClaimStatus.TEILWEISE
+            self.settled_at = self.settled_at or settled or datetime.utcnow()
+        else:
+            self.status = ClaimStatus.TEILWEISE if net else ClaimStatus.OFFEN
+            self.settled_at = None

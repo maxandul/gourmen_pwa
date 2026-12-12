@@ -30,6 +30,7 @@ from backend.models.accounting import (
 )
 from backend.models.member import Member
 from backend.services.drive_storage import DriveStorageService
+from backend.services.area_permissions import AreaPermissionService
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,39 @@ def _as_kind(kind) -> AccountKind:
 
 class AccountingService:
     """Business-Logik für Journal, Budget, Belege und Revisions-Workflow."""
+
+    @staticmethod
+    def can_link_receipt_booking(member: Member) -> bool:
+        return AreaPermissionService.has_scope(member, 'accounting_write')
+
+    @staticmethod
+    def can_read_receipt(receipt: Receipt, member: Member) -> bool:
+        from backend.models.event import Event
+        if not member or not member.is_active:
+            return False
+        if not (receipt.uploader_id == member.id or AreaPermissionService.has_scope(member, 'accounting_read')):
+            return False
+        event_ids = [receipt.suggested_event_id]
+        if receipt.booking:
+            event_ids.append(receipt.booking.event_id)
+        for event_id in event_ids:
+            if event_id is not None:
+                event = db.session.get(Event, event_id)
+                if event is None or not event.is_visible_to(member):
+                    return False
+        return True
+
+    @classmethod
+    def receipt_booking_choices_query(cls, member: Member):
+        from backend.models.event import Event
+        visible_events = Event.apply_audience_filter(db.session.query(Event.id), member)
+        query = Booking.query.join(FiscalYear, Booking.fiscal_year_id == FiscalYear.id).filter(
+            FiscalYear.status == FiscalYearStatus.OPEN,
+            Booking.reversal_id.is_(None),
+            db.or_(Booking.event_id.is_(None), Booking.event_id.in_(visible_events)))
+        if not cls.can_link_receipt_booking(member):
+            query = query.filter(db.false())
+        return query
 
     # -- Konten ---------------------------------------------------------
 
@@ -134,7 +168,19 @@ class AccountingService:
         return fy
 
     @staticmethod
-    def get_or_create_fiscal_year(year: int) -> FiscalYear:
+    def lock_fiscal_years(*year_ids):
+        ids = sorted(set(year_ids))
+        rows = FiscalYear.query.filter(FiscalYear.id.in_(ids)).order_by(FiscalYear.id).populate_existing().with_for_update().all()
+        if len(rows) != len(ids):
+            raise AccountingValidationError('Geschäftsjahr nicht gefunden.')
+        return {row.id: row for row in rows}
+
+    @classmethod
+    def lock_fiscal_year(cls, year_id):
+        return cls.lock_fiscal_years(year_id)[year_id]
+
+    @staticmethod
+    def get_or_create_fiscal_year(year: int, *, commit=True) -> FiscalYear:
         fy = FiscalYear.query.filter_by(year=year).first()
         if fy is None:
             fy = FiscalYear(
@@ -144,7 +190,10 @@ class AccountingService:
                 status=FiscalYearStatus.OPEN,
             )
             db.session.add(fy)
-            db.session.commit()
+            if commit:
+                db.session.commit()
+            else:
+                db.session.flush()
         return fy
 
     @staticmethod
@@ -152,55 +201,19 @@ class AccountingService:
         return FiscalYear.query.order_by(FiscalYear.year.desc()).all()
 
     @classmethod
-    def submit_for_review(cls, fiscal_year_id: int, by_member: Member) -> FiscalYear:
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.status != FiscalYearStatus.OPEN:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} ist nicht offen und kann nicht freigegeben werden."
-            )
-        fy.status = FiscalYearStatus.IN_REVIEW
-        db.session.commit()
-        logger.info("Geschäftsjahr %s zur Revision freigegeben von Member %s",
-                    fy.year, by_member.id)
-        return fy
+    def submit_for_review(cls, fiscal_year_id, by_member, *, expected_version):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.submit(fiscal_year_id, by_member, expected_version=expected_version)
 
     @classmethod
-    def withdraw_from_review(cls, fiscal_year_id: int, by_member: Member) -> FiscalYear:
-        """Freigabe zurückziehen: in_review → open (Schatzmeister/Admin)."""
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.status != FiscalYearStatus.IN_REVIEW:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} ist nicht in Prüfung und kann nicht zurückgezogen werden."
-            )
-        fy.status = FiscalYearStatus.OPEN
-        db.session.commit()
-        logger.info(
-            "Geschäftsjahr %s Freigabe zurückgezogen von Member %s",
-            fy.year, by_member.id,
-        )
-        return fy
+    def withdraw_from_review(cls, fiscal_year_id, by_member, *, expected_version, reason):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.withdraw(fiscal_year_id, by_member, expected_version=expected_version, reason=reason)
 
     @classmethod
-    def revoke_approval(cls, fiscal_year_id: int, by_member: Member) -> FiscalYear:
-        """Abschluss rückgängig: closed → in_review (Revisor/Admin)."""
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.status != FiscalYearStatus.CLOSED:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} ist nicht abgeschlossen und kann nicht geöffnet werden."
-            )
-        if fy.revision_approval is None:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} hat keine Revisionsbestätigung."
-            )
-        db.session.delete(fy.revision_approval)
-        fy.status = FiscalYearStatus.IN_REVIEW
-        fy.closed_at = None
-        db.session.commit()
-        logger.info(
-            "Geschäftsjahr %s Abschluss rückgängig von Member %s",
-            fy.year, by_member.id,
-        )
-        return fy
+    def revoke_approval(cls, fiscal_year_id, by_member, *, expected_version, reason):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.withdraw(fiscal_year_id, by_member, expected_version=expected_version, reason=reason, closed=True)
 
     @classmethod
     def create_fiscal_year(cls, year: int, by_member: Member) -> FiscalYear:
@@ -242,57 +255,30 @@ class AccountingService:
         return fy
 
     @classmethod
-    def approve_year(cls, fiscal_year_id: int, reviewer: Member) -> FiscalYear:
-        """Jahr bestätigen: RevisionApproval anlegen, Status auf closed.
-
-        PDF-Bericht und Drive-Ablage werden vom Revisions-Workflow
-        (Route) via AccountingPdfService angestossen und via
-        `set_approval_report` nachgetragen.
-        """
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.status != FiscalYearStatus.IN_REVIEW:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} ist nicht in Prüfung und kann nicht bestätigt werden."
-            )
-        if fy.revision_approval is not None:
-            raise AccountingValidationError(
-                f"Jahr {fy.year} wurde bereits bestätigt."
-            )
-        approval = RevisionApproval(
-            fiscal_year_id=fy.id,
-            reviewer_id=reviewer.id,
-            approved_at=datetime.utcnow(),
-        )
-        fy.status = FiscalYearStatus.CLOSED
-        fy.closed_at = datetime.utcnow()
-        db.session.add(approval)
-        db.session.commit()
-        logger.info("Geschäftsjahr %s bestätigt von Revisor %s", fy.year, reviewer.id)
-        return fy
+    def approve_year(cls, fiscal_year_id, reviewer, *, expected_version):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.approve(fiscal_year_id, reviewer, expected_version=expected_version)
 
     @classmethod
-    def set_approval_report(cls, fiscal_year_id: int, report_drive_id: str) -> None:
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.revision_approval is None:
-            raise AccountingValidationError("Keine Revisionsbestätigung vorhanden.")
-        fy.revision_approval.report_drive_id = report_drive_id
-        db.session.commit()
+    def set_approval_report(cls, fiscal_year_id, report_drive_id, *, expected_version):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.set_report(fiscal_year_id, report_drive_id, expected_version=expected_version)
 
     # -- Budget -----------------------------------------------------------
 
     @classmethod
     def set_budget(cls, fiscal_year_id: int, account_id: int,
                    amount_rappen: int, by_member: Member) -> BudgetEntry:
-        fy = cls.get_fiscal_year(fiscal_year_id)
-        if fy.status == FiscalYearStatus.CLOSED:
+        fy = cls.lock_fiscal_year(fiscal_year_id)
+        if fy.status != FiscalYearStatus.OPEN:
             raise AccountingValidationError(
-                f"Jahr {fy.year} ist abgeschlossen, Budget nicht mehr änderbar."
+                f"Jahr {fy.year} ist nicht offen, Budget nicht änderbar."
             )
         account = db.session.get(Account, account_id)
         if account is None:
             raise AccountingValidationError("Konto nicht gefunden.")
-        if amount_rappen < 0:
-            raise AccountingValidationError("Budget darf nicht negativ sein.")
+        if type(amount_rappen) is not int or not 0 <= amount_rappen <= 2_147_483_647:
+            raise AccountingValidationError("Budget benötigt ganze nichtnegative Rappen im unterstützten Bereich.")
         entry = BudgetEntry.query.filter_by(
             fiscal_year_id=fy.id, account_id=account.id
         ).first()
@@ -309,26 +295,32 @@ class AccountingService:
 
     @classmethod
     def get_budget_vs_actual(cls, fiscal_year_id: int) -> list[dict]:
-        """Pro aktivem Konto: Budget (Soll), Ist und Abweichung in Rappen."""
+        """Active and historically used accounts, with direction-aware net actuals."""
         fy = cls.get_fiscal_year(fiscal_year_id)
-        accounts = cls.get_active_accounts()
-
+        from backend.services.accounting_revision import AccountingRevisionService
+        snapshot = AccountingRevisionService.active_snapshot(fy)
+        if snapshot is not None:
+            return AccountingRevisionService.budget_rows(snapshot)
         budget_by_account = {
             e.account_id: e.amount_rappen
             for e in BudgetEntry.query.filter_by(fiscal_year_id=fy.id).all()
         }
         actual_rows = (
-            db.session.query(Booking.account_id, db.func.sum(Booking.amount_rappen))
-            .filter(Booking.fiscal_year_id == fy.id)
-            .group_by(Booking.account_id)
+            db.session.query(Booking.account_id, Booking.direction, db.func.sum(Booking.amount_rappen))
+            .filter(Booking.fiscal_year_id == fy.id, Booking.reversal_id.is_(None))
+            .group_by(Booking.account_id, Booking.direction)
             .all()
         )
-        actual_by_account = {account_id: total for account_id, total in actual_rows}
+        actual_by_account = {}
+        for account_id, direction, total in actual_rows:
+            actual_by_account[account_id] = actual_by_account.get(account_id, 0) + (total if direction == BookingDirection.IN else -total)
+        used_ids = set(budget_by_account) | set(actual_by_account)
+        accounts = Account.query.filter(db.or_(Account.is_active.is_(True), Account.id.in_(used_ids))).order_by(Account.sort_order, Account.code).all()
 
         rows = []
         for account in accounts:
             budget = budget_by_account.get(account.id, 0)
-            actual = actual_by_account.get(account.id, 0) or 0
+            actual = (actual_by_account.get(account.id, 0) or 0) * (1 if account.kind == AccountKind.INCOME else -1)
             rows.append({
                 'account': account,
                 'budget_rappen': budget,
@@ -340,11 +332,16 @@ class AccountingService:
     @classmethod
     def get_budget_grouped(cls, fiscal_year_id: int) -> list[dict]:
         """Budget-vs-Ist-Zeilen nach Kontengruppe gruppiert (Reihenfolge erhalten)."""
+        from backend.services.accounting_revision import AccountingRevisionService
+        snapshot = AccountingRevisionService.active_snapshot(cls.get_fiscal_year(fiscal_year_id))
+        if snapshot is not None:
+            return AccountingRevisionService.groups(snapshot)
         groups: list[dict] = []
         by_name: dict[str, dict] = {}
         for row in cls.get_budget_vs_actual(fiscal_year_id):
             group_name = row['account'].group_name or 'Ohne Gruppe'
-            group = by_name.get(group_name)
+            key = (row['account'].kind, group_name)
+            group = by_name.get(key)
             if group is None:
                 group = {
                     'name': group_name,
@@ -353,7 +350,7 @@ class AccountingService:
                     'budget_rappen': 0,
                     'actual_rappen': 0,
                 }
-                by_name[group_name] = group
+                by_name[key] = group
                 groups.append(group)
             group['rows'].append(row)
             group['budget_rappen'] += row['budget_rappen']
@@ -364,12 +361,19 @@ class AccountingService:
 
     @classmethod
     def get_opening_balance(cls, fiscal_year_id: int) -> int:
-        """Sparkapital zu Jahresbeginn: kumuliertes Ergebnis aller Vorjahre (Rappen)."""
+        from backend.services.accounting_revision import AccountingRevisionService
+        snapshot = AccountingRevisionService.active_snapshot(cls.get_fiscal_year(fiscal_year_id))
+        if snapshot is not None:
+            return snapshot['opening_balance_rappen']
+        return cls.get_live_opening_balance(fiscal_year_id)
+
+    @classmethod
+    def get_live_opening_balance(cls, fiscal_year_id: int) -> int:
         fy = cls.get_fiscal_year(fiscal_year_id)
         rows = (
             db.session.query(Booking.direction, db.func.sum(Booking.amount_rappen))
             .join(FiscalYear, FiscalYear.id == Booking.fiscal_year_id)
-            .filter(FiscalYear.year < fy.year)
+            .filter(FiscalYear.year < fy.year, Booking.reversal_id.is_(None))
             .group_by(Booking.direction)
             .all()
         )
@@ -380,26 +384,48 @@ class AccountingService:
 
     # -- Buchungen ----------------------------------------------------------
 
+    @staticmethod
+    def validate_booking_date(fy, booking_date):
+        if (type(booking_date) is not date or booking_date.year != fy.year
+                or not fy.start_date <= booking_date <= fy.end_date):
+            raise AccountingValidationError(
+                f"Buchungsdatum muss im Geschäftsjahr {fy.year} liegen."
+            )
+
+    @staticmethod
+    def validate_booking_amount(amount):
+        if type(amount) is not int or not 0 < amount <= 2_147_483_647:
+            raise AccountingValidationError("Betrag muss positive ganze Rappen im unterstützten Bereich enthalten.")
+
+    @staticmethod
+    def validate_booking_account(account, direction):
+        if not account or not account.is_active:
+            raise AccountingValidationError('Aktives Konto erforderlich.')
+        kind = AccountKind.INCOME if _as_direction(direction) == BookingDirection.IN else AccountKind.EXPENSE
+        if account.kind != kind:
+            raise AccountingValidationError('Richtung passt nicht zur Kontoart. Rückflüsse getrennt auf 3620/6710 erfassen.')
+
     @classmethod
     def create_booking(cls, fiscal_year_id: int, booking_date: date,
                        description: str, amount_rappen: int, direction,
                        account_id: int, event_id: int | None,
                        member_id: int | None, created_by: Member,
-                       payment_ref: str | None = None) -> Booking:
-        fy = cls.get_fiscal_year(fiscal_year_id)
+                       payment_ref: str | None = None, *, commit=True) -> Booking:
+        fy = cls.lock_fiscal_year(fiscal_year_id)
         if fy.status != FiscalYearStatus.OPEN:
             raise AccountingValidationError(
                 f"Jahr {fy.year} ist nicht offen – keine Buchungen möglich."
             )
+        cls.validate_booking_date(fy, booking_date)
+        cls.validate_booking_amount(amount_rappen)
         description = (description or '').strip()
         if not description:
             raise AccountingValidationError("Beschreibung ist erforderlich.")
-        if not isinstance(amount_rappen, int) or amount_rappen <= 0:
-            raise AccountingValidationError("Betrag muss grösser als 0 sein.")
         account = db.session.get(Account, account_id)
         if account is None:
             raise AccountingValidationError("Konto nicht gefunden.")
 
+        cls.validate_booking_account(account, direction)
         booking = Booking(
             fiscal_year_id=fy.id,
             booking_date=booking_date,
@@ -413,50 +439,68 @@ class AccountingService:
             created_by=created_by.id,
         )
         db.session.add(booking)
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
         return booking
+
+    @staticmethod
+    def is_import_booking(booking):
+        from backend.models.accounting import BankTransaction
+        from backend.models.bank_payment_allocation import BankPaymentAllocation
+        return bool(BankPaymentAllocation.query.filter_by(booking_id=booking.id).first()
+            or BankTransaction.query.filter(BankTransaction.booking_id==booking.id).first()
+            or (booking.payment_ref and BankTransaction.query.filter_by(line_key=booking.payment_ref).first()))
 
     @classmethod
     def update_booking(cls, booking_id: int, **kwargs) -> Booking:
         booking = db.session.get(Booking, booking_id)
         if booking is None:
             raise AccountingValidationError("Buchung nicht gefunden.")
+        cls.lock_fiscal_year(booking.fiscal_year_id)
+        booking = Booking.query.filter_by(id=booking_id).populate_existing().with_for_update().one()
+        if booking.reversal_id or cls.is_import_booking(booking):
+            raise AccountingValidationError('Importzuordnung bleibt erhalten; Korrektur benötigt den Zuordnungsablauf.')
         if booking.fiscal_year.status != FiscalYearStatus.OPEN:
             raise AccountingValidationError(
                 "Jahr ist nicht offen – Buchung nicht mehr änderbar."
             )
+        changes = {}
         if 'booking_date' in kwargs:
-            booking.booking_date = kwargs['booking_date']
+            cls.validate_booking_date(booking.fiscal_year, kwargs['booking_date'])
+            changes['booking_date'] = kwargs['booking_date']
         if 'description' in kwargs:
             description = (kwargs['description'] or '').strip()
             if not description:
                 raise AccountingValidationError("Beschreibung ist erforderlich.")
-            booking.description = description
+            changes['description'] = description
         if 'amount_rappen' in kwargs:
-            amount = kwargs['amount_rappen']
-            if not isinstance(amount, int) or amount <= 0:
-                raise AccountingValidationError("Betrag muss grösser als 0 sein.")
-            booking.amount_rappen = amount
+            cls.validate_booking_amount(kwargs['amount_rappen'])
+            changes['amount_rappen'] = kwargs['amount_rappen']
         if 'direction' in kwargs:
-            booking.direction = _as_direction(kwargs['direction'])
+            changes['direction'] = _as_direction(kwargs['direction'])
         if 'account_id' in kwargs:
             account = db.session.get(Account, kwargs['account_id'])
             if account is None:
                 raise AccountingValidationError("Konto nicht gefunden.")
-            booking.account_id = account.id
-        if 'event_id' in kwargs:
-            booking.event_id = kwargs['event_id']
-        if 'member_id' in kwargs:
-            booking.member_id = kwargs['member_id']
+            changes['account_id'] = account.id
+        cls.validate_booking_account(db.session.get(Account, changes.get('account_id', booking.account_id)),
+                                     changes.get('direction', booking.direction))
+        for field in ('event_id', 'member_id'):
+            if field in kwargs:
+                changes[field] = kwargs[field]
         if 'payment_ref' in kwargs:
-            booking.payment_ref = (kwargs['payment_ref'] or '').strip() or None
+            changes['payment_ref'] = (kwargs['payment_ref'] or '').strip() or None
+        for field, value in changes.items():
+            setattr(booking, field, value)
         db.session.commit()
         return booking
 
     @classmethod
     def get_journal(cls, fiscal_year_id: int, account_id: int | None = None,
                     direction=None) -> list[Booking]:
-        query = Booking.query.filter_by(fiscal_year_id=fiscal_year_id)
+        query = Booking.query.filter_by(fiscal_year_id=fiscal_year_id, reversal_id=None)
         if account_id:
             query = query.filter_by(account_id=account_id)
         if direction:
@@ -468,9 +512,14 @@ class AccountingService:
         """Einnahmen, Ausgaben, Jahresergebnis und KPI-Werte in Rappen."""
         fy = cls.get_fiscal_year(fiscal_year_id)
 
+        from backend.services.accounting_revision import AccountingRevisionService
+        snapshot = AccountingRevisionService.active_snapshot(fy)
+        if snapshot is not None:
+            return AccountingRevisionService.summary(snapshot)
+
         sums = dict(
             db.session.query(Booking.direction, db.func.sum(Booking.amount_rappen))
-            .filter(Booking.fiscal_year_id == fy.id)
+            .filter(Booking.fiscal_year_id == fy.id, Booking.reversal_id.is_(None))
             .group_by(Booking.direction)
             .all()
         )
@@ -499,7 +548,7 @@ class AccountingService:
             'open_receipts': open_receipts,
             'budget_total_rappen': budget_total,
             'budget_used_pct': budget_used_pct,
-            'booking_count': Booking.query.filter_by(fiscal_year_id=fy.id).count(),
+            'booking_count': Booking.query.filter_by(fiscal_year_id=fy.id, reversal_id=None).count(),
         }
 
     # -- Offene Posten (MemberClaim, Spec Sektion 11.5) ---------------------
@@ -544,8 +593,9 @@ class AccountingService:
         return created
 
     @staticmethod
-    def get_claim(claim_id: int) -> MemberClaim:
-        claim = db.session.get(MemberClaim, claim_id)
+    def get_claim(claim_id: int, *, lock=False) -> MemberClaim:
+        claim = (MemberClaim.query.filter_by(id=claim_id).populate_existing().with_for_update().first()
+                 if lock else db.session.get(MemberClaim, claim_id))
         if claim is None:
             raise AccountingValidationError("Offener Posten nicht gefunden.")
         return claim
@@ -577,18 +627,7 @@ class AccountingService:
         return (
             MemberClaim.query.filter(
                 MemberClaim.member_id == member.id,
-                MemberClaim.status.in_((ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)),
-            )
-            .order_by(MemberClaim.created_at)
-            .all()
-        )
-
-    @staticmethod
-    def get_claims_to_confirm(member: Member) -> list[MemberClaim]:
-        """Posten, bei denen dieses Mitglied privater Gläubiger ist."""
-        return (
-            MemberClaim.query.filter(
-                MemberClaim.creditor_member_id == member.id,
+                MemberClaim.creditor_member_id.is_(None),
                 MemberClaim.status.in_((ClaimStatus.OFFEN, ClaimStatus.TEILWEISE)),
             )
             .order_by(MemberClaim.created_at)
@@ -596,7 +635,7 @@ class AccountingService:
         )
 
     @classmethod
-    def create_claims_for_billbro(cls, event) -> list[MemberClaim]:
+    def create_claims_for_billbro(cls, event, *, commit=True) -> list[MemberClaim]:
         """Essensanteil-Claims nach BillBro-Abschluss anlegen (Spec 11.6).
 
         Zahlweg Vereinskonto: Gläubiger Verein (creditor NULL).
@@ -620,7 +659,7 @@ class AccountingService:
         created = []
         note = f'Essensanteil {event.display_date}'
         for participation in event.participations:
-            if not participation.teilnahme:
+            if not participation.billbro_attending:
                 continue
             share = participation.calculated_share_rappen
             if not share or share <= 0:
@@ -633,6 +672,8 @@ class AccountingService:
                 if existing.paid_rappen == 0 and existing.status in (
                     ClaimStatus.OFFEN, ClaimStatus.TEILWEISE,
                 ):
+                    from backend.services.private_reminders import PrivateReminderService
+                    PrivateReminderService.before_sync(existing,share,creditor_id)
                     existing.creditor_member_id = creditor_id
                     existing.expected_rappen = share
                     existing.note = note
@@ -654,7 +695,8 @@ class AccountingService:
                 ClaimStatus.OFFEN, ClaimStatus.TEILWEISE,
             ):
                 db.session.delete(claim)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return created
 
     @classmethod
@@ -677,7 +719,7 @@ class AccountingService:
         return deleted
 
     @classmethod
-    def create_claim_for_merch_order(cls, order) -> MemberClaim | None:
+    def create_claim_for_merch_order(cls, order, *, commit: bool = True) -> MemberClaim | None:
         """Merch-Claim über den Mitglieder-Preis anlegen (Spec 11.8, idempotent)."""
         existing = MemberClaim.query.filter_by(
             merch_order_id=order.id, claim_type=ClaimType.MERCH,
@@ -694,13 +736,16 @@ class AccountingService:
             note=f'Merch-Bestellung {order.order_number}',
         )
         db.session.add(claim)
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return claim
 
     @classmethod
     def settle_claim(cls, claim_id: int, *, waive: bool = False) -> MemberClaim:
         """Posten manuell abschliessen: beglichen oder erlassen."""
-        claim = cls.get_claim(claim_id)
+        claim = cls.get_claim(claim_id, lock=True)
+        if not claim.is_club_claim:
+            raise AccountingValidationError('Private Betraege sind persoenliche Erinnerungen, keine bestaetigbaren Zahlungseingaenge.')
         if not claim.is_open:
             raise AccountingValidationError("Dieser Posten ist bereits abgeschlossen.")
         if waive:
@@ -713,22 +758,13 @@ class AccountingService:
 
     @classmethod
     def confirm_private_payment(cls, claim_id: int, creditor: Member) -> MemberClaim:
-        """Privatzahler bestätigt den Eingang eines Anteils (Spec 11.6)."""
-        claim = cls.get_claim(claim_id)
-        if claim.creditor_member_id != creditor.id:
-            raise AccountingValidationError(
-                "Nur das auslegende Mitglied kann Eingänge bestätigen."
-            )
-        if not claim.is_open:
-            raise AccountingValidationError("Dieser Posten ist bereits beglichen.")
-        claim.register_payment(claim.open_rappen)
-        db.session.commit()
-        return claim
+        """Retired compatibility entry point: no private payment tracking."""
+        raise AccountingValidationError('Private Zahlungen werden nicht bestaetigt. Nur eigene Erinnerung aus- oder wieder anzeigen.')
 
     @classmethod
     def get_claims_overview(cls) -> list[dict]:
         """Pro Mitglied: offene und bezahlte Beträge (Tab «Offene Posten»)."""
-        claims = MemberClaim.query.order_by(MemberClaim.created_at).all()
+        claims = MemberClaim.query.filter(MemberClaim.creditor_member_id.is_(None)).order_by(MemberClaim.created_at).all()
         by_member: dict[int, dict] = {}
         for claim in claims:
             entry = by_member.setdefault(claim.member_id, {
@@ -739,9 +775,9 @@ class AccountingService:
             })
             if claim.is_open:
                 entry['open_rappen'] += claim.open_rappen
-                entry['paid_rappen'] += min(claim.paid_rappen, claim.expected_rappen)
+                entry['paid_rappen'] += min(claim.net_paid_rappen, claim.expected_rappen)
             elif claim.status != ClaimStatus.ERLASSEN:
-                entry['paid_rappen'] += min(claim.paid_rappen, claim.expected_rappen)
+                entry['paid_rappen'] += min(claim.net_paid_rappen, claim.expected_rappen)
             entry['claims'].append(claim)
         return sorted(
             by_member.values(),
@@ -762,14 +798,8 @@ class AccountingService:
 
         proposals: dict[int, int] = {}
         if prev is not None:
-            actual_rows = (
-                db.session.query(Booking.account_id, db.func.sum(Booking.amount_rappen))
-                .filter(Booking.fiscal_year_id == prev.id)
-                .group_by(Booking.account_id)
-                .all()
-            )
-            for account_id, total in actual_rows:
-                proposals[account_id] = round((total or 0) / 1000) * 1000
+            for row in cls.get_budget_vs_actual(prev.id):
+                proposals[row['account'].id] = round(row['actual_rappen'] / 1000) * 1000
 
         contribution_account = Account.query.filter_by(code='3000').first()
         if contribution_account is not None and fy.membership_fee_rappen:
@@ -788,7 +818,7 @@ class AccountingService:
         """Kumulierter Saldo pro Monat (Rappen) für die Linienkurve."""
         fy = cls.get_fiscal_year(fiscal_year_id)
         bookings = (
-            Booking.query.filter_by(fiscal_year_id=fy.id)
+            Booking.query.filter_by(fiscal_year_id=fy.id, reversal_id=None)
             .order_by(Booking.booking_date, Booking.id)
             .all()
         )
@@ -817,7 +847,7 @@ class AccountingService:
                 Booking.direction,
                 db.func.sum(Booking.amount_rappen),
             )
-            .outerjoin(Booking, Booking.fiscal_year_id == FiscalYear.id)
+            .outerjoin(Booking, db.and_(Booking.fiscal_year_id == FiscalYear.id, Booking.reversal_id.is_(None)))
             .group_by(FiscalYear.id, Booking.direction)
             .all()
         )
@@ -847,6 +877,7 @@ class AccountingService:
             Booking.query.join(Account, Account.id == Booking.account_id)
             .filter(
                 Booking.fiscal_year_id == fiscal_year_id,
+                Booking.reversal_id.is_(None),
                 Booking.direction == BookingDirection.IN,
                 Account.code.in_(cls.MEMBER_CONTRIBUTION_CODES),
             )
@@ -877,6 +908,15 @@ class AccountingService:
         `file` ist ein werkzeug FileStorage. Dateiname in Drive:
         `{YYYYMMDD}_{Kommentar-Prefix}_{OriginalDateiname}`.
         """
+        from backend.models.event import Event
+        if not uploader or not uploader.is_active:
+            raise AccountingValidationError("Keine Berechtigung zur Belegeinreichung.")
+        if suggested_event_id is not None:
+            event = db.session.get(Event, suggested_event_id)
+            if event is None or not event.is_visible_to(uploader):
+                raise AccountingValidationError("Eventzuordnung nicht erlaubt.")
+        if booking_id and cls.receipt_booking_choices_query(uploader).filter(Booking.id == booking_id).first() is None:
+            raise AccountingValidationError("Buchungszuordnung nicht erlaubt.")
         fy = cls.get_fiscal_year(fiscal_year_id)
         if fy.status == FiscalYearStatus.CLOSED:
             raise AccountingValidationError(
@@ -902,7 +942,9 @@ class AccountingService:
             target_booking = db.session.get(Booking, booking_id)
             if target_booking is None:
                 raise AccountingValidationError("Buchung nicht gefunden.")
-            if target_booking.fiscal_year.status != FiscalYearStatus.OPEN:
+            years = cls.lock_fiscal_years(fy.id, target_booking.fiscal_year_id)
+            target_booking = Booking.query.filter_by(id=booking_id).populate_existing().with_for_update().one()
+            if target_booking.reversal_id or any(year.status != FiscalYearStatus.OPEN for year in years.values()):
                 raise AccountingValidationError(
                     "Jahr ist nicht offen – Beleg kann nicht direkt verknüpft werden."
                 )
@@ -951,15 +993,24 @@ class AccountingService:
         return receipt
 
     @classmethod
-    def attach_receipt_to_booking(cls, receipt_id: int, booking_id: int) -> Receipt:
+    def attach_receipt_to_booking(cls, receipt_id: int, booking_id: int, actor: Member) -> Receipt:
         receipt = cls.get_receipt(receipt_id)
+        old_booking_id = receipt.booking_id
         booking = db.session.get(Booking, booking_id)
         if booking is None:
-            raise AccountingValidationError("Buchung nicht gefunden.")
-        if booking.fiscal_year.status != FiscalYearStatus.OPEN:
-            raise AccountingValidationError(
-                "Jahr ist nicht offen – Beleg kann nicht verknüpft werden."
-            )
+            raise AccountingValidationError('Buchung nicht gefunden.')
+        year_ids = [booking.fiscal_year_id]
+        if receipt.booking:
+            year_ids.append(receipt.booking.fiscal_year_id)
+        years = cls.lock_fiscal_years(*year_ids)
+        receipt = Receipt.query.filter_by(id=receipt_id).populate_existing().with_for_update().one()
+        if receipt.booking_id != old_booking_id:
+            raise AccountingValidationError('Belegzuordnung wurde zwischenzeitlich geändert. Neu laden.')
+        if any(year.status != FiscalYearStatus.OPEN for year in years.values()):
+            raise AccountingValidationError('Quell- und Zieljahr müssen offen sein; Belegzuordnung bleibt erhalten.')
+        if (not cls.can_read_receipt(receipt, actor) or
+                cls.receipt_booking_choices_query(actor).filter(Booking.id == booking_id).first() is None):
+            raise AccountingValidationError('Belegzuordnung nicht erlaubt.')
         receipt.booking_id = booking.id
         db.session.commit()
         return receipt
@@ -1005,7 +1056,7 @@ class AccountingService:
         """CSV (UTF-8 mit BOM, Semikolon) für Excel."""
         fy = cls.get_fiscal_year(fiscal_year_id)
         bookings = (
-            Booking.query.filter_by(fiscal_year_id=fy.id)
+            Booking.query.filter_by(fiscal_year_id=fy.id, reversal_id=None)
             .order_by(Booking.booking_date, Booking.id)
             .all()
         )
@@ -1022,34 +1073,15 @@ class AccountingService:
     # -- Revisions-Kommentare ----------------------------------------------
 
     @classmethod
-    def add_revision_comment(cls, booking_id: int | None,
-                             fiscal_year_id: int | None,
-                             author: Member, text: str) -> RevisionComment:
-        text = (text or '').strip()
-        if not text:
-            raise AccountingValidationError("Kommentar darf nicht leer sein.")
-        if booking_id is None and fiscal_year_id is None:
-            raise AccountingValidationError(
-                "Kommentar braucht eine Buchung oder ein Geschäftsjahr."
-            )
-        comment = RevisionComment(
-            booking_id=booking_id,
-            fiscal_year_id=fiscal_year_id,
-            author_id=author.id,
-            text=text,
-        )
-        db.session.add(comment)
-        db.session.commit()
-        return comment
+    def add_revision_comment(cls, booking_id, fiscal_year_id, author, text, *, expected_version, blocking=False):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.comment(fiscal_year_id, author, text, expected_version=expected_version,
+                                                  booking_id=booking_id, blocking=blocking)
 
     @staticmethod
-    def resolve_comment(comment_id: int) -> RevisionComment:
-        comment = db.session.get(RevisionComment, comment_id)
-        if comment is None:
-            raise AccountingValidationError("Kommentar nicht gefunden.")
-        comment.resolved = True
-        db.session.commit()
-        return comment
+    def resolve_comment(comment_id, actor, *, expected_version):
+        from backend.services.accounting_revision import AccountingRevisionService
+        return AccountingRevisionService.resolve(comment_id, actor, expected_version=expected_version)
 
     @staticmethod
     def get_comments_for_year(fiscal_year_id: int) -> list[RevisionComment]:
