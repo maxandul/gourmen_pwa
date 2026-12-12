@@ -413,14 +413,48 @@ Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
 
 ---
 
-## 8. Arbeitsweise für spätere Pakete
+## 8. Arbeitsweise für die Detailebene
 
-1. Dieses Dokument und `docs/UI.md` lesen; betroffene Befunde in `FINDINGS.md`.
-2. Pro Paket nur den genannten Bereich umbauen, dafür vollständig nach den
-   Seitentypen.
-3. Handy, Tablet, Desktop sowie Hell und Dunkel prüfen.
-4. Abweichungstabelle (Abschnitt 7) nachführen: erledigte Zeilen streichen.
-5. Staging, Test durch den Nutzer, erst dann Release.
+Bestätigt am 12.12.2026. Die Detailarbeit läuft in drei getrennten Schichten,
+damit nicht auf jeder Seite alles gleichzeitig diskutiert wird.
+
+**Schicht 1 – Bausteine (einmal entscheiden, überall gleich).** Seitenkopf,
+Knöpfe, Tabs, Filterleiste, Formularfeld, Meldung, Tabellenzeile, Kachel, Hero,
+Dialog. Der Nutzer entscheidet pro Baustein einmal anhand einer Musterseite in der
+App (`/demo/design-system`, wird dafür gepflegt), in allen Zuständen, Handy und
+Desktop, hell und dunkel. Bereits bestätigte Detailentscheide (Farbkonzept,
+Abstände, Tippflächen, Kopfzeilenverhalten) werden in `docs/UI.md` als
+«bestätigte Details» geführt und nur mit ausdrücklichem OK geändert.
+
+**Schicht 2 – CSS auf Best-Practice-Niveau, ohne sichtbare Änderung.**
+Eigenes technisches Paket am Anfang von UX-1: Altdateien zusammenführen, nur
+Tokens, gemeinsame statt kopierte Bausteine (A-006, A-007, A-099). Abnahme über
+Vorher-/Nachher-Screenshots der Hauptseiten, nicht über CSS-Lesen.
+
+**Schicht 3 – Seitensteckbrief je Seite.** Zweck und Hauptfrage, Hauptaktion je
+Zustand, Zielaufbau, **jede heutige Information** mit Empfehlung (sofort /
+auf Nachfrage / verschieben / weglassen), Rollen, offene Fragen, betroffene
+Befunde. Der Nutzer korrigiert nur Markierungen. Erst danach Mockups für die
+wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVENTDETAIL.md)
+(Form vom Nutzer bestätigt). Ablage: `docs/initiatives/ux-pakete/steckbriefe/`.
+
+**Faustregel für die richtige Flughöhe**
+
+| Frage | Behandlung |
+|---|---|
+| Kommt es auf vielen Seiten vor? | Baustein: einmal entscheiden. |
+| Verletzt es eine Regel dieses Konzepts, ist es ein Fehler oder eine Barriere? | Muss: wird umgesetzt, kurze Info an den Nutzer. |
+| Reiner Geschmack auf einer einzelnen Seite? | Kann: nur wenn die Seite ohnehin umgebaut wird. |
+
+**Ablauf je Paket**
+
+1. Dieses Dokument, `docs/UI.md` und die betroffenen Befunde in `FINDINGS.md` lesen.
+2. Steckbriefe für alle Seiten des Bereichs, eine gemeinsame Durchsicht mit dem Nutzer.
+3. Mockup der Schlüsselseiten im App-Look.
+4. Umsetzung auf eigenem Branch, nur dieser Bereich, dafür vollständig.
+5. Handy, Tablet, Desktop, Hell und Dunkel prüfen.
+6. Staging, Test durch den Nutzer, dann Release. Abweichungstabelle (Abschnitt 7)
+   nachführen.
 
 ---
 
@@ -432,3 +466,4 @@ Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
 | 12.12.2026 | Ebenenmodell (Rahmen, Ebene 1–4) und acht Seitentypen bestätigt | Nutzer |
 | 12.12.2026 | Sechs Grundregeln (Abschnitt 3) bestätigt, inkl. Wegfall «Admin-Bereich» und Events-Tab «Heute», Kontoseiten ohne markierten Bereich | Nutzer |
 | 12.12.2026 | Gesamtdokument und Paketreihenfolge UX-1 bis UX-7 abgenommen | Nutzer |
+| 12.12.2026 | Arbeitsweise in drei Schichten und Form des Seitensteckbriefs (Probe Eventdetail) bestätigt | Nutzer |
