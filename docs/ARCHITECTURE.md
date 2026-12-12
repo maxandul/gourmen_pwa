@@ -142,6 +142,7 @@ Aktuelle Services:
 | `AccountingService` | **Phase 04 + 04b:** Buchhaltung – Konten, Geschäftsjahre (Status-Lifecycle, Budget-Vorschlag bei Jahreseröffnung), Buchungen, Budget vs. Ist, Belege (Drive-Upload via `DriveStorageService` nach `Buchhaltung/{Jahr}/`), Offene Posten (`MemberClaim`: Erzeugung für Beiträge/BillBro/Merch, Begleichen, Eingangs-Bestätigung), Revisions-Kommentare, Statistik-Auswertungen, CSV-Export. Spec: `docs/capabilities/accounting.md`. |
 | `AccountingPdfService` | **Phase 04:** Revisorenbericht und Jahresabschluss als PDF (`reportlab`, pure Python). Saemtlicher PDF-Code isoliert in `backend/services/accounting_pdf.py`. |
 | `BankImportService` | **Phase 04b:** ZKB-CSV-Import – Parsing (UTF-8/CP1252, Sammelbuchungs-Splitting, EUR→CHF-Verteilung), Dedup (ZKB-Referenz/Content-Hash), Auto-Vorschläge (Konto/Mitglied/Posten/Event), Verbuchen inkl. Claim-Abgleich und Aufrundungs-Split, Alias-Lernen. Code: `backend/services/bank_import.py`. Spec: `docs/capabilities/accounting.md` Sektion 11. |
+| `navigation.nav_area_for` | **UX-1a:** ordnet jeden Endpunkt einem Bereich der Hauptnavigation zu (`dashboard`, `events`, `ggl`, `verein` oder keiner). Reine Funktion ohne DB; per Context-Processor `inject_nav_area` als `nav_area` in allen Templates. Code: `backend/services/navigation.py`. |
 
 ## Auth-Flow
 

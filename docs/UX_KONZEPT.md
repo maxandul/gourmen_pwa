@@ -95,7 +95,7 @@ markierter Bereich und Aufbau.
 | Mitglied (neu) | – | 3 | Detail | **fehlt**: bündelt Stammdaten, sensible Daten, Sicherheit, Zugriffe, Wiederherstellung, Einladung |
 | Mitglied anlegen / bearbeiten | `/admin/members/new`, `…/edit` | 4 | Formular | – |
 | Sensible Daten, Reisedokumente, Zugriffe, Sicherheit, Einladung, Wiederherstellungslinks, Reset Passwort/2FA | `/admin/members/<id>/…` | 4 | Formular | heute nur aus der Liste erreichbar |
-| Buchhaltung (9 Tabs) | `/accounting/` | 2 | Arbeitsbereich | **9 Tabs** → 3 Arbeitsbereiche (bestätigt 10/2026); kein Bereich markiert |
+| Buchhaltung (9 Tabs) | `/accounting/` | 2 | Arbeitsbereich | **9 Tabs** → 3 Arbeitsbereiche (bestätigt 10/2026) |
 | Buchung | `/accounting/booking/<id>` | 3 | Detail | – |
 | Buchung erfassen, Beleg einreichen, Konto bearbeiten | `/accounting/booking/new`, `/receipt/upload`, `/accounts/<id>` | 4 | Formular | Beleg-Upload endet für Mitglieder auf gesperrter Seite |
 | Bankimport prüfen, Zahlungszuordnung | `/accounting/import/review`, `…/tx/<id>` | 4 | Warteschlange | fixierte Dateispalte verdeckt Inhalt auf dem Handy |
@@ -107,7 +107,7 @@ markierter Bereich und Aufbau.
 | Merch-Verwaltung | `/admin/merch` | 2 | Arbeitsbereich | Gruppierung verändert Statusfilter |
 | Artikel, Bestellung (Verwaltung) | `/admin/merch/articles/<id>`, `/orders/<id>` | 3 | Detail | – |
 | Artikel erfassen/bearbeiten | `/admin/merch/articles/…` | 4 | Formular | – |
-| Dokumente, Ordner | `/docs/`, `/docs/folder/<id>` | 2 | Liste (Baum) | kein Bereich markiert; tiefe Priorität (Verein nutzt Google Drive direkt) |
+| Dokumente, Ordner | `/docs/`, `/docs/folder/<id>` | 2 | Liste (Baum) | tiefe Priorität (Verein nutzt Google Drive direkt) |
 | Dokument | `/docs/file/<id>` | 3 | Detail | – |
 | Klassifizieren, Löschungen | `/docs/classify/…`, `/docs/admin/deletions` | – | Altlast | Klassifizierung entfällt (Dokumente für alle offen) |
 
@@ -115,10 +115,10 @@ markierter Bereich und Aufbau.
 
 | Seite | Adresse | Ebene | Seitentyp | Abweichung |
 |---|---|---|---|---|
-| Profil (Profildaten / Sensible Daten) | `/member/profile` | 1 | Formular mit Tabs | «Zurück zum Dashboard»; Verein markiert |
-| Sicherheit | `/member/security` | 1 | Hub (Statusgruppen) | «Zurück zum Dashboard» |
-| Einstellungen (Kalender, Push, App) | `/member/technical` | 1 | Hub (Statusgruppen) | «Zurück zum Dashboard»; Technik-Status teils unsichtbar |
-| Passwort ändern, 2FA einrichten/ausschalten, Backup-Codes | `/auth/…` | 4 | Formular/Assistent | Abbrechen führt teils zum Profil statt zu Sicherheit |
+| Profil (Profildaten / Sensible Daten) | `/member/profile` | 1 | Formular mit Tabs | – (Rückweg/Markierung in UX-1a korrigiert) |
+| Sicherheit | `/member/security` | 1 | Hub (Statusgruppen) | – (UX-1a) |
+| Einstellungen (Kalender, Push, App) | `/member/technical` | 1 | Hub (Statusgruppen) | Technik-Status teils unsichtbar |
+| Passwort ändern, 2FA einrichten/ausschalten, Backup-Codes | `/auth/…` | 4 | Formular/Assistent | – (UX-1a: Zurück, Abbrechen und Weiterleitung führen zu Sicherheit) |
 
 **Ausserhalb des Modells:** Anmeldung, Passwort vergessen, 2FA, Aktivierung
 (`/auth/…`), Fehlerseiten 403/404/500, Offline-Seite, öffentliche Seiten.
@@ -363,15 +363,15 @@ Entscheidungslog (Abschnitt 9).
 
 | Abweichung heute | Befunde |
 |---|---|
-| Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich | A-002 |
-| Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop | A-014, A-100 |
+| ~~Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich~~ **erledigt UX-1a** (zentrale Zuordnung `nav_area`) | A-002 |
+| ~~Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop~~ **erledigt UX-1a** | A-014, A-100 |
 | Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert, auf dem Handy abgeschnitten | A-003, A-004, A-015 |
 | Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert | A-005, A-019 |
 | Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug | A-017, A-018 |
-| Flash-Meldung lässt sich nicht schliessen | A-120 |
-| Theme-Schalter und Zustand laufen auseinander | A-098 |
+| ~~Flash-Meldung lässt sich nicht schliessen~~ **erledigt UX-1a** (Fehler/Warnung bleiben bis zum Schliessen) | A-120 |
+| ~~Theme-Schalter und Zustand laufen auseinander~~ **erledigt UX-1a** (Standard Hell, kein Systemmodus) | A-098 |
 | Chart-Vollbild ohne Tastaturführung | A-016 |
-| Login: «Angemeldet bleiben» unter den Feldern, Autofill meldet vorher an | Nutzerwunsch 12.12.2026 |
+| ~~Login: «Angemeldet bleiben» unter den Feldern, Autofill meldet vorher an~~ **erledigt UX-1a** | Nutzerwunsch 12.12.2026 |
 | Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte | A-006, A-007, A-099 |
 
 ### 7.2 Je Bereich
@@ -410,6 +410,12 @@ stimmig aus, nicht nur ein Detail.
 UX-1 darf in zwei Releases geteilt werden: **UX-1a** (Login, Rückwege,
 Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
 (Seitenkopf, Tabs, Filterleiste, Formularfelder: neue gemeinsame Bausteine).
+
+**Stand UX-1a (12.12.2026):** umgesetzt auf eigenem Branch, lokal geprüft
+(375/1024/1280/1440 px, hell/dunkel), Staging-Test durch den Nutzer offen.
+Nicht enthalten und weiterhin offen: Rückwege anderer Bereiche ausser Konto
+(z.B. Bereinigung «Zurück zum Dashboard», UX-2), eigene Zugriffe aus
+Sicherheit markieren Verein (`admin.member_area_permissions`, UX-4).
 
 ---
 
@@ -467,3 +473,4 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 12.12.2026 | Sechs Grundregeln (Abschnitt 3) bestätigt, inkl. Wegfall «Admin-Bereich» und Events-Tab «Heute», Kontoseiten ohne markierten Bereich | Nutzer |
 | 12.12.2026 | Gesamtdokument und Paketreihenfolge UX-1 bis UX-7 abgenommen | Nutzer |
 | 12.12.2026 | Arbeitsweise in drei Schichten und Form des Seitensteckbriefs (Probe Eventdetail) bestätigt | Nutzer |
+| 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

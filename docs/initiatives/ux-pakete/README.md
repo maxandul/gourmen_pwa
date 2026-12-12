@@ -9,7 +9,8 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 
 | Paket | Inhalt | Status |
 |---|---|---|
-| UX-1 | Rahmen und Bausteine (inkl. CSS-Grundsanierung, Login-Checkbox) | pending |
+| UX-1a | Login-Checkbox, Rückwege/Markierung (A-002), Desktop-Breite (A-014, A-100), Flash (A-120), Theme (A-098) | umgesetzt auf Branch, Staging-Test offen |
+| UX-1b | Seitenkopf, Tabs, Filterleiste, Formularfelder, Chart-Dialog, CSS-Grundsanierung | pending |
 | UX-2 | Events | pending (Probe-Steckbrief Eventdetail vorhanden) |
 | UX-3 | Dashboard und GGL | pending |
 | UX-4 | Verein und Konto | pending |

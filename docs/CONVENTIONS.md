@@ -550,6 +550,11 @@ Lesefehlerbehandlung. Regression: `tests/routes/test_sensitive_data_preservation
 - **Layouts** via Jinja-Vererbung von `base.html`
 - **Keine Inline-Styles** (siehe `docs/UI.md`)
 - **CSRF-Token** in Formularen: `{{ form.hidden_tag() }}`
+- **Markierter Navigationsbereich** nur über `nav_area` (Context-Processor),
+  nie per `request.endpoint.startswith(...)` im Template. Neue Seite, die
+  vom Blueprint-Muster abweicht (z.B. Kontoseite oder Route unter `/admin`,
+  die fachlich zu Events gehört): Eintrag in `_ENDPOINT_AREAS` in
+  `backend/services/navigation.py` plus Testfall in `tests/services/test_navigation.py`.
 
 ## Tests
 

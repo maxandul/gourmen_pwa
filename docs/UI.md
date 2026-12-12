@@ -130,7 +130,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.icon` | `--sm`, `--md`, `--lg` | SVG-Icon (aus Lucide-Sprite) |
 | `.chip` | `--small`, `--accent` | Tag/Label-Pille |
 | `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content); nicht für Flask-Flash (siehe `.flash-message`) |
-| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error`/`flash-danger` / `flash-warning` / `flash-info` | Server-Hinweise nach Redirect; Lucide wie Toast; Partial `templates/partials/_flash_messages.html` |
+| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error`/`flash-danger` / `flash-warning` / `flash-info` | Server-Hinweise nach Redirect; Lucide wie Toast; Partial `templates/partials/_flash_messages.html`. `.flash-close` schliesst die Meldung sofort (Maus/Tastatur, `initializeFlashMessages` in `app.js`). Erfolg/Info verschwinden nach 5 s, Fehler/Warnung bleiben bis zum Schliessen (UX-1a, A-120). |
 | `.empty-state` | `--filtered` | Leerstand-Anzeige in Listen, mit `__icon`, `__message` |
 
 ### 5.2 Layout / Navigation
@@ -139,14 +139,14 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 |---|---|---|
 | `.container` | – | Page-Container mit Max-Width |
 | `.page-header` | – | Seitentitel-Bereich (nur `h1`) |
-| `.page-back` | – | „Zurück"-Link mit chevron-left |
-| `.bottom-nav` | – | Bottom-Navigation Mobile |
-| `.sidebar` | – | Desktop-Sidebar ab 1024px |
+| `.page-back` | – | „Zurück"-Link mit chevron-left. Regel 5 (`docs/UX_KONZEPT.md`): eine Ebene hoch, Text «Zurück zu <Bereich>» (z.B. «Zurück zu Verein», «Zurück zu Sicherheit»). Kontoseiten Profil/Sicherheit/Einstellungen haben keinen. |
+| `.bottom-nav` | – | Bottom-Navigation Mobile. Markierter Bereich (`nav-item--active`, `aria-current="true"`) kommt aus `nav_area` (Context-Processor, `backend/services/navigation.py`), nicht aus Endpoint-Vergleichen im Template. |
+| `.sidebar` | – | Desktop-Sidebar ab 1024px (200px breit). Markierung wie Bottom-Nav über `nav_area`. Angemeldet ist `.main-content` um die Sidebar-Breite schmaler (`body[data-authenticated="true"]`), sonst ragt der Inhalt rechts heraus (A-014). |
 | *(Body)* | `data-layout="public"` | Nur wenn `request.endpoint.startswith('public.')`: App-Navigation nicht im Markup; Main-Content volle Breite (kein Sidebar-`margin-left`), reduziertes unteres Padding ohne Bottom-Nav. |
-| `.user-bar` | `public-topnav` (zusammen auf `public.*`: `class="user-bar public-topnav"`) | Top-Bar mit Theme-Toggle und User-Menue (Hide-on-Scroll Mobile/Tablet). Public zusätzlich: Pills mittig, Hamburger + Drawer klein Viewport; bei Login: Dropdown zuerst **Zur App**, dann Profil/Sicherheit/**Einstellungen** (`member.technical`). |
+| `.user-bar` | `public-topnav` (zusammen auf `public.*`: `class="user-bar public-topnav"`) | Top-Bar mit Theme-Toggle (Standard Hell, Systemeinstellung wird bewusst nicht übernommen; Schalter liest das angewendete `data-theme`, A-098) und User-Menue (Hide-on-Scroll Mobile/Tablet). Public zusätzlich: Pills mittig, Hamburger + Drawer klein Viewport; bei Login: Dropdown zuerst **Zur App**, dann Profil/Sicherheit/**Einstellungen** (`member.technical`). |
 | `.public-topnav__brand` | – | Cluster links: Logo + Hamburger-Button (`public-topnav__menu-btn`). |
 | `.public-topnav__nav--desktop` | – | Zentrierte Pill-Navigation nur ab 1024px (kein horizontales Scrollen). |
-| `.public-drawer` | mit `__panel`, `__header`, `__title`, `__close`, `__nav`, `__list`, `__link`; Schliessen-Controls mit `data-drawer-close` | Modal-Dialog-Drawer unter 1024px; JS: `static/js/v2/public-drawer.js`. |
+| `.public-drawer` | mit `__panel`, `__header`, `__title`, `__close`, `__nav`, `__list`, `__link`; Schliessen-Controls mit `data-drawer-close` | Modal-Dialog-Drawer unter 1024px; JS: `static/js/v2/public-drawer.js`. Schliesst sich beim Wechsel auf ≥1024px selbst, damit der unsichtbare Modal-Dialog die Desktop-Links nicht blockiert (A-100). |
 | (Data-Table Scroll-Hinweis) | `.data-table-scroll-outer` / `.data-table-scroll-inner` | JS: `static/js/v2/restaurants-table-scroll.js` — rechter Edge-Fade; `gourmenInitDataTableScroll` / `gourmenTeardownDataTableScroll` (Alias: `gourmenInitRestaurantsTableScroll` fuer AJAX auf `/restaurants`). GGL: Breite der # Spalte messen, `--ggl-rank-col-outer` fuer zweite Sticky-Spalte. |
 | `.pill-tabs` | `--row` fuer horizontale Reihe | Oeffentliche Nav-Pills: Start → `public.landing`, Über uns → `public.about` (`/ueber-uns`), Hitlist → `public.restaurants` (`/restaurants`); `__tab`, `__tab--active`. |
 | `.landing-hitlist-intro` | – | Einleitung unter dem Seitentitel auf `public.restaurants` (Kontext zur Voll-Hitlist). |
@@ -509,6 +509,8 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | Datum | Entscheidung | Begründung | Betroffene Bereiche |
 |---|---|---|---|
 | 2026-04-03 | BEM + Tokens, kein Tailwind | Maximale Kontrolle, kein Build-Step für CSS | gesamte UI (Phase 0a Redesign) |
+| 2026-12-12 | Markierter Bereich zentral über `nav_area` (UX-1a) | Eine Zuordnung für Sidebar und Bottom-Nav, nach Nutzeraufgabe statt Blueprint (A-002) | `_sidebar.html`, `_bottom_nav.html`, `backend/services/navigation.py` |
+| 2026-12-12 | Theme-Standard bleibt Hell, kein Systemmodus (bestehender Entscheid 05/2026 festgehalten) | Systemwechsel-Listener entfernt, weil Schalter und Darstellung auseinanderliefen (A-098) | `static/js/v2/theme.js` |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen
