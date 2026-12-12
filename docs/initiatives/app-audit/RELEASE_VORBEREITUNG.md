@@ -126,9 +126,12 @@ geprueft: "passt alles". Danach umgesetzt:
 
 ## Verbleibende Schritte bis Live (je mit ausdruecklicher Nutzerfreigabe)
 
-0. **Config as Code fuer production umstellen** (vor 01.01.2027, siehe unten).
+0. ~~Config as Code fuer production umstellen~~ **erledigt 12.12.2026** (siehe unten).
 
-1. **Aufraeumen:** 43 verwaiste `static/js/pwa.*.js` aus der Kette entfernen
+1. ~~Aufraeumen~~ **erledigt 12.12.2026:** 42 verwaiste Bundles per `git rm` entfernt;
+   `pwa.b29448bd.js` (heute live referenziert) bleibt fuer dieses Release, damit beim
+   Deploy offene Seiten nicht ins Leere laden; im Folgerelease entfernen.
+   Urspruenglich: 43 verwaiste `static/js/pwa.*.js` aus der Kette entfernen
    (nur `pwa.9af46541.js` ist im Manifest). Achtung:
    `scripts/prune_orphan_fingerprints.py` hat **keine Argumente und loescht sofort**,
    auch nicht versionierte fremde Dateien (`pwa.6af171c6.js`, `pwa.fa8699c7.js`
@@ -170,11 +173,16 @@ Nach dem Test stoppen oder loeschen (laufende Kosten).
 - **Config as Code laeuft aus:** production liest Build/Start/preDeploy aus
   `railway.json`. Railway meldet: veraltet, "Existing files keep working until
   2027-01-01"; fuer neue Services nicht mehr setzbar. Fuer staging wurden die
-  Werte direkt als Service-Einstellungen gesetzt. **Vor dem 01.01.2027 production
-  ebenso umstellen** (Builder NIXPACKS, Start `bash start.sh` bzw. heutiger
-  Startbefehl, preDeploy `scripts/migrate_deploy.py`, Healthcheck `/health`),
-  sonst laufen Migrationen beim Deploy nicht mehr automatisch. Eigener kleiner
-  Auftrag mit Nutzerfreigabe.
+  Werte direkt als Service-Einstellungen gesetzt. **production umgestellt am
+  12.12.2026 (Nutzerfreigabe):** `web` und `cron-reminders` tragen jetzt per
+  `serviceInstanceUpdate` genau die bisher wirksamen railway.json-Werte (Builder
+  NIXPACKS, Start `bash start.sh`, preDeploy `scripts/migrate_deploy.py`,
+  Healthcheck `/health` 300 s); Cron-Zeitplan `0 9 * * *` und Restart `NEVER`
+  unveraendert. Kein Deploy ausgeloest (letzter Deploy weiter 06.09.2026),
+  `/health` live 200. Vorher-Zustand nur lokal gesichert. `railway.json` bleibt
+  vorerst im Repo (identische Werte); nach dem 01.01.2027 entfernen oder durch
+  `.railway/railway.ts` ersetzen. Dabei beachten: preDeploy laeuft in beiden
+  Services; die Advisory-Lock in `migrate_deploy.py` serialisiert das.
 - Neue Services starten mit Builder RAILPACK und dem Commit von master, nicht
   des angegebenen Branches; nach dem Anlegen `railway redeploy --from-source`.
 - Ein Build scheiterte einmalig an `reportlab==4.0.9 (from versions: none)`; das
@@ -182,5 +190,5 @@ Nach dem Test stoppen oder loeschen (laufende Kosten).
   Indexstoerung). Bei Wiederholung im Release-Build erneut ausloesen.
 - production-Service `web` hat einen eigenen Startbefehl in den Einstellungen
   (`gunicorn ... --workers=2`), der von `start.sh` (1 Worker, 8 Threads)
-  abweicht; heute ueberschreibt `railway.json` ihn (`bash start.sh`). Bei der
-  Umstellung weg von Config as Code den richtigen Wert bewusst setzen.
+  abwich; durch die Umstellung ist dort jetzt `bash start.sh` gespeichert (das
+  war schon vorher der wirksame Wert).
