@@ -1,5 +1,26 @@
 # Verbindlicher Umsetzungsplan für Agenten
 
+## Aktuell nach ABS-14
+
+[Schemaausgleich e1420261211 und isolierte Abnahme](ABS_14_SCHEMA_AUSGLEICH.md).
+Beide Spalten sind in der laufenden Datenbank bestätigt. Vor einem Release
+die produktive Alembic-Revision, Enum-Wertelisten und die erwartete
+Nullbarkeit prüfen. Rohdifferenzen des strikten Abgleichs separat bewerten.
+Produktionsmigration und Release bleiben offen.
+
+## Aktuell nach ABS-13
+
+PostgreSQL 17.12 im isolierten CI-Betrieb geprueft; alle bisherigen 13 Faelle
+bestanden. Vollstaendiger Schemaabgleich ausgefuehrt, **nicht kongruent**:
+zwei fehlende Spalten und drei Enumvertraege, 316 rohe Detaileintraege einschliesslich
+Namens-/Layoutunterschieden. [Befunde und Abgrenzung](ABS_13_SCHEMABEFUNDE.md).
+Keine Anwendungsmodelle oder Produktionsschemas fuer einen gruenen Test veraendert.
+Naechstes begrenztes Paket: datenvertraegliche Ausgleichsmigration fuer
+members.beitritt, events.billbro_closed und die Funktion-/Event-/Auditenums;
+mit Altbestandstests, Abbruch bei unklaren Bestandswerten, separatem Commit und
+erneutem isoliertem PG17-Nachweis. Namen/Layout und Serverdefaults getrennt bewerten.
+Produktiv bleibt master unveraendert; keine Produktionsmigration/Releasefreigabe.
+
 Stand: 18.11.2026. **U1 ist in Arbeit und insgesamt nicht abgeschlossen.**
 Dieser Plan konsolidiert vorhandene Entscheidungen und Nachweise; er ist kein neuer Audit.
 Die aktuelle Beauftragung umfasst die fortlaufende lokale Umsetzung bereiter Pakete

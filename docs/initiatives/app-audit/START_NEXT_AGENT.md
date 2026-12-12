@@ -1,5 +1,27 @@
 # Reproduzierbarer Einstieg nach Rekonstruktion
 
+## Aktuell nach ABS-14
+
+[Schemaausgleich e1420261211 und isolierte Abnahme](ABS_14_SCHEMA_AUSGLEICH.md).
+Beide Spalten sind in der laufenden Datenbank bestätigt. Vor einem Release
+die produktive Alembic-Revision, Enum-Wertelisten und die erwartete
+Nullbarkeit prüfen. Rohdifferenzen des strikten Abgleichs separat bewerten.
+Produktionsmigration und Release bleiben offen.
+
+## Aktuelle Fortsetzung ABS-13 (massgeblich vor aelteren Abschnitten)
+
+[PG17-Vollvergleich ausgefuehrt](ABS_13_POSTGRES17_SCHEMAVERGLEICH.md),
+[konkrete Befunde](ABS_13_SCHEMABEFUNDE.md). Auf PostgreSQL 17.12 bestehen die
+bisherigen 13 Faelle; neuer 14. Schema-Test bleibt rot. Zwei Spalten und aktuelle
+Werte in drei Enums fehlen im Migrationsschema; 316 exakte Detaileintraege sind
+keine 316 Funktionsfehler. Rohdaten und Namens-/Layoutklassifikation erhalten.
+Naechstes Paket: datenvertraegliche Ausgleichsmigration fuer members.beitritt,
+events.billbro_closed sowie Funktion-/Event-/Auditvertraege, mit Altbestandsguards.
+Keine alten Daten, Sequenzen oder Tabellen fuer optische Kongruenz neu aufbauen.
+45 lokale Steuerungs-/Migrationsguards bestanden, letzter getesteter Quellstand
+06c4d1a und inhaltsgleicher CI-Snapshot 66a31cf. Isolierter Testbetrieb bleibt
+freigegeben; aktuelle App/master/Deployments unveraendert. Keine Produktion.
+
 ## Aktuelle Fortsetzung ABS-12
 
 [Echter PostgreSQL-Nachweis](ABS_12_POSTGRES_AUSFUEHRUNG.md): 13/13 vorbereitete

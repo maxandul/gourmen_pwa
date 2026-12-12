@@ -19,7 +19,8 @@ Stabile High-Level-Übersicht zur Gourmen PWA. Bei substantiellen Architektur-Ä
 
 Pre-Deploy: `scripts/migrate_deploy.py` haelt eine eigene ausgecheckte Verbindung
 mit sessiongebundenem Advisory-Lock ueber die gesamte Alembic-Ausfuehrung und
-gibt ihn auf derselben Verbindung frei. PostgreSQL-Parallelitaetsabnahme offen.
+gibt ihn auf derselben Verbindung frei. Private Konkurrenzfaelle auf PG16/17
+belegt; echter Deployment-/Betriebsnachweis bleibt davon getrennt.
 Zielruntime-/Installationsnachweis: [ABS-09](initiatives/app-audit/ABS_09_RUNTIME_DEPLOY.md).
 `chardet` ist wegen der unbeschraenkten ReportLab-Abhaengigkeit explizit auf
 eine von Requests unterstuetzte Version festgelegt.
@@ -28,6 +29,13 @@ Separate PostgreSQL-Abnahme: `.github/workflows/postgres-acceptance.yml` enthael
 zwei GitHub-hosted Jobs mit privaten temporaeren Clustern und Protokollartefakten.
 Ausloeser nur Testzweig ci/gourmen-pg-acceptance; Push-/Lauffreigabe vor erster
 Ausfuehrung erforderlich, siehe [ABS-11](initiatives/app-audit/ABS_11_POSTGRES_CI.md).
+
+Aktuell: isolierter Testbetrieb freigegeben, PostgreSQL 17.12 verwendet.
+`tests/postgresql/schema_inventory.py` vergleicht zwei private Anwendungsschemata
+(Migrationen/Modelle) ueber PostgreSQL-Kataloge und sichert Rohinventare/Differenzen.
+[ABS-13](initiatives/app-audit/ABS_13_SCHEMABEFUNDE.md): 13 bestehende PG-Pruefungen
+bestanden, neuer Vollvergleich deckt reale Schema-Luecken auf und bleibt rot.
+Produktive Dienste und Datenbank unveraendert; keine Freigabe aus Namensklassifikation.
 
 ## Modul-Struktur
 

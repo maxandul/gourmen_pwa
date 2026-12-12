@@ -1,5 +1,11 @@
 # ABS-05 – Rekonstruierte private PostgreSQL-Prüfbasis
 
+Aktuell ABS-13: [PostgreSQL 17.12 und kompletter Anwendungsschemavergleich](ABS_13_POSTGRES17_SCHEMAVERGLEICH.md)
+ausgefuehrt. 13 bisherige Faelle bestanden; neuer 14. Fall weist Schemaabweichungen
+nach und bleibt rot. [Befunde](ABS_13_SCHEMABEFUNDE.md). Korrekturpaket noch offen,
+Produktionsdeployments unveraendert. Aeltere Aussagen zu offener PG17-Ausfuehrung
+unten sind Verlauf.
+
 Aktuelle Ausfuehrung siehe [ABS-12](ABS_12_POSTGRES_AUSFUEHRUNG.md): neun Online-
 und vier native Faelle auf PostgreSQL 16.16 erfolgreich. Die folgenden aelteren
 Vorbereitungs-/Nichtausfuehrungsangaben sind Verlauf; volle Kongruenz/PG17 offen.

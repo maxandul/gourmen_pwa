@@ -1,5 +1,25 @@
 # Agenteneinstieg nach Rekonstruktion
 
+## Aktuell nach ABS-14
+
+[Schemaausgleich e1420261211 und isolierte Abnahme](ABS_14_SCHEMA_AUSGLEICH.md).
+Beide Spalten sind in der laufenden Datenbank bestätigt. Vor einem Release
+die produktive Alembic-Revision, Enum-Wertelisten und die erwartete
+Nullbarkeit prüfen. Rohdifferenzen des strikten Abgleichs separat bewerten.
+Produktionsmigration und Release bleiben offen.
+
+**Aktuell ABS-13:** PostgreSQL 17.12 und vollstaendiger Anwendungsschemavergleich
+ausgefuehrt. 13 bisherige Faelle bestanden, neuer 14. Schemafall rot: zwei fehlende
+Spalten (members.beitritt, events.billbro_closed), drei Enumabweichungen und
+Namens-/Layout-/Defaultdifferenzen. [Befunde](ABS_13_SCHEMABEFUNDE.md),
+[Rohinventare und Ausfuehrung](ABS_13_POSTGRES17_SCHEMAVERGLEICH.md).
+Naechstes Paket ist die datenvertraegliche Ausgleichsmigration dieser Luecken;
+keine kosmetischen Tabellen-/Sequenzneubauten fuer einen gruenen Vergleich.
+Lokale Quellkette erhalten. Letzter getesteter Quellstand 06c4d1a, inhaltsgleicher
+GitHub-Snapshot 66a31cf auf ci/gourmen-pg-acceptance. Produktion vor/nachher
+unveraendert (master und dieselben Deployments). Kein Merge/Deploy/Produktionszugriff.
+Die folgenden aelteren Naechst-/Nichtausfuehrungsangaben sind Verlauf.
+
 Aktuell nach ABS-12: [13 echte PostgreSQL-Faelle bestanden](ABS_12_POSTGRES_AUSFUEHRUNG.md)
 auf PostgreSQL 16.16/Python 3.11.9, ohne Skips. Historischen Bootstrapfehler
 separat in 3f8dcb0 korrigiert, 28 lokale Zusatztests bestanden. Isolierter

@@ -375,6 +375,13 @@ angeben. Revisionsgraph erhalten; keine automatische Altwertbereinigung oder
 erneute Anwendung einer bereits vermerkten Revision. Solche Korrekturen bleiben
 separate Migrationscommits und brauchen echte isolierte Bootstrappruefung.
 
+Vollstaendiger Anwendungsschemavergleich: eine private DB aus Originalmigrationen
+gegen eine zweite private DB aus aktuellen Modellen auf derselben PG-Version
+vergleichen. Kataloginventare und jede Differenz vor einem Fehlerassert sichern.
+Nur Alembics Versionstabelle ausschliessen; Namen/Layout und semantische Luecken
+getrennt erklaeren, ohne den strikten Befund nachtraeglich gruen zu markieren.
+Vorhandene Daten/Sequenzen nicht allein zur kosmetischen Kongruenz neu aufbauen.
+
 ## Forms (WTForms / Flask-WTF)
 
 ```python
