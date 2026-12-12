@@ -9,8 +9,10 @@ nicht veraendert. Ohne deren separate Abnahme ist keine Gesamtabnahme moeglich.
 1. R04c1: lokale Datei-/Ordnerklassifikation, atomare Aenderungshistorie,
    gemeinsame Rechtepruefung und synthetische Modell-/Service-Regression.
 2. R04c2: Adminzuordnung mit UI, Liste/Suche/Detail/Download/Ordnerpicker und
-   Upload/Pflege/Archiv/Wiederherstellung durchgaengig anbinden. Unklassifiziert
-   und extern neu entdeckt bis zur expliziten Zuordnung nur Systemadmin.
+   Upload/Pflege/Archiv/Wiederherstellung durchgaengig anbinden. ~~Unklassifiziert
+   und extern neu entdeckt bis zur expliziten Zuordnung nur Systemadmin.~~
+   **Ersetzt 12.12.2026:** nicht zugeordnet = fuer alle aktiven Mitglieder
+   lesbar; Zuordnung nur zum Einschraenken (siehe RELEASE_AUSWIRKUNGEN.md).
 3. R04c3: endgueltiges Loeschen mit Referenz-/Aufbewahrungspruefung und
    Abschlussregression. Keine allgemeine Dokumentaktion entfernt Belege.
 

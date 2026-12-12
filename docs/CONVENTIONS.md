@@ -334,9 +334,12 @@ Sperren. Direkte DB-/Skriptänderungen werden dadurch nicht abgesichert.
 Alle Credential-Schreibwege halten die bestehende Mitgliedssperre bis zum Commit.
 `Member.get_id()` liefert `id:generation`; Flask-Login speichert genau diesen
 Wert in Session und signiertem Remember-me-Cookie. Der Loader prüft aktive
-Mitgliedschaft und Version bei jedem Laden. Legacy-IDs ohne Version werden
-abgelehnt; beim Rollout ist eine erneute Anmeldung erforderlich. Migrationsdefault
-`0` dient nur bestehenden DB-Zeilen, nicht als Ausnahme für alte Cookies.
+Mitgliedschaft und Version bei jedem Laden. Rein numerische Legacy-IDs aus der
+Zeit vor U1v (Session oder Remember-Cookie) werden nur akzeptiert, solange das
+Konto noch die Migrationsversion `0` traegt, und sofort auf `id:0` umgeschrieben
+(Nutzerentscheid 12.12.2026: keine erzwungene Neuanmeldung beim Rollout). Jede
+Rotation (Passwort, MFA, Rechte, Reset) beendet diese Ausnahme fuer das Konto;
+fehlerhafte IDs und inaktive Konten bleiben abgelehnt.
 
 Passwort-/MFA-Mailreset und administrative Resets entwerten alle alten Sitzungen,
 Gerätefreigaben und begonnenen MFA-Logins. Normale Passwortänderung erhält nach
@@ -777,7 +780,9 @@ markiert aber nur pflegbare Ziele als can_select. Backend prueft Ziele erneut.
 DriveStorageService wiederholt Rechtepruefungen vor Upload/Download/Pflege-I/O;
 Download/Move/Rename pruefen den tatsaechlichen Drive-Elternordner erneut.
 Uploads uebernehmen explizite Ordnerpolicy plus Historie in derselben lokalen
-Transaktion; unbekannte Adminuploads bleiben unklassifiziert. Archivierung
+Transaktion; unbekannte Adminuploads bleiben unklassifiziert, also fuer alle aktiven
+Mitglieder lesbar (Vereinsentscheid 12.12.2026); Pflege ohne Zuordnung nur Admin
+oder `documents_manage`. Belegrechte und Eventsichtbarkeit gelten immer. Archivierung
 verlangt Pflege des Dokuments und Leserecht im konfigurierten gemeinsamen Archiv,
 aendert aber nie dessen Lese-/Pflegepolicy. Wiederherstellung braucht Zielpflege.
 Adminzuordnung ist CSRF-geschuetzt, validiert Drive-Zugehoerigkeit und Vorzustand.

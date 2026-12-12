@@ -22,7 +22,7 @@
     </form>
   </div></div>
   <div class="card"><div class="card__body"><h2>Zuordnungsverlauf</h2>
-    {% for change in changes %}<p>{{ change.changed_at.strftime('%d.%m.%Y %H:%M') }} · Mitglied {{ change.actor_id }} · {{ change.reason }} · {{ change.before or 'Nicht zugeordnet' }} → {{ change.after }}</p>{% else %}<p>Noch nicht zugeordnet. Bis zur Zuordnung nur fuer Systemadmin sichtbar.</p>{% endfor %}
+    {% for change in changes %}<p>{{ change.changed_at.strftime('%d.%m.%Y %H:%M') }} · Mitglied {{ change.actor_id }} · {{ change.reason }} · {{ change.before or 'Nicht zugeordnet' }} → {{ change.after }}</p>{% else %}<p>Noch nicht zugeordnet: fuer alle aktiven Mitglieder sichtbar. Eine Zuordnung ist nur noetig, um einzuschraenken.</p>{% endfor %}
   </div></div></div>
 </div>
 {% endblock %}

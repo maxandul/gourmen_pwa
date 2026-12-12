@@ -1,4 +1,9 @@
-"""Deny-by-default Drive item policies, independent of external sharing."""
+"""Drive item policies: open to all active members unless an admin restricts an item.
+
+Vereinsentscheid 12.12.2026: kleiner Verein, alle sehen alle Dokumente. Eine
+Zuordnung ist nur noch noetig, um ein Element bewusst auf Vorstand/Finanzen
+einzuschraenken. Belegrechte (Buchhaltung) und Eventsichtbarkeit gelten weiter.
+"""
 from backend.extensions import db
 from backend.models.document_policy import DocumentPolicy, DocumentPolicyChange
 from backend.models.member import Member
@@ -23,7 +28,9 @@ class DocumentPermissionService:
         policy = cls.policy(drive_id)
         if member.is_admin():
             return True
-        if not policy or policy.is_folder != is_folder or policy.maintenance_scope not in cls.MAINTENANCE_SCOPES:
+        if not policy:
+            return True  # Nicht zugeordnet: fuer alle aktiven Mitglieder sichtbar.
+        if policy.is_folder != is_folder or policy.maintenance_scope not in cls.MAINTENANCE_SCOPES:
             return False
         if policy.access_level == 'club':
             return True
@@ -39,7 +46,9 @@ class DocumentPermissionService:
             return False
         if member.is_admin():
             return True
-        return AreaPermissionService.has_scope(member, cls.policy(drive_id).maintenance_scope)
+        policy = cls.policy(drive_id)
+        return AreaPermissionService.has_scope(
+            member, policy.maintenance_scope if policy else 'documents_manage')
 
     @classmethod
     def can_read_folder(cls, member, drive_id, *, root_id=None):
@@ -72,10 +81,10 @@ class DocumentPermissionService:
         from types import SimpleNamespace
         from backend.models.document import Document
         document = Document.query.filter_by(drive_file_id=drive_id).first()
-        if not document:
-            return bool(member and member.is_active and member.is_admin())
+        # Auch ohne lokalen Datensatz gelten Ordner- und Belegrechte.
         return cls.can_read_document(member, SimpleNamespace(drive_file_id=drive_id,
-            drive_parent_id=parent_id, event_id=document.event_id), root_id=root_id)
+            drive_parent_id=parent_id, event_id=document.event_id if document else None),
+            root_id=root_id)
 
     @classmethod
     def classify(cls, actor, drive_id, *, is_folder, access_level, maintenance_scope, reason, expected_before):

@@ -45,15 +45,17 @@ def test_lists_search_picker_and_direct_urls(app,client,document_case,monkeypatc
     for path in ['/docs/','/docs/?q=marker','/docs/folder/folder','/docs/folder/folder?q=marker','/docs/api/folder/root/children']:
         response=client.get(path);assert response.status_code==200
         body=response.get_data(as_text=True)
-        for secret in ['SECRET-FOLDER','SECRET-PATH','board-MARKER','unknown-MARKER','event-MARKER','997','998']:
+        for secret in ['SECRET-FOLDER','SECRET-PATH','board-MARKER','event-MARKER','997','998']:
             assert secret not in body
         assert response.headers['Cache-Control']=='private, no-store'
     assert client.get('/docs/api/root').json['can_select'] is False
     assert client.get('/docs/api/folder/root/children').json['folders'][0]['can_select'] is False
     monkeypatch.setattr(Drive,'download_document',lambda *a,**k:(b'synthetic','application/pdf','test.pdf'))
-    assert client.get(f'/docs/file/{docs[0]}').status_code==200
-    assert client.get(f'/docs/file/{docs[0]}/download').data==b'synthetic'
-    for did in docs[1:]:
+    # Zugeordnet als Verein und nicht zugeordnet: beide fuer Mitglieder offen.
+    for did in (docs[0], docs[2]):
+        assert client.get(f'/docs/file/{did}').status_code==200
+        assert client.get(f'/docs/file/{did}/download').data==b'synthetic'
+    for did in (docs[1], docs[3]):
         assert client.get(f'/docs/file/{did}').status_code==403
         assert client.get(f'/docs/file/{did}/download').status_code==403
     assert client.get('/docs/folder/secret-folder').status_code==403

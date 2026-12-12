@@ -34,7 +34,9 @@ def test_policy_matrix(app,visibility_data,role,level,scope,read,write):
         db.session.add(DocumentPolicy(drive_id='synthetic',is_folder=False,access_level=level,maintenance_scope=scope));db.session.flush()
         assert Policy.can_read_item(member,'synthetic',is_folder=False)==read
         assert Policy.can_manage_item(member,'synthetic',is_folder=False)==write
-        assert Policy.can_read_item(member,'unknown',is_folder=False)==(role=='admin')
+        # Vereinsentscheid 12.12.2026: nicht zugeordnete Elemente sehen alle aktiven Mitglieder.
+        assert Policy.can_read_item(member,'unknown',is_folder=False)
+        assert Policy.can_manage_item(member,'unknown',is_folder=False)==(role in ('admin','grant'))
         assert Policy.can_read_item(member,'synthetic',is_folder=True)==(role=='admin')
         member.is_active=False
         assert not Policy.can_read_item(member,'synthetic',is_folder=False)
@@ -89,3 +91,20 @@ def test_receipt_alias_never_bypasses_finance_owner_or_event_rules(app,visibilit
         assert Policy.can_read_document(member,doc,root_id='root')
         receipt.suggested_event_id=events[2]
         assert not Policy.can_read_document(member,doc,root_id='root')
+
+
+def test_unregistered_drive_file_is_open_but_keeps_receipt_and_folder_rules(app,visibility_data):
+    """Offene Dokumente duerfen fremde Belege oder eingeschraenkte Ordner nicht freilegen."""
+    from backend.models.accounting import Receipt
+    members,_=visibility_data
+    with app.app_context():
+        member=db.session.get(Member,members[1])
+        assert Policy.can_read_file_at(member,'plain','root',root_id='root')
+        db.session.add(Receipt(drive_file_id='foreign',drive_file_name='synthetic.pdf',
+            drive_folder_id='root',uploader_id=members[0]));db.session.flush()
+        assert not Policy.can_read_file_at(member,'foreign','root',root_id='root')
+        db.session.add(DocumentPolicy(drive_id='board-folder',is_folder=True,access_level='board',
+            maintenance_scope='board_documents_manage'));db.session.flush()
+        assert not Policy.can_read_file_at(member,'plain','board-folder',root_id='root')
+        member.is_active=False
+        assert not Policy.can_read_file_at(member,'plain','root',root_id='root')

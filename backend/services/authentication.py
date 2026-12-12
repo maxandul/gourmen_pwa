@@ -12,17 +12,29 @@ from backend.services.security import SecurityService
 
 class AuthenticationService:
     DEVICE_TRUST_SECONDS = 30 * 24 * 60 * 60
+    # Server default of auth_generation for accounts that existed before versioned logins.
+    LEGACY_GENERATION = '0'
 
     @staticmethod
     def load_user(identifier):
         from backend.models.member import Member
+        user, generation, legacy = None, None, False
         try:
-            member_id, generation = identifier.split(':', 1)
-            user = db.session.get(Member, int(member_id))
+            if isinstance(identifier, str) and identifier.isascii() and identifier.isdigit():
+                # Session/remember cookie issued before versioned logins (plain member id).
+                user, generation, legacy = db.session.get(Member, int(identifier)), \
+                    AuthenticationService.LEGACY_GENERATION, True
+            else:
+                member_id, generation = identifier.split(':', 1)
+                user = db.session.get(Member, int(member_id))
         except (AttributeError, TypeError, ValueError):
             user = None
         if (user and user.is_active and generation
                 and hmac.compare_digest(user.auth_generation.encode(), generation.encode())):
+            if legacy:
+                # Accepted only while the account was never rotated (same trust as before the
+                # release); upgrade the session so later checks see the versioned identity.
+                session['_user_id'] = user.get_id()
             return user
         SecurityService.clear_auth_transients(current_app)
         for key in ('_user_id', '_fresh', '_id', 'remembered_device'):

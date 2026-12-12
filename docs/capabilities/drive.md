@@ -1,6 +1,9 @@
-> Rechte-Update App-Audit 18.10.2026: F2/R13 ersetzt das historische
-> «alle sehen alles». Unklassifizierter Altbestand in der App nur Systemadmin;
-> explizite Datei-/Ordnerrechte gemaess
+> Rechte-Update 12.12.2026 (Vereinsentscheid): «alle sehen alles» bleibt.
+> Nicht zugeordnete Dateien/Ordner sind fuer alle aktiven Mitglieder lesbar;
+> eine Admin-Zuordnung dient nur noch der bewussten Einschraenkung
+> (Vorstand/Finanzen). Belege und Eventsichtbarkeit bleiben geschuetzt. Die
+> Regel vom 18.10.2026 (Altbestand nur Systemadmin) ist ersetzt. Explizite
+> Datei-/Ordnerrechte gemaess
 > [R04c-Vertrag](../initiatives/app-audit/U1_R04C_DOKUMENTRECHTE.md).
 > R04c1 ist die lokale Grundlage; R04c2 bindet die Dokumentrouten an. Direkte
 > Drive-Freigaben sind damit weder geaendert noch abgenommen.
