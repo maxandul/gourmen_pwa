@@ -139,10 +139,14 @@ geprueft: "passt alles". Danach umgesetzt:
 2. **Optional:** Migrationstest auf einer lokalen Kopie der Live-Daten (enthaelt
    Mitgliederdaten; sensible Felder bleiben verschluesselt). Nur mit separater
    Nutzerfreigabe, Kopie danach loeschen.
-3. **Backup der Live-DB** unmittelbar vor dem Merge (Railway-Backup oder
-   `pg_dump` ueber `railway ssh`), Ablageort mit Nutzer klaeren.
-4. **PR** `codex/app-audit-implementation-plan` → `master` mit kurzer
-   Zusammenfassung; Nutzer prueft und merged selbst oder gibt Merge frei.
+3. ~~Backup der Live-DB~~ **erledigt 12.12.2026 22:17** (Nutzerfreigabe): voller
+   `pg_dump` (Klartext-SQL, PG 17) ueber `railway ssh`, nur lesend, lokal unter
+   `instance/` (gitignored, enthaelt Mitgliederdaten; nach dem Release sicher
+   verwahren oder loeschen). Geprueft: Dump-Abschluss vorhanden, Zeilenzahlen
+   aller 27 Tabellen identisch mit live. Wird zwischen Backup und Merge noch
+   etwas in der Live-App erfasst, Backup erneuern.
+4. **PR erstellt:** https://github.com/maxandul/gourmen_pwa/pull/28 (nicht gemergt).
+4b. **Merge** von PR #28: Nutzer merged selbst oder gibt Merge frei.
 5. **Nach Deploy:** `railway status`, Alembic-Stand `u30120261021` (lesend),
    `/health`, Logs, kurzer Klicktest durch Nutzer mit echtem Konto (Login, Event,
    BillBro, Buchhaltung). `CRYPTO_KEY` unveraendert lassen.
