@@ -1,5 +1,11 @@
 # Neuer Agent: Startauftrag und reproduzierbarer Einstieg
 
+> **Aktuelle Phase ab 12.12.2026: [Release-Vorbereitung](RELEASE_VORBEREITUNG.md).**
+> Nutzerentscheid: zuerst bestehenden Stand live-faehig machen, keine neuen Pakete.
+> U3-02 ist zurueckgestellt. Ergebnisse, Grenzen und naechste Schritte dort.
+
+> Der Startauftrag unten (U3-02) gilt erst wieder nach Abschluss der Release-Vorbereitung.
+
 Stand: 10.11.2026. B02-Anwendungsabschluss: `4bc210e`; separate Migration: `b9727e4`. Repository: https://github.com/maxandul/gourmen_pwa
 Branch: `codex/app-audit-implementation-plan`. **Nicht master verwenden.**
 Dieser Branch enthaelt Code, separat committete Migrationen, Fachentscheidungen,

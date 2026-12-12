@@ -1,6 +1,9 @@
 # Verbindlicher Umsetzungsplan für Agenten
 
 Stand: 10.11.2026. **U1 ist in Arbeit und insgesamt nicht abgeschlossen.**
+
+**12.12.2026:** Aktuelle Phase ist die [Release-Vorbereitung](RELEASE_VORBEREITUNG.md);
+bis zu deren Abschluss werden keine neuen Pakete begonnen.
 Dieser Plan konsolidiert vorhandene Entscheidungen und Nachweise; er ist kein neuer Audit.
 Die aktuelle Beauftragung umfasst die fortlaufende lokale Umsetzung bereiter Pakete
 mit Tests, Dokumentation und lokalen Commits. Keine Produktionsfreigabe.
@@ -157,7 +160,7 @@ und 24 JavaScript-Tests am 10.11.2026 bestanden; Migration b9727e4 separat.
 
 | Paket | Lokal | Begrenzter Auftrag |
 |---|---|---|
-| U3-02 / GGL-Dashboard | **bereit / nächstes Paket** | Dashboard setzt user_rank derzeit aus enumerate(season_ranking) statt aus dem berechneten rank. Bestehende Gleichstandsregel aus DOMAIN und U2_17B_BILLBRO_KORREKTUR lesen; Dashboard an GGLService-Rang angleichen. Regression fuer Gleichstand, normalen Rang und fehlende Wertung; keine historische Neuberechnung, keine Migration. UI-Cache-Buster und Dokumentation aktualisieren. Danach G1/weitere Restpakete nach Abhaengigkeiten fein abgrenzen. |
+| U3-02 / GGL-Dashboard | zurueckgestellt bis nach [Release-Vorbereitung](RELEASE_VORBEREITUNG.md) (Nutzerentscheid 12.12.2026) | Dashboard setzt user_rank derzeit aus enumerate(season_ranking) statt aus dem berechneten rank. Bestehende Gleichstandsregel aus DOMAIN und U2_17B_BILLBRO_KORREKTUR lesen; Dashboard an GGLService-Rang angleichen. Regression fuer Gleichstand, normalen Rang und fehlende Wertung; keine historische Neuberechnung, keine Migration. UI-Cache-Buster und Dokumentation aktualisieren. Danach G1/weitere Restpakete nach Abhaengigkeiten fein abgrenzen. |
 
 Am 10.11.2026 wurde die laufende Umsetzung fuer eine GitHub-Uebergabe beendet.
 Der neue Agent startet erst mit eigenem Nutzerauftrag; [Startauftrag](START_NEXT_AGENT.md).

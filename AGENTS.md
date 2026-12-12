@@ -27,6 +27,8 @@ Für Arbeiten an der laufenden App-Audit-Branchkette zusätzlich
 [Agenteneinstieg](docs/initiatives/app-audit/AGENT_HANDOFF.md) und
 [Umsetzungsplan](docs/initiatives/app-audit/IMPLEMENTATION_PLAN.md) lesen.
 Der Plan steuert die aktuelle Paketfolge; ältere Fortsetzungsdokumente sind Verlauf.
+**Seit 12.12.2026 gilt zuerst die [Release-Vorbereitung](docs/initiatives/app-audit/RELEASE_VORBEREITUNG.md)**
+(bestehenden Stand live-faehig machen, keine neuen Pakete).
 Die beauftragte lokale Branchkette erhalten, nicht gemäss generischem
 Initiative-Beispiel von master neu beginnen. U1 ist noch nicht abgeschlossen.
 
