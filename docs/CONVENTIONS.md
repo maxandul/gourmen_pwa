@@ -281,7 +281,7 @@ class MyForm(FlaskForm):
 - **Choices als Tuple** `(value, label)`, value matcht Enum-Werten
 - **Submit-Button am Ende** als `SubmitField`
 - **Mitgliedsdaten Admin/Profil**: `nationalitaet` und `zimmerwunsch` nutzen dieselben Listen `NATIONALITAET_CHOICES` und `ZIMMERWUNSCH_CHOICES` aus `backend.models.member`. In `admin.edit_member` werden von der Liste abweichende gespeicherte Werte (Legacy-Freitext) temporär als Zusatz-Choice ergänzt (`_select_choices_with_legacy`), damit Speichern ohne Datenverlust möglich ist.
-- **Komplexe Module**: alle Forms eines Moduls in einer eigenen Datei `backend/forms/<modul>.py` (Beispiel: `backend/forms/accounting.py`), kein Inline-Definieren im Route-File. Reine State-Mutations via POST-Button (z.B. Jahresfreigabe) laufen als einfache HTML-Forms mit manuellem `csrf_token()` (Validierung via `flask_wtf.csrf.validate_csrf`).
+- **Komplexe Module**: alle Forms eines Moduls in einer eigenen Datei `backend/forms/<modul>.py` (Beispiele: `backend/forms/accounting.py`, `backend/forms/event.py`), kein Inline-Definieren im Route-File. Reine State-Mutations via POST-Button (z.B. Jahresfreigabe) laufen als einfache HTML-Forms mit manuellem `csrf_token()` (Validierung via `flask_wtf.csrf.validate_csrf`).
 
 ### Optionale Zahlen in Mitgliedsdaten
 
@@ -708,6 +708,38 @@ filtern vor Aggregation nach Event.apply_audience_filter; Teilnahmequoten nach
 der Sichtbarkeit des jeweiligen Mitglieds. Event-Edit setzt Formularinitialwerte
 nur bei GET. Eigene Forderungen bleiben bei Sichtbarkeitsverlust erhalten;
 Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
+
+## Event-Seiten (UX-2)
+
+- **Eventdetail-Kontext an einer Stelle:** `build_event_detail_context(event,
+  active_tab, amount_error)` in `backend/routes/events.py` liefert alles fuer
+  `events/detail.html` (Teilnehmende, «Jetzt zu tun», BillBro-Phase,
+  Bewertungen, Vorheriges/Naechstes). Wer die Detailseite mit einem
+  Feldfehler neu zeigt (z. B. BillBro-Schaetzung ungueltig), ruft diese
+  Funktion auf statt eine eigene Fehlerseite zu rendern (Status 400, Eingabe
+  erhalten). Tabs sind Links (`?tab=info|billbro|ratings`), nur der aktive
+  Tab wird gerendert.
+- **BillBro-Assistent:** Organisation rechnet auf `/billbro/<id>/abrechnen`
+  ab (ein Schritt pro Seite, Schritt aus dem Zustand des Events). Formulare
+  des Assistenten senden `return_to=abrechnen`; `_billbro_return` leitet dann
+  zum Assistenten statt zum Tab zurueck. Rechenlogik bleibt in den
+  bestehenden Routen/Services.
+- **Ein Event-Formular:** `backend/forms/event.py` (`EventForm`,
+  `apply_event_form`) fuer Erfassen (`/events/new`) und Bearbeiten. Leere
+  Felder leeren den gespeicherten Wert (A-027); Places-Werte werden
+  serverseitig geprueft (A-039). Bearbeiten behaelt die Uhrzeit des Termins,
+  neue Events bekommen 23:59:59. `/admin/events/new` leitet mit 308 weiter.
+- **Bereinigung:** Navigation ueber `?event=<id>`, Ueberspringen nur in der
+  Sitzung (`cleanup_skipped`), nach «War dabei» bleibt man auf dem Event.
+- **Jahresplanung:** erst Vorschau (`GET ?year=`), dann anlegen; bestehende
+  Monatsessen werden nach Tag erkannt (A-034).
+- **Beginn (F5):** `Event.datum` bleibt der Tag (Uhrzeit 23:59:59 bei neuen
+  Events), die Uhrzeit steht separat in `Event.beginn` (optional). Anzeige
+  ueber `beginn_label` («19:00»); ohne Beginn keine Uhrzeit zeigen.
+- **Bewertungen (F7):** Essen ist Pflicht, Getraenke und Service optional
+  (`None` = «Keine Angabe»). `EventRating.average_rating` und alle
+  Mittelwerte zaehlen nur angegebene Kategorien; fehlt jede Angabe einer
+  Kategorie, ist der Mittelwert `None` und wird als «–» gezeigt.
 
 ## Beleg-/Dokumentzuordnung (U1-R03)
 

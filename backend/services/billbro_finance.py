@@ -39,7 +39,7 @@ class BillBroFinanceService(BillBroDraftService):
         if digest(state) != digest(draft.before_json):
             raise CorrectionError('Ausgangsstand geaendert. Organisation muss einen aktuellen Entwurf vorbereiten.')
         if not any(y.year == event.datum.year for y in years):
-            raise CorrectionError('Geschaeftsjahr des Events fehlt. Zuerst klaeren.')
+            raise CorrectionError('Geschäftsjahr des Events fehlt. Bitte zuerst klären.')
         if any(not y.is_open for y in years):
             raise CorrectionError('Betroffenes Jahr ist nicht offen. Zuerst begruendet wieder oeffnen und Entwurf erneuern.')
         cls.validate(event,parts,claims,years,draft.proposal_json,state)
@@ -96,7 +96,7 @@ class BillBroFinanceService(BillBroDraftService):
                 request_hash=request_hash,before_json=before,after_json=after)
             db.session.add(history)
             draft.status='applied'; draft.status_actor_id=actor.id; draft.status_at=datetime.utcnow()
-            draft.status_reason='Finanziell bestaetigt; Bankbewegungen unveraendert.'
+            draft.status_reason='Finanziell bestätigt; Bankbewegungen unverändert.'
             db.session.flush(); result=history.id; db.session.commit()
             return result,True
         except CorrectionError:
@@ -114,7 +114,7 @@ class BillBroFinanceService(BillBroDraftService):
             if not 1<=len(reason)<=900:
                 raise CorrectionError('Rueckgabegrund mit 1 bis 900 Zeichen erforderlich.')
             if draft.status!='pending':
-                raise CorrectionError('Nur offener Entwurf kann zurueckgegeben werden.')
+                raise CorrectionError('Nur ein offener Entwurf kann zurückgegeben werden.')
             draft.status='withdrawn'; draft.status_actor_id=actor.id; draft.status_at=datetime.utcnow()
             draft.status_reason='Finanzielle Rueckgabe zur Bearbeitung: '+reason
             db.session.commit()

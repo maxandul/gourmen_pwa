@@ -11,8 +11,9 @@ class EventRating(db.Model):
     
     # Rating scores (1-5)
     food_rating = db.Column(db.Integer, nullable=False)
-    drinks_rating = db.Column(db.Integer, nullable=False)
-    service_rating = db.Column(db.Integer, nullable=False)
+    # UX-2 F7: Getraenke und Service optional (None = «Keine Angabe»)
+    drinks_rating = db.Column(db.Integer, nullable=True)
+    service_rating = db.Column(db.Integer, nullable=True)
     
     # Optional highlights/notes
     highlights = db.Column(db.Text)
@@ -30,8 +31,9 @@ class EventRating(db.Model):
     
     @property
     def average_rating(self):
-        """Calculate average rating from all three categories"""
-        return round((self.food_rating + self.drinks_rating + self.service_rating) / 3, 1)
+        """Mittel der angegebenen Kategorien (UX-2 F7: fehlende zaehlen nicht)."""
+        values = [v for v in (self.food_rating, self.drinks_rating, self.service_rating) if v is not None]
+        return round(sum(values) / len(values), 1) if values else None
     
     def to_dict(self):
         """Convert rating to dictionary"""

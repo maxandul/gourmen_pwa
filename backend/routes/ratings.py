@@ -1,3 +1,4 @@
+from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, abort
 from flask_login import login_required, current_user
 from backend.extensions import db
@@ -18,6 +19,11 @@ def _get_visible_event_or_404(event_id: int) -> Event:
     return event
 
 
+def _before_event_day(event) -> bool:
+    """F6: Bewerten ab dem Eventtag (auch am Abend selbst)."""
+    return event.datum.date() > datetime.utcnow().date()
+
+
 @bp.route('/event/<int:event_id>/rate', methods=['GET', 'POST'])
 @login_required
 def rate_event(event_id):
@@ -33,6 +39,12 @@ def rate_event(event_id):
             return redirect(next_url)
         return redirect(url_for('events.detail', event_id=event_id, tab='info'))
     
+    if _before_event_day(event):
+        flash('Bewerten ist ab dem Eventtag möglich.', 'info')
+        if next_url:
+            return redirect(next_url)
+        return redirect(url_for('events.detail', event_id=event_id, tab='ratings'))
+
     # Check if user participated in this event
     participation = Participation.query.filter_by(
         event_id=event_id, 

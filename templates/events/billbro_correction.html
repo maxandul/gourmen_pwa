@@ -1,40 +1,89 @@
 {% extends 'base.html' %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
+{% from 'events/_billbro_draft_summary.html' import money, kind_label, attending_label, ggl_table %}
+{% import 'events/_event_macros.html' as em %}
+{# A Abrechnung korrigieren (UX-2, Steckbrief BILLBRO_SEITEN.md). Fachlogik unveraendert. #}
 {% block title %}Abrechnung korrigieren - Gourmen{% endblock %}
-{% macro money(value) %}{{ '%.2f'|format(value / 100) }} CHF{% endmacro %}
 {% macro payee(mode, payer) %}{% if mode == 'vereinskonto' %}Vereinskonto{% elif mode == 'mitglied' %}{{ members.get(payer, 'Mitglied') }}{% else %}Noch nicht festgelegt{% endif %}{% endmacro %}
-{% macro kind_label(value) %}{{ {'SPARSAM':'Sparsam','NORMAL':'Normal','ALLIN':'All-In'}.get(value, value) }}{% endmacro %}
+{% macro answer(teilnahme) %}{{ 'Offen' if teilnahme is none else ('Zugesagt' if teilnahme else 'Abgesagt') }}{% endmacro %}
 {% block content %}
-<div class="container">{{ page_header('Abrechnung korrigieren') }}<div class="page-content">
-<p class="page-back"><a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}">Zurück zu BillBro</a></p>
-<p>Hier können Restaurantrechnung, Gesamtbetrag, Zahlweg, Anwesenheit und Ess-Typen einer unbezahlten Abrechnung korrigiert werden. Ursprüngliche Antworten und Schätzungen bleiben erhalten. Geänderte Rechnung oder Anwesenheit berechnet die GGL-Ergebnisse neu. Bereits bezahlte oder verbuchte Vorgänge benötigen den Finanzkorrekturweg.</p>
-{% if event.is_paid_by_club %}<p><a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Bei erfassten Zahlungen: Vereinskorrektur als Entwurf vorbereiten</a></p>{% endif %}
-<p>Restaurantrechnung: {{ money(event.rechnungsbetrag_rappen or 0) }}. Es werden keine Benachrichtigungen oder Zahlungen ausgelöst.</p>
-{% if error %}<p class="form-field__error" role="alert">{{ error }}</p>{% endif %}
-{% include 'events/_billbro_correction_form.html' %}
-{% if preview %}
-<section aria-labelledby="correction-preview"><h2 id="correction-preview">Vorher / Nachher</h2>
-<p>Restaurantrechnung: {{ money(preview.old_invoice) }} → {{ money(preview.proposed.invoice) }}</p>
-<p>Gesamtbetrag: {{ money(preview.old_total) }} → {{ money(preview.proposed.total) }}</p>
-<p>Empfänger der Anteile: {{ payee(preview.old_paid_by, preview.old_payer) }} → {{ payee(preview.proposed.paid_by, preview.proposed.payer) }}</p>
-<p>Grund: {{ preview.proposed.reason }}</p>
-{% if preview.old_paid_by == 'mitglied' %}<p>Die Organisation erklärt nach Klärung: keine privaten Zahlungen erfolgt. Vermerk: {{ preview.proposed.private_unpaid_note }}. Dies ist eine Erklärung, kein Banknachweis.</p>{% endif %}
-<p>{% if preview.old_paid_by == 'mitglied' %}Gemäss dieser Erklärung sind die bisherigen Beträge unbezahlt.{% else %}Für die bisherigen Forderungen sind keine Zahlungen erfasst.{% endif %} Alte Forderungen bleiben im Verlauf nachvollziehbar; neue offene Posten ersetzen sie. Die auslegende Person erhält keine Forderung gegen sich selbst.</p>
-{% for row in preview.rows %}<div class="info-row"><span class="info-row__label">{{ row.name }}</span><span class="info-row__value">Anwesenheit {{ 'anwesend' if row.before_attending else 'abwesend' }} → {{ 'anwesend' if row.after_attending else 'abwesend' }}; Ess-Typ {{ kind_label(row.before_type) }} → {{ kind_label(row.after_type) }}; Anteil {{ money(row.before) }} → {{ money(row.after) }}; offener Posten {{ money(row.before_claim) }} → {{ money(row.after_claim) }}</span></div>{% endfor %}
-{% if preview.ggl_rows %}<h3>GGL: bisher → neu</h3>{% for row in preview.ggl_rows %}<p>{{ row.name }}: Rang {{ row.before.rank if row.before.rank is not none else '–' }} → {{ row.after.rank if row.after.rank is not none else '–' }}, Punkte {{ row.before.points if row.before.points is not none else '–' }} → {{ row.after.points if row.after.points is not none else '–' }}, Differenz {{ money(row.before.diff_amount_rappen) if row.before.diff_amount_rappen is not none else '–' }} → {{ money(row.after.diff_amount_rappen) if row.after.diff_amount_rappen is not none else '–' }}</p>{% endfor %}{% endif %}
-<form method="POST" class="form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preview_token" value="{{ preview.token }}">
-{% for field in ['invoice', 'total', 'paid_by', 'payer_member_id', 'reason', 'private_unpaid_confirmed', 'private_unpaid_note'] %}<input type="hidden" name="{{ field }}" value="{{ values.get(field, '') }}">{% endfor %}
-{% for pid, attending in preview.proposed.attendance.items() %}<input type="hidden" name="attendance_{{ pid }}" value="{{ 'present' if attending else 'absent' }}">{% endfor %}
-{% for pid, kind in preview.proposed.types.items() %}<input type="hidden" name="esstyp_{{ pid }}" value="{{ kind }}">{% endfor %}
-<div class="form-actions"><button type="submit" class="btn btn--primary" name="action" value="confirm">Diese Korrektur bestätigen</button><a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Vorschau verwerfen</a></div></form></section>
-{% endif %}
-<section aria-labelledby="correction-history"><h2 id="correction-history">Korrekturverlauf</h2>
-{% for entry in history %}<details class="disclosure"><summary>{{ entry.created_at.strftime('%d.%m.%Y %H:%M') }} – {{ entry.actor.display_name }} – {{ entry.reason }}</summary><div class="disclosure__content">
-{% if entry.after_json.get('private_unpaid_clarification') %}<p>{{ entry.after_json.private_unpaid_clarification.statement }} Klärungsvermerk: {{ entry.after_json.private_unpaid_clarification.note }} (Erklärung, kein Banknachweis.)</p>{% endif %}
-<p>Restaurantrechnung: {{ money(entry.before_json.event.rechnungsbetrag_rappen) }} → {{ money(entry.after_json.event.rechnungsbetrag_rappen) }}</p>
-<p>Gesamtbetrag: {{ money(entry.before_json.event.gesamtbetrag_rappen) }} → {{ money(entry.after_json.event.gesamtbetrag_rappen) }}</p>
-<p>Empfänger: {{ payee(entry.before_json.event.bill_paid_by, entry.before_json.event.bill_payer_member_id) }} → {{ payee(entry.after_json.event.bill_paid_by, entry.after_json.event.bill_payer_member_id) }}</p>
-{% for label, snapshot in [('Vorher', entry.before_json), ('Nachher', entry.after_json)] %}<h3>{{ label }}: Anwesenheit / Ess-Typen</h3>{% for part in snapshot.participations %}<p>{% for member in snapshot.members if member.id == part.member_id %}{{ member.name }}{% endfor %}: {{ 'anwesend' if (part.get('billbro_attendance') if part.get('billbro_attendance') is not none else part.teilnahme) else 'abwesend' }}; Antwort {{ 'Keine Antwort' if part.teilnahme is none else ('Zugesagt' if part.teilnahme else 'Abgesagt') }}; {{ kind_label(part.esstyp) }}</p>{% endfor %}<h3>{{ label }}: Forderungen</h3>{% for claim in snapshot.claims %}<p>{% for member in snapshot.members if member.id == claim.member_id %}{{ member.name }}{% endfor %}: {{ money(claim.expected_rappen) }}, bezahlt {{ money(claim.paid_rappen) }} (Posten {{ claim.id }})</p>{% else %}<p>Keine Forderungen.</p>{% endfor %}{% if event.supports_ggl %}<h3>{{ label }}: GGL</h3>{% for part in snapshot.participations if part.rank is not none %}<p>{% for member in snapshot.members if member.id == part.member_id %}{{ member.name }}{% endfor %}: Rang {{ part.rank }}, Punkte {{ part.points }}, Differenz {{ money(part.diff_amount_rappen) if part.diff_amount_rappen is not none else '–' }}</p>{% endfor %}{% endif %}{% endfor %}
-</div></details>{% else %}<p>Noch keine Korrekturen.</p>{% endfor %}
-</section></div></div>
+<div class="container">
+    {{ page_header('Abrechnung korrigieren', icon='square-pen', back_url=url_for('events.detail', event_id=event.id, tab='billbro'), back_label='Zum Event', status=em.title_label(event) ~ ' · ' ~ ('Vorschau' if preview else 'abgeschlossen')) }}
+    <div class="page-content">
+        <p>Korrigierbar sind Rechnung, Gesamtbetrag, Zahlweg, Anwesenheit und Ess-Typen, solange nichts bezahlt ist. Ursprüngliche Antworten und Schätzungen bleiben erhalten; die GGL wird bei Bedarf neu berechnet.</p>
+        {% if has_payments %}
+        <p class="alert alert--info">Es sind schon Zahlungen erfasst. <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Vereinskorrektur als Entwurf vorbereiten</a></p>
+        {% endif %}
+        {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
+
+        {% if preview %}
+        <section class="card" aria-labelledby="correction-preview">
+            <div class="card__header"><h2 class="card__title" id="correction-preview">{{ lucide_icon('eye') }}Vorher / Nachher</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Restaurantrechnung</dt><dd>{{ money(preview.old_invoice) }} → {{ money(preview.proposed.invoice) }}</dd>
+                    <dt>Gesamtbetrag</dt><dd>{{ money(preview.old_total) }} → {{ money(preview.proposed.total) }}</dd>
+                    <dt>Empfänger der Anteile</dt><dd>{{ payee(preview.old_paid_by, preview.old_payer) }} → {{ payee(preview.proposed.paid_by, preview.proposed.payer) }}</dd>
+                    <dt>Grund</dt><dd>{{ preview.proposed.reason }}</dd>
+                </dl>
+                {% if preview.old_paid_by == 'mitglied' %}<p>Die Organisation erklärt nach Klärung: keine privaten Zahlungen erfolgt. Vermerk: {{ preview.proposed.private_unpaid_note }}. Dies ist eine Erklärung, kein Banknachweis.</p>{% endif %}
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <caption class="sr-only">Anwesenheit, Ess-Typ, Anteil und offener Posten je Person, vorher und nachher</caption>
+                        <thead><tr><th scope="col">Person</th><th scope="col">Anwesenheit</th><th scope="col">Ess-Typ</th><th scope="col">Anteil</th><th scope="col">Offener Posten</th></tr></thead>
+                        <tbody>
+                        {% for row in preview.rows %}
+                        <tr>
+                            <th scope="row">{{ row.name }}</th>
+                            <td>{{ attending_label(row.before_attending) }}{% if row.before_attending != row.after_attending %} → <strong>{{ attending_label(row.after_attending) }}</strong>{% endif %}</td>
+                            <td>{{ kind_label(row.before_type) }}{% if row.before_type != row.after_type %} → <strong>{{ kind_label(row.after_type) }}</strong>{% endif %}</td>
+                            <td>{{ money(row.before) }} → {{ money(row.after) }}</td>
+                            <td>{{ money(row.before_claim) }} → {{ money(row.after_claim) }}</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if preview.ggl_rows %}{{ ggl_table(preview.ggl_rows, show_diff=True) }}{% endif %}
+                <p class="text-secondary">{% if preview.old_paid_by == 'mitglied' %}Gemäss dieser Erklärung sind die bisherigen Beträge unbezahlt.{% else %}Für die bisherigen Forderungen sind keine Zahlungen erfasst.{% endif %} Alte Forderungen bleiben im Verlauf sichtbar; neue offene Posten ersetzen sie. Die auslegende Person erhält keine Forderung gegen sich selbst. Es werden keine Benachrichtigungen oder Zahlungen ausgelöst.</p>
+                <form method="POST" class="form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="preview_token" value="{{ preview.token }}">
+                    {% for field in ['invoice', 'total', 'paid_by', 'payer_member_id', 'reason', 'private_unpaid_confirmed', 'private_unpaid_note'] %}<input type="hidden" name="{{ field }}" value="{{ values.get(field, '') }}">{% endfor %}
+                    {% for pid, attending in preview.proposed.attendance.items() %}<input type="hidden" name="attendance_{{ pid }}" value="{{ 'present' if attending else 'absent' }}">{% endfor %}
+                    {% for pid, kind in preview.proposed.types.items() %}<input type="hidden" name="esstyp_{{ pid }}" value="{{ kind }}">{% endfor %}
+                    <div class="form-actions">
+                        <a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Vorschau verwerfen</a>
+                        <button type="submit" class="btn btn--primary" name="action" value="confirm">{{ lucide_icon('check') }}<span>Korrektur bestätigen</span></button>
+                    </div>
+                </form>
+            </div>
+        </section>
+        {% else %}
+        {% include 'events/_billbro_correction_form.html' %}
+        {% endif %}
+
+        <section aria-labelledby="correction-history">
+            <h2 id="correction-history">Korrekturverlauf</h2>
+            {% for entry in history %}
+            <details class="disclosure"><summary>{{ entry.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ entry.actor.display_name }} · {{ entry.reason }}</summary><div class="disclosure__content">
+                {% if entry.after_json.get('private_unpaid_clarification') %}<p>{{ entry.after_json.private_unpaid_clarification.statement }} Klärungsvermerk: {{ entry.after_json.private_unpaid_clarification.note }} (Erklärung, kein Banknachweis.)</p>{% endif %}
+                <dl class="summary-list">
+                    <dt>Restaurantrechnung</dt><dd>{{ money(entry.before_json.event.rechnungsbetrag_rappen) }} → {{ money(entry.after_json.event.rechnungsbetrag_rappen) }}</dd>
+                    <dt>Gesamtbetrag</dt><dd>{{ money(entry.before_json.event.gesamtbetrag_rappen) }} → {{ money(entry.after_json.event.gesamtbetrag_rappen) }}</dd>
+                    <dt>Empfänger</dt><dd>{{ payee(entry.before_json.event.bill_paid_by, entry.before_json.event.bill_payer_member_id) }} → {{ payee(entry.after_json.event.bill_paid_by, entry.after_json.event.bill_payer_member_id) }}</dd>
+                </dl>
+                {% for label, snapshot in [('Vorher', entry.before_json), ('Nachher', entry.after_json)] %}
+                <h3>{{ label }}: Anwesenheit / Ess-Typen</h3>
+                {% for part in snapshot.participations %}<p>{% for member in snapshot.members if member.id == part.member_id %}{{ member.name }}{% endfor %}: {{ 'anwesend' if (part.get('billbro_attendance') if part.get('billbro_attendance') is not none else part.teilnahme) else 'abwesend' }}; Antwort {{ answer(part.teilnahme) }}; {{ kind_label(part.esstyp) }}</p>{% endfor %}
+                <h3>{{ label }}: Forderungen</h3>
+                {% for claim in snapshot.claims %}<p>{% for member in snapshot.members if member.id == claim.member_id %}{{ member.name }}{% endfor %}: {{ money(claim.expected_rappen) }}, bezahlt {{ money(claim.paid_rappen) }} (Posten {{ claim.id }})</p>{% else %}<p>Keine Forderungen.</p>{% endfor %}
+                {% if event.supports_ggl %}<h3>{{ label }}: GGL</h3>
+                {% for part in snapshot.participations if part.rank is not none %}<p>{% for member in snapshot.members if member.id == part.member_id %}{{ member.name }}{% endfor %}: Rang {{ part.rank }}, Punkte {{ part.points }}, Differenz {{ money(part.diff_amount_rappen) }}</p>{% endfor %}{% endif %}
+                {% endfor %}
+            </div></details>
+            {% else %}<p class="text-secondary">Noch keine Korrekturen.</p>{% endfor %}
+        </section>
+    </div>
+</div>
 {% endblock %}

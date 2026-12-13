@@ -158,8 +158,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.landing-restaurants-table__col-kueche` | – | Kuechen-Spalte in der Hitlist-Tabelle (≤768px ausgeblendet). |
 | `.data-table-scroll-outer` | `--fade-right` | Huellte um scrollbare `data-table-wrap` (Hitlist, `events.index` Kommend/Archiv, `ggl.index` Tabelle). Edge-Fade in `public.css` + `components.css`. |
 | `.data-table-scroll-inner` | – | Scrollport (`table-responsive data-table-wrap`). |
-| `.events-index-table` | – | Events-Index Tabellen: erste Spalte ("Event": Typ-Icon + Datum + Chevron) sticky und klickbar zum Event-Detail (`__event-link`); Restaurant-Spalte verlinkt auf `event.place_website` falls vorhanden (`__restaurant-link`); Spalten-Constraints `__col-restaurant`/`__col-status`/`__col-organisator`; `components.css`. |
-| `.events-today-hero` | `--stacked` (zweiter+ Hero, falls mehrere Events am selben Tag); `__title`, `__title-icon`, `__title-date`, `__actions` | Hero im Tab "Heutiges Event" (`events.index?tab=heute`): nutzt `.dashboard-intent` als Container + `.dashboard-info-grid` mit den Kacheln Teilnahme/Restaurant/(optional) Notizen + Schnellzugriff-Buttons (BillBro / Bewerten) ueber `.page-actions` (Mobile column, Desktop row). Tab + Default-Auswahl wird in `events.index` serverseitig gesetzt, wenn `today_events` existieren. |
 | `.landing-hitlist-cta` | – | Zentrierter CTA unter der Top-5-Tabelle auf der Landing (`public.landing`) und auf `public.about` (Link zur Hitlist). |
 | `.landing-section-title--page` | – | Pagetitle (`h1.landing-section-title`) auf `public.restaurants` und `public.about`. |
 | `.landing-stat-strip` | – | KPI-Card auf `public.landing`: Kennzahl-Kacheln (`metrics-spotlight__hero`). Mobile/Tablet: Mitglieder + Restaurant-Count oben (2 Spalten), «nächstes Essen» darunter volle Breite; ab 769px drei Spalten in einer Zeile. |
@@ -202,9 +200,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.merch-hub-entity-row` | – | Zeilen-Wrapper Lieferanten/Sortiment im Hub: unterdrückt `border-top` auf verschachtelten `.form-actions` (keine Strich-Trennung vor Bearbeiten/Archiv) |
 | `.page-content--merch-shop-round` / `.merch-round-shop-variant-stack` / `.merch-round-shop-config` | – | Rundenshop (`round_shop`): **Konfigurator** pro Artikel (Dropdown «Ausführung» wenn mehrere `MerchRoundItem`, sonst verborgenes `round_item_id`); Styling für Warenkorb-Zeilenformular und Read-only-Liste |
 | `.merch-round-shop-cart-form`, `.merch-round-shop-cart-form__actions`, `.merch-round-shop-readonly-list`, `.merch-round-shop-readonly-list__*` | – | Rundenshop: keine Standard-`.form-actions`-Trennlinie an «Übernehmen»; Read-only Liste für geschlossene Runden |
-| `.events-index-table__event-link` | mit `__event-icon`, `__event-date`, `__event-chev` | Erste Spalte ("Event") in `events.index` Kommend/Archiv: Typ-Icon + Datum + Chevron als ein klickbares Element zum Event-Detail; nowrap, sticky-Spalte schrumpft auf Inhalt |
-| `.events-index-table__restaurant-link` | mit `__restaurant-name`, `__restaurant-icon` | Restaurant-Spalte in `events.index`: optionaler externer Link auf `event.place_website` (`target="_blank"` + Lucide `external-link`); Name mit Ellipsis bei `--col-restaurant` Max-Width |
-| `.events-index-table__col-restaurant` / `__col-status` / `__col-organisator` | – | Spalten-Constraints fuer `events-index-table`: Restaurant/Organisator gedeckelt mit Ellipsis (sinnvolles Maximum), Status (Teilnahme/Bewertung) `width: 1%` + `nowrap` |
 | `.metrics-spotlight` | – | Hero-Kennzahlen mit `__context`, `__hero`, `__metric*` |
 | `.metrics-insight-panel` | – | Panel mit `__section`, `__heading`, `__list`, `__item`, `__value` |
 
@@ -302,21 +297,10 @@ Verhalten:
 | `.dashboard-intent-tile` | Kachel mit `__icon`, `__body`, `__title`, `__meta`, `__chev`, `--static` |
 | `.dashboard-info-grid` | 2-Spalten-Raster fuer Event-Uebersichts-Kacheln (`--full` = eine Zeile volle Breite) |
 | `.dashboard-info-tile` | Kachel mit `__content`, `__label`, `__value`, `__line`, `__line--multiline`; Modifier `--static`, `--full` (volle Rasterbreite unter `dashboard-info-grid`) |
-| `.dashboard-trip-hero` | Hero-Card fuer zeitlich begrenzte Sondereinsaetze (z.B. Vereinsreisen). Markup: `__link`, `__logo`, `__body`, `__eyebrow`, `__title`, `__meta`, `__countdown`, `__dot`, `__cta`, `__cta-label`, `__chev`. **Server-side abgeschaltet** nach Cutoff – nicht via CSS verstecken. |
 
 #### Events / Ratings
 
-| Klasse | Zweck |
-|---|---|
-| `.events-participants-table` | Teilnehmer-Tabelle mit `__col-member`, `__col-status`, `__row--current` |
-| `.events-ratings-others-table` | Andere-User-Ratings mit `__col-member`, `__col-score`, `__col-highlight`, `__highlight-text`, `__dash`, `__row--current` |
-| `.event-ratings-all` | Container für alle Ratings + `__heading` |
-| `.event-ratings-toolbar` | mit `__hint`, `__actions` |
-| `.events-stats-restaurant-block` | Stats-Block mit `__heading`, `__caption` |
-| `.events-stats-restaurant-ratings-table` | Restaurant-Ratings-Tabelle |
-| `.events-stats-sort-btn` | Sort-Button mit `--active` |
-| `.events-stats-inline-rating` | Inline-Rating-Anzeige |
-| `.events-cleanup-hint` | Cleanup-Hinweis |
+Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschnitt «UX-2 Events» unten); die alten `events-*`-Klassen sind entfernt.
 
 #### GGL
 
@@ -338,7 +322,6 @@ Verhalten:
 | Klasse | Zweck |
 |---|---|
 | `.cleanup-step-nav` | Schritt-Navigation mit `__counter`, `__actions` |
-| `.cleanup-undo-form` | Undo-Form |
 
 #### Errors / PWA
 
@@ -413,7 +396,7 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 | `.hero` | `__eyebrow`, `__body`, `__title`, `__meta`, `__status`, `__actions` | Hero nach Konzept 2.3: nur heute/jetzt, oben auf Ebene-1-Seiten, höchstens einer (zwei Events am selben Tag untereinander, `.hero + .hero`). Serverseitig ein-/ausgeblendet. Knöpfe auf dem Handy volle Breite, ab 641 px nebeneinander. Löst `.events-today-hero` und `.dashboard-trip-hero` ab. |
 | `.item-list` | `__item`, `__link`, `__icon`, `__body`, `__head`, `__title`, `__status`, `__status--open`, `__meta`, `__chev` | Listenzeile für das Muster «Finden und öffnen» unter 650 px (Konzept 5): eine Fläche mit Trennlinien, Titel und Status oben, zweite Zeile darunter, ganze Zeile öffnet das Detail. Nur «Antwort offen» farbig (`__status--open`, Hover-Linkfarbe wegen Kontrast), sonst ruhig. |
 | `.metric-tiles` / `.metric-tile` | `__label`, `__value`, `__unit` | 2–4 Kennzahlen auf Auswertungen als `<dl>`: Handy 2 × 2, ab 768 px vier nebeneinander. Einheit («von 11») bricht nur als Ganzes um. Löst `.metrics-spotlight` auf Auswertungen ab. |
-| `.confirm-dialog` | `__panel`, `__title`, `__text`, `__actions` | Bestätigung nach Konzept 3 (`<dialog>` + `form method="dialog"`, `showModal()`): ein Satz zur Folge, zwei benannte Knöpfe, sicherer Knopf mit `autofocus`, Escape schliesst. Unter 641 px unten angedockt (Safe Area), sonst Mitte. Ersetzt `confirm()` je Bereichspaket. |
+| `.confirm-dialog` | `__panel`, `__title`, `__text`, `__actions` | Bestätigung nach Konzept 3 (`<dialog>` + `form method="dialog"`, `showModal()`): ein Satz zur Folge, zwei benannte Knöpfe, sicherer Knopf mit `autofocus`, Escape schliesst. Unter 641 px unten angedockt (Safe Area), sonst Mitte. Ersetzt `confirm()` je Bereichspaket. Events: Makro `confirm_dialog` in `events/_event_macros.html`, Öffner `[data-dialog-open="<id>"]` (in `event-detail.js`). |
 | `.pager` | `__prev`, `__next`, `__status` | Seitenwechsel unter Listen (A-122): «Zurück · Seite x von y · Weiter»; nicht mögliche Richtung als `aria-disabled` stehen lassen (Layout bleibt ruhig). Unter 400 px steht der Status über den Knöpfen. Löst `landing-pagination` und die Archiv-Knöpfe ab. |
 | `.design-demo__dialog-preview` | – | Nur Musterseite: Dialog-Inhalt ohne Überlagerung zeigen. |
 
@@ -432,7 +415,7 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 | `.bar-list` | `--share`; `__row`, `__row--self`, `__label`, `__track`, `__bar`, `__value` | Waagrechte Balken in HTML, sortiert: Vergleiche (je Mitglied, Organisator, Restaurant) und mit `--share` Anteile «Anzahl · %» (ersetzt Kuchen- und Ringdiagramme). |
 | `.ranking` | `__rank`, `__rank-icon`, `__value`, `__row--self` | Rangliste auf `.data-table`: Pokal statt «Rang», Zahl ohne Punkt, Name, Wert; eigene Zeile nur mit Fläche (für Screenreader «(du)»); Gleichstand teilt den Rang. Schmale Zellabstände, damit kurze Ranglisten auf 320 px ohne Wischen passen; nicht zusätzlich in eine Karte stecken. |
 | `.next-step` | `--quiet`; `__label`, `__text`, `__actions` | Karte «Jetzt zu tun» oben auf Detailseiten: ein Satz, eine Hauptaktion; ruhige Form, wenn man nur wartet. |
-| `.rating-input` | `__legend`, `__optional`, `__options`, `__option`, `__scale`, `__none` | Bewertung 1–5 ohne Vorauswahl als Radio-Gruppe; freiwillige Kategorien mit «Keine Angabe». |
+| `.rating-input` | `__legend`, `__optional`, `__options`, `__option`, `__scale`, `__none` | Bewertung 1–5 ohne Vorauswahl als Radio-Gruppe; optionale Kategorien (Getränke, Service) mit «Keine Angabe». |
 | `.queue-head` | `__status`, `__bar`, `__fill` | Fortschritt der Warteschlange (Konzept 2.9). |
 | `.queue-actions` | – | «Speichern und weiter», «Überspringen», «Vorheriges». |
 | `.undo-note` | – | Kurzer Hinweis nach dem Speichern mit «Rückgängig». |
@@ -441,12 +424,22 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 | `.data-table--sticky-start` | Hülle `.data-table-scroll-outer` > `.data-table-wrap.data-table-scroll-inner.data-table-wrap--scroll`; `.data-table__truncate`, `.data-table-legend`, `__swipe` | Tabelle mit vielen Spalten: seitlich wischen, Rang (2.25 rem) und Name (gekürzt auf 6.5 rem) bleiben stehen; kurze Spaltenköpfe, Abkürzungen einmal unter der Tabelle erklärt. Fade rechts über `restaurants-table-scroll.js`. |
 | `.sort-button` | in `th` mit `aria-sort` | Sortierbarer Spaltenkopf: erster Klick sortiert in die «beste» Richtung der Spalte, zweiter dreht; der Rang bleibt der offizielle. Löst `.events-stats-sort-btn` ab. |
 | `.number-story` | `__section`, `__heading`, `__fact`, `__value` | Geschichte aus den Zahlen unter den Kennzahlen (Event-Statistik, GGL): zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt, Rest in «Mehr Fakten»; fehlende Daten lassen den Satz weg. Löst `.metrics-insight-panel` ab. |
+| `.list-switch` | `__narrow`, `__wide` | Dieselbe Liste als Karten auf dem Handy und als Tabelle ab 650 px (Events Kommend/Archiv). Nur eine Variante ist sichtbar. |
+| `.rsvp-form` | – | Formular um einen Zusagen/Absagen-Knopf; `display: contents`, damit beide Knöpfe in der umgebenden Aktionszeile stehen (Eventliste, «Jetzt zu tun», Bereinigung). |
+| `.stats-filter` | – | Filterzeile Jahr/Organisator über den Kennzahlen der Event-Statistik. |
+| `.event-links` | – | Links unter dem Restaurant im Eventdetail («Karte öffnen», «Website»), mit Icon, umbrechend. |
+| `.event-notes` | – | Notizen des Events: Zeilenumbrüche wie eingegeben (`pre-line`), lange Wörter brechen. |
+| `.event-highlights` | – | Abstand der Highlight-Liste unter der Bewertungstabelle. |
+| `.billbro-refresh` | – | Hinweis «Neue Werte da · Aktualisieren» im Tab BillBro (`.alert`); `event-detail.js` blendet ihn ein, statt während einer Eingabe neu zu laden (#43). |
+| `.event-form` | – | Formular «Event erfassen/bearbeiten»: Abstand der übernommenen Adresse (`.summary-list`) unter dem Restaurant. Places-Vorschläge über `event-form.js` (ersetzt das Inline-Skript). |
 
 **Diagrammregeln (Abschnitt 11):** Vergleich → `.bar-list`; Anteile → `.bar-list--share`; Verlauf über die Zeit → Linie mit Chart.js im `.chart-panel__canvas`, Durchschnitt gestrichelt; Verlauf mit vielen Personen → nur «Du» (Orange) und Erster (Textfarbe) hervorgehoben, alle anderen dünn in Grau. Umsetzung je Bereich: Events in UX-2, GGL und Buchhaltung in ihren Paketen.
 
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
+
+Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` bleibt, solange die Buchhaltung ihn nutzt.
 
 Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** prüfen: Klasse wörtlich in `templates/`, `static/js/`, `backend/` suchen **und** dynamisch zusammengesetzte Namen (`flash-{{ … }}`, `toast--${…}`, `chip-select--{{ … }}`, `alert--' + …`) berücksichtigen. Ein Wort, das nur als Variablenname vorkommt (z. B. `breadcrumbs`), zählt nicht als Verwendung.
 

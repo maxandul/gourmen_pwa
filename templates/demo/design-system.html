@@ -441,7 +441,7 @@
 {# Bewertungseingabe: eine Kategorie #}
 {% macro demo_rating(prefix, name, label, optional=False, checked=None) -%}
 <fieldset class="rating-input">
-    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">freiwillig</span>{% endif %}</legend>
+    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">optional</span>{% endif %}</legend>
     <div class="rating-input__options">
         {%- for v in [1, 2, 3, 4, 5] %}
         <label class="rating-input__option">
@@ -872,7 +872,7 @@
             <h2 class="design-demo__heading" id="demo-h-bewertung">14. Bewertungseingabe</h2>
             <p class="design-demo__lead">
                 Nichts ist vorausgewählt (heute 5/5/5). Essen ist Pflicht, Getränke und Service
-                sind freiwillig; «Keine Angabe» nimmt eine Auswahl wieder zurück. Grosse
+                sind optional; «Keine Angabe» nimmt eine Auswahl wieder zurück. Grosse
                 Tippflächen, mit Tastatur bedienbar.
             </p>
             <div class="design-demo__variant">

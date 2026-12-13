@@ -259,3 +259,18 @@ def test_board_events_hidden_from_non_board_feed(app):
     assert not any("Vereinslokal" in s for s in member_summaries)
     assert any("Vereinslokal" in s for s in board_summaries)
     assert any("\U0001f4cb" in s for s in board_summaries)
+
+def test_feed_uses_beginn_when_set(app_ctx):
+    """UX-2 F5: erfasster Beginn ersetzt 18 Uhr; Ende mindestens 23 Uhr, hoechstens Tagesende."""
+    from datetime import time
+    app, mid, eid = app_ctx
+    with app.app_context():
+        ev = Event.query.get(eid)
+        ev.beginn = time(19, 30)
+        db.session.commit()
+        member = Member.query.get(mid)
+        body = CalendarFeedService.generate_feed_for_member(member)
+    _, vevents = _walk_vevents(body)
+    ve = vevents[0]
+    assert (ve["DTSTART"].dt.hour, ve["DTSTART"].dt.minute) == (19, 30)
+    assert (ve["DTEND"].dt.hour, ve["DTEND"].dt.minute) == (23, 30)

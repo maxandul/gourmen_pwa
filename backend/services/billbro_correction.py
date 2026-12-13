@@ -146,7 +146,7 @@ class BillBroCorrectionService:
                     raise CorrectionError('Gespeicherter Zahlungsstand ist ungültig. Zuerst klären.')
                 net = claim.net_paid_rappen
                 if net < 0:
-                    raise CorrectionError('Rueckzahlungen uebersteigen gespeicherte Eingaenge. Zuerst klaeren.')
+                    raise CorrectionError('Rückzahlungen übersteigen die gespeicherten Eingänge. Bitte zuerst klären.')
                 expected_status = (ClaimStatus.BEGLICHEN if net >= claim.expected_rappen else
                                    ClaimStatus.TEILWEISE if net else ClaimStatus.OFFEN)
                 if claim.status != expected_status:

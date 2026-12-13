@@ -6,7 +6,6 @@ from backend.models.merch_order import MerchOrder, OrderStatus
 from backend.services.accounting import AccountingService
 from backend.services.ggl_rules import GGLService
 from backend.services.retro_cleanup import RetroCleanupService
-from backend.routes.events import hamburg2026_is_visible
 from datetime import datetime, timedelta
 
 bp = Blueprint('dashboard', __name__)
@@ -123,7 +122,6 @@ def index():
         private_reminders=private_reminders,
         latest_bill_private_hidden=latest_bill_private_hidden,
         reminder_undo=reminder_undo,
-        hamburg2026_visible=hamburg2026_is_visible(),
     )
 
  

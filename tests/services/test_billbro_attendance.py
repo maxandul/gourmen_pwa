@@ -39,9 +39,10 @@ def test_organizer_attendance_preserves_original_answer_and_inputs(app, client, 
             assert part.billbro_attending is expected
             assert part.esstyp == Esstyp.NORMAL and part.guess_bill_amount_rappen == 9900
             assert Participation.query.filter_by(billbro_attending=expected, member_id=round_data[0]).count() == 1
-    response = client.get(f'/events/{round_data[1]}?tab=billbro')
+    # UX-2: Anwesenheit und Antworten stehen im Assistenten «BillBro abrechnen»; offene Antwort heisst «Offen».
+    response = client.get(f'/billbro/{round_data[1]}/abrechnen')
     assert response.status_code == 200
-    assert ('Keine Antwort' if rsvp is None else 'Zugesagt' if rsvp else 'Abgesagt') in response.text
+    assert ('Offen' if rsvp is None else 'Zugesagt' if rsvp else 'Abgesagt') in response.text
 
 
 def test_absence_correction_recomputes_claims_and_ggl_without_changing_rsvp(app, client, final_round):
@@ -95,8 +96,8 @@ def test_new_attendee_only_created_on_confirm_without_fabricated_rsvp(app, clien
         assert part.calculated_share_rappen == 2500
         assert sum(c.expected_rappen for c in MemberClaim.query.all()) == 10000
         assert BillBroCorrection.query.count() == 1
-    response = client.get(f'/events/{final_round[1]}?tab=billbro')
-    assert response.status_code == 200 and 'Keine Antwort' in response.text
+    response = client.get(f'/billbro/{final_round[1]}/abrechnen')
+    assert response.status_code == 200 and 'Offen' in response.text
 
 
 @pytest.mark.parametrize('failure_target', [Participation, BillBroCorrection])
@@ -214,6 +215,7 @@ def test_rating_write_eligibility_follows_actual_attendance(app, client, round_d
         part.teilnahme = not attending
         part.billbro_attendance = attending
         part.event.allow_ratings = True
+        part.event.datum = datetime(2026, 1, 1)  # F6: Bewerten ab dem Eventtag
         db.session.commit()
     with client.session_transaction() as state:
         state['_user_id'] = auth_id(client, mid)

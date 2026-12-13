@@ -54,7 +54,7 @@ def test_invoice_preview_and_confirm_preserve_fractional_results(app, client, fi
     response = client.get(url(final_round))
     assert response.status_code == 200 and 'Nachher: GGL' in response.text and 'Rang 1.5' in response.text
     response = client.get(f'/events/{final_round[1]}?tab=billbro')
-    assert response.status_code == 200 and 'col-rank">1.5</td>' in response.text
+    assert response.status_code == 200 and 'ranking__rank">1.5</td>' in response.text
 
 
 @pytest.mark.parametrize('invoice',['NaN','-1','0','99.999','121'])

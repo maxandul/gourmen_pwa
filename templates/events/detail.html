@@ -1,122 +1,117 @@
 {% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'member/_private_reminder.html' import private_reminder with context %}
+{% import 'events/_event_macros.html' as em %}
 
-{% macro event_type_icon(event_typ) -%}
-{% set v = event_typ.value %}
-{% if v == 'MONATSESSEN' %}{{ lucide_icon('utensils') }}
-{% elif v == 'GENERALVERSAMMLUNG' %}{{ lucide_icon('landmark') }}
-{% elif v == 'AUSFLUG' %}{{ lucide_icon('bus') }}
-{% elif v == 'VORSTANDSSITZUNG' %}{{ lucide_icon('users') }}
-{% elif v == 'ESSEN_BUCHHALTUNG' %}{{ lucide_icon('credit-card') }}
-{% else %}{{ lucide_icon('calendar') }}
-{% endif %}
-{%- endmacro %}
+{# Eventdetail (UX-2, Steckbrief EVENTDETAIL.md): Titel und Statuszeile, eine Karte
+   «Jetzt zu tun», Tabs Infos / BillBro / Bewertungen, am Ende Vorheriges/Naechstes
+   und «Weitere Aktionen». Die Organisation rechnet BillBro im Assistenten ab
+   (billbro.settle), nicht im Tab. #}
 
-{% block title %}{{ event.display_date }} - Gourmen{% endblock %}
+{% block title %}{{ em.title_label(event) }} - Gourmen{% endblock %}
 
 {% block content %}
-{% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'info') %}
-<div class="container">
-    {% set _page_title %}{{ event_type_icon(event.event_typ) }}<span class="sr-only">{{ event.event_typ.value }}, </span>{{ event.display_date }}{% endset %}
-    {{ page_header(_page_title, back_url=url_for('events.index'), back_label='Zurück zu Events') }}
+{% set has_bill = event.rechnungsbetrag_rappen is not none %}
+{% set has_final = event.gesamtbetrag_rappen is not none %}
+{% set is_attending = participation and participation.billbro_attending %}
+{% set phase_labels = {1: 'Angaben', 2: 'Rechnung', 3: 'Prüfen', 4: 'abgeschlossen'} %}
+{% set detail_url = url_for('events.detail', event_id=event.id) %}
 
-    {% if prev_event or next_event %}
-    <nav class="event-detail-nav page-actions page-actions--inline" aria-label="Event wechseln">
-        {% if prev_event %}
-        <a href="{{ url_for('events.detail', event_id=prev_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__prev" data-tab-sync aria-label="Vorheriges Event">
-            {{ lucide_icon('chevron-left') }}
-            Vorher
-        </a>
+{# Statuszeile: Restaurant · Nur Vorstand · eigene Teilnahme · BillBro-Phase #}
+{% set status_parts = (['ab ' ~ event.beginn_label] if event.beginn else []) + [em.restaurant_label(event)|string] %}
+{% if event.is_board_only %}{% set _ = status_parts.append('Nur Vorstand') %}{% endif %}
+{% if not beitritt_ok %}
+    {% set _ = status_parts.append('Vor deinem Beitritt') %}
+{% elif event_day_reached and is_attending and has_bill %}
+    {% set _ = status_parts.append('War dabei') %}
+{% else %}
+    {% set _ = status_parts.append(em.answer_label(participation)|string) %}
+{% endif %}
+{% if show_billbro_tab and (billbro_started or not billbro_optional) and event_day_reached %}
+    {% set _ = status_parts.append('BillBro abgeschlossen' if has_final else 'BillBro: ' ~ phase_labels[billbro_phase]) %}
+{% endif %}
+
+<div class="container">
+    {% set _title %}{{ em.type_icon(event) }} {{ em.title_label(event) }}{% endset %}
+    {% call page_header(_title, back_url=url_for('events.index'), back_label='Zurück zu Events', status=status_parts|join(' · ')) %}
+        {% if is_organizer %}
+        <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--outline">{{ lucide_icon('square-pen') }}<span>Bearbeiten</span></a>
         {% endif %}
-        {% if next_event %}
-        <a href="{{ url_for('events.detail', event_id=next_event.id, tab=tab_param) }}" class="btn btn--outline btn--sm event-detail-nav__next" data-tab-sync aria-label="Nächstes Event">
-            Weiter
-            {{ lucide_icon('chevron-right') }}
-        </a>
-        {% endif %}
-    </nav>
-    {% endif %}
+    {% endcall %}
 
     <div class="page-content">
-        {% if is_organizer %}
-        <div class="card card--filter tool-surface events-planning-strip">
-            <div class="card__body">
-                <details id="event-detail-edit-disclosure" class="disclosure">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down') }}
-                        Bearbeiten
-                    </summary>
-                    <div class="disclosure__content">
-                        <div class="tool-strip__actions" role="group" aria-label="Event bearbeiten">
-                            <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--primary">
-                                {{ lucide_icon('square-pen') }}
-                                Bearbeiten
-                            </a>
-                            {% if event.allow_ratings %}
-                            <form method="POST"
-                                  action="{{ url_for('events.disable_event_ratings', event_id=event.id) }}"
-                                  class="form form--inline">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--outline">
-                                    {{ lucide_icon('ban') }}
-                                    Bewertung verhindern
-                                </button>
-                            </form>
-                            {% else %}
-                            <form method="POST"
-                                  action="{{ url_for('events.enable_event_ratings', event_id=event.id) }}"
-                                  class="form form--inline">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--primary">
-                                    {{ lucide_icon('circle-check') }}
-                                    Bewertung zulassen
-                                </button>
-                            </form>
-                            {% endif %}
-                            {% if current_user.is_admin() %}
-                            <form method="POST"
-                                  action="{{ url_for('events.delete', event_id=event.id) }}"
-                                  onsubmit="return confirm('Willst du dieses Event wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.');"
-                                  class="form form--inline">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--danger">
-                                    {{ lucide_icon('trash-2') }}
-                                    Event löschen
-                                </button>
-                            </form>
-                            {% endif %}
-                        </div>
-                    </div>
-                </details>
-            </div>
-        </div>
+        {# ---------- Jetzt zu tun ---------- #}
+        {% if todo %}
+        {% set k = todo.kind %}
+        {% if k == 'before_join' %}
+            {{ em.next_step('Das Event liegt vor deinem Beitritt, darum ist keine Teilnahme möglich.', quiet=True) }}
+        {% elif k == 'rsvp' %}
+            {% set _text %}Kommst du am {{ em.date_label(event) }}?{% if is_organizer and todo.open_count > 1 %} Noch {{ todo.open_count }} Antworten offen.{% endif %}{% endset %}
+            {% call em.next_step(_text) %}{{ em.rsvp_buttons(event, detail_url) }}{% endcall %}
+        {% elif k == 'answered' %}
+            {% if todo.yes %}
+                {% call em.next_step('Du bist dabei.', quiet=True) %}
+                <form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="rsvp-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ detail_url }}">
+                    <button type="submit" name="teilnahme" value="false" class="btn btn--outline">{{ lucide_icon('x') }}<span>Doch absagen</span></button>
+                </form>
+                {% endcall %}
+            {% else %}
+                {% call em.next_step('Du hast abgesagt.', quiet=True) %}
+                <form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="rsvp-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ detail_url }}">
+                    <button type="submit" name="teilnahme" value="true" class="btn btn--outline">{{ lucide_icon('check') }}<span>Doch zusagen</span></button>
+                </form>
+                {% endcall %}
+            {% endif %}
+        {% elif k == 'settle' %}
+            {% if todo.phase == 1 %}
+                {% set _text %}BillBro abrechnen · Schritt 1 von 4: Angaben prüfen. {{ todo.attending - todo.pending }} von {{ todo.attending }} Anwesenden sind fertig.{% endset %}
+            {% elif todo.phase == 2 %}
+                {% set _text = 'BillBro abrechnen · Schritt 2 von 4: Rechnung erfassen.' %}
+            {% else %}
+                {% set _text = 'BillBro abrechnen · Schritt 3 von 4: Gesamtbetrag prüfen und abschliessen.' %}
+            {% endif %}
+            {% call em.next_step(_text) %}
+                <a href="{{ url_for('billbro.settle', event_id=event.id) }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro abrechnen</span></a>
+            {% endcall %}
+        {% elif k == 'billbro_input' %}
+            {% call em.next_step('Gib deinen Ess-Typ und deine Schätzung an.' if event.supports_ggl else 'Wähle deinen Ess-Typ für BillBro.') %}
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-angaben') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Angaben machen</span></a>
+            {% endcall %}
+        {% elif k == 'billbro_wait' %}
+            {{ em.next_step('Deine Angaben sind gespeichert. Warten auf die Abrechnung.' if todo.phase == 1 else 'Warten auf die Abrechnung durch die Organisation.', quiet=True) }}
+        {% elif k == 'pay' %}
+            {% set claim = todo.claim %}
+            {% set _text %}Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an {{ claim.creditor.display_name if claim.creditor else 'den Verein' }}.{% if claim.creditor_member_id is none %} Noch offen: {{ em.chf(claim.open_rappen) }}.{% endif %}{% endset %}
+            {% call em.next_step(_text) %}
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-anteil') }}" class="btn btn--primary">{{ lucide_icon('receipt') }}<span>Zahlungsstand ansehen</span></a>
+            {% endcall %}
+        {% elif k == 'rate' %}
+            {% call em.next_step('Wie war es im ' ~ em.restaurant_label(event) ~ '?') %}
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings', _anchor='event-ratings-form') }}" class="btn btn--primary">{{ lucide_icon('star') }}<span>Bewerten</span></a>
+            {% endcall %}
         {% endif %}
-        <div class="tabs tabs--panel" aria-label="Event-Detail">
+        {% endif %}
+
+        {# ---------- Tabs ---------- #}
+        <div class="tabs tabs--panel" aria-label="Event">
             <nav class="tabs__nav" role="tablist">
-                <a href="{{ url_for('events.detail', event_id=event.id, tab='info') }}"
-                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'info' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if tab_param == 'info' else 'false' }}">
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='info') }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'info' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'info' else 'false' }}">
                     {{ lucide_icon('file-text') }}
                     Infos
                 </a>
-                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}"
-                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'billbro' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if tab_param == 'billbro' else 'false' }}">
+                {% if show_billbro_tab %}
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'billbro' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'billbro' else 'false' }}">
                     {{ lucide_icon('receipt') }}
                     BillBro
                 </a>
+                {% endif %}
                 {% if event.allow_ratings %}
-                <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings') }}"
-                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'ratings' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if tab_param == 'ratings' else 'false' }}">
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings') }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'ratings' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'ratings' else 'false' }}">
                     {{ lucide_icon('star') }}
                     Bewertungen
                 </a>
@@ -124,1105 +119,363 @@
             </nav>
 
             <div class="tabs__content">
-                <!-- Tab: Infos -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'info' else '' }}" id="tab-info" role="tabpanel">
-                    <div class="dashboard-intent" aria-label="Event-Kerninfos">
-                        <h2 class="dashboard-intent__heading">Übersicht</h2>
-                        <div class="dashboard-info-grid">
-                            {% set beitritt_ok = (not current_user.beitritt) or (event.datum.date() >= current_user.beitritt) %}
-                            {% if beitritt_ok %}
-                            <div class="dashboard-info-tile">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Teilnahme</span>
-                                    <span class="dashboard-info-tile__value">
-                                        <form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="status-form">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <span class="chip-select-wrap">
-                                                <select name="teilnahme" class="chip-select {% if participation and participation.teilnahme is not none %}{% if participation.teilnahme %}chip-select--yes{% else %}chip-select--no{% endif %}{% else %}chip-select--neutral{% endif %}" onchange="this.form.submit()" aria-label="Teilnahme fuer dieses Event">
-                                                    <option value="" disabled {% if not participation or participation.teilnahme is none %}selected{% endif %}>Zu-/Absagen</option>
-                                                    <option value="true" {% if participation and participation.teilnahme %}selected{% endif %}>Zugesagt</option>
-                                                    <option value="false" {% if participation and participation.teilnahme is sameas false %}selected{% endif %}>Abgesagt</option>
-                                                </select>
-                                            </span>
-                                        </form>
-                                    </span>
-                                </span>
-                            </div>
-                            {% else %}
-                            <div class="dashboard-info-tile dashboard-info-tile--static" role="status">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Teilnahme</span>
-                                    <span class="dashboard-info-tile__value">
-                                        <span class="dashboard-info-tile__line dashboard-info-tile__line--subtle">Nicht verfuegbar</span>
-                                    </span>
-                                </span>
-                            </div>
-                            {% endif %}
-
-                            <div class="dashboard-info-tile dashboard-info-tile--static" role="status">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Restaurant</span>
-                                    <span class="dashboard-info-tile__value">
-                                        <span class="dashboard-info-tile__line">
-                                            {% if event.restaurant %}{{ event.restaurant }}{% elif event.place_name %}{{ event.place_name }}{% else %}TBD{% endif %}
-                                        </span>
-                                    </span>
-                                </span>
-                            </div>
-
-                            <div class="dashboard-info-tile dashboard-info-tile--static" role="status">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Organisator</span>
-                                    <span class="dashboard-info-tile__value">
-                                        <span class="dashboard-info-tile__line">{{ event.organisator.display_name_with_spirit }}</span>
-                                    </span>
-                                </span>
-                            </div>
-
-                            <div class="dashboard-info-tile dashboard-info-tile--static" role="status">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Preislevel</span>
-                                    <span class="dashboard-info-tile__value">
-                                        <span class="dashboard-info-tile__line">
-                                            {% if event.place_price_level %}{{ '€' * event.place_price_level }}{% else %}TBD{% endif %}
-                                        </span>
-                                    </span>
-                                </span>
-                            </div>
-
-                            {% set notizen_text = (event.notizen or '')|trim %}
-                            <div class="dashboard-info-tile dashboard-info-tile--static dashboard-info-tile--full" role="region" aria-label="Notizen">
-                                <span class="dashboard-info-tile__content">
-                                    <span class="dashboard-info-tile__label">Notizen</span>
-                                    <span class="dashboard-info-tile__value">
-                                        {% if notizen_text %}
-                                        <span class="dashboard-info-tile__line dashboard-info-tile__line--multiline">{{ event.notizen }}</span>
-                                        {% else %}
-                                        <span class="dashboard-info-tile__line dashboard-info-tile__line--subtle">keine Notizen</span>
-                                        {% endif %}
-                                    </span>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {% set has_event_details = event.place_maps_url or event.kueche or event.place_types or event.website or event.place_website %}
-                    {% if has_event_details %}
-                    <div class="card mt-6">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                {{ lucide_icon('clipboard-list') }}
-                                Details
-                            </h2>
-                        </div>
+            {% if active_tab == 'info' %}
+                {# ================= Tab Infos ================= #}
+                <div class="tabs__panel tabs__panel--active" id="tab-info" role="tabpanel">
+                    <div class="card">
+                        <div class="card__header"><h2 class="card__title">{{ lucide_icon('utensils') }}Restaurant</h2></div>
                         <div class="card__body">
-                            {% if event.place_maps_url %}
-                            <div class="info-row">
-                                <span class="info-row__label">Adresse:</span>
-                                <span class="info-row__value">
-                                    <a href="{{ event.place_maps_url }}" class="info-row__link" target="_blank" rel="noopener">Google Maps</a>
-                                </span>
-                            </div>
-                            {% endif %}
-                            {% if event.kueche %}
-                            <div class="info-row">
-                                <span class="info-row__label">Küche:</span>
-                                <span class="info-row__value">{{ event.kueche }}</span>
-                            </div>
-                            {% elif event.place_types %}
-                            <div class="info-row">
-                                <span class="info-row__label">Küche:</span>
-                                <span class="info-row__value">
-                                    {% set cuisine_types = event.place_types|map('cuisine_type_mapper')|list %}
-                                    {{ cuisine_types|join(', ') if cuisine_types else 'Restaurant' }}
-                                </span>
-                            </div>
-                            {% endif %}
-                            {% if event.website %}
-                            <div class="info-row">
-                                <span class="info-row__label">Website:</span>
-                                <span class="info-row__value">
-                                    <a href="{{ event.website }}" class="info-row__link" target="_blank" rel="noopener">{{ event.website }}</a>
-                                </span>
-                            </div>
-                            {% elif event.place_website %}
-                            <div class="info-row">
-                                <span class="info-row__label">Website:</span>
-                                <span class="info-row__value">
-                                    <a href="{{ event.place_website }}" class="info-row__link" target="_blank" rel="noopener">{{ event.place_website }}</a>
-                                </span>
-                            </div>
+                            <dl class="summary-list">
+                                <dt>Name</dt><dd>{{ em.restaurant_label(event) }}</dd>
+                                {% if event.place_address %}<dt>Adresse</dt><dd>{{ event.place_address }}</dd>{% endif %}
+                                {% if event.kueche %}
+                                <dt>Küche</dt><dd>{{ event.kueche }}</dd>
+                                {% elif event.place_types %}
+                                {% set cuisine_types = event.place_types|map('cuisine_type_mapper')|list %}
+                                {% if cuisine_types %}<dt>Küche</dt><dd>{{ cuisine_types|join(', ') }}</dd>{% endif %}
+                                {% endif %}
+                                {% if event.place_price_level %}<dt>Preis</dt><dd>{{ '€' * event.place_price_level }}</dd>{% endif %}
+                            </dl>
+                            {% set website = event.website or event.place_website %}
+                            {% if event.place_maps_url or website %}
+                            <p class="event-links">
+                                {% if event.place_maps_url %}<a href="{{ event.place_maps_url }}" target="_blank" rel="noopener">{{ lucide_icon('map-pin') }}Karte öffnen</a>{% endif %}
+                                {% if event.place_maps_url and website %} · {% endif %}
+                                {% if website %}<a href="{{ website }}" target="_blank" rel="noopener">{{ lucide_icon('external-link') }}Website</a>{% endif %}
+                            </p>
                             {% endif %}
                         </div>
                     </div>
-                    {% endif %}
 
-                    {# RSVP: erste Zeile „Deine Teilnahme“ in der Summary-Card #}
+                    {% set notizen_text = (event.notizen or '')|trim %}
+                    <div class="card">
+                        <div class="card__header"><h2 class="card__title">{{ lucide_icon('user') }}Organisation{% if notizen_text %} und Notizen{% endif %}</h2></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>Organisation</dt><dd>{{ event.organisator.display_name_with_spirit }}</dd>
+                            </dl>
+                            {% if notizen_text %}<p class="event-notes">{{ event.notizen }}</p>{% endif %}
+                        </div>
+                    </div>
 
-                    <h2 class="dashboard-intent__heading dashboard-intent__heading--section-gap" id="event-teilnehmerliste-heading">Teilnehmerliste</h2>
-                    <div class="table-responsive data-table-wrap" role="region" aria-labelledby="event-teilnehmerliste-heading">
-                        <table class="data-table events-participants-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="events-participants-table__col-member">Mitglied</th>
-                                    <th scope="col" class="events-participants-table__col-status">Teilnahme</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                            {% for member in all_members %}
-                            {% if not member.beitritt or member.beitritt <= event.datum.date() %}
-                                {% set member_participation = participations|selectattr('member_id', 'equalto', member.id)|first %}
-                                <tr class="{% if member.id == current_user.id %}events-participants-table__row--current{% endif %}">
-                                    <td class="events-participants-table__col-member">{{ member.display_name_with_spirit }}</td>
-                                    <td class="events-participants-table__col-status">
-                                        {% if member_participation and member_participation.teilnahme is not none %}
-                                            {% if member_participation.teilnahme %}
-                                                <span class="participation-status participation-status--confirmed">Zugesagt</span>
-                                            {% else %}
-                                                <span class="participation-status participation-status--declined">Abgesagt</span>
-                                            {% endif %}
-                                        {% else %}
-                                            <span class="participation-status participation-status--pending">Keine Antwort</span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endif %}
+                    <div class="card">
+                        <div class="card__header"><h2 class="card__title">{{ lucide_icon('users') }}Teilnehmende</h2></div>
+                        <div class="card__body">
+                            {% for key, label, is_open in [('yes', 'Zugesagt', True), ('open', 'Offen', False), ('no', 'Abgesagt', False)] %}
+                            {% set members = participant_groups[key] %}
+                            <details class="disclosure"{% if is_open %} open{% endif %}>
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ label }} ({{ members|length }})</summary>
+                                <div class="disclosure__content">
+                                    {% if members %}
+                                    <p>{% for m in members %}{% if m.id == current_user.id %}<strong>{{ m.display_spirit_rufname }} (du)</strong>{% else %}{{ m.display_spirit_rufname }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+                                    {% else %}
+                                    <p class="text-secondary">Niemand.</p>
+                                    {% endif %}
+                                </div>
+                            </details>
                             {% endfor %}
-                            </tbody>
-                        </table>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Tab: BillBro -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'billbro' else '' }}" id="tab-billbro" role="tabpanel" data-billbro-active="{{ '1' if tab_param == 'billbro' else '0' }}" data-billbro-sync-url="{{ url_for('events.billbro_sync', event_id=event.id) }}">
-                    {# Management rights are supplied by the shared server policy. #}
-                    {% set has_bill = event.rechnungsbetrag_rappen is not none %}
-                    {% set has_final = event.gesamtbetrag_rappen is not none %}
-                    {% if can_read_billbro_drafts and event.is_paid_by_club and event.gesamtbetrag_rappen is not none %}<p><a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Vereinskorrektur: Entwürfe ansehen</a></p>{% endif %}
-                    {% if has_own_billbro_claim %}<p><a href="{{ url_for('billbro.correction_balances',event_id=event.id) }}">Meinen Zahlungs- und Rückzahlungsstand ansehen</a></p>{% endif %}
-                    {% from 'member/_private_reminder.html' import private_reminder with context %}
-                    {% for row in private_reminders %}{{ private_reminder(row,'event') }}{% endfor %}
-                    {% set can_access_billbro = (participation and participation.billbro_attending) or is_organizer %}
-                    {% set supports_ggl = event.supports_ggl %}
-                    {% if can_access_billbro %}
-                    {% if not event.billbro_closed %}
-                    {% set billbro_phase = 1 %}
-                    {% elif not has_bill %}
-                    {% set billbro_phase = 2 %}
-                    {% elif not has_final %}
-                    {% set billbro_phase = 3 %}
-                    {% else %}
-                    {% set billbro_phase = 4 %}
-                    {% endif %}
-                    {% set billbro_attending = event.participations|selectattr('billbro_attending','equalto',True)|list %}
-                    {% if supports_ggl %}
-                    {% set billbro_pending = billbro_attending|selectattr('guess_bill_amount_rappen','equalto',none)|list %}
-                    {% set billbro_phase_labels = ['Schätzrunde', 'Rechnung', 'Gesamtbetrag', 'Abgeschlossen'] %}
-                    {% else %}
-                    {% set billbro_pending = billbro_attending|rejectattr('esstyp')|list %}
-                    {% set billbro_phase_labels = ['Esstyp', 'Rechnung', 'Gesamtbetrag', 'Abgeschlossen'] %}
-                    {% endif %}
-                    <div class="billbro-workflow-block">
-                        <ol class="billbro-workflow" aria-label="BillBro-Ablauf">
-                            {% for label in billbro_phase_labels %}
-                            {% set i = loop.index %}
-                            <li class="billbro-workflow__step{% if i < billbro_phase %} billbro-workflow__step--done{% elif i == billbro_phase %} billbro-workflow__step--current{% endif %}"{% if i == billbro_phase %} aria-current="step"{% endif %}>
-                                <span class="billbro-workflow__index">{{ i }}</span>
-                                {% if i == billbro_phase %}
-                                <span>{{ label }}</span>
-                                {% endif %}
-                            </li>
-                            {% endfor %}
-                        </ol>
-                        <p class="billbro-workflow__hint" role="status">
-                            {% if is_organizer %}
-                                {% if billbro_phase == 1 %}
-                                    {% if billbro_attending|length == 0 %}
-                                        Aktuell hat niemand zugesagt.
-                                    {% elif billbro_pending|length > 0 %}
-                                        {% if supports_ggl %}
-                                        Es fehlen noch {{ billbro_pending|length }} Schätzung{% if billbro_pending|length != 1 %}en{% endif %}. Prüfe bei Bedarf die Anwesenheit unten und schließe die Schätzrunde, sobald alle geschätzt haben.
-                                        {% else %}
-                                        Es fehlen noch {{ billbro_pending|length }} Ess-Typ{% if billbro_pending|length != 1 %}en{% endif %}. Prüfe bei Bedarf die Anwesenheit unten und schließe die Runde, sobald alle gewählt haben.
-                                        {% endif %}
-                                    {% else %}
-                                        {% if supports_ggl %}
-                                        Alle Zugesagten haben geschätzt. Schliesse die Schätzrunde und trage anschliessend den Rechnungsbetrag ein.
-                                        {% else %}
-                                        Alle Zugesagten haben einen Ess-Typ. Schliesse die Runde und trage anschliessend den Rechnungsbetrag ein.
-                                        {% endif %}
-                                    {% endif %}
-                                {% elif billbro_phase == 2 %}
-                                    Trage den Rechnungsbetrag ein. Danach legst du den Gesamtbetrag inklusive Trinkgeld fest.
-                                {% elif billbro_phase == 3 %}
-                                    Bestätige den vorgeschlagenen Gesamtbetrag oder passe ihn an. Erst danach werden die Anteile berechnet.
-                                {% else %}
-                                    BillBro ist abgeschlossen. Die Übersichten findest du unten; Änderungen werden über eine nachvollziehbare Korrektur vorbereitet.
-                                {% endif %}
-                            {% else %}
-                                {% if billbro_phase == 1 %}
-                                    {% if supports_ggl %}
-                                        {% if participation and participation.has_guess %}
-                                            Du hast geschätzt. Als Nächstes schliesst der Organisator die Schätzrunde und erfasst die Rechnung.
-                                        {% else %}
-                                            Gib unten deine Schätzung und deinen Ess-Typ ab.
-                                        {% endif %}
-                                    {% else %}
-                                        {% if participation and participation.has_esstyp %}
-                                            Du hast deinen Ess-Typ gewählt. Als Nächstes schliesst der Organisator die Runde und erfasst die Rechnung.
-                                        {% else %}
-                                            Wähle unten deinen Ess-Typ.
-                                        {% endif %}
-                                    {% endif %}
-                                {% elif billbro_phase == 2 %}
-                                    {% if supports_ggl %}
-                                    Du wartest, bis der Organisator den Rechnungsbetrag einträgt. Danach siehst du die Rangliste.
-                                    {% else %}
-                                    Du wartest, bis der Organisator den Rechnungsbetrag einträgt.
-                                    {% endif %}
-                                {% elif billbro_phase == 3 %}
-                                    Du wartest, bis der Organisator den finalen Gesamtbetrag festlegt. Danach erscheint dein Anteil.
-                                {% else %}
-                                    BillBro ist durch. Unten findest du deinen Anteil und die gemeinsame Rechnungsübersicht.
-                                {% endif %}
-                            {% endif %}
-                        </p>
+            {% elif active_tab == 'billbro' %}
+                {# ================= Tab BillBro ================= #}
+                <div class="tabs__panel tabs__panel--active" id="tab-billbro" role="tabpanel"
+                     data-billbro-sync-url="{{ url_for('events.billbro_sync', event_id=event.id) }}">
+                    <div class="alert alert--info billbro-refresh" role="status" data-billbro-refresh hidden>
+                        {{ lucide_icon('info', 'alert__icon') }}
+                        <div class="alert__content">
+                            <p class="alert__message">Neue Werte da.</p>
+                        </div>
+                        <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--outline btn--sm">Aktualisieren</a>
                     </div>
 
-                    {# Zahlweg der Rechnung (Phase 4b): Vereinskonto oder auslegendes Mitglied #}
-                    {% if is_organizer or event.bill_paid_by %}
-                    <div class="card" id="billbro-payment">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                {{ lucide_icon('hand-coins') }}
-                                Zahlweg der Rechnung
-                            </h2>
-                        </div>
-                        <div class="card__body">
-                            {% if event.bill_paid_by %}
-                            <div class="info-row">
-                                <span class="info-row__label">Bezahlt über</span>
-                                <span class="info-row__value">
-                                    {% if event.is_paid_by_club %}
-                                    <span class="chip chip--info">Vereinskonto</span>
-                                    <br><span class="text-secondary">Die Anteile werden aufs Vereinskonto überwiesen und über den Kontoauszug-Import abgeglichen.</span>
-                                    {% else %}
-                                    <span class="chip chip--info">{{ event.bill_payer.display_name_with_spirit if event.bill_payer else 'Mitglied' }}</span>
-                                    <br><span class="text-secondary">Die Anteile gehen direkt an {{ event.bill_payer.display_name if event.bill_payer else 'das Mitglied' }} – ohne Vereinsbuchhaltung.</span>
-                                    {% endif %}
-                                </span>
-                            </div>
-                            {% endif %}
-                            {% if is_organizer %}
-                            <form method="POST" action="{{ url_for('billbro.set_payment', event_id=event.id) }}" class="form">
+                    {{ em.billbro_stepper(5 if has_final else billbro_phase) }}
+
+                    {% if is_organizer and not has_final %}
+                    <p class="wizard__hint">
+                        {% if billbro_optional %}BillBro ist bei diesem Event optional. {% endif %}
+                        Du rechnest im Assistenten Schritt für Schritt ab.
+                    </p>
+                    <p><a href="{{ url_for('billbro.settle', event_id=event.id) }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro abrechnen</span></a></p>
+                    {% endif %}
+
+                    {# Eigene Angaben (Mitglieder und Organisation, wenn anwesend) #}
+                    {% if is_attending and not has_final %}
+                        {% set my_done = participation.esstyp is not none and (not event.supports_ggl or participation.guess_bill_amount_rappen is not none) %}
+                        {% if not event.billbro_closed and (not my_done or (amount_error and amount_error.field == 'guess_amount')) %}
+                        {% set guess_error = amount_error.message if amount_error and amount_error.field == 'guess_amount' else None %}
+                        {% set selected_esstyp = (amount_error.esstyp if amount_error else None) or (participation.esstyp.value if participation.esstyp else None) %}
+                        <form method="POST" action="{{ url_for('billbro.compute', event_id=event.id) }}" class="form card" id="billbro-angaben" data-billbro-input>
+                            <div class="card__header"><h2 class="card__title">Deine Angaben</h2></div>
+                            <div class="card__body">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="form-row">
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="billbro-paid-by">Wer bezahlt die Rechnung?</label>
-                                        <select name="paid_by" id="billbro-paid-by" class="form-field__select" required>
-                                            <option value="vereinskonto" {{ 'selected' if event.is_paid_by_club else '' }}>Vereinskonto (Vereinskarte)</option>
-                                            <option value="mitglied" {{ 'selected' if event.is_paid_by_member else '' }}>Ein Mitglied legt aus</option>
-                                        </select>
-                                    </div>
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="billbro-payer">Auslegendes Mitglied</label>
-                                        <select name="payer_member_id" id="billbro-payer" class="form-field__select">
-                                            <option value="">–</option>
-                                            {% for p in event.participations if p.billbro_attending %}
-                                            <option value="{{ p.member_id }}" {{ 'selected' if event.bill_payer_member_id == p.member_id else '' }}>
-                                                {{ p.member.display_name_with_spirit }}
-                                            </option>
-                                            {% endfor %}
-                                        </select>
-                                        <span class="form-field__help">Nur nötig, wenn ein Mitglied auslegt.</span>
-                                    </div>
+                                <fieldset class="choice-list">
+                                    <legend class="choice-list__legend">Ess-Typ</legend>
+                                    {% for value, label in [('ALLIN', 'All-In'), ('NORMAL', 'Normal'), ('SPARSAM', 'Sparsam')] %}
+                                    <label class="choice-list__option"><input type="radio" name="esstyp" value="{{ value }}" required{% if selected_esstyp == value %} checked{% endif %}> {{ label }}</label>
+                                    {% endfor %}
+                                </fieldset>
+                                {% if event.supports_ggl %}
+                                <div class="form-field">
+                                    <label class="form-field__label" for="guess_amount">Deine Schätzung der Rechnung ohne Trinkgeld (CHF)</label>
+                                    <input type="text" id="guess_amount" name="guess_amount" class="form-field__input" inputmode="decimal" placeholder="z.B. 950.00" required
+                                           value="{{ amount_error.value if guess_error else '' }}"{% if guess_error %} aria-invalid="true" aria-describedby="guess_amount-error"{% else %} aria-describedby="guess_amount-help"{% endif %}>
+                                    {% if guess_error %}
+                                    <p class="form-field__error" id="guess_amount-error" role="alert">{{ guess_error }}</p>
+                                    {% else %}
+                                    <small class="form-field__help" id="guess_amount-help">Für die GGL. Bis die Runde geschlossen ist, kannst du sie ändern.</small>
+                                    {% endif %}
                                 </div>
-                                <div class="form-actions form-actions--start">
-                                    <button type="submit" class="btn btn--primary btn--sm">
-                                        {{ lucide_icon('check') }}
-                                        Zahlweg speichern
-                                    </button>
+                                {% endif %}
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn--primary">{{ lucide_icon('save') }}<span>Angaben speichern</span></button>
                                 </div>
-                            </form>
-                            {% endif %}
+                            </div>
+                        </form>
+                        {% else %}
+                        <div class="card" id="billbro-angaben">
+                            <div class="card__header"><h2 class="card__title">Deine Angaben</h2></div>
+                            <div class="card__body">
+                                <dl class="summary-list">
+                                    <dt>Ess-Typ</dt><dd>{{ em.esstyp_label(participation.esstyp) if participation.esstyp else 'Keine Angabe' }}</dd>
+                                    {% if event.supports_ggl %}<dt>Schätzung</dt><dd>{{ em.chf(participation.guess_bill_amount_rappen) }}</dd>{% endif %}
+                                </dl>
+                                {% if not event.billbro_closed %}
+                                <form method="POST" action="{{ url_for('billbro.update_guess', event_id=event.id) }}" class="form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn--outline btn--sm">{{ lucide_icon('square-pen') }}<span>Angaben ändern</span></button>
+                                </form>
+                                {% else %}
+                                <p class="text-secondary">Die Runde ist geschlossen. Änderungen macht die Organisation.</p>
+                                {% endif %}
+                            </div>
                         </div>
-                    </div>
-                    {% endif %}
-
-                    {% set share_label = '—' %}
-                    {% if has_final and participation and participation.billbro_attending %}
-                        {% set stored_share = event.billbro_stored_share(participation) %}
-                        {% if stored_share is not none %}
-                            {% set share_label = "%.2f"|format(stored_share / 100) ~ ' CHF' %}
                         {% endif %}
-                    {% endif %}
-                    {% set esstyp_label = participation.esstyp.value if participation and participation.esstyp else '—' %}
-
-                    {% if has_final %}
-                    <div class="metrics-spotlight" aria-label="Deine BillBro-Übersicht">
-                        <p class="metrics-spotlight__context">Deine Werte</p>
-                        <div class="metrics-spotlight__hero">
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Dein Anteil</span>
-                                <span class="metrics-spotlight__metric-value">{{ share_label }}</span>
-                            </div>
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Dein Esstyp</span>
-                                <span class="metrics-spotlight__metric-value">{{ esstyp_label }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    {% elif not has_final and not is_organizer %}
+                        <p class="text-secondary">Du warst nicht als anwesend erfasst. Das Ergebnis siehst du nach dem Abschluss.</p>
                     {% endif %}
 
-                    {# 1) Rechnungsübersicht (nur nach finalem Gesamtbetrag) #}
                     {% if has_final %}
-                    <div class="card mt-6">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <circle cx="11" cy="11" r="8"/>
-                                    <path d="m21 21-4.35-4.35"/>
-                                </svg>
-                                Rechnungsübersicht
-                            </h2>
-                        </div>
+                    {% set tip = event.gesamtbetrag_rappen - event.rechnungsbetrag_rappen %}
+                    <div class="card" id="billbro-anteil">
+                        <div class="card__header"><h2 class="card__title">{{ 'Dein Anteil' if own_claim or is_attending else 'Ergebnis' }}</h2></div>
                         <div class="card__body">
-                            <div class="info-row">
-                                <span class="info-row__label">Gesamtbetrag</span>
-                                <span class="info-row__value">{{ "%.2f"|format(event.gesamtbetrag_rappen / 100) }} CHF</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Trinkgeld</span>
-                                <span class="info-row__value">
-                                    {{ "%.2f"|format((event.gesamtbetrag_rappen - event.rechnungsbetrag_rappen) / 100) }} CHF
-                                    <small>({{ "%.1f"|format((event.gesamtbetrag_rappen - event.rechnungsbetrag_rappen) / event.rechnungsbetrag_rappen * 100) }}%)</small>
-                                </span>
-                            </div>
-                            {% for group in event.billbro_share_groups %}
-                            <div class="info-row">
-                                <span class="info-row__label">Anteil {{ group.label }}</span>
-                                <span class="info-row__value">{% if group.minimum is not none %}{{ "%.2f"|format(group.minimum / 100) }}{% if group.maximum != group.minimum %} – {{ "%.2f"|format(group.maximum / 100) }}{% endif %} CHF{% else %}Keine berechneten Anteile{% endif %}</span>
-                            </div>
-                            {% endfor %}
+                            {% set stored_share = event.billbro_stored_share(participation) if is_attending else None %}
+                            <dl class="summary-list">
+                                {% if stored_share is not none %}
+                                <dt>Anteil ({{ em.esstyp_label(participation.esstyp) }})</dt><dd>{{ em.chf(stored_share) }}</dd>
+                                <dt>An</dt><dd>{% if event.is_paid_by_club %}Verein{% elif event.bill_payer %}{{ event.bill_payer.display_name }}{% else %}–{% endif %}</dd>
+                                {% if own_claim and own_claim.creditor_member_id is none %}
+                                <dt>Bezahlt</dt><dd>{{ em.chf(own_claim.paid_rappen) }}</dd>
+                                <dt class="summary-list__total">Offen</dt><dd class="summary-list__total">{{ em.chf(own_claim.open_rappen) }}</dd>
+                                {% endif %}
+                                {% else %}
+                                <dt>Gesamtbetrag</dt><dd>{{ em.chf(event.gesamtbetrag_rappen) }}</dd>
+                                {% endif %}
+                            </dl>
+                            {% if has_own_billbro_claim %}
+                            <p><a href="{{ url_for('billbro.correction_balances', event_id=event.id) }}">{{ lucide_icon('receipt') }}Zahlungs- und Rückzahlungsstand ansehen</a></p>
+                            {% endif %}
+                            <details class="disclosure">
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}So setzt sich der Anteil zusammen</summary>
+                                <div class="disclosure__content">
+                                    <dl class="summary-list">
+                                        <dt>Gesamtbetrag</dt><dd>{{ em.chf(event.gesamtbetrag_rappen) }}</dd>
+                                        <dt>Davon Trinkgeld</dt><dd>{{ em.chf(tip) }}{% if event.rechnungsbetrag_rappen %} · {{ '%.1f'|format(tip / event.rechnungsbetrag_rappen * 100) }} %{% endif %}</dd>
+                                        {% for group in event.billbro_share_groups %}
+                                        <dt>{{ group.label }}</dt>
+                                        <dd>{% if group.minimum is not none %}je {{ em.chf(group.minimum) }}{% if group.maximum != group.minimum %} bis {{ em.chf(group.maximum) }}{% endif %}{% else %}niemand{% endif %}</dd>
+                                        {% endfor %}
+                                    </dl>
+                                </div>
+                            </details>
                         </div>
-                        {% if is_organizer %}
-                        <div class="card__footer">
-                            <a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Korrektur vorbereiten / Verlauf</a>
-                        </div>
-                        {% endif %}
                     </div>
+                    {% for row in private_reminders %}{{ private_reminder(row, 'event') }}{% endfor %}
 
-                    {# 2) Schätzungsrangliste (nur GGL / Monatsessen) #}
-                    {% if supports_ggl and has_bill %}
-                    {% set ranked = event.participations
-                            | selectattr('billbro_attending','equalto', True)
-                            | rejectattr('guess_bill_amount_rappen', 'equalto', none)
-                            | list %}
-                    {% set ranked = ranked|sort(attribute='diff_amount_rappen') %}
-                    <section id="billbro-guess-ranking" class="event-ratings-all" aria-labelledby="billbro-guess-ranking-heading">
-                        <h2 class="event-ratings-all__heading" id="billbro-guess-ranking-heading">
-                            {{ lucide_icon('medal') }}
-                            Schätzungsrangliste
-                        </h2>
-                        <div class="table-responsive data-table-wrap" role="region" aria-labelledby="billbro-guess-ranking-heading">
-                            <table class="data-table billbro-guess-ranking-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col" class="billbro-guess-ranking-table__col-rank">Rang</th>
-                                        <th scope="col" class="billbro-guess-ranking-table__col-name">Mitglied</th>
-                                        <th scope="col" class="billbro-guess-ranking-table__col-num">Schätzung</th>
-                                        <th scope="col" class="billbro-guess-ranking-table__col-num">Δ</th>
-                                    </tr>
-                                </thead>
+                    {% if event.supports_ggl and has_bill %}
+                    {% set ranked = event.participations|selectattr('billbro_attending', 'equalto', True)|rejectattr('guess_bill_amount_rappen', 'equalto', none)|list|sort(attribute='diff_amount_rappen') %}
+                    {% if ranked %}
+                    <section aria-labelledby="billbro-ranking-title" id="billbro-ranking">
+                        <h2 class="chart-panel__title" id="billbro-ranking-title">Schätzrangliste</h2>
+                        <div class="data-table-wrap">
+                            <table class="data-table ranking">
+                                <caption class="sr-only">Schätzrangliste, Rechnung {{ em.chf(event.rechnungsbetrag_rappen) }} ohne Trinkgeld</caption>
+                                <thead><tr><th scope="col" class="ranking__rank">{{ lucide_icon('trophy', 'ranking__rank-icon') }}<span class="sr-only">Rang</span></th><th scope="col">Name</th><th scope="col" class="ranking__value">Schätzung</th><th scope="col" class="ranking__value">Daneben</th></tr></thead>
                                 <tbody>
-                                {% for p in ranked %}
-                                    <tr class="{% if p.member_id == current_user.id %}billbro-guess-ranking-table__row--current{% endif %} {% if p.rank == 1 %}billbro-guess-ranking-table__row--rank-1{% elif p.rank == 2 %}billbro-guess-ranking-table__row--rank-2{% elif p.rank == 3 %}billbro-guess-ranking-table__row--rank-3{% endif %}">
-                                        <td class="billbro-guess-ranking-table__col-rank">{{ "%g"|format(p.rank) if p.rank is not none else "–" }}</td>
-                                        <td class="billbro-guess-ranking-table__col-name">{{ p.member.display_name_with_spirit }}</td>
-                                        <td class="billbro-guess-ranking-table__col-num">{{ "%.2f"|format((p.guess_bill_amount_rappen or 0)/100) }}&nbsp;CHF</td>
-                                        <td class="billbro-guess-ranking-table__col-num">{% if p.diff_amount_rappen is not none %}{{ "%.2f"|format(p.diff_amount_rappen/100) }}&nbsp;CHF{% else %}—{% endif %}</td>
+                                    {% for p in ranked %}
+                                    {% set me = p.member_id == current_user.id %}
+                                    <tr{% if me %} class="ranking__row--self"{% endif %}>
+                                        <td class="ranking__rank">{{ '%g'|format(p.rank) if p.rank is not none else '–' }}</td>
+                                        <td>{{ p.member.display_spirit_rufname }}{% if me %}<span class="sr-only"> (du)</span>{% endif %}</td>
+                                        <td class="ranking__value">{{ '%.2f'|format(p.guess_bill_amount_rappen / 100) }}</td>
+                                        <td class="ranking__value">{{ '%.2f'|format(p.diff_amount_rappen / 100) if p.diff_amount_rappen is not none else '–' }}</td>
                                     </tr>
-                                {% endfor %}
+                                    {% endfor %}
                                 </tbody>
                             </table>
                         </div>
+                        <p class="data-table-legend">Rechnung ohne Trinkgeld: {{ em.chf(event.rechnungsbetrag_rappen) }}</p>
                     </section>
                     {% endif %}
                     {% endif %}
-
-                    {% if supports_ggl %}
-                    <!-- 3) Deine Schätzung / Neue Schätzung als eigenständige Cards -->
-                    {% if participation and participation.has_guess %}
-                    <div class="card{% if (not has_final) or has_bill %} mt-6{% endif %}" id="billbro-my-guess">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="20 6 9 17 4 12"/>
-                                </svg>
-                                Deine Schätzung
-                            </h2>
-                        </div>
-                        <div class="card__body">
-                            <div class="info-row">
-                                <span class="info-row__label">Schätzung</span>
-                                <span class="info-row__value">{{ participation.display_guess }}</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Ess-Typ</span>
-                                <span class="info-row__value">{{ participation.esstyp.value if participation.esstyp else 'Nicht gewählt' }}</span>
-                            </div>
-                        </div>
-                        <div class="card__footer">
-                            {% if not event.billbro_closed %}
-                            <form method="POST" action="{{ url_for('billbro.update_guess', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--outline">
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                    </svg>
-                                    Schätzung bearbeiten
-                                </button>
-                            </form>
-                            {% else %}
-                            <p class="text-muted">BillBro ist abgeschlossen – keine Änderungen mehr möglich.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% else %}
-                    <div class="card{% if (not has_final) or has_bill %} mt-6{% endif %}" id="billbro-new-guess">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <circle cx="12" cy="12" r="10" />
-                                    <circle cx="12" cy="12" r="6" />
-                                    <circle cx="12" cy="12" r="2" />
-                                    <path d="m22 2-7.5 7.5" />
-                                    <path d="m16 2 6 6" />
-                                    <path d="M22 8h-4" />
-                                    <path d="M20 2v4" />
-                                </svg>
-                                Schätzung abgeben
-                            </h2>
-                        </div>
-                        <div class="card__body">
-                            {% if not event.billbro_closed %}
-                            {% if form is defined %}
-                                <form method="POST" action="{{ url_for('billbro.compute', event_id=event.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    
-                                    <div class="form-field">
-                                        {{ form.esstyp.label(class_="form-field__label") }}
-                                        {{ form.esstyp(class_="form-field__select") }}
-                                        {% if form.esstyp.errors %}
-                                        <span class="form-field__error">{{ form.esstyp.errors[0] }}</span>
-                                        {% endif %}
-                                    </div>
-                                    
-                                    <div class="form-field">
-                                        {{ form.guess_amount.label(class_="form-field__label") }}
-                                        {{ form.guess_amount(class_="form-field__input", placeholder="z.B. 45.50", required=true) }}
-                                        {% if form.guess_amount.errors %}
-                                        <span class="form-field__error">{{ form.guess_amount.errors[0] }}</span>
-                                        {% endif %}
-                                    </div>
-                                    
-                                    <div class="form-actions">
-                                        <button type="submit" class="btn btn--primary">
-                                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                <polyline points="20 6 9 17 4 12"/>
-                                            </svg>
-                                            Schätzung abgeben
-                                        </button>
-                                    </div>
-                                </form>
-                            {% else %}
-                                <p class="text-muted">Formular nicht verfügbar.</p>
-                            {% endif %}
-                            {% else %}
-                            <p class="text-muted">BillBro ist abgeschlossen – keine neuen Schätzungen möglich.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% endif %}
-                    {% else %}
-                    <!-- Ess-Typ only (kein GGL) -->
-                    {% if participation and participation.has_esstyp %}
-                    <div class="card{% if (not has_final) or has_bill %} mt-6{% endif %}" id="billbro-my-esstyp">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <polyline points="20 6 9 17 4 12"/>
-                                </svg>
-                                Dein Ess-Typ
-                            </h2>
-                        </div>
-                        <div class="card__body">
-                            <div class="info-row">
-                                <span class="info-row__label">Ess-Typ</span>
-                                <span class="info-row__value">{{ participation.esstyp.value }}</span>
-                            </div>
-                        </div>
-                        <div class="card__footer">
-                            {% if not event.billbro_closed %}
-                            <form method="POST" action="{{ url_for('billbro.update_guess', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--outline">Ess-Typ ändern</button>
-                            </form>
-                            {% else %}
-                            <p class="text-muted">BillBro ist abgeschlossen – keine Änderungen mehr möglich.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% elif participation and participation.billbro_attending %}
-                    <div class="card{% if (not has_final) or has_bill %} mt-6{% endif %}" id="billbro-new-esstyp">
-                        <div class="card__header">
-                            <h2 class="card__title">Ess-Typ wählen</h2>
-                        </div>
-                        <div class="card__body">
-                            {% if not event.billbro_closed %}
-                            {% if form is defined %}
-                                <form method="POST" action="{{ url_for('billbro.compute', event_id=event.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="form-field">
-                                        {{ form.esstyp.label(class_="form-field__label") }}
-                                        {{ form.esstyp(class_="form-field__select") }}
-                                        {% if form.esstyp.errors %}
-                                        <span class="form-field__error">{{ form.esstyp.errors[0] }}</span>
-                                        {% endif %}
-                                    </div>
-                                    <div class="form-actions">
-                                        <button type="submit" class="btn btn--primary">Ess-Typ speichern</button>
-                                    </div>
-                                </form>
-                            {% else %}
-                                <p class="text-muted">Formular nicht verfügbar.</p>
-                            {% endif %}
-                            {% else %}
-                            <p class="text-muted">BillBro ist abgeschlossen – keine Änderungen mehr möglich.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% endif %}
-                    {% endif %}
-
-                    {% if is_organizer %}
-                    <!-- Organizer: Anwesenheit -->
-                    <section id="billbro-attendance" class="event-ratings-all mt-6" aria-labelledby="billbro-attendance-heading">
-                        <h2 class="event-ratings-all__heading" id="billbro-attendance-heading">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                                <circle cx="9" cy="7" r="4"/>
-                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                            </svg>
-                            Anwesenheits-Check
-                        </h2>
-                        <p class="text-muted">Bestätige, wer wirklich anwesend ist, bevor du die Rechnung eingibst.</p>
-                        <div class="card-section card-section--subtle">
-                            <div class="card-section__body">
-                                    {% for member in all_members %}
-                                    {% set member_participation = event.participations|selectattr('member_id', 'equalto', member.id)|first %}
-                                    {% set present = member_participation and member_participation.billbro_attending %}
-                                    <div class="info-row"><span class="info-row__label">{{ member.display_name_with_spirit }}</span>
-                                    <div class="info-row__value info-row__value--actions">
-                                    <span>{{ 'Anwesend' if present else 'Abwesend' }} · Antwort: {{ member_participation.rsvp_label if member_participation else 'Keine Antwort' }}</span>
-                                    {% if not has_final %}<form method="POST" action="{{ url_for('billbro.mark_absent' if present else 'billbro.mark_present', event_id=event.id, member_id=member.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn--outline btn--sm">{{ 'Nicht da' if present else 'Ist da' }}</button></form>{% endif %}
-                                    </div></div>
-                                    {% endfor %}
-                            </div>
-                        </div>
-                        {% set total_attending = event.participations|selectattr('billbro_attending','equalto',True)|list %}
-                        {% if supports_ggl %}
-                        {% set pending_ready = total_attending|selectattr('guess_bill_amount_rappen','equalto',None)|list %}
-                        {% else %}
-                        {% set pending_ready = total_attending|rejectattr('esstyp')|list %}
-                        {% endif %}
-                        <div class="tool-strip__actions" role="group" aria-label="Aktionen Anwesenheits-Check">
-                            {% if event.billbro_closed %}
-                            <form method="POST" action="{{ url_for('billbro.toggle_billbro_status', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--outline">
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M3 12h18"/>
-                                        <path d="M12 3v18"/>
-                                    </svg>
-                                    {% if supports_ggl %}Schätzrunde öffnen{% else %}Ess-Typ-Runde öffnen{% endif %}
-                                </button>
-                            </form>
-                            {% elif pending_ready|length > 0 %}
-                            <span class="text-muted">{% if supports_ggl %}Warten auf Schätzungen{% else %}Warten auf Ess-Typen{% endif %} ({{ pending_ready|length }})</span>
-                            {% else %}
-                            <form method="POST" action="{{ url_for('billbro.toggle_billbro_status', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--primary">
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="20 6 9 17 4 12"/>
-                                    </svg>
-                                    {% if supports_ggl %}Schätzrunde schließen{% else %}Ess-Typ-Runde schließen{% endif %}
-                                </button>
-                            </form>
-                            {% endif %}
-                        </div>
-                    </section>
-                    {% endif %}
-
-                    <!-- Rechnung & Berechnung als eigenständige Cards -->
-
-                    {% if is_organizer and event.billbro_closed and not has_final %}
-                    <div class="card" id="billbro-enter-bill">
-                        <div class="card__header">
-                            <h2 class="card__title">Rechnungsbetrag eingeben</h2>
-                        </div>
-                        <div class="card__body">
-                            <form method="POST" action="{{ url_for('billbro.enter_bill', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="form-field">
-                                    <label class="form-field__label" for="rechnungsbetrag">Rechnungsbetrag (CHF)</label>
-                                    <input type="number" id="rechnungsbetrag" name="rechnungsbetrag" step="0.01" min="0" class="form-field__input" required>
-                                </div>
-                                <div class="form-actions">
-                                    <button type="submit" class="btn btn--primary">
-                                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <path d="M12 3v18"/>
-                                            <path d="M17 8H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6"/>
-                                        </svg>
-                                        Berechnen
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    {% if has_bill and not has_final %}
-                    <div class="card" id="billbro-tip-suggestion">
-                        <div class="card__header">
-                            <h2 class="card__title">Vorschlag Trinkgeld</h2>
-                        </div>
-                        <div class="card__body">
-                            <div class="info-row">
-                                <span class="info-row__label">Rechnungsbetrag</span>
-                                <span class="info-row__value">{{ "%.2f"|format(event.rechnungsbetrag_rappen / 100) }} CHF</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Trinkgeld (7%)</span>
-                                <span class="info-row__value">{{ "%.2f"|format(event.trinkgeld_rappen / 100) }} CHF</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Vorschlag Gesamtbetrag</span>
-                                <span class="info-row__value">{{ "%.2f"|format(((event.rechnungsbetrag_rappen + event.trinkgeld_rappen + 999) // 1000 * 1000) / 100) }} CHF</span>
-                            </div>
-                        </div>
-                        {% if is_organizer and not has_final %}
-                        <div class="card__footer">
-                            <form method="POST" action="{{ url_for('billbro.accept_suggested_total', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn--success">
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <polyline points="20 6 9 17 4 12"/>
-                                    </svg>
-                                    Eingaben speichern
-                                </button>
-                            </form>
-                            <button type="button" class="btn btn--outline" data-manual-toggle="manual-total">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M4 7h16"/>
-                                    <path d="M10 11h10"/>
-                                    <path d="M4 15h16"/>
-                                </svg>
-                                Gesamtbetrag anpassen
-                            </button>
-                        </div>
-                        {% endif %}
-                    </div>
-
-                    {% if is_organizer and not has_final %}
-                    <div class="card" id="manual-total" hidden>
-                        <div class="card__header">
-                            <h2 class="card__title">Vorschlag bearbeiten</h2>
-                        </div>
-                        <div class="card__body">
-                            <form method="POST" action="{{ url_for('billbro.set_total', event_id=event.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="form-field">
-                                    <label class="form-field__label" for="gesamtbetrag_manual">Gewünschter Gesamtbetrag (CHF)</label>
-                                    <input type="number" id="gesamtbetrag_manual" name="gesamtbetrag_manual" step="0.01" min="0" class="form-field__input" value="{{ event.gesamtbetrag_rappen / 100 if event.gesamtbetrag_rappen else '' }}" placeholder="z.B. {{ '%.0f'|format(((event.rechnungsbetrag_rappen + event.trinkgeld_rappen + 999) // 1000 * 1000) / 100) }}">
-                                </div>
-                                <div class="form-actions">
-                                    <button type="submit" class="btn btn--primary">
-                                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <polyline points="20 6 9 17 4 12"/>
-                                        </svg>
-                                        Gesamtbetrag speichern
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    {% if is_organizer and has_final %}
-                    <div class="page-actions page-actions--right">
-                        <a class="btn btn--outline" href="{{ url_for('billbro.correction', event_id=event.id) }}">Korrektur vorbereiten / Verlauf</a>
-                    </div>
-                    {% endif %}
-                    {% endif %}
-
-                    {% else %}
-                    <div class="card">
-                        <div class="card__body">
-                            <p>BillBro steht nur Teilnehmenden zur Verfügung.</p>
-                        </div>
-                    </div>
                     {% endif %}
                 </div>
 
-                {% if event.allow_ratings %}
-                <!-- Tab: Bewertungen -->
-                        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'ratings' else '' }}" id="tab-ratings" role="tabpanel">
-                    {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                    {% for category, message in messages %}
-                    <div class="alert alert--{{ 'error' if category == 'error' else ('success' if category == 'success' else 'info') }}" role="status">
-                        {% if category == 'error' %}{{ lucide_icon('circle-alert', 'icon alert__icon') }}{% elif category == 'success' %}{{ lucide_icon('circle-check', 'icon alert__icon') }}{% else %}{{ lucide_icon('info', 'icon alert__icon') }}{% endif %}
-                        <div class="alert__content">
-                            <div class="alert__message">{{ message }}</div>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    {% endif %}
-                    {% endwith %}
-
+            {% elif active_tab == 'ratings' %}
+                {# ================= Tab Bewertungen ================= #}
+                <div class="tabs__panel tabs__panel--active" id="tab-ratings" role="tabpanel">
                     {% if average_ratings.count > 0 %}
-                    <div class="metrics-spotlight">
-                        <p class="metrics-spotlight__context">{{ average_ratings.count }} Bewertung{% if average_ratings.count != 1 %}en{% endif %} · Durchschnitt</p>
-                        <div class="metrics-spotlight__hero" aria-label="Durchschnittswerte aller Bewertungen">
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Gesamt</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.overall }}</span>
-                            </div>
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Essen</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.food }}</span>
-                            </div>
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Getränke</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.drinks }}</span>
-                            </div>
-                            <div class="metrics-spotlight__metric">
-                                <span class="metrics-spotlight__metric-label">Service</span>
-                                <span class="metrics-spotlight__metric-value">{{ average_ratings.service }}</span>
-                            </div>
-                        </div>
-                    </div>
+                    <dl class="metric-tiles" aria-label="Durchschnitt aus {{ average_ratings.count }} Bewertung{{ 'en' if average_ratings.count != 1 }}">
+                        <div class="metric-tile"><dt class="metric-tile__label">Gesamt</dt><dd class="metric-tile__value">{{ average_ratings.overall }} <span class="metric-tile__unit">von 5</span></dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Essen</dt><dd class="metric-tile__value">{{ average_ratings.food }}</dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Getränke</dt><dd class="metric-tile__value">{{ average_ratings.drinks if average_ratings.drinks is not none else '–' }}</dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Service</dt><dd class="metric-tile__value">{{ average_ratings.service if average_ratings.service is not none else '–' }}</dd></div>
+                    </dl>
                     {% else %}
-                    <div class="empty-state" role="status">
-                        <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('star') }}</div>
-                        <p class="empty-state__message">Für dieses Event liegen noch keine Bewertungen vor.</p>
-                    </div>
+                    <p class="text-secondary">Noch nicht bewertet.</p>
                     {% endif %}
 
                     {% if can_rate %}
-                        {% set show_rating_form = (not user_rating) or rating_edit_mode %}
-                        {% set show_rating_actions = user_rating and (not rating_edit_mode) %}
-                        {% if show_rating_form %}
-                        <div class="card mt-6" id="event-ratings-form">
-                            <div class="card__header">
-                                <h2 class="card__title">
-                                    {{ lucide_icon('star') }}
-                                    Deine Bewertung
-                                </h2>
-                            </div>
+                        {% if user_rating and not rating_edit_mode %}
+                        <div class="card" id="event-ratings-form">
+                            <div class="card__header"><h2 class="card__title">Deine Bewertung</h2></div>
                             <div class="card__body">
-                                {% if user_rating and rating_edit_mode %}
-                                <form method="POST" action="{{ url_for('ratings.edit_rating', event_id=event.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="form-row">
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="food_rating_edit">Essen</label>
-                                            <select id="food_rating_edit" name="food_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.food_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="drinks_rating_edit">Getränke</label>
-                                            <select id="drinks_rating_edit" name="drinks_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.drinks_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="service_rating_edit">Service</label>
-                                            <select id="service_rating_edit" name="service_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}" {% if user_rating.service_rating == score %}selected{% endif %}>{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="highlights_edit">Highlights (optional)</label>
-                                        <textarea id="highlights_edit" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?">{{ user_rating.highlights or '' }}</textarea>
-                                    </div>
-                                    <div class="form-actions">
-                                        <a class="btn btn--outline" href="{{ url_for('events.detail', event_id=event.id, tab='ratings', _anchor='event-ratings-all') }}">Abbrechen</a>
-                                        <button type="submit" class="btn btn--primary">
-                                            {{ lucide_icon('star') }}
-                                            Änderungen speichern
-                                        </button>
-                                    </div>
-                                </form>
-                                {% else %}
-                                <form method="POST" action="{{ url_for('ratings.rate_event', event_id=event.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <div class="form-row">
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="food_rating_new">Essen</label>
-                                            <select id="food_rating_new" name="food_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="drinks_rating_new">Getränke</label>
-                                            <select id="drinks_rating_new" name="drinks_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-field">
-                                            <label class="form-field__label" for="service_rating_new">Service</label>
-                                            <select id="service_rating_new" name="service_rating" class="form-field__select" required>
-                                                {% for score in [5,4,3,2,1] %}
-                                                <option value="{{ score }}">{{ score }} / 5</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div class="form-field">
-                                        <label class="form-field__label" for="highlights_new">Highlights (optional)</label>
-                                        <textarea id="highlights_new" name="highlights" class="form-field__textarea" rows="3" placeholder="Was war besonders gut?"></textarea>
-                                    </div>
-                                    <div class="form-actions">
-                                        <button type="submit" class="btn btn--primary">
-                                            {{ lucide_icon('star') }}
-                                            Bewertung speichern
-                                        </button>
-                                    </div>
-                                </form>
-                                {% endif %}
+                                <dl class="summary-list">
+                                    <dt>Essen</dt><dd>{{ user_rating.food_rating }} von 5</dd>
+                                    <dt>Getränke</dt><dd>{{ user_rating.drinks_rating ~ ' von 5' if user_rating.drinks_rating else 'Keine Angabe' }}</dd>
+                                    <dt>Service</dt><dd>{{ user_rating.service_rating ~ ' von 5' if user_rating.service_rating else 'Keine Angabe' }}</dd>
+                                    {% if user_rating.highlights %}<dt>Highlight</dt><dd>{{ user_rating.highlights }}</dd>{% endif %}
+                                </dl>
+                                <div class="form-actions form-actions--start">
+                                    <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings', edit_rating='1', _anchor='event-ratings-form') }}" class="btn btn--outline btn--sm">{{ lucide_icon('square-pen') }}<span>Bearbeiten</span></a>
+                                    <button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-rating-delete">{{ lucide_icon('trash-2') }}<span>Löschen</span></button>
+                                </div>
                             </div>
                         </div>
-                        {% endif %}
-                        {% if show_rating_actions %}
-                        <div id="event-ratings-actions" class="tool-surface event-ratings-toolbar mt-6" role="region" aria-label="Aktionen zu deiner Bewertung">
-                            <p class="event-ratings-toolbar__hint">Du hast das Event bewertet. Deine Bewertung:</p>
-                            <div class="event-ratings-toolbar__actions">
-                                <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings', edit_rating='1', _anchor='event-ratings-form') }}" class="btn btn--primary" aria-label="Bewertung bearbeiten">
-                                    {{ lucide_icon('square-pen') }}
-                                    Bearbeiten
-                                </a>
-                                <form method="POST" action="{{ url_for('ratings.delete_rating', event_id=event.id) }}" class="form form--inline">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn--danger" aria-label="Bewertung löschen" onclick="return confirm('Bewertung wirklich löschen?');">
-                                        {{ lucide_icon('trash-2') }}
-                                        Löschen
-                                    </button>
-                                </form>
+                        {{ em.confirm_dialog('dialog-rating-delete', 'Bewertung löschen?', 'Deine Bewertung für dieses Event wird gelöscht. Du kannst danach neu bewerten.', url_for('ratings.delete_rating', event_id=event.id), 'Bewertung löschen', 'Nicht löschen') }}
+                        {% else %}
+                        {% set editing = user_rating and rating_edit_mode %}
+                        <form method="POST" action="{{ url_for('ratings.edit_rating' if editing else 'ratings.rate_event', event_id=event.id) }}" class="form card" id="event-ratings-form">
+                            <div class="card__header"><h2 class="card__title">Deine Bewertung</h2></div>
+                            <div class="card__body">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {{ em.rating_input('food_rating', 'Essen', user_rating.food_rating if editing else None) }}
+                                {# Getraenke und Service bleiben Pflicht, bis F7 (Migration) freigegeben ist. #}
+                                {{ em.rating_input('drinks_rating', 'Getränke', user_rating.drinks_rating if editing else None, optional=True) }}
+                                {{ em.rating_input('service_rating', 'Service', user_rating.service_rating if editing else None, optional=True) }}
+                                <div class="form-field">
+                                    <label class="form-field__label" for="highlights">Highlight (optional)</label>
+                                    <input type="text" id="highlights" name="highlights" class="form-field__input" maxlength="500" placeholder="z.B. das Tiramisu" value="{{ user_rating.highlights or '' if editing else '' }}">
+                                </div>
+                                <div class="form-actions">
+                                    {% if editing %}<a class="btn btn--outline" href="{{ url_for('events.detail', event_id=event.id, tab='ratings') }}">Abbrechen</a>{% endif %}
+                                    <button type="submit" class="btn btn--primary">{{ lucide_icon('save') }}<span>{{ 'Änderungen speichern' if editing else 'Bewertung speichern' }}</span></button>
+                                </div>
                             </div>
-                        </div>
+                        </form>
                         {% endif %}
+                    {% elif may_rate %}
+                        <p class="text-secondary">Bewerten ist ab dem Eventtag möglich.</p>
                     {% else %}
-                    <div class="card">
-                        <div class="card__body">
-                            <p>Bewertungen stehen nur Teilnehmenden oder Organisatoren zur Verfügung.</p>
-                        </div>
-                    </div>
+                        <p class="text-secondary">Bewerten können nur Anwesende und die Organisation.</p>
                     {% endif %}
 
-                    <section id="event-ratings-all" class="event-ratings-all" aria-labelledby="event-ratings-all-heading">
-                        <h2 class="event-ratings-all__heading" id="event-ratings-all-heading">
-                            {{ lucide_icon('users') }}
-                            Alle Bewertungen
-                        </h2>
-                        {% if event_ratings %}
-                        <div class="table-responsive data-table-wrap" role="region" aria-labelledby="event-ratings-all-heading">
-                            <table class="data-table events-ratings-others-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col" class="events-ratings-others-table__col-member">Mitglied</th>
-                                        <th scope="col" class="events-ratings-others-table__col-score">Gesamt</th>
-                                        <th scope="col" class="events-ratings-others-table__col-score">Essen</th>
-                                        <th scope="col" class="events-ratings-others-table__col-score">Getränke</th>
-                                        <th scope="col" class="events-ratings-others-table__col-score">Service</th>
-                                        <th scope="col" class="events-ratings-others-table__col-highlight">Highlight</th>
-                                    </tr>
-                                </thead>
+                    {% set others = event_ratings|rejectattr('participant_id', 'equalto', current_user.id)|list %}
+                    {% if others %}
+                    <section aria-labelledby="ratings-others-title" id="event-ratings-all">
+                        <h2 class="chart-panel__title" id="ratings-others-title">Bewertungen der anderen ({{ others|length }})</h2>
+                        <div class="data-table-wrap">
+                            <table class="data-table ranking">
+                                <caption class="sr-only">Bewertungen der anderen</caption>
+                                <thead><tr><th scope="col">Name</th><th scope="col" class="ranking__value">Ges.</th><th scope="col" class="ranking__value">Essen</th><th scope="col" class="ranking__value">Getr.</th><th scope="col" class="ranking__value">Serv.</th></tr></thead>
                                 <tbody>
-                                    {% for rating in event_ratings %}
-                                    <tr class="{{ 'events-ratings-others-table__row--current' if rating.participant_id == current_user.id else '' }}">
-                                        <td class="events-ratings-others-table__col-member">
-                                            {{ rating.participant.display_spirit_rufname if rating.participant else 'Mitglied' }}{% if rating.participant_id == current_user.id %}<span class="text-secondary"> (du)</span>{% endif %}
-                                        </td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.average_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.food_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.drinks_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-score">{{ rating.service_rating }}/5</td>
-                                        <td class="events-ratings-others-table__col-highlight">{% if rating.highlights %}<span class="events-ratings-others-table__highlight-text">{{ rating.highlights }}</span>{% else %}<span class="events-ratings-others-table__dash">—</span>{% endif %}</td>
+                                    {% for r in others %}
+                                    <tr>
+                                        <td>{{ r.participant.display_spirit_rufname if r.participant else 'Mitglied' }}</td>
+                                        <td class="ranking__value">{{ r.average_rating }}</td>
+                                        <td class="ranking__value">{{ r.food_rating }}</td>
+                                        <td class="ranking__value">{{ r.drinks_rating or '–' }}</td>
+                                        <td class="ranking__value">{{ r.service_rating or '–' }}</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
                             </table>
                         </div>
-                        {% else %}
-                        <div class="empty-state" role="status">
-                            <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('users') }}</div>
-                            <p class="empty-state__message">Noch keine Bewertungen vorhanden.</p>
+                        <p class="data-table-legend">Ges. Gesamt · Getr. Getränke · Serv. Service</p>
+                        {% set highlights = others|selectattr('highlights')|list %}
+                        {% if highlights %}
+                        <div class="event-highlights">
+                        <h3 class="number-story__heading">{{ lucide_icon('sparkles') }}Highlights</h3>
+                        {% for r in highlights %}
+                        <p class="number-story__fact">«{{ r.highlights }}» · {{ r.participant.display_spirit_rufname if r.participant else 'Mitglied' }}</p>
+                        {% endfor %}
                         </div>
                         {% endif %}
                     </section>
+                    {% endif %}
                 </div>
-                {% endif %}
+            {% endif %}
             </div>
         </div>
 
+        {# ---------- Seitenende: Vorheriges / Naechstes ---------- #}
+        {% if prev_event or next_event %}
+        <nav class="pager" aria-label="Weitere Events">
+            {% if prev_event %}
+            <a class="btn btn--outline pager__prev" href="{{ url_for('events.detail', event_id=prev_event.id, tab=active_tab) }}">{{ lucide_icon('chevron-left') }}<span>Vorheriges</span></a>
+            {% else %}
+            <span class="btn btn--outline pager__prev" aria-disabled="true">{{ lucide_icon('chevron-left') }}<span>Vorheriges</span></span>
+            {% endif %}
+            <span class="pager__status">{{ em.type_label(event) }}</span>
+            {% if next_event %}
+            <a class="btn btn--outline pager__next" href="{{ url_for('events.detail', event_id=next_event.id, tab=active_tab) }}"><span>Nächstes</span>{{ lucide_icon('chevron-right') }}</a>
+            {% else %}
+            <span class="btn btn--outline pager__next" aria-disabled="true"><span>Nächstes</span>{{ lucide_icon('chevron-right') }}</span>
+            {% endif %}
+        </nav>
+        {% endif %}
+
+        {# ---------- Weitere Aktionen ---------- #}
+        {% set can_correct = is_organizer and has_final %}
+        {% set can_drafts = can_read_billbro_drafts and event.is_paid_by_club and has_final %}
+        {% set can_delete = current_user.is_admin() and not (event.datum.date() < today_date) %}
+        {% set more_count = [can_correct, can_drafts, can_delete]|select|list|length %}
+        {% if more_count %}
+        <details class="disclosure">
+            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen ({{ more_count }})</summary>
+            <div class="disclosure__content">
+                <ul class="more-actions">
+                    {% if can_correct %}
+                    <li class="more-actions__item">
+                        <a href="{{ url_for('billbro.correction', event_id=event.id) }}" class="btn btn--outline btn--sm">Korrektur vorbereiten</a>
+                        <p class="more-actions__text">Beträge nachträglich ändern, mit Vorschau Vorher/Nachher und Verlauf.</p>
+                    </li>
+                    {% endif %}
+                    {% if can_drafts %}
+                    <li class="more-actions__item">
+                        <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}" class="btn btn--outline btn--sm">Vereinskorrektur ansehen</a>
+                        <p class="more-actions__text">Entwürfe bei schon erfassten Zahlungen; die Abrechnung ändert sich erst nach der Prüfung.</p>
+                    </li>
+                    {% endif %}
+                    {% if can_delete %}
+                    <li class="more-actions__item">
+                        <button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-event-delete">{{ lucide_icon('trash-2') }}<span>Event löschen</span></button>
+                        <p class="more-actions__text">Löscht das Event mit allen Antworten. Nur für künftige Events.</p>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </details>
+        {% if can_delete %}
+        {{ em.confirm_dialog('dialog-event-delete', 'Event löschen?', 'Das ' ~ em.title_label(event) ~ ' wird mit allen Antworten gelöscht. Das lässt sich nicht rückgängig machen.', url_for('events.delete', event_id=event.id), 'Event löschen', 'Nicht löschen') }}
+        {% endif %}
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-(function () {
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  bindDisclosure('event-detail-edit-disclosure', 'gourmen:eventDetailEditDisclosureOpen', false);
-})();
-
-document.addEventListener('DOMContentLoaded', function() {
-    // Handle RSVP reminder button
-    const rsvpReminderBtn = document.querySelector('.send-rsvp-reminder-btn');
-    if (rsvpReminderBtn) {
-        rsvpReminderBtn.addEventListener('click', function() {
-            if (confirm('Push-Benachrichtigung an alle Mitglieder senden, die noch nicht geantwortet haben?\n\nHinweis: Nur Mitglieder mit aktivierten Push-Benachrichtigungen erhalten die Erinnerung.')) {
-                const eventId = this.getAttribute('data-event-id');
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = '/events/' + eventId + '/send_rsvp_reminder';
-                
-                const csrf = document.createElement('input');
-                csrf.type = 'hidden';
-                csrf.name = 'csrf_token';
-                csrf.value = '{{ csrf_token() }}';
-                form.appendChild(csrf);
-                
-                document.body.appendChild(form);
-                form.submit();
-            }
-        });
-    }
-    
-    // Handle delete event buttons
-    document.querySelectorAll('.delete-event-btn').forEach(function(button) {
-        button.addEventListener('click', function() {
-            const eventId = this.getAttribute('data-event-id');
-            const eventTitle = this.getAttribute('data-event-title');
-            
-            if (confirm('Möchtest du das Event "' + eventTitle + '" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.')) {
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = '/events/' + eventId + '/delete';
-                
-                const csrf = document.createElement('input');
-                csrf.type = 'hidden';
-                csrf.name = 'csrf_token';
-                csrf.value = '{{ csrf_token() }}';
-                form.appendChild(csrf);
-                
-                document.body.appendChild(form);
-                form.submit();
-            }
-        });
-    });
-
-    // Manuelle Gesamtbetragsanpassung ein-/ausblenden
-    document.querySelectorAll('[data-manual-toggle]').forEach((button) => {
-        const targetId = button.getAttribute('data-manual-toggle');
-        const target = document.getElementById(targetId);
-        if (!target) return;
-
-        button.addEventListener('click', () => {
-            const willShow = target.hasAttribute('hidden');
-            if (willShow) {
-                target.removeAttribute('hidden');
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                target.setAttribute('hidden', '');
-            }
-        });
-    });
-
-    // Scroll to anchor nach Redirect (BillBro); doppelter Frame: Layout nach Tab-Panel
-    const hash = window.location.hash ? window.location.hash.substring(1) : null;
-    if (hash) {
-        const scrollToHash = () => {
-            const target = document.getElementById(hash);
-            if (target) {
-                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        };
-        scrollToHash();
-        requestAnimationFrame(() => requestAnimationFrame(scrollToHash));
-    }
-
-    (function billbroBackgroundSync() {
-        const billbroPanel = document.getElementById('tab-billbro');
-        if (!billbroPanel || billbroPanel.dataset.billbroActive !== '1') return;
-        const syncUrl = billbroPanel.dataset.billbroSyncUrl;
-        if (!syncUrl) return;
-        const INTERVAL_MS = 12000;
-        let lastSig = null;
-        async function pull() {
-            if (document.visibilityState !== 'visible') return;
-            try {
-                const r = await fetch(syncUrl, { credentials: 'same-origin', cache: 'no-store' });
-                if (!r.ok) return;
-                const data = await r.json();
-                const sig = JSON.stringify(data);
-                if (lastSig !== null && sig !== lastSig) {
-                    window.location.reload();
-                    return;
-                }
-                lastSig = sig;
-            } catch (e) { /* offline / Flugmodus */ }
-        }
-        pull();
-        setInterval(pull, INTERVAL_MS);
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') pull();
-        });
-    })();
-});
-</script>
+<script src="{{ url_for('static', filename='js/v2/event-detail.js') }}?v=1.0.0" defer></script>
 {% endblock %}

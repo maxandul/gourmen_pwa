@@ -66,7 +66,7 @@ def test_original_finalization_claims_display_and_repeat(app,client,round_data,e
         assert sum(c.expected_rappen for c in MemberClaim.query.all())==10000
         assert Shares.groups(event)[1]==dict(label='Normal',minimum=3333,maximum=3334)
     response=client.get(f'/events/{round_data[1]}?tab=billbro')
-    assert response.status_code==200 and '33.34 CHF' in response.text and '33.33' in response.text
+    assert response.status_code==200 and 'CHF 33.34' in response.text and '33.33' in response.text
     sync=client.get(f'/events/{round_data[1]}/billbro-sync')
     assert sync.status_code==200 and sync.json['own_share_rappen']==3334
     assert sync.json['betrag_normal_rappen'] is None and sync.json['rounding_rule']==Shares.RULE
@@ -132,7 +132,7 @@ def test_zero_shares_visible_without_fictitious_claims(app,client,round_data):
         zero_member=parts[1].member_id
     with client.session_transaction() as state:state['_user_id']=auth_id(client,zero_member);state['_fresh']=True
     response=client.get(f'/events/{round_data[1]}?tab=billbro')
-    assert response.status_code==200 and '0.00 CHF' in response.text
+    assert response.status_code==200 and 'CHF 0.00' in response.text
 
 
 def test_historical_results_are_not_recomputed(app,client,round_data):
@@ -140,7 +140,7 @@ def test_historical_results_are_not_recomputed(app,client,round_data):
         event=db.session.get(Event,round_data[1]);event.gesamtbetrag_rappen=10000;event.betrag_normal_rappen=3335
         db.session.commit()
     response=client.get(f'/events/{round_data[1]}?tab=billbro')
-    assert response.status_code==200 and '33.35 CHF' in response.text
+    assert response.status_code==200 and 'CHF 33.35' in response.text
     assert client.post(f'/billbro/{round_data[1]}/set_total',data={'gesamtbetrag_manual':'100'}).status_code==400
     with app.app_context():
         event=db.session.get(Event,round_data[1]);assert event.betrag_normal_rappen==3335 and event.rounding_rule=='ceil_10'

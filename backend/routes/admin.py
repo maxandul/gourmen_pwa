@@ -356,45 +356,6 @@ def _commit_member_form(form):
         return False
     return True
 
-class EventForm(FlaskForm):
-    datum = DateField('Datum', validators=[DataRequired()])
-    event_typ = SelectField('Event-Typ', choices=[
-        (EventType.MONATSESSEN.value, 'Monatsessen'),
-        (EventType.AUSFLUG.value, 'Ausflug'),
-        (EventType.GENERALVERSAMMLUNG.value, 'Generalversammlung'),
-        (EventType.VORSTANDSSITZUNG.value, 'Vorstandssitzung'),
-        (EventType.ESSEN_BUCHHALTUNG.value, 'Essen (Buchhaltung)'),
-    ], validators=[DataRequired()])
-    audience = SelectField('Sichtbarkeit', choices=[
-        (EventAudience.ALL.value, 'Alle Mitglieder'),
-        (EventAudience.BOARD.value, 'Nur Vorstand'),
-    ], validators=[DataRequired()], default=EventAudience.ALL.value)
-    organisator_id = SelectField('Organisator', coerce=int, validators=[DataRequired()])
-    
-    # Restaurant fields
-    restaurant = StringField('Restaurant/Location')
-    kueche = StringField('Küche/Beschreibung')
-    website = StringField('Website')
-    
-    # Google Places fields (hidden, populated by JavaScript)
-    place_id = StringField('Place ID')
-    place_name = StringField('Place Name')
-    place_address = StringField('Place Address')
-    place_lat = StringField('Place Latitude')
-    place_lng = StringField('Place Longitude')
-    place_types = StringField('Place Types')
-    place_website = StringField('Place Website')
-    place_maps_url = StringField('Place Maps URL')
-    place_price_level = StringField('Place Price Level')
-    place_street_number = StringField('Place Street Number')
-    place_route = StringField('Place Route')
-    place_postal_code = StringField('Place Postal Code')
-    place_locality = StringField('Place Locality')
-    place_country = StringField('Place Country')
-    
-    notizen = StringField('Notizen/Reservationsdetails')
-    submit = SubmitField('Erstellen')
-
 @bp.route('/members')
 @login_required
 @verein_member_required
@@ -792,90 +753,8 @@ def member_sensitive(member_id):
 @bp.route('/events/new', methods=['GET', 'POST'])
 @login_required
 def create_event():
-    """Create an event within the actor's area."""
-    if not AreaPermissionService.has_scope(current_user, 'travel_manage'):
-        abort(403)
-    form = EventForm()
-    if not current_user.is_admin():
-        form.event_typ.choices = [('AUSFLUG', 'Ausflug')]
-        if request.method == 'GET':
-            form.event_typ.data = 'AUSFLUG'
-
-    kuechen_suggestions = Event.suggested_kueche_labels()
-    
-    # Populate organisator choices
-    form.organisator_id.choices = [(m.id, m.display_name) for m in Member.query.filter_by(is_active=True).all()]
-    
-    if form.validate_on_submit():
-        # Set event time to 23:59:59 of the selected date
-        from datetime import datetime, time
-        event_datetime = datetime.combine(form.datum.data, time(23, 59, 59))
-        
-        event_typ = EventType(form.event_typ.data)
-        event = Event(
-            datum=event_datetime,
-            event_typ=event_typ,
-            audience=Event.resolve_audience_for_type(event_typ, form.audience.data),
-            organisator_id=form.organisator_id.data,
-            season=form.datum.data.year,
-            published=True
-        )
-        
-        # Set restaurant details
-        if form.restaurant.data:
-            event.restaurant = form.restaurant.data
-        if form.kueche.data:
-            event.kueche = form.kueche.data
-        if form.website.data:
-            event.website = form.website.data
-        _notizen = (form.notizen.data or '').strip()
-        event.notizen = _notizen if _notizen else None
-        
-        # Set Google Places data if available
-        if form.place_id.data or form.place_name.data or form.place_address.data:
-            event.place_id = form.place_id.data
-            event.place_name = form.place_name.data
-            event.place_address = form.place_address.data
-            event.place_lat = float(form.place_lat.data) if form.place_lat.data else None
-            event.place_lng = float(form.place_lng.data) if form.place_lng.data else None
-            event.place_types = json.loads(form.place_types.data) if form.place_types.data else None
-            event.place_website = form.place_website.data
-            event.place_maps_url = form.place_maps_url.data
-            event.place_price_level = int(form.place_price_level.data) if form.place_price_level.data else None
-            event.place_street_number = form.place_street_number.data
-            event.place_route = form.place_route.data
-            event.place_postal_code = form.place_postal_code.data
-            event.place_locality = form.place_locality.data
-            event.place_country = form.place_country.data
-        
-        db.session.add(event)
-        db.session.flush()  # Get event ID
-        
-        # Automatically add organizer as participant
-        from backend.models.participation import Participation
-        from datetime import datetime
-        organizer_participation = Participation(
-            member_id=event.organisator_id,
-            event_id=event.id,
-            teilnahme=True,
-            responded_at=datetime.utcnow()
-        )
-        db.session.add(organizer_participation)
-        
-        db.session.commit()
-        
-        SecurityService.log_audit_event(
-            AuditAction.ADMIN_CREATE_EVENT, 'event', event.id
-        )
-        
-        flash('Event erfolgreich erstellt! Organisator automatisch als Teilnehmer hinzugefügt.', 'success')
-        return redirect(url_for('events.detail', event_id=event.id))
-    
-    return render_template(
-        'admin/create_event.html',
-        form=form,
-        kuechen_suggestions=kuechen_suggestions,
-    )
+    """Alte Adresse: Event erfassen liegt seit UX-2 unter /events/new (F15)."""
+    return redirect(url_for('events.new'), code=308)
 
 @bp.route('/members/<int:member_id>/reset-password', methods=['GET', 'POST'])
 @login_required

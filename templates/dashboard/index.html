@@ -2,7 +2,7 @@
 {% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
+  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
 </svg>
 {%- endmacro %}
 
@@ -50,28 +50,6 @@
 
     <div class="page-content">
 
-        {% if hamburg2026_visible %}
-        <section class="dashboard-trip-hero" aria-labelledby="dashboard-trip-hero-heading">
-            <a class="dashboard-trip-hero__link" href="{{ url_for('events.hamburg2026') }}" aria-describedby="dashboard-trip-hero-meta">
-                <span class="dashboard-trip-hero__logo" aria-hidden="true">
-                    <img src="{{ url_for('static', filename='img/brand/logo-round-256.fcebdffa.webp') }}" alt="">
-                </span>
-                <span class="dashboard-trip-hero__body">
-                    <span class="dashboard-trip-hero__eyebrow">5 Jahre Gourmen</span>
-                    <span class="dashboard-trip-hero__title" id="dashboard-trip-hero-heading">Hamburg 2026</span>
-                    <span class="dashboard-trip-hero__meta" id="dashboard-trip-hero-meta">
-                        <span class="dashboard-trip-hero__countdown" data-trip-countdown data-trip-target="2026-05-29T08:30:00+02:00">Noch …</span>
-                        <span class="dashboard-trip-hero__dot" aria-hidden="true">·</span>
-                        <span>29.–31. Mai · ZRH ↔ HAM</span>
-                    </span>
-                </span>
-                <span class="dashboard-trip-hero__cta" aria-hidden="true">
-                    <span class="dashboard-trip-hero__cta-label">Reise-Tool</span>
-                    {{ lucide_icon('chevron-right', 'icon dashboard-trip-hero__chev') }}
-                </span>
-            </a>
-        </section>
-        {% endif %}
 
         {% if today_billbro_event or retro_cleanup_progress.pending > 0 or rsvp_prompt_event or restaurant_due_event %}
         <section class="dashboard-intent" aria-labelledby="dashboard-todo-heading">
@@ -231,34 +209,4 @@
     </div>
 </div>
 
-<script>
-(function() {
-
-document.addEventListener('DOMContentLoaded', function() {
-
-    // Hamburg-2026-Countdown im Trip-Hero (rerendered jede Minute)
-    const tripCountdownEl = document.querySelector('[data-trip-countdown]');
-    if (tripCountdownEl) {
-        const target = new Date(tripCountdownEl.dataset.tripTarget).getTime();
-        const fmt = (n) => n.toLocaleString('de-CH');
-        const tick = () => {
-            const diff = target - Date.now();
-            if (diff <= 0) { tripCountdownEl.textContent = 'Es geht los'; return; }
-            const days = Math.floor(diff / 86400000);
-            const hours = Math.floor((diff % 86400000) / 3600000);
-            const mins = Math.floor((diff % 3600000) / 60000);
-            if (days >= 2) {
-                tripCountdownEl.textContent = 'Noch ' + fmt(days) + ' Tage';
-            } else if (days >= 1) {
-                tripCountdownEl.textContent = 'Noch ' + days + 'd · ' + hours + 'h';
-            } else {
-                tripCountdownEl.textContent = 'Noch ' + hours + 'h · ' + mins + 'min';
-            }
-        };
-        tick();
-        setInterval(tick, 60000);
-    }
-});
-})();
-</script>
 {% endblock %}

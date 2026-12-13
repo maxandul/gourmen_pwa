@@ -43,8 +43,8 @@ def test_manage_matrix(app, client, travel_case, kind, monkeypatch):
     if kind in ['grant', 'function']:
         from backend.services.push_notifications import PushNotificationService
         monkeypatch.setattr(PushNotificationService, 'send_participation_reminder_to_members', lambda *a, **k: pytest.fail('Unauthorized notification'))
-        assert client.post(f'/events/{events[0]}/send_rsvp_reminder').status_code == 302
-        assert client.get('/events/year-planning').status_code == 302
+        assert client.post(f'/events/{events[0]}/send_rsvp_reminder').status_code == 404  # F14: entfernt
+        assert client.get('/events/year-planning').status_code == 403
         assert client.get(f'/admin/members/{members[0]}/sensitive').status_code == 403
 
 
@@ -54,10 +54,12 @@ def test_creation_type_tampering_and_revocation(app, client, travel_case):
         db.session.add(MemberAreaGrant(member_id=members[1], scope='travel_manage', granted_by=members[3]))
         db.session.commit()
     login(client, members[1])
-    assert client.get('/admin/events/new').status_code == 200
-    assert '/admin/events/new' in client.get('/events/').get_data(as_text=True)
+    # UX-2 F15: Erfassen liegt unter /events/new, die alte Adresse leitet weiter.
+    assert client.get('/admin/events/new').status_code == 308
+    assert client.get('/events/new').status_code == 200
+    assert '/events/new' in client.get('/events/').get_data(as_text=True)
     data = {'datum':'2027-06-01', 'event_typ':'MONATSESSEN', 'audience':'all', 'organisator_id':members[0]}
-    assert client.post('/admin/events/new', data=data).status_code == 200
+    assert client.post('/events/new', data=data).status_code == 200
     assert client.post(f'/events/{events[0]}/edit', data=data).status_code == 200
     with app.app_context():
         assert Event.query.count() == 4
@@ -68,7 +70,7 @@ def test_creation_type_tampering_and_revocation(app, client, travel_case):
         db.session.get(Event,events[0]).organisator_id = members[1]; db.session.commit()
     assert client.post(f'/events/{events[0]}/edit', data=data).status_code == 200
     data['event_typ'] = 'AUSFLUG'
-    assert client.post('/admin/events/new', data=data).status_code == 302
+    assert client.post('/events/new', data=data).status_code == 302
     assert client.post(f'/events/{events[0]}/edit', data=data).status_code == 302
     with app.app_context():
         assert Event.query.count() == 5
@@ -76,5 +78,5 @@ def test_creation_type_tampering_and_revocation(app, client, travel_case):
         assert not AreaPermissionService.can_manage_event(member, db.session.get(Event,events[0]))
         member.is_active = True
         MemberAreaGrant.query.one().revoked_at = datetime.now(); db.session.commit()
-    assert client.get('/admin/events/new').status_code == 403
+    assert client.get('/events/new').status_code == 403
     assert client.get(f'/events/{events[0]}/edit').status_code == 302

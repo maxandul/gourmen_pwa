@@ -1,0 +1,129 @@
+{# Gemeinsame Anzeige-Helfer fuer Event-Seiten (UX-2). Nur Darstellung, keine Logik. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{% set EVENT_TYPE_LABELS = {
+    'MONATSESSEN': 'Monatsessen',
+    'AUSFLUG': 'Ausflug',
+    'GENERALVERSAMMLUNG': 'Generalversammlung',
+    'VORSTANDSSITZUNG': 'Vorstandssitzung',
+    'ESSEN_BUCHHALTUNG': 'Essen (Buchhaltung)',
+} %}
+{% set ESSTYP_LABELS = {'ALLIN': 'All-In', 'NORMAL': 'Normal', 'SPARSAM': 'Sparsam'} %}
+{% set WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
+
+{% macro type_label(event) -%}{{ EVENT_TYPE_LABELS.get(event.event_typ.value, event.event_typ.value) }}{%- endmacro %}
+
+{% macro type_icon(event) -%}
+{%- set v = event.event_typ.value -%}
+{%- if v == 'MONATSESSEN' %}{{ lucide_icon('utensils') }}
+{%- elif v == 'GENERALVERSAMMLUNG' %}{{ lucide_icon('landmark') }}
+{%- elif v == 'AUSFLUG' %}{{ lucide_icon('bus') }}
+{%- elif v == 'VORSTANDSSITZUNG' %}{{ lucide_icon('users') }}
+{%- elif v == 'ESSEN_BUCHHALTUNG' %}{{ lucide_icon('credit-card') }}
+{%- else %}{{ lucide_icon('calendar') }}{% endif -%}
+{%- endmacro %}
+
+{# «Mi 14.01.2027» #}
+{% macro date_label(event) -%}{{ WEEKDAYS[event.datum.weekday()] }} {{ event.display_date }}{% if event.beginn %}, ab {{ event.beginn_label }}{% endif %}{%- endmacro %}
+
+{# «Monatsessen, 14.01.2027» fuer Titel #}
+{% macro title_label(event) -%}{{ type_label(event) }}, {{ event.display_date }}{%- endmacro %}
+
+{% macro restaurant_label(event) -%}{{ event.restaurant or event.place_name or 'Restaurant folgt' }}{%- endmacro %}
+
+{% macro esstyp_label(value) -%}
+{%- set v = value.value if value and value.value is defined else value -%}
+{{ ESSTYP_LABELS.get(v, v or '–') }}
+{%- endmacro %}
+
+{# Eigene Antwort als Text: Zugesagt / Abgesagt / Antwort offen #}
+{% macro answer_label(participation) -%}
+{%- if participation and participation.responded_at and participation.teilnahme %}Zugesagt
+{%- elif participation and participation.responded_at %}Abgesagt
+{%- else %}Antwort offen{% endif -%}
+{%- endmacro %}
+
+{% macro answer_is_open(participation) -%}{{ 'open' if not (participation and participation.responded_at) else '' }}{%- endmacro %}
+
+{# Zwei Knoepfe statt Auswahlfeld (F1). next = Ruecksprungziel #}
+{% macro rsvp_buttons(event, next_url, accept_label='Zusagen', decline_label='Absagen') -%}
+<form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="rsvp-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <button type="submit" name="teilnahme" value="true" class="btn btn--primary">{{ lucide_icon('check') }}<span>{{ accept_label }}</span></button>
+    <button type="submit" name="teilnahme" value="false" class="btn btn--outline">{{ lucide_icon('x') }}<span>{{ decline_label }}</span></button>
+</form>
+{%- endmacro %}
+
+{# Bewertung 1-5 ohne Vorauswahl (Musterseite Abschnitt 16) #}
+{% macro rating_input(name, label, checked=None, optional=False, error=None) -%}
+<fieldset class="rating-input{% if error %} rating-input--error{% endif %}"{% if error %} aria-describedby="{{ name }}-error"{% endif %}>
+    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">optional</span>{% endif %}</legend>
+    <div class="rating-input__options">
+        {%- for v in [1, 2, 3, 4, 5] %}
+        <label class="rating-input__option">
+            <input type="radio" name="{{ name }}" value="{{ v }}"{% if checked|string == v|string %} checked{% endif %}{% if not optional and loop.first %} required{% endif %}>
+            <span>{{ v }}</span>
+        </label>
+        {%- endfor %}
+    </div>
+    <div class="rating-input__scale" aria-hidden="true"><span>schwach</span><span>hervorragend</span></div>
+    {%- if optional %}
+    <label class="rating-input__none"><input type="radio" name="{{ name }}" value=""{% if not checked %} checked{% endif %}> Keine Angabe</label>
+    {%- endif %}
+    {%- if error %}
+    <p class="form-field__error" id="{{ name }}-error">{{ error }}</p>
+    {%- endif %}
+</fieldset>
+{%- endmacro %}
+
+{# Karte «Jetzt zu tun»: ein Satz, eine Hauptaktion (caller); quiet = nur warten #}
+{% macro next_step(text, quiet=False, label='Jetzt zu tun') -%}
+<section class="next-step{{ ' next-step--quiet' if quiet else '' }}" aria-label="{{ label }}">
+    <p class="next-step__label">{{ label }}</p>
+    <p class="next-step__text">{{ text }}</p>
+    {%- if caller is defined %}
+    {%- set actions = caller() %}
+    {%- if actions|trim %}
+    <div class="next-step__actions">{{ actions }}</div>
+    {%- endif %}
+    {%- endif %}
+</section>
+{%- endmacro %}
+
+{# Schrittleiste BillBro (Angaben, Rechnung, Pruefen, Abschluss); current 5 = alles erledigt #}
+{% macro billbro_stepper(current) -%}
+{% set labels = ['Angaben', 'Rechnung', 'Prüfen', 'Abschluss'] %}
+<nav class="stepper" aria-label="BillBro-Schritte">
+    <ol class="stepper__list">
+        {%- for label in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{# Betrag in Rappen als «CHF 1’008.00» #}
+{% macro chf(rappen) -%}
+{%- if rappen is none %}–{% else %}CHF {{ '{:,.2f}'.format(rappen / 100)|replace(',', '’') }}{% endif -%}
+{%- endmacro %}
+
+{# Bestaetigungsdialog (Konzept 3): Folge in einem Satz, sicherer Knopf mit Fokus.
+   Der Ausloeser ist ein Knopf mit data-dialog-open="<id>". #}
+{% macro confirm_dialog(id, title, text, action, confirm_label, cancel_label, danger=True) -%}
+<dialog class="confirm-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title" aria-describedby="{{ id }}-text">
+    <form method="POST" action="{{ action }}" class="confirm-dialog__panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2 class="confirm-dialog__title" id="{{ id }}-title">{{ title }}</h2>
+        <p class="confirm-dialog__text" id="{{ id }}-text">{{ text }}</p>
+        <div class="confirm-dialog__actions">
+            <button type="submit" formmethod="dialog" formnovalidate value="cancel" class="btn btn--outline" autofocus>{{ cancel_label }}</button>
+            <button type="submit" class="btn {{ 'btn--danger' if danger else 'btn--primary' }}">{% if danger %}{{ lucide_icon('trash-2') }}{% endif %}<span>{{ confirm_label }}</span></button>
+        </div>
+    </form>
+</dialog>
+{%- endmacro %}

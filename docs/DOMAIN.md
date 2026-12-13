@@ -272,7 +272,8 @@ keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
 ### `Event.published`, `Event.allow_ratings`, `Event.billbro_closed`
 
 - `published` = Event sichtbar für alle Members
-- `allow_ratings` = Bewertungen aktiviert (default true)
+- `allow_ratings` = Bewertungen aktiviert (default true); im Event-Formular «Bewertungen zulassen». Aus: keine Bewertung, keine Bewertungs-Erinnerung, das Event zaehlt in keiner Bewertungsstatistik (UX-2 F8, A-045)
+- `beginn` = optionale Uhrzeit des Starts («ab 19:00», UX-2 F5); `datum` bleibt der Tag
 - `billbro_closed` = BillBro-Eingabe gesperrt (nach Abschluss/Auswertung)
 
 ## Saisonbegriff
@@ -285,6 +286,13 @@ keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
 - **Keine automatische Beitrags-Einforderung**: Mitgliederbeiträge entstehen als offene Posten (`MemberClaim`) und werden über den ZKB-Import abgeglichen; es gibt aber kein aktives Mahnwesen und keine Payment-Integration (TWINT kommt erst in Phase 6)
 - **Keine externen Auth-Provider**: Login ist Eigenbau (Email + Passwort + 2FA)
 - **Keine native App**: nur PWA (installierbar, aber HTML/JS unter der Haube)
+
+## Bewertungskategorien (UX-2 F7, 13.12.2026)
+
+Essen ist Pflicht, Getraenke und Service sind optional («Keine Angabe»).
+Der Gesamtwert einer Bewertung ist das Mittel der angegebenen Kategorien;
+fehlende Angaben zaehlen weder als 0 noch in Durchschnitten.
+Bewertet wird ab dem Eventtag, nur von Anwesenden und der Organisation (F6).
 
 ## Bewertungs-Leserecht (U1-R02, 18.10.2026)
 

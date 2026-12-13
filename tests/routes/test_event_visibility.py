@@ -43,7 +43,8 @@ def login(client, mid):
 @pytest.mark.parametrize('actor,visible', [(0,True),(1,False),(2,True),(3,True)])
 def test_board_visibility_across_detail_api_lists_statistics(app, client, visibility_data, actor, visible):
     members, events=visibility_data; login(client,members[actor])
-    for path in [f'/events/{events[2]}', f'/ratings/event/{events[2]}/ratings/api']:
+    # UX-2: die Detailseite rendert nur den gewaehlten Tab; Bewertungen stehen im Tab ratings.
+    for path in [f'/events/{events[2]}?tab=ratings', f'/ratings/event/{events[2]}/ratings/api']:
         response=client.get(path)
         assert response.status_code == (200 if visible else 403)
         assert ('internal-comment-marker' in response.get_data(as_text=True)) == visible
@@ -59,7 +60,7 @@ def test_board_visibility_across_detail_api_lists_statistics(app, client, visibi
 def test_nonparticipant_can_read_but_not_write(app,client,visibility_data):
     members,events=visibility_data; login(client,members[1])
     assert client.get(f'/ratings/event/{events[0]}/ratings/api').status_code == 200
-    assert 'internal-comment-marker' in client.get(f'/events/{events[0]}').get_data(as_text=True)
+    assert 'internal-comment-marker' in client.get(f'/events/{events[0]}?tab=ratings').get_data(as_text=True)
     response=client.get(f'/ratings/event/{events[0]}/ratings'); assert response.status_code == 302
     assert response.location.endswith('?tab=ratings')
     client.post(f'/ratings/event/{events[0]}/rate',data={'food_rating':5,'drinks_rating':5,'service_rating':5})

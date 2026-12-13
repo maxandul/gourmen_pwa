@@ -90,7 +90,7 @@ BillBro für die Organisation ohne langes Scrollen.
 | **Rangliste** | Pokal statt «Rang», eigene Zeile nur farbig (kein «Du»-Zeichen) | BillBro-Schätzrangliste | GGL |
 | **Tabellen mit vielen Spalten** | Seitlich wischen, Rang und Name stehen, schmale Spalten, jede Wertspalte sortierbar | Statistik (Restaurants), Bewertungen anderer | GGL-Rangliste |
 | **Karte «Jetzt zu tun»** | Ein Satz, eine Hauptaktion je Zustand; ruhige Form, wenn man wartet | Eventdetail | Detailseiten anderer Bereiche |
-| **Bewertungseingabe** | Zahlen 1–5 als Knöpfe, ohne Vorauswahl; Getränke/Service freiwillig mit «Keine Angabe» (F7) | Eventdetail, Bereinigung | – |
+| **Bewertungseingabe** | Zahlen 1–5 als Knöpfe, ohne Vorauswahl; Getränke/Service optional mit «Keine Angabe» (F7) | Eventdetail, Bereinigung | – |
 | **Warteschlange** | Fortschritt in Worten und Balken, «Speichern und weiter», «Überspringen», «Vorheriges», «Rückgängig» | Bereinigung | Bankimport prüfen |
 | **«Weitere Aktionen»** | Zugeklappt am Seitenende, jede Aktion mit Folgensatz, Löschen als Textknopf | Eventdetail | alle Detailseiten |
 | **Geschichte aus den Zahlen** | Unter den Kennzahlen: zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt; fehlende Daten lassen den Satz weg. Ersetzt `.metrics-insight-panel` | Events › Statistik | GGL |
@@ -144,5 +144,19 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
    nachgeschärft: Wertelisten brechen die Bezeichnung nicht um, Ranglisten
    haben schmale Spalten und stehen ohne eigenen Kasten, Listenzeilen tragen
    das Datum als Titel und den Typ in der zweiten Zeile.
-4. Vor der Umsetzung frage ich kurz nach (Migrationen für «Beginn» und
-   «Bewertungen zulassen» separat).
+4. ~~Umsetzung ohne Migration~~ auf Branch `claude/ux-2-events-84fae8`
+   (13.12.2026): Events-Übersicht, Archiv, Statistik, Eventdetail mit Tabs,
+   BillBro-Assistent `/billbro/<id>/abrechnen`, ein Formular `/events/new`
+   (alte Adresse leitet weiter, F15), Bereinigung als Warteschlange,
+   Jahresplanung mit Vorschau (A-034), BillBro-Seiten A–D mit Tabellen,
+   Seite E entfällt (Fehler am Feld), Hamburg 2026 und toter Erinnerungscode
+   entfernt (F14), Bewertungs-Push auf den Tab und nur bei eingeschalteten
+   Bewertungen (A-045), Umlaute in den Korrekturseiten repariert.
+   «Bewertungen zulassen» braucht **keine** Migration (Feld `allow_ratings`
+   besteht; jetzt im Formular, F8).
+5. ~~F5 und F7~~ einzeln freigegeben 13.12.2026, je mit eigener Migration:
+   **F5 «Beginn»** (`events.beginn`, Uhrzeit optional; Anzeige «ab 19:00» in
+   Liste, Hero, Eventdetail; Kalender-Feed startet dann zu dieser Zeit) und
+   **F7 «Getränke/Service optional»** (Wortwahl des Nutzers: «optional», nicht
+   «freiwillig»; `drinks_rating`/`service_rating` nullable; Mittelwerte zählen
+   nur angegebene Kategorien).

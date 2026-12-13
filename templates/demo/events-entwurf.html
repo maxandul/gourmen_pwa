@@ -74,7 +74,7 @@
 
 {% macro rating(prefix, name, label, optional=False, checked=None) -%}
 <fieldset class="rating-input">
-    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">freiwillig</span>{% endif %}</legend>
+    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">optional</span>{% endif %}</legend>
     <div class="rating-input__options">
         {%- for v in [1, 2, 3, 4, 5] %}
         <label class="rating-input__option">
@@ -140,7 +140,7 @@
         <div class="alert alert--info" role="note">
             {{ lucide_icon('info', 'alert__icon') }}
             <div class="alert__content">
-                <p class="alert__title">Entwürfe UX-2 Events, zur Durchsicht</p>
+                <p class="alert__title">Entwürfe UX-2 Events (umgesetzt 13.12.2026, nur noch Referenz)</p>
                 <p class="alert__message">
                     So sollen die Event-Seiten aussehen, gebaut nur aus den entschiedenen
                     Bausteinen der Musterseite. Nur Ansicht: Knöpfe springen zum passenden
@@ -590,7 +590,7 @@
             <h2 class="design-demo__heading" id="h-detail-bewertungen">8. Event bewerten (Tab Bewertungen)</h2>
             <p class="design-demo__lead">
                 Oben der Durchschnitt, dann die eigene Bewertung ohne Vorauswahl. Getränke
-                und Service sind freiwillig. Darunter die Bewertungen der anderen als
+                und Service sind optional. Darunter die Bewertungen der anderen als
                 schmale Tabelle und die Highlights.
             </p>
             <div class="design-demo__variant">
@@ -613,7 +613,7 @@
                             {{ rating('bw', 'getraenke', 'Getränke', optional=True) }}
                             {{ rating('bw', 'service', 'Service', optional=True) }}
                             <div class="form-field">
-                                <label class="form-field__label" for="bw-hl">Highlight (freiwillig)</label>
+                                <label class="form-field__label" for="bw-hl">Highlight (optional)</label>
                                 <input type="text" id="bw-hl" class="form-field__input" placeholder="z.B. das Tiramisu">
                             </div>
                             <div class="form-actions">
@@ -665,7 +665,7 @@
                                         <input type="date" id="fo-date" class="form-field__input" value="2027-02-11">
                                     </div>
                                     <div class="form-field">
-                                        <label class="form-field__label" for="fo-time">Beginn (freiwillig)</label>
+                                        <label class="form-field__label" for="fo-time">Beginn (optional)</label>
                                         <input type="time" id="fo-time" class="form-field__input" value="19:00">
                                     </div>
                                 </div>

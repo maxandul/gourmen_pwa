@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'partials/_form_macros.html' import required_mark, field_errors %}
+{% import 'events/_event_macros.html' as em %}
+
+{# Event erfassen / Event bearbeiten (UX-2, Steckbrief EVENT_FORMULAR.md):
+   ein Formular, vier Gruppen, Speichern und Abbrechen am Ende.
+   «Beginn» (F5) folgt erst mit der freigegebenen Migration. #}
+
+{% set editing = event is not none %}
+{% block title %}{{ 'Event bearbeiten' if editing else 'Event erfassen' }} - Gourmen{% endblock %}
+
+{% macro field(f, input_class='form-field__input', help=None) -%}
+<div class="form-field">
+    <label class="form-field__label" for="{{ f.id }}">{{ f.label.text }}{{ required_mark(f) }}</label>
+    {{ f(class=input_class, **kwargs) }}
+    {{ field_errors(f) }}
+    {%- if help %}<small class="form-field__help">{{ help }}</small>{% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{% set cancel_url = url_for('events.detail', event_id=event.id) if editing else url_for('events.index') %}
+<div class="container">
+    {% if editing %}
+    {{ page_header('Event bearbeiten', icon='square-pen', back_url=cancel_url, back_label='Zum Event', status=em.title_label(event)) }}
+    {% else %}
+    {{ page_header('Event erfassen', icon='plus', back_url=cancel_url, back_label='Zurück zu Events') }}
+    {% endif %}
+
+    <div class="page-content">
+        <form method="POST" class="form event-form" data-event-form novalidate>
+            {{ form.csrf_token }}
+
+            <div class="card">
+                <div class="card__header"><h2 class="card__title">{{ lucide_icon('calendar') }}Termin</h2></div>
+                <div class="card__body">
+                    {{ field(form.datum, type='date') }}
+                    {{ field(form.beginn, type='time', help='Optional, z.B. 19:00.') }}
+                    {{ field(form.event_typ, input_class='form-field__select', **{'data-event-type': ''}) }}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card__header"><h2 class="card__title">{{ lucide_icon('users') }}Teilnehmende</h2></div>
+                <div class="card__body">
+                    {% set board_only = form.event_typ.data == 'VORSTANDSSITZUNG' %}
+                    <div data-audience-select{% if board_only %} hidden{% endif %}>
+                        {{ field(form.audience, input_class='form-field__select') }}
+                    </div>
+                    <p class="form-field__help" data-audience-fixed{% if not board_only %} hidden{% endif %}>Sichtbarkeit: Nur Vorstand. Vorstandssitzungen sind immer nur für den Vorstand sichtbar.</p>
+                    {{ field(form.organisator_id, input_class='form-field__select') }}
+                    <div class="form-field">
+                        <label class="choice-list__option">{{ form.allow_ratings() }} {{ form.allow_ratings.label.text }}</label>
+                        <small class="form-field__help">Anwesende können das Event ab dem Eventtag bewerten. Ohne Bewertungen zählt das Event in keiner Bewertungsstatistik.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card__header"><h2 class="card__title">{{ lucide_icon('utensils') }}Restaurant</h2></div>
+                <div class="card__body">
+                    <div class="form-field event-form__place" data-places>
+                        <label class="form-field__label" for="{{ form.restaurant.id }}">{{ form.restaurant.label.text }}</label>
+                        {{ form.restaurant(class='form-field__input', autocomplete='off', placeholder='Name eingeben') }}
+                        {{ field_errors(form.restaurant) }}
+                        <small class="form-field__help">Ab 2 Zeichen erscheinen Vorschläge.</small>
+                        <div class="places-autocomplete">
+                            <p class="places-loading" data-places-loading hidden>Suche …</p>
+                            <div class="places-results" data-places-results role="listbox" aria-label="Vorschläge" hidden></div>
+                        </div>
+                    </div>
+                    {% set address = form.place_address.data %}
+                    <dl class="summary-list" data-place-summary{% if not address %} hidden{% endif %}>
+                        <dt>Adresse</dt><dd data-place-address>{{ address or '' }}</dd>
+                    </dl>
+                    {% if form.place_errors %}
+                    <p class="form-field__error" id="place-error">{{ form.place_errors[0] }}</p>
+                    {% endif %}
+
+                    <datalist id="event-kuechen-suggestions">
+                        {% for k in kuechen_suggestions %}<option value="{{ k }}"></option>{% endfor %}
+                    </datalist>
+                    {{ field(form.kueche, help='Freitext; die Liste zeigt Küchen früherer Events.', placeholder='z.B. Italienisch', list='event-kuechen-suggestions', autocomplete='off') }}
+                    {{ field(form.website, placeholder='https://…', inputmode='url') }}
+                    <p><button type="button" class="btn btn--outline btn--sm" data-place-clear>{{ lucide_icon('x') }}<span>Restaurantangaben entfernen</span></button></p>
+
+                    {% for name in ['place_id', 'place_name', 'place_address', 'place_lat', 'place_lng', 'place_types', 'place_website', 'place_maps_url', 'place_price_level', 'place_street_number', 'place_route', 'place_postal_code', 'place_locality', 'place_country'] %}
+                    {{ form[name](**{'data-place-field': name}) }}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card__header"><h2 class="card__title">{{ lucide_icon('file-text') }}Notizen</h2></div>
+                <div class="card__body">
+                    {{ field(form.notizen, input_class='form-field__textarea', rows='4', placeholder='Reservation, Treffpunkt, Hinweise') }}
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <a href="{{ cancel_url }}" class="btn btn--outline">Abbrechen</a>
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('save') }}<span>{{ 'Änderungen speichern' if editing else 'Event erstellen' }}</span></button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/v2/event-form.js') }}?v=1.0.0" defer></script>
+{% endblock %}

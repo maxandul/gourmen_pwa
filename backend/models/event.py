@@ -46,6 +46,8 @@ class Event(db.Model):
     
     # Event details
     datum = db.Column(db.DateTime, nullable=False, index=True)
+    # UX-2 F5: optionale Uhrzeit; datum bleibt der Tag (23:59:59 fuer neue Events)
+    beginn = db.Column(db.Time, nullable=True)
     event_typ = db.Column(db.Enum(EventType), nullable=False)
     audience = db.Column(
         db.Enum(
@@ -274,6 +276,11 @@ class Event(db.Model):
         return self.datum.strftime('%H:%M')
     
     @property
+    def beginn_label(self):
+        """Uhrzeit «19:00» oder None, wenn kein Beginn erfasst ist."""
+        return self.beginn.strftime('%H:%M') if self.beginn else None
+
+    @property
     def display_datetime(self):
         """Get formatted date and time for display"""
         return self.datum.strftime('%d.%m.%Y %H:%M')
@@ -335,16 +342,16 @@ class Event(db.Model):
                 'count': 0
             }
         
-        food_avg = sum(r.food_rating for r in ratings) / len(ratings)
-        drinks_avg = sum(r.drinks_rating for r in ratings) / len(ratings)
-        service_avg = sum(r.service_rating for r in ratings) / len(ratings)
-        overall_avg = sum(r.average_rating for r in ratings) / len(ratings)
-        
+        def _avg(values):
+            # UX-2 F7: «Keine Angabe» zaehlt nicht; ohne Werte None
+            values = [v for v in values if v is not None]
+            return round(sum(values) / len(values), 1) if values else None
+
         return {
-            'food': round(food_avg, 1),
-            'drinks': round(drinks_avg, 1),
-            'service': round(service_avg, 1),
-            'overall': round(overall_avg, 1),
+            'food': _avg(r.food_rating for r in ratings),
+            'drinks': _avg(r.drinks_rating for r in ratings),
+            'service': _avg(r.service_rating for r in ratings),
+            'overall': _avg(r.average_rating for r in ratings),
             'count': len(ratings)
         }
     

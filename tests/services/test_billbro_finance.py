@@ -278,10 +278,10 @@ def test_member_sees_only_own_balance_without_bank_workplace_links(app,client,pa
         db.session.get(Event,paid_round[1]).organisator_id=other.id
         db.session.commit()
     response=client.get(f'/billbro/{paid_round[1]}/correction-balances')
-    assert response.status_code==200 and '6.00 CHF' in response.text
+    assert response.status_code==200 and 'CHF 6.00' in response.text
     assert 'HiddenOtherBalance' not in response.text and '/accounting/import/tx/' not in response.text
     response=client.get(f'/events/{paid_round[1]}?tab=billbro')
-    assert response.status_code==200 and 'Meinen Zahlungs-' in response.text
+    assert response.status_code==200 and 'Zahlungs- und Rückzahlungsstand ansehen' in response.text
 
 
 def test_finance_token_cannot_be_reused_by_another_financial_actor(app,client,paid_round):

@@ -1,4 +1,4 @@
-"""A-043: both RSVP reminder entry points enforce the same sender permission."""
+"""A-043 / UX-2 F14: manuelle RSVP-Erinnerungen sind entfernt; kein Einstieg loest Push aus."""
 
 from datetime import datetime
 from unittest.mock import Mock
@@ -51,46 +51,10 @@ def reminder_case(app, client, monkeypatch):
 
 @pytest.mark.parametrize('entry', ['legacy', 'api'])
 @pytest.mark.parametrize('audience', [EventAudience.ALL, EventAudience.BOARD])
-@pytest.mark.parametrize('actor_kind', ['anonymous', 'member', 'board', 'treasurer', 'organizer', 'admin'])
-def test_sender_permissions(client, reminder_case, entry, audience, actor_kind):
+@pytest.mark.parametrize('actor_kind', ['member', 'organizer', 'admin'])
+def test_manual_reminder_routes_removed(client, reminder_case, entry, audience, actor_kind):
+    """UX-2 F14: der Knopf war toter Code; beide Einstiege sind entfernt und senden nie."""
     path, event_id, send = reminder_case(actor_kind, audience, entry)
     response = client.post(path)
-    if actor_kind in ('organizer', 'admin'):
-        assert response.status_code == (302 if entry == 'legacy' else 200)
-        send.assert_called_once_with(event_id)
-    else:
-        send.assert_not_called()
-        if actor_kind == 'anonymous':
-            assert response.status_code == 302
-            assert '/auth/login' in response.location
-        elif audience == EventAudience.BOARD and actor_kind != 'board':
-            assert response.status_code == 403
-        elif entry == 'api':
-            assert response.status_code == 403
-            assert response.json['error'] == 'Keine Berechtigung'
-        else:
-            assert response.status_code == 302
-            with client.session_transaction() as session:
-                assert any(category == 'error' for category, _ in session.get('_flashes', []))
-
-
-@pytest.mark.parametrize('entry', ['legacy', 'api'])
-def test_missing_event_never_dispatches(client, reminder_case, entry):
-    path, event_id, send = reminder_case('admin', EventAudience.ALL, entry)
-    assert client.post(path.replace(str(event_id), '99999')).status_code == 404
-    send.assert_not_called()
-
-
-@pytest.mark.parametrize('entry', ['legacy', 'api'])
-def test_get_never_dispatches(client, reminder_case, entry):
-    path, _, send = reminder_case('organizer', EventAudience.ALL, entry)
-    assert client.get(path).status_code == 405
-    send.assert_not_called()
-
-
-@pytest.mark.parametrize('entry', ['legacy', 'api'])
-def test_csrf_still_required(app, client, reminder_case, entry):
-    path, _, send = reminder_case('admin', EventAudience.ALL, entry)
-    app.config['WTF_CSRF_ENABLED'] = True
-    assert client.post(path).status_code == 400
+    assert response.status_code in (404, 405)
     send.assert_not_called()

@@ -90,7 +90,7 @@ def test_preview_save_and_retry_preserve_real_payment_evidence(app, client, paid
         assert (row['paid'], row['open'], row['refund']) == (8400, expected_open, expected_refund)
         assert draft.status == 'pending'
     response = client.get(url(paid_round))
-    assert response.status_code == 200 and 'noch nicht finanziell bestÃ¤tigt' in response.text
+    assert response.status_code == 200 and 'noch nicht finanziell bestätigt' in response.text
 
 
 def test_stale_payment_reversal_rejects_preview_and_marks_saved_draft_stale(app, client, paid_round):
@@ -103,7 +103,7 @@ def test_stale_payment_reversal_rejects_preview_and_marks_saved_draft_stale(app,
     before = finances(app, paid_round)
     assert save(client, paid_round, token).status_code == 400
     assert finances(app, paid_round) == before
-    assert 'Ausgangsstand inzwischen geÃ¤ndert' in client.get(url(paid_round)).text
+    assert 'Ausgangsstand inzwischen geändert' in client.get(url(paid_round)).text
 
 
 @pytest.mark.parametrize('failure', ['insert','commit'])
