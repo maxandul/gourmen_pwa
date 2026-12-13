@@ -5834,6 +5834,31 @@ a.docs-file-row__title:hover {
   margin-bottom: 0;
 }
 
+/* Entwuerfe (/demo/events-entwurf): ganze Seite im Rahmen, Abstaende wie im Inhalt */
+.design-demo__frame--page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.design-demo__frame--page > .card {
+  margin-bottom: 0;
+}
+
+.design-demo__frame--page > section > .chart-panel__title {
+  margin-bottom: var(--space-3);
+}
+
+/* Sprungmarken zu den Entwuerfen */
+.design-demo__toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Handy: Beispiele in echter Inhaltsbreite zeigen (wie .container) */
 @media (max-width: 640px) {
   .design-demo__variant {
@@ -6409,9 +6434,10 @@ a.docs-file-row__title:hover {
 }
 
 /* Kleine Uebersichtstabelle im Pruefschritt (Vorschau vor Abschluss) */
+/* Bezeichnung bricht nie; lange Werte (Adresse) brechen rechtsbuendig */
 .summary-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-2) var(--space-4);
   margin: 0;
 }
@@ -6615,9 +6641,15 @@ a.docs-file-row__title:hover {
   background: none;
 }
 
-/* --- Rangliste mit eigener Zeile «Du» (Konzept 5) --- */
+/* --- Rangliste: eigene Zeile farbig (Konzept 5) --- */
 .ranking {
   width: 100%;
+}
+
+/* Schmale Spalten, damit Ranglisten auch auf 320 px ohne Wischen passen */
+.ranking th,
+.ranking td {
+  padding-inline: var(--space-2);
 }
 
 .ranking .ranking__rank {

@@ -1,0 +1,168 @@
+{# BillBro-Assistent fuer die Organisation (Musterseite Abschnitt 10 und Entwuerfe UX-2).
+   Nur Ansicht: Weiter/Zurueck wechseln den Schritt im Browser; die echte Seite laedt je Schritt neu. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{# Schrittleiste BillBro. current = 1..4; Schritte sind keine Links. #}
+{% macro demo_stepper(current) -%}
+{% set labels = ['Angaben', 'Rechnung', 'Prüfen', 'Abschluss'] %}
+<nav class="stepper" aria-label="BillBro-Schritte">
+    <ol class="stepper__list">
+        {%- for label in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}" data-step-item="{{ i }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{# Inhalt je BillBro-Schritt (Organisation). #}
+{% macro demo_wizard_body(step) -%}
+{%- if step == 1 %}
+<p class="wizard__hint">Prüfe, wer da ist. Sobald alle Anwesenden ihre Angaben gemacht haben, schliesst du die Runde.</p>
+<p><strong>8 von 9 Anwesenden sind fertig.</strong></p>
+<ul class="more-actions">
+    <li class="more-actions__item">
+        <strong>Luca</strong>
+        <p class="more-actions__text">Zugesagt · Schätzung fehlt</p>
+        <button type="button" class="btn btn--outline btn--sm">Als abwesend markieren</button>
+    </li>
+    <li class="more-actions__item">
+        <strong>Alex</strong>
+        <p class="more-actions__text">Keine Antwort · wird beim Schliessen als abwesend geführt</p>
+    </li>
+</ul>
+<details class="disclosure">
+    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Alle Angaben ansehen (9)</summary>
+    <div class="disclosure__content"><p class="text-secondary">Liste aller Anwesenden mit Ess-Typ und Schätzung.</p></div>
+</details>
+{%- elif step == 2 %}
+<p class="wizard__hint">Gib den Betrag der Restaurantrechnung ohne Trinkgeld ein und wer bezahlt hat.</p>
+<ul class="wizard__done">
+    <li>{{ lucide_icon('check') }}Angaben: 9 anwesend, Runde geschlossen</li>
+</ul>
+<div class="form-field">
+    <label class="form-field__label" for="wz-bill">Rechnungsbetrag ohne Trinkgeld (CHF)</label>
+    <input type="text" id="wz-bill" class="form-field__input" inputmode="decimal" value="960.00">
+</div>
+<fieldset class="choice-list">
+    <legend class="choice-list__legend">Bezahlt von</legend>
+    <label class="choice-list__option"><input type="radio" name="wz-pay" checked> Verein (Vereinskarte)</label>
+    <label class="choice-list__option"><input type="radio" name="wz-pay"> Private Auslage durch ein anwesendes Mitglied</label>
+</fieldset>
+{%- elif step == 3 %}
+<p class="wizard__hint">Prüfe die Beträge. Mit dem Abschluss erhalten alle Anwesenden ihren Anteil.</p>
+<ul class="wizard__done">
+    <li>{{ lucide_icon('check') }}Angaben: 9 anwesend, Runde geschlossen</li>
+    <li>{{ lucide_icon('check') }}Rechnung: CHF 960.00, bezahlt vom Verein</li>
+</ul>
+<dl class="summary-list">
+    <dt>Restaurantrechnung</dt><dd>CHF 960.00</dd>
+    <dt>Trinkgeld</dt><dd>CHF 48.00 · 5.0 %</dd>
+    <dt class="summary-list__total">Gesamtbetrag</dt><dd class="summary-list__total">CHF 1’008.00</dd>
+</dl>
+<div class="form-field">
+    <label class="form-field__label" for="wz-total">Gesamtbetrag mit Trinkgeld (CHF)</label>
+    <input type="text" id="wz-total" class="form-field__input" inputmode="decimal" value="1008.00">
+    <small class="form-field__help">Vorschlag mit 7 % Trinkgeld: CHF 1’027.20</small>
+</div>
+<p class="wizard__hint">Danach: 9 Forderungen des Vereins. Änderungen sind nur noch über «Korrektur vorbereiten» möglich.</p>
+{%- else %}
+<div class="alert alert--success" role="status">
+    {{ lucide_icon('circle-check', 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message">BillBro ist abgeschlossen. 9 Forderungen sind erstellt.</p></div>
+</div>
+<dl class="summary-list">
+    <dt>Gesamtbetrag</dt><dd>CHF 1’008.00</dd>
+    <dt>Bester Tipp</dt><dd>Reto · CHF 2.00 daneben</dd>
+</dl>
+<details class="disclosure">
+    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen (1)</summary>
+    <div class="disclosure__content">
+        <ul class="more-actions">
+            <li class="more-actions__item">
+                <a href="#" class="btn btn--outline btn--sm">Korrektur vorbereiten</a>
+                <p class="more-actions__text">Beträge nachträglich ändern. Du siehst zuerst eine Vorschau Vorher/Nachher.</p>
+            </li>
+        </ul>
+    </div>
+</details>
+{%- endif %}
+{%- endmacro %}
+
+{# Aktionsleiste je Schritt: Weiter benennt das Ergebnis, Zurueck die Folge. #}
+{% macro demo_wizard_actions(step, back_url) -%}
+<div class="wizard__actions">
+    <div class="wizard__back">
+        {%- if step == 2 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="1">{{ lucide_icon('chevron-left') }}<span>Zurück zu Angaben</span></button>
+        <p class="wizard__back-note">Öffnet die Runde wieder, Eingaben bleiben.</p>
+        {%- elif step == 3 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="2">{{ lucide_icon('chevron-left') }}<span>Zurück zur Rechnung</span></button>
+        {%- elif step == 1 %}
+        <p class="wizard__pause">Du kannst jederzeit aufhören. Beim nächsten Mal geht es hier weiter.</p>
+        {%- endif %}
+    </div>
+    {%- if step == 1 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="2"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 2 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="3"><span>Rechnung speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 3 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="4">{{ lucide_icon('check') }}<span>Verbindlich abschliessen</span></button>
+    {%- else %}
+    <a href="{{ back_url }}" class="btn btn--primary">{{ lucide_icon('arrow-left') }}<span>Zum Event</span></a>
+    {%- endif %}
+</div>
+{%- endmacro %}
+
+{# Assistent: eigene Seite, ein Schritt auf einmal (interaktiv mit Weiter/Zurueck). #}
+{% macro demo_wizard_page(back_url, start=2) -%}
+{% set titles = ['Angaben prüfen', 'Rechnung erfassen', 'Prüfen und abschliessen', 'Abgeschlossen'] %}
+<div data-wizard>
+    {{ page_header('BillBro abrechnen', icon='receipt', back_url=back_url, back_label='Zurück zum Event', status='Monatsessen · Mi 14.01.2027 · Trattoria Sempre', heading_tag='p') }}
+    <div>
+        {%- for step in [1, 2, 3, 4] %}
+        <section class="wizard__panel" data-step="{{ step }}" aria-labelledby="wz-title-{{ step }}"{% if step != start %} hidden{% endif %}>
+            <div class="wizard">
+                <div class="wizard__head">
+                    {{ demo_stepper(step) }}
+                    <h2 class="wizard__step-title" id="wz-title-{{ step }}" tabindex="-1">
+                        <span class="wizard__step-count">Schritt {{ step }} von 4</span>
+                        {{ titles[step - 1] }}
+                    </h2>
+                </div>
+                <div class="wizard__body">{{ demo_wizard_body(step) }}</div>
+                {{ demo_wizard_actions(step, back_url) }}
+            </div>
+        </section>
+        {%- endfor %}
+    </div>
+</div>
+{%- endmacro %}
+
+{# Skript zum Durchklicken (in einen <script>-Block einsetzen). #}
+{% macro wizard_script() -%}
+(function () {
+    // Nur Musterseite/Entwuerfe: Assistent durchklicken (echte Seiten laden je Schritt neu).
+    document.querySelectorAll('[data-wizard]').forEach(function (wizard) {
+        wizard.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-wizard-go]');
+            if (!button) { return; }
+            var target = button.getAttribute('data-wizard-go');
+            wizard.querySelectorAll('[data-step]').forEach(function (panel) {
+                panel.hidden = panel.getAttribute('data-step') !== target;
+            });
+            // Neuer Schritt beginnt oben mit der Schrittleiste; Fokus auf den Schritttitel.
+            var panel = wizard.querySelector('[data-step="' + target + '"]');
+            var title = wizard.querySelector('#wz-title-' + target);
+            if (panel && title) {
+                panel.scrollIntoView({ block: 'start' });
+                title.focus({ preventScroll: true });
+            }
+        });
+    });
+})();
+{%- endmacro %}

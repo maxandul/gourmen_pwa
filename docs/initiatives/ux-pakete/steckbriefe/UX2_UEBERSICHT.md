@@ -137,7 +137,12 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
 
 1. ~~Bausteinrunde 1 auf der Musterseite~~ entschieden 13.12.2026.
 2. ~~Bausteinrunde 2 auf der Musterseite~~ entschieden 13.12.2026.
-3. Mockups der Schlüsselseiten im App-Look: Events mit Hero und Archiv-Filter,
-   Eventdetail in drei Zuständen (vor dem Anlass, am Abend, nach Abschluss),
-   Formular, Bereinigung, BillBro-Organisation als Assistent.
-4. Vor der Umsetzung frage ich kurz nach.
+3. ~~Mockups der Schlüsselseiten im App-Look~~ bestätigt 13.12.2026: zehn
+   Entwürfe auf `/demo/events-entwurf` (Events am Eventtag, Archiv, Statistik,
+   Eventdetail vorher, am Abend für Mitglied und Organisation, BillBro
+   abrechnen als Assistent, nachher, Bewerten, Formular, Bereinigung). Dabei
+   nachgeschärft: Wertelisten brechen die Bezeichnung nicht um, Ranglisten
+   haben schmale Spalten und stehen ohne eigenen Kasten, Listenzeilen tragen
+   das Datum als Titel und den Typ in der zweiten Zeile.
+4. Vor der Umsetzung frage ich kurz nach (Migrationen für «Beginn» und
+   «Bewertungen zulassen» separat).

@@ -43,3 +43,10 @@ def design_system():
         demo_fields=_DEMO_FIELDS,
         form_state=_demo_form_state(),
     )
+
+
+@bp.route('/events-entwurf')
+@login_required
+def events_draft():
+    """Entwuerfe UX-2 Events: Schluesselseiten im App-Look, nur Ansicht."""
+    return render_template('demo/events-entwurf.html')

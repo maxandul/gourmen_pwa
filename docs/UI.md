@@ -400,7 +400,7 @@ Verhalten:
 | `.tabs__nav` (Handy) | – | Bis 4 Tabs teilen sich unter 641 px die Breite, Icon über Text, nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
 | `.filter-bar` | `__search`, `__query`, `__submit`, `__panel`, `__fields`, `__active`, `__chip`, `__reset` | Kompakte Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019): Suche sichtbar, Status/Sortierung/seltene Filter in der Klappe `__panel` («Filter (N aktiv)»), aktive Filter als Chips mit «Filter zurücksetzen». Zusammen mit `.tool-surface`. **Seiten stellen erst UX-2 ff. um**; bis dahin nur auf der Musterseite. |
 | `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; bekommt den Fokus. Links springen zum Feld (öffnen Klappe/Tab). Templates brauchen nichts weiter als `.form-field__error`. |
-| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame` | Nur Musterseite: Rahmen um Beispiele. |
+| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame`, `__frame--page`, `__toc` | Nur Musterseite und Entwurfsseiten: Rahmen um Beispiele; `__frame--page` stapelt eine ganze Seite im Rahmen, `__toc` ist die Sprungliste. |
 
 Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `.docs-browser__upload-slot`/`__upload-btn` (Pfad steht in der Statuszeile, «Hochladen» im Seitenkopf), `.events-index-capture*` («Event erfassen» steht im Seitenkopf).
 
@@ -425,12 +425,12 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 |---|---|---|
 | `.stepper` | `__list`, `__step`, `__step--done`, `__step--current`, `__marker`, `__label` | Schrittleiste (Konzept 2.8): erledigt mit Haken, aktuell markiert und `aria-current="step"`, Zustand zusätzlich als Text für Screenreader. Nicht anklickbar (BILLBRO_INTERAKTION). Soll `.billbro-workflow` und `.merch-round-workflow` ablösen. |
 | `.wizard` | `__head`, `__step-title`, `__step-count`, `__hint`, `__body`, `__done`, `__actions`, `__back`, `__back-note`, `__pause`, `__panel` | Assistent als eigene Seite, ein Schritt auf einmal (jeder Schritt lädt neu): Schrittleiste, «Schritt x von y» mit Titel, ein Satz was zu tun ist, nur die Aufgabe des Schritts, erledigte Schritte als Einzeiler. `__actions`: Weiter benennt das Ergebnis, Zurück die Folge; unter 1024 px über der Bottom-Nav fixiert. |
-| `.summary-list` | `__total` | Zweispaltige Übersicht «Bezeichnung … Betrag» (Prüfschritt, Abschluss). |
+| `.summary-list` | `__total` | Zweispaltige Übersicht «Bezeichnung … Wert» (Prüfschritt, Abschluss, Restaurant). Die Bezeichnung bricht nie um, lange Werte (Adresse) brechen rechtsbündig. |
 | `.choice-list` | `__legend`, `__option` | Radio-Auswahl mit 44-px-Zeilen (Zahlweg, «Warst du dabei?»). |
 | `.chart-panel` | `__head`, `__title`, `__meta`, `__canvas`, `__empty`, `__table` | Gemeinsamer Diagrammrahmen: Titel, Einheit/Zeitraum, Diagramm, «Werte als Tabelle», ohne Daten ein Satz. Eigener Wert Orange, andere Grau. Kein Vollbild. |
 | `.chart-legend` | `__item`, `__swatch`, `__swatch--self`, `--strong`, `--dashed` | Legende nur bei mehreren Linien (Verlauf; Durchschnitt gestrichelt). |
 | `.bar-list` | `--share`; `__row`, `__row--self`, `__label`, `__track`, `__bar`, `__value` | Waagrechte Balken in HTML, sortiert: Vergleiche (je Mitglied, Organisator, Restaurant) und mit `--share` Anteile «Anzahl · %» (ersetzt Kuchen- und Ringdiagramme). |
-| `.ranking` | `__rank`, `__rank-icon`, `__value`, `__row--self` | Rangliste auf `.data-table`: Pokal statt «Rang», Zahl ohne Punkt, Name, Wert; eigene Zeile nur mit Fläche (für Screenreader «(du)»); Gleichstand teilt den Rang. |
+| `.ranking` | `__rank`, `__rank-icon`, `__value`, `__row--self` | Rangliste auf `.data-table`: Pokal statt «Rang», Zahl ohne Punkt, Name, Wert; eigene Zeile nur mit Fläche (für Screenreader «(du)»); Gleichstand teilt den Rang. Schmale Zellabstände, damit kurze Ranglisten auf 320 px ohne Wischen passen; nicht zusätzlich in eine Karte stecken. |
 | `.next-step` | `--quiet`; `__label`, `__text`, `__actions` | Karte «Jetzt zu tun» oben auf Detailseiten: ein Satz, eine Hauptaktion; ruhige Form, wenn man nur wartet. |
 | `.rating-input` | `__legend`, `__optional`, `__options`, `__option`, `__scale`, `__none` | Bewertung 1–5 ohne Vorauswahl als Radio-Gruppe; freiwillige Kategorien mit «Keine Angabe». |
 | `.queue-head` | `__status`, `__bar`, `__fill` | Fortschritt der Warteschlange (Konzept 2.9). |
@@ -582,6 +582,8 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 ## 10. Demo-Page
 
 `/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung (UX-1b-3) sowie Hero, Listenzeile, Kennzahlen, Bestätigungsdialog und Seitenwechsel (UX-2) in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
+
+`/demo/events-entwurf` zeigt die Entwürfe der Event-Seiten (UX-2), nur aus entschiedenen Bausteinen gebaut, bestätigt 13.12.2026. Gemeinsame Demo-Teile liegen in `templates/demo/_billbro_wizard.html` (Assistent) und `_demo_scripts.html` (Sortieren). Entwurfsseiten entfallen, sobald der Bereich umgesetzt ist.
 
 ## 11. Quellen / Historie
 
