@@ -1,10 +1,11 @@
 # Neuer Agent: Startauftrag und reproduzierbarer Einstieg
 
-> **Aktuelle Phase ab 12.12.2026: [Release-Vorbereitung](RELEASE_VORBEREITUNG.md).**
-> Nutzerentscheid: zuerst bestehenden Stand live-faehig machen, keine neuen Pakete.
-> U3-02 ist zurueckgestellt. Ergebnisse, Grenzen und naechste Schritte dort.
+> **Stand 12.12.2026: Release erfolgt.** Die App-Audit-Kette ist live (PR #28,
+> Merge-Commit `5795e37`, Alembic `u30120261021`). Neue Arbeit startet von `master`
+> auf einem neuen Branch. Offene Punkte und die noch zu treffende Richtungsentscheidung:
+> [RELEASE_VORBEREITUNG.md, Abschnitt "Nach dem Release"](RELEASE_VORBEREITUNG.md#nach-dem-release-12122026).
 
-> Der Startauftrag unten (U3-02) gilt erst wieder nach Abschluss der Release-Vorbereitung.
+> Der Startauftrag unten (U3-02) ist nur eine Option; erst nach Richtungsentscheid des Nutzers.
 
 Stand: 10.11.2026. B02-Anwendungsabschluss: `4bc210e`; separate Migration: `b9727e4`. Repository: https://github.com/maxandul/gourmen_pwa
 Branch: `codex/app-audit-implementation-plan`. **Nicht master verwenden.**

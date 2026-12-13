@@ -46,7 +46,7 @@ docs/initiatives/<slug>/
 | Slug | Status | Beschreibung | Start | Ende |
 |---|---|---|---|---|
 | `workspace-railway` | aktiv | Google Workspace (Mail + Shared Drive) + Railway-PWA; Domain/DNS Infomaniak; System-Mail via Resend | 2026-05 | – |
-| [`app-audit`](app-audit/README.md) | aktiv | U1a–U1y lokal umgesetzt; U1 insgesamt offen. [Verbindlicher Umsetzungsplan U1–U6](app-audit/IMPLEMENTATION_PLAN.md), nächstes lokales Paket U1z; externe Abnahmen und Veröffentlichung separat | 2026-09-06 | – |
+| [`app-audit`](app-audit/README.md) | aktiv | Audit-Kette live seit 12.12.2026 (PR #28). Restliche Pakete gemäss [Umsetzungsplan U1–U6](app-audit/IMPLEMENTATION_PLAN.md), derzeit hinter den UX-Paketen | 2026-09-06 | – |
 | [`ux-pakete`](ux-pakete/README.md) | aktiv | Sichtbare UX-Überarbeitung nach [UX_KONZEPT.md](../UX_KONZEPT.md), Pakete UX-1 bis UX-7 | 2026-12-12 | – |
 
 Strategischer Rahmen für alle aktiven Initiativen: **`docs/STRATEGY_2026.md`**.

@@ -2,8 +2,8 @@
 
 Stand: 10.11.2026. **U1 ist in Arbeit und insgesamt nicht abgeschlossen.**
 
-**12.12.2026:** Aktuelle Phase ist die [Release-Vorbereitung](RELEASE_VORBEREITUNG.md);
-bis zu deren Abschluss werden keine neuen Pakete begonnen.
+**12.12.2026:** Release erfolgt (PR #28, live). Weitere Pakete erst nach
+Richtungsentscheid des Nutzers, siehe [Nach dem Release](RELEASE_VORBEREITUNG.md#nach-dem-release-12122026).
 Dieser Plan konsolidiert vorhandene Entscheidungen und Nachweise; er ist kein neuer Audit.
 Die aktuelle Beauftragung umfasst die fortlaufende lokale Umsetzung bereiter Pakete
 mit Tests, Dokumentation und lokalen Commits. Keine Produktionsfreigabe.
