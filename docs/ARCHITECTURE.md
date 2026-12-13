@@ -36,7 +36,7 @@ templates/              # Jinja2 Templates
 
 static/
 ├── css/v2/             # Aktuelles Design-System (Tokens, Base, Components, Layout)
-├── css/                # Spezialisiertes (animations, responsive, mobile-touch, …)
+├── css/                # main-v2.css (generiertes Bundle aus css/v2), public.css (öffentliche Seiten)
 ├── js/                 # app.js, pwa.js, google-maps.js, places-autocomplete.js
 ├── js/v2/              # Theme-Toggle, Tabs, Accordion, Search, ...
 ├── img/, icons/        # Statische Assets, Lucide-Sprite

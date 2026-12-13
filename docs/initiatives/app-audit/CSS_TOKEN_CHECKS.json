@@ -6,163 +6,121 @@
     "static/css/v2/components.css",
     "static/css/public.css"
   ],
-  "definitions": 167,
+  "definitions": 164,
   "unresolved_in_css_sources": [
     {
-      "token": "--leading-normal",
-      "fallback": false,
-      "path": "static/css/v2/layout.css",
-      "line": 398
-    },
-    {
-      "token": "--color-text-muted",
-      "fallback": false,
+      "token": "--tabs-nav-height",
+      "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 1080
+      "line": 2439
     },
     {
       "token": "--tabs-nav-height",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 2742
+      "line": 2461
     },
     {
       "token": "--tabs-nav-height",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 2764
-    },
-    {
-      "token": "--tabs-nav-height",
-      "fallback": true,
-      "path": "static/css/v2/components.css",
-      "line": 2875
-    },
-    {
-      "token": "--color-bg-tertiary",
-      "fallback": false,
-      "path": "static/css/v2/components.css",
-      "line": 3442
+      "line": 2571
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3598
+      "line": 3155
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3599
+      "line": 3156
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3600
+      "line": 3157
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3604
+      "line": 3161
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3605
+      "line": 3162
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3606
+      "line": 3163
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3613
+      "line": 3170
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3614
+      "line": 3171
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3623
+      "line": 3180
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3624
+      "line": 3181
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3634
+      "line": 3191
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3635
+      "line": 3192
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3644
+      "line": 3201
     },
     {
       "token": "--rating-hue",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 3645
-    },
-    {
-      "token": "--space-11",
-      "fallback": false,
-      "path": "static/css/v2/components.css",
-      "line": 3793
-    },
-    {
-      "token": "--color-bg-primary",
-      "fallback": false,
-      "path": "static/css/v2/components.css",
-      "line": 3918
-    },
-    {
-      "token": "--font-size-sm",
-      "fallback": false,
-      "path": "static/css/v2/components.css",
-      "line": 5311
-    },
-    {
-      "token": "--font-size-sm",
-      "fallback": false,
-      "path": "static/css/v2/components.css",
-      "line": 5339
+      "line": 3202
     },
     {
       "token": "--font-mono",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 6537
+      "line": 5447
     },
     {
       "token": "--budget-meter-fill",
       "fallback": true,
       "path": "static/css/v2/components.css",
-      "line": 6750
+      "line": 5649
     }
   ],
   "limitations": "Text inventory only; definitions may be injected by JS or templates; fallback flag does not evaluate nested var(). No computed-style or deletion proof."

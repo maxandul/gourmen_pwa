@@ -372,7 +372,7 @@ Entscheidungslog (Abschnitt 9).
 | ~~Theme-Schalter und Zustand laufen auseinander~~ **erledigt UX-1a** (Standard Hell, kein Systemmodus) | A-098 |
 | ~~Chart-Vollbild ohne Tastaturführung~~ **erledigt UX-1b-1** | A-016 |
 | ~~Login: «Angemeldet bleiben» unter den Feldern, Autofill meldet vorher an~~ **erledigt UX-1a** | Nutzerwunsch 12.12.2026 |
-| Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte (A-099 auf aktiven Seiten **erledigt UX-1b-1**; Rest in ungenutzten Bausteinen → UX-1b-2) | A-006, A-007, A-099 |
+| Technisch, unsichtbar: lokal kopierte Bausteine, überladene CSS-Datei, undefinierte Designwerte (A-099 auf aktiven Seiten **erledigt UX-1b-1**; ~~Rest in ungenutzten Bausteinen~~ **erledigt UX-1b-2**: ungenutzte Bausteine und Kopien aus `components.css`/`layout.css` entfernt, zehn nicht geladene Alt-CSS-Dateien gelöscht, Bildvergleich über 27 Seiten × 375/1280 px × Hell/Dunkel: berechnete Stile aller Elemente identisch, Pixelunterschiede nur Kantenglättung und externes Instagram-Video, gleich wie im Kontrolllauf mit unverändertem CSS). Offen: Aufteilung der Zentraldatei nach Verantwortung und Seitenvarianten (`.card--filter .disclosure__content .btn` u.ä.) – verändern das Aussehen, daher mit den Bausteinentscheiden in UX-1b-3 | A-006, A-007, A-099 |
 
 ### 7.2 Je Bereich
 
@@ -421,7 +421,7 @@ Sicherheit markieren Verein (`admin.member_area_permissions`, UX-4).
 **UX-1b-1** unsichtbare Fehler in Bausteinen (Tabs A-003/A-004/A-015,
 Chart-Dialog A-016, Formularfelder A-017/A-018, Designwerte A-099) – umgesetzt
 13.12.2026 auf eigenem Branch; **UX-1b-2** CSS-Sanierung ohne sichtbare
-Änderung (A-006, A-007) mit automatischem Bildvergleich; **UX-1b-3** sichtbare
+Änderung (A-006, A-007) mit automatischem Bildvergleich – umgesetzt 13.12.2026 auf eigenem Branch; **UX-1b-3** sichtbare
 Bausteine (Seitenkopf mit Hauptaktion, Tabs auf dem Handy, Filterleiste
 A-005/A-019, Fehlerzusammenfassung) über die Musterseite entscheiden.
 Abweichung von Abschnitt 8 (CSS zuerst) bewusst: Fehler sind klein und sofort
