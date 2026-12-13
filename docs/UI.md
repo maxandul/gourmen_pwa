@@ -30,15 +30,13 @@ static/css/v2/
 └── components.css      → Alle Komponenten (BEM-Klassen)
 
 static/css/
-├── animations.css      → Animations / Transitions
-├── responsive.css      → Media-Query-Anpassungen
-├── mobile-touch.css    → Touch-spezifisches
-├── notifications.css   → Toast/Notification-Styles
-├── pwa.css             → PWA-spezifisch (Install-Prompt, Update-Banner)
-└── (Legacy: components.css, layout.css, core.css, features.css)
+├── main-v2.css         → generiertes Bundle (scripts/build_css.py), nicht von Hand bearbeiten
+└── public.css          → zusätzlich auf den öffentlichen Seiten (Landing, Über uns, Hitlist)
 ```
 
 Bundle-Datei `main-v2.css` wird via Asset-Manifest mit Hash-Suffix ausgeliefert (`main-v2.<hash>.css`).
+
+Die früheren Einzeldateien unter `static/css/` (`animations`, `components`, `core`, `features`, `layout`, `mobile-touch`, `notifications`, `pwa`, `responsive`, `utilities`) wurden von keinem Template mehr geladen und sind mit UX-1b-2 (13.12.2026) entfernt. Neue Regeln gehören in die vier v2-Quellen.
 
 ## 3. Design Tokens (Auszug)
 
@@ -130,7 +128,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.icon` | `--sm`, `--md`, `--lg` | SVG-Icon (aus Lucide-Sprite) |
 | `.chip` | `--small`, `--accent` | Tag/Label-Pille |
 | `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content); nicht für Flask-Flash (siehe `.flash-message`) |
-| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error`/`flash-danger` / `flash-warning` / `flash-info` | Server-Hinweise nach Redirect; Lucide wie Toast; Partial `templates/partials/_flash_messages.html`. `.flash-close` schliesst die Meldung sofort (Maus/Tastatur, `initializeFlashMessages` in `app.js`). Erfolg/Info verschwinden nach 5 s, Fehler/Warnung bleiben bis zum Schliessen (UX-1a, A-120). |
+| `.flash-message` | `__body`, `__icon`, `__text`; Kategorien `flash-success` / `flash-error` / `flash-warning` / `flash-info` (Flask-Kategorie `danger` bildet das Partial auf `flash-error` ab) | Server-Hinweise nach Redirect; Lucide wie Toast; Partial `templates/partials/_flash_messages.html`. `.flash-close` schliesst die Meldung sofort (Maus/Tastatur, `initializeFlashMessages` in `app.js`). Erfolg/Info verschwinden nach 5 s, Fehler/Warnung bleiben bis zum Schliessen (UX-1a, A-120). |
 | `.empty-state` | `--filtered` | Leerstand-Anzeige in Listen, mit `__icon`, `__message` |
 
 ### 5.2 Layout / Navigation
@@ -171,7 +169,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.app-shell-banner__settings-hint`, `.app-shell-banner__settings-link` | – | Fusstext in PWA-Alerts mit Verweis auf **Einstellungen → Technik** (`member.technical`). |
 | `.app-shell-install-banner__steps` | mit `__body` (`.stack-vertical`), `__actions` | Struktur für Install-/Push-Alerts in `pwa.js`. |
 | `.user-menu` | – | mit `__summary`, `__panel`, `__list`, `__link`, `__link--danger`, `__sep`, `__badge` |
-| `.settings-nav` | – | mit `__section`, `__section-title`, `__list`, `__row`, `__icon`, `__meta`, `__label`, `__description`, `__badge`, `__chevron` |
+| `.settings-nav` | – | mit `__section`, `__section-title`, `__list`, `__row`, `__icon`, `__meta`, `__label`, `__description`, `__chevron` |
 
 ### 5.3 Card-Familie
 
@@ -182,11 +180,10 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.card__body` | – | Card-Inhalt |
 | `.card__footer` | – | Card-Aktionen unten |
 | `.card__title` | – | Titel im Header |
-| `.card__actions` | `--split-toggle` | Aktion-Container |
-| `.card__actions-chips` | – | Chips neben Toggle |
+| `.card__actions` | – | Aktion-Container |
 | `.card__collapsible-content` | – | Inhalt einer collapsiblen Card |
 | `.card__toggle` | – | Toggle-Button für collapsible |
-| `.card-section` | `--accent` | Sektion innerhalb einer Card |
+| `.card-section` | `--subtle` | Sektion innerhalb einer Card |
 | `.card-section__header` / `__title` / `__body` | – | Card-Section-Aufbau |
 
 **Regel**: Cards für **Objekte / zusammenhängende Blöcke**. Nicht für jede Info-Liste.
@@ -208,8 +205,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.events-index-table__event-link` | mit `__event-icon`, `__event-date`, `__event-chev` | Erste Spalte ("Event") in `events.index` Kommend/Archiv: Typ-Icon + Datum + Chevron als ein klickbares Element zum Event-Detail; nowrap, sticky-Spalte schrumpft auf Inhalt |
 | `.events-index-table__restaurant-link` | mit `__restaurant-name`, `__restaurant-icon` | Restaurant-Spalte in `events.index`: optionaler externer Link auf `event.place_website` (`target="_blank"` + Lucide `external-link`); Name mit Ellipsis bei `--col-restaurant` Max-Width |
 | `.events-index-table__col-restaurant` / `__col-status` / `__col-organisator` | – | Spalten-Constraints fuer `events-index-table`: Restaurant/Organisator gedeckelt mit Ellipsis (sinnvolles Maximum), Status (Teilnahme/Bewertung) `width: 1%` + `nowrap` |
-| `.stat-tiles` | `--metrics-follow` | Container für Stat-Tiles |
-| `.stat-tile` | – | Einzelne Kennzahl-Kachel |
 | `.metrics-spotlight` | – | Hero-Kennzahlen mit `__context`, `__hero`, `__metric*` |
 | `.metrics-insight-panel` | – | Panel mit `__section`, `__heading`, `__list`, `__item`, `__value` |
 
@@ -219,16 +214,14 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.hub-grid` | – | Auto-Fit-Grid für Hub-Seiten (Member, Settings); Admin-Übersicht nutzt `admin-hub` |
 | `.admin-hub`, `.admin-hub__hero`, `.admin-hub__metrics`, `.admin-hub__cta` | – | Wird in Merch-Cockpit und verwandten Admin-Seiten fuer **Hinweise** (`admin-hub__hint`) genutzt; es gibt keine separate Admin-**Uebersichts**-Seite mehr (`GET /admin` leitet zum Verein-Hub um). |
-| `.hub-card` | `--featured` | Kachel auf Hub-Grid (kombiniert mit `.card`) |
 
 ### 5.6 Forms
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.form` | – | Formular-Container |
-| `.form-field` | – | Form-Feld (Label + Input + Error) |
+| `.form-field` | – | Form-Feld (Label + Input + Error). Label immer per `for` mit der Feld-ID verbinden (auch bei überschriebener `id`: `field.label(for_=...)`; dynamische Zeilen mit eindeutiger ID je Zeile). `.form-field__error` im selben `.form-field` wird von `app.js` (`initializeFieldErrors`) per `aria-describedby`/`aria-invalid` mit dem Feld verknüpft; das erste fehlerhafte Feld erhält den Fokus (UX-1b-1, A-017/A-018). |
 | `.form-field__required` | – | Pflichtfeld-Kennzeichnung (z.B. roter Stern direkt am Label; `aria-hidden` wenn ergänzend zu serverseitiger Validierung) |
 | `.form-actions` | – | Buttons-Container am Form-Ende |
 | `.merch-variant-picks` | `__legend`, `__list`, `__item`, `__pill`, `__native` (mit `.sr-only`), `__face`, `__edit` | Merch-Artikelform: Farben/Grössen als **Pillen**; Verknüpfung zu Stammdaten-Seiten; `templates/admin/merch_v2/article_form.html` |
@@ -242,15 +235,16 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.merch-lookup-list` | `__item` | Farben/Grössen-Stammdaten: Liste statt Tabelle |
 | `.merch-lookup-create` | `__row`, `__field`, `__actions` | Neue Zeile Stammdaten (Eingabe + Anlegen nebeneinander) |
 | `.merch-lookup-row` | `__slug`, `__field`, `__actions` | Umbenennen-Zeile pro Eintrag |
-| `partials/_form_macros.html` | `required_mark(field)`, `field_errors(field)` | Wiederverwendbare Jinja-Makros für Pflicht-Stern (über `field.flags.required`) und erste Validierungsmeldung |
+| `partials/_form_macros.html` | `required_mark(field)`, `field_errors(field)` | Wiederverwendbare Jinja-Makros für Pflicht-Stern (über `field.flags.required`) und erste Validierungsmeldung (mit `id="<feld-id>-error"`) |
 
 ### 5.7 Tabs / Disclosure
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.tabs` | `--panel` | Tab-Container (mit `--panel` für Bereichs-Tabs wie Events/GGL) |
-| `.tabs__nav` / `.tabs__tab` | – | Tab-Navigation |
+| `.tabs__nav` / `.tabs__tab` | – | Tab-Navigation. Verhalten zentral in `static/js/v2/tabs.js` (UX-1b-1): **Tab-Widget**, wenn gleich viele Tabs wie `.tabs__panel` und nicht alle `data-force-navigation` – W3C-Tab-Muster (ARIA-Verknüpfung, Pfeiltasten/Pos1/Ende, Enter/Leertaste), URL-Parameter `tab` inkl. Browser-Zurück auf den Standard-Tab. Sonst **Seitennavigation**: Tab-Rollen werden entfernt, aktiver Link `aria-current="page"`. Elemente mit `data-tab-sync` (Links/Formularfelder) übernehmen den aktiven `tab` (A-003, A-004, A-015). |
 | `.disclosure` | – | Aufklappbares Element (für Tool-Strip) |
+| `.modal` | `__backdrop`, `__container`, `__header`, `__title`, `__close`; Zustand `data-open` + `hidden`, `role="dialog" aria-modal="true"` | Chart-Vollbild (Events, GGL, Buchhaltung). Fokusführung zentral in `focus-trap.js` (`initModalFocusManagement`): Fokus auf `.modal__close`, Tab bleibt im Dialog, Fokus zurück zum Auslöser (UX-1b-1, A-016). Seitenskripte schalten nur `data-open`. |
 
 ### 5.7.1 Topbar Auto-Hide (Mobile + Tablet)
 
@@ -397,13 +391,9 @@ Verhalten:
 
 ### 5.10 Deprecated / Legacy
 
-Folgende Klassen existieren historisch und sollen **nicht in neuen Komponenten** verwendet werden. Bei Refactoring wenn möglich entfernen:
+Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
 
-- `.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`
-- `.dashboard-hygiene-rows`, `.dashboard-row-link` (+ `--block-start`)
-- `.context-actions` (mit `__title`, `__buttons`) – Sonderfall
-
-Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** mit `grep` verifizieren.
+Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** prüfen: Klasse wörtlich in `templates/`, `static/js/`, `backend/` suchen **und** dynamisch zusammengesetzte Namen (`flash-{{ … }}`, `toast--${…}`, `chip-select--{{ … }}`, `alert--' + …`) berücksichtigen. Ein Wort, das nur als Variablenname vorkommt (z. B. `breadcrumbs`), zählt nicht als Verwendung.
 
 ### Bestehende Komponenten: MFA-Reset-Bestätigung (U1k)
 
@@ -484,6 +474,10 @@ Das aktualisiert `static/asset-manifest.json` und schreibt die gehashten Kopien 
 - `static/sw.js` (`STATIC_ASSETS` und der Pfad zur `offline.<hash>.html` in `networkOnly`)
 - `templates/offline.html`, `static/offline.html`
 
+**CRLF-Falle (Windows, `core.autocrlf=true`):** `fingerprint_assets.py` hasht die Datei im Arbeitsverzeichnis (CRLF). Eine unveränderte Datei (z. B. `app.js`) bekommt dadurch einen neuen Hash. Solche unechten Hashes zurücknehmen: Kopie löschen, Manifest-Eintrag auf den bisherigen Hash zurücksetzen. Prüfen mit `cmp <(tr -d '\r' < static/js/app.js) <(tr -d '\r' < static/js/app.<alter-hash>.js)`. Ebenso: Bildvergleiche mit einer lokal ausgecheckten Bundle-Datei (CRLF) gegen ein frisch gebautes (LF) zeigen in den berechneten Werten mehrzeiliger Custom Properties (`--gradient-brand-*`) Unterschiede, die nicht sichtbar sind – vor dem Vergleich Zeilenenden angleichen.
+
+Alte Hash-Dateien bleiben einen Release lang liegen (Policy Release-Vorbereitung), danach entfernen.
+
 ### C) Update kommt automatisch beim User an
 
 Dank `skipWaiting()` + `clients.claim()` + `controllerchange`-Reload-Guard (siehe `docs/ARCHITECTURE.md` → „Service-Worker Caching-Strategie") braucht der User **keinen** manuellen Cache-Clear. Innerhalb von max. 5 Minuten (oder beim nächsten Tab-Fokus) installiert sich der neue SW, claimt die Page und reloadet einmal.
@@ -529,7 +523,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 ## 10. Demo-Page
 
-Die `/demo/design-system`-Route zeigt visuell alle Komponenten. Aktuell Stand prüfen ob noch funktional und gepflegt.
+Die `/demo/design-system`-Route soll visuell alle Komponenten zeigen (Musterseite für UX-1b-3). **Stand 13.12.2026:** `backend/routes/demo.py` existiert, der Blueprint ist aber in `backend/app.py` nicht registriert und `templates/demo/design-system.html` fehlt – die Seite muss mit UX-1b-3 neu aufgebaut werden.
 
 ## 11. Quellen / Historie
 

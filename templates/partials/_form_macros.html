@@ -1,4 +1,5 @@
-{# Gemeinsame Formular-Makros: Pflichtfeld-Stern (WTForms flags.required), Feldfehler. #}
+{# Gemeinsame Formular-Makros: Pflichtfeld-Stern (WTForms flags.required), Feldfehler.
+   Die Fehler-ID wird in app.js (initializeFieldErrors) per aria-describedby mit dem Feld verknuepft. #}
 {% macro required_mark(field) -%}
 {%- if field.flags.required -%}
 <span class="form-field__required" aria-hidden="true">*</span>
@@ -7,6 +8,6 @@
 
 {% macro field_errors(field) -%}
 {%- if field.errors -%}
-<span class="form-field__error">{{ field.errors[0] }}</span>
+<span class="form-field__error" id="{{ field.id }}-error">{{ field.errors[0] }}</span>
 {%- endif -%}
 {%- endmacro %}

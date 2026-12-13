@@ -106,6 +106,41 @@ function createFocusTrap(element) {
   return new FocusTrap(element);
 }
 
+/**
+ * Modale DIV-Dialoge (`.modal[aria-modal="true"][data-open]`, z.B. Chart-Vollbild
+ * in Events, GGL und Buchhaltung): Die Seitenskripte schalten nur `data-open`
+ * um. Hier wird zentral die Tastaturfuehrung ergaenzt (UX-1b-1, A-016):
+ * beim Oeffnen Fokus auf «Schliessen», Tab bleibt im Dialog; beim Schliessen
+ * kehrt der Fokus zum ausloesenden Knopf zurueck. Escape schliesst bereits in
+ * den Seitenskripten.
+ */
+function initModalFocusManagement() {
+  const modals = document.querySelectorAll('.modal[aria-modal="true"][data-open]');
+  modals.forEach((modal) => {
+    const trap = new FocusTrap(modal);
+    const sync = () => {
+      const open = modal.getAttribute('data-open') === 'true' && !modal.hidden;
+      if (open && !trap.isActive) {
+        trap.activate();
+        const close = modal.querySelector('.modal__close');
+        if (close) close.focus();
+      } else if (!open && trap.isActive) {
+        trap.deactivate();
+      }
+    };
+    new MutationObserver(sync).observe(modal, {
+      attributes: true,
+      attributeFilter: ['data-open', 'hidden'],
+    });
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initModalFocusManagement);
+} else {
+  initModalFocusManagement();
+}
+
 // Export for module systems (optional)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { FocusTrap, createFocusTrap };

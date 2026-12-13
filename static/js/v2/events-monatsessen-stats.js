@@ -558,7 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.setAttribute('data-open', 'false');
     modal.hidden = true;
     document.body.style.overflow = previousBodyOverflow;
-    if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+    if (activeChartInstance) { const chart = activeChartInstance; setTimeout(() => chart.resize(), 60); }
     activeChartNode = null;
     activePlaceholder = null;
     activeChartInstance = null;
@@ -584,7 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
     previousBodyOverflow = document.body.style.overflow || '';
     modal.hidden = false;
     modal.setAttribute('data-open', 'true');
-    if (activeChartInstance) setTimeout(() => activeChartInstance.resize(), 60);
+    if (activeChartInstance) { const chart = activeChartInstance; setTimeout(() => chart.resize(), 60); }
   }
 
   expandButtons.forEach((button) => {

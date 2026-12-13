@@ -397,7 +397,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.overflow = previousBodyOverflow;
 
     if (activeChartInstance) {
-      setTimeout(() => activeChartInstance.resize(), 60);
+      const chart = activeChartInstance;
+      setTimeout(() => chart.resize(), 60);
     }
 
     activeChartNode = null;

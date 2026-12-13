@@ -1,5 +1,6 @@
 """Fake Drive metadata only; verify every presentation boundary before transport."""
 from datetime import datetime
+import re
 from io import BytesIO
 from unittest.mock import Mock
 import pytest
@@ -44,7 +45,8 @@ def test_lists_search_picker_and_direct_urls(app,client,document_case,monkeypatc
     members,docs=document_case;login(client,members[1])
     for path in ['/docs/','/docs/?q=marker','/docs/folder/folder','/docs/folder/folder?q=marker','/docs/api/folder/root/children']:
         response=client.get(path);assert response.status_code==200
-        body=response.get_data(as_text=True)
+        # Asset-Pfade entfernen: Fingerprint-Hashes (z.B. app.5997f75f.js) koennen die Zaehler-Ziffern enthalten.
+        body=re.sub(r'/static/[^"\'\s]+','',response.get_data(as_text=True))
         for secret in ['SECRET-FOLDER','SECRET-PATH','board-MARKER','event-MARKER','997','998']:
             assert secret not in body
         assert response.headers['Cache-Control']=='private, no-store'

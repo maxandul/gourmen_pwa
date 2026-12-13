@@ -98,8 +98,9 @@
     return `
       <div class="form-row" data-article-id="${articleId}" data-row-index="${rowIndex}">
         <div class="form-field">
-          <label class="form-field__label">Farbe</label>
+          <label class="form-field__label" for="merch-${articleId}-${rowIndex}-color">Farbe</label>
           <select name="color_${articleId}[]"
+                  id="merch-${articleId}-${rowIndex}-color"
                   class="form-field__select color-select"
                   data-article-id="${articleId}"
                   data-row-index="${rowIndex}">
@@ -109,8 +110,9 @@
         </div>
 
         <div class="form-field">
-          <label class="form-field__label">Größe</label>
+          <label class="form-field__label" for="merch-${articleId}-${rowIndex}-size">Grösse</label>
           <select name="size_${articleId}[]"
+                  id="merch-${articleId}-${rowIndex}-size"
                   class="form-field__select size-select"
                   data-article-id="${articleId}"
                   data-row-index="${rowIndex}"
@@ -120,8 +122,9 @@
         </div>
 
         <div class="form-field">
-          <label class="form-field__label">Anzahl</label>
+          <label class="form-field__label" for="merch-${articleId}-${rowIndex}-qty">Anzahl</label>
           <input type="number"
+                 id="merch-${articleId}-${rowIndex}-qty"
                  name="quantity_${articleId}[]"
                  min="0"
                  max="10"
