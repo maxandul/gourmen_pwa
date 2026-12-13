@@ -104,16 +104,40 @@ function setLoadingState(button, loading) {
     }
 }
 
-// Auto-hide flash messages
+/** Entfernt eine Flash-Meldung (und den leeren Bereich) sofort. */
+function dismissFlashMessage(message) {
+    if (!message || !message.parentNode) return;
+    const root = message.closest('.flash-messages');
+    message.remove();
+    if (root && !root.querySelector('.flash-message')) {
+        root.remove();
+    }
+    updateFlashMessagesPosition();
+}
+
+// Flash-Meldungen: Schliessen-Knopf (A-120) und Ausblenden nach Typ.
+// Erfolg/Info verschwinden nach 5 s; Fehler und Warnungen bleiben, bis man
+// sie schliesst, damit sie lesbar bleiben.
 function initializeFlashMessages() {
     const flashMessages = document.querySelectorAll('.flash-message');
     flashMessages.forEach(message => {
+        const close = message.querySelector('.flash-close');
+        if (close) {
+            close.addEventListener('click', () => {
+                const next = message.nextElementSibling || message.previousElementSibling;
+                dismissFlashMessage(message);
+                const nextClose = next && next.querySelector('.flash-close');
+                if (nextClose) nextClose.focus();
+            });
+        }
+
+        const persistent = message.classList.contains('flash-error')
+            || message.classList.contains('flash-warning');
+        if (persistent) return;
+
         setTimeout(() => {
             message.style.opacity = '0';
-            setTimeout(() => {
-                message.remove();
-                updateFlashMessagesPosition();
-            }, 300);
+            setTimeout(() => dismissFlashMessage(message), 300);
         }, 5000);
     });
 

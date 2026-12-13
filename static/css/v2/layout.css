@@ -540,14 +540,22 @@
   }
   
   .main-content {
-    margin-left: 200px;
     padding-bottom: var(--space-4); /* Bottom Nav weg, kein Padding nötig */
-    transition: margin-left var(--transition-normal);
+  }
+
+  /* Sidebar (200px) nur fuer angemeldete Mitglieder: Inhalt rechts davon und
+     um die Sidebar-Breite schmaler, sonst ragt er rechts aus dem Fenster
+     (A-014). Ohne Anmeldung (Login) gibt es keine Sidebar: zentriert. */
+  body[data-authenticated="true"] .main-content {
+    width: calc(100% - 200px);
+    margin-left: 200px;
+    margin-right: 0;
   }
 
   /* Public-Shell: keine Sidebar – Inhalt horizontal zentrieren (nicht nur margin-left: 0,
      sonst bleibt margin-right: auto vom Member-Layout und der Block klebt links). */
   body[data-layout="public"] .main-content {
+    width: 100%;
     margin-left: auto;
     margin-right: auto;
   }

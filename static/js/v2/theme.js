@@ -3,7 +3,7 @@
  * 
  * Features:
  * - Prevents FOUC (Flash of Unstyled Content)
- * - Respects system preferences
+ * - Standard Hell; Systemeinstellung wird bewusst nicht uebernommen
  * - Persists user choice in localStorage
  * - Smooth transitions
  * - Accessibility compliant
@@ -14,8 +14,7 @@ class ThemeManager {
     this.themeKey = 'theme';
     this.defaultTheme = 'light';
     this.html = document.documentElement;
-    this.mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    
+
     this.init();
   }
 
@@ -29,13 +28,10 @@ class ThemeManager {
     
     // Apply immediately (before CSS loads)
     this.applyTheme(theme, false); // false = no transition on init
-    
-    // Listen for system preference changes (only if no manual override)
-    this.mediaQuery.addEventListener('change', (e) => {
-      if (!localStorage.getItem(this.themeKey)) {
-        this.applyTheme(e.matches ? 'dark' : 'light', true);
-      }
-    });
+
+    // Kein Listener auf die Systemeinstellung: Standard ist immer Hell, bis
+    // man selbst umschaltet (Entscheid 05/2026). Ein Systemwechsel hatte
+    // vorher das Theme geaendert, der Schalter zeigte aber weiter Hell (A-098).
   }
 
   /**
@@ -83,7 +79,7 @@ class ThemeManager {
    * Toggle between light and dark
    */
   toggle() {
-    const current = this.getTheme();
+    const current = this.getCurrentTheme();
     const newTheme = current === 'dark' ? 'light' : 'dark';
     this.setTheme(newTheme);
     return newTheme;
@@ -102,12 +98,12 @@ class ThemeManager {
   }
 
   /**
-   * Reset to system preference (removes localStorage override)
+   * Gespeicherte Wahl entfernen und Standard (Hell) anwenden.
+   * Name aus Kompatibilitaetsgruenden beibehalten; es gibt keinen Systemmodus.
    */
   resetToSystem() {
     localStorage.removeItem(this.themeKey);
-    const systemTheme = this.mediaQuery.matches ? 'dark' : 'light';
-    this.applyTheme(systemTheme, true);
+    this.applyTheme(this.defaultTheme, true);
   }
 
   /**
@@ -144,9 +140,14 @@ class ThemeManager {
   }
 
   /**
-   * Get current theme
+   * Tatsaechlich angewendetes Theme (aus dem DOM), nicht nur die gespeicherte
+   * Wahl. Schalter, Beschriftung und toggle() lesen alle diesen Wert (A-098).
    */
   getCurrentTheme() {
+    const applied = this.html.getAttribute('data-theme');
+    if (applied === 'light' || applied === 'dark') {
+      return applied;
+    }
     return this.getTheme();
   }
 }
