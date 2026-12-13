@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
   <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
@@ -10,15 +11,7 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('member.index') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Verein</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('shirt') }}
-            Merch
-        </h1>
-    </div>
+    {{ page_header('Merch', icon='shirt', back_url=url_for('member.index'), back_label='Zurück zu Verein') }}
     
     {% set tab_param = request.args.get('tab', 'shop') %}
     <div class="page-content">

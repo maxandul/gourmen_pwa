@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_form_macros.html" import required_mark, field_errors %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -13,15 +14,7 @@
 {% if booking.reversal %}<div class="container"><p role="status">Zurückgenommene Importbuchung: {{ booking.reversal.reason }}. Diese Buchung bleibt im Verlauf erhalten und zählt nicht mehr zum Jahres-Ist.</p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.reversal.bank_transaction_id) }}">Aktuellen Zuordnungsstand öffnen</a></div>{% endif %}
 
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zum Journal</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('book-open') }}
-            Buchung
-        </h1>
-    </div>
+    {{ page_header('Buchung', icon='book-open', back_url=url_for('accounting.index', year=fiscal_year.id, tab='journal'), back_label='Zurück zum Journal') }}
 
     <div class="page-content">
         <div class="card">

@@ -4865,8 +4865,7 @@ a.btn:active {
     justify-content: center;
   }
 
-  /* Events erfassen: nicht direktes Kind von disclosure__content — extra Abstand gestapelt */
-  .card--filter .events-index-capture .tool-strip__actions,
+  /* Aktionen-Block: nicht direktes Kind von disclosure__content — extra Abstand gestapelt */
   .card--filter .accounting-index-actions .tool-strip__actions {
     flex-direction: column;
     align-items: stretch;
@@ -4880,22 +4879,19 @@ a.btn:active {
   margin-bottom: var(--layout-page-header-after-gap);
 }
 
-/* Events-Index: „Events erfassen“ unter Filter (gemeinsame Disclosure) */
-.card--filter .events-index-capture,
+/* Buchhaltung: Aktionen unter Filter (gemeinsame Disclosure) */
 .card--filter .accounting-index-actions {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.card--filter .events-index-capture .section-subtitle,
 .card--filter .accounting-index-actions .section-subtitle {
   margin-top: 0;
   margin-bottom: var(--space-3);
 }
 
 /* Gleiche Flex-Basis wie direktes .tool-strip__actions unter disclosure (gap wirkt nur mit flex) */
-.card--filter .events-index-capture .tool-strip__actions,
 .card--filter .accounting-index-actions .tool-strip__actions {
   display: flex;
   flex-wrap: wrap;
@@ -6413,19 +6409,6 @@ a.btn:active {
   align-items: center;
 }
 
-.docs-browser__upload-slot {
-  flex-shrink: 0;
-}
-
-.docs-browser__upload-btn {
-  white-space: nowrap;
-}
-
-.docs-browser__breadcrumb {
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-sm);
-}
-
 .docs-browser__section {
   margin-top: var(--space-2);
 }
@@ -6444,24 +6427,6 @@ a.btn:active {
 
 .docs-browser__tile-grid--compact {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-}
-
-.docs-folder-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.docs-folder-head h1 {
-  margin: 0;
-}
-
-.docs-folder-head__actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .docs-folder-tile {
@@ -7028,9 +6993,9 @@ a.docs-file-row__title:hover {
 
 
 /* ============================================
-   UX-1b-3 BAUSTEINE (Musterseite /demo/design-system)
+   UX-1b-3 BAUSTEINE (entschieden 13.12.2026, Musterseite /demo/design-system)
    Seitenkopf mit Hauptaktion, Tabs auf dem Handy,
-   Filterleiste, Fehlerzusammenfassung. docs/UI.md 5.11
+   Filterleiste (kompakt), Fehlerzusammenfassung. docs/UI.md 5.11
    ============================================ */
 
 /* --- Seitenkopf (Makro partials/_page_header.html) --- */
@@ -7041,7 +7006,7 @@ a.docs-file-row__title:hover {
 }
 
 @media (min-width: 641px) {
-  /* Variante A: Hauptaktion rechts neben dem Titel */
+  /* Hauptaktion rechts neben dem Titel (Handy: volle Breite darunter, base.css) */
   .page-header--with-action .page-header__main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -7059,19 +7024,9 @@ a.docs-file-row__title:hover {
     margin-top: 0;
     justify-content: flex-end;
   }
-
-  /* Variante B: Hauptaktion unter dem Titel, linksbuendig (Stand heute) */
-  .page-header--actions-below .page-header__main {
-    display: block;
-  }
-
-  .page-header--actions-below .page-header__actions {
-    margin-top: var(--space-4);
-    justify-content: flex-start;
-  }
 }
 
-/* --- Tabs auf dem Handy: bis 4 Tabs teilen sich die Breite, nichts scrollt --- */
+/* --- Tabs auf dem Handy: bis 4 Tabs teilen sich die Breite, Icon ueber Text --- */
 @media (max-width: 640px) {
   .tabs__nav:not(:has(> .tabs__tab:nth-child(5))) > .tabs__tab {
     flex: 1 1 0;
@@ -7090,19 +7045,9 @@ a.docs-file-row__title:hover {
   .tabs__nav:has(> .tabs__tab:nth-child(4)):not(:has(> .tabs__tab:nth-child(5))) > .tabs__tab {
     font-size: var(--text-xs);
   }
-
-  /* Variante B: nur Text, eine Zeile, ohne Icon */
-  .tabs--labels-only .tabs__nav:not(:has(> .tabs__tab:nth-child(5))) > .tabs__tab {
-    flex-direction: row;
-    padding: var(--space-3) var(--space-1);
-  }
-
-  .tabs--labels-only .tabs__nav:not(:has(> .tabs__tab:nth-child(5))) > .tabs__tab .icon {
-    display: none;
-  }
 }
 
-/* --- Filterleiste: getrennt von Aktionen, direkt ueber der Liste --- */
+/* --- Filterleiste (kompakt): Suche sichtbar, uebrige Filter hinter «Filter» --- */
 .filter-bar {
   display: flex;
   flex-direction: column;
@@ -7113,17 +7058,6 @@ a.docs-file-row__title:hover {
 
 .filter-bar .form-field {
   margin-bottom: 0;
-}
-
-.filter-bar__main {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-}
-
-.filter-bar__search {
-  grid-column: 1 / -1;
 }
 
 .filter-bar__query {
@@ -7147,27 +7081,31 @@ a.docs-file-row__title:hover {
   padding-right: var(--space-3);
 }
 
-@media (min-width: 768px) {
-  .filter-bar__main {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .filter-bar__search {
-    grid-column: auto;
-  }
-}
-
-.filter-bar__more {
+.filter-bar__panel {
   margin: 0;
 }
 
-.filter-bar__more .disclosure__summary {
-  padding: var(--space-1) 0;
-  font-size: var(--text-sm);
+.filter-bar__panel .disclosure__content {
+  padding: var(--space-3) 0 0;
 }
 
-.filter-bar__more .disclosure__content {
-  padding: var(--space-2) 0 0;
+.filter-bar__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+@media (min-width: 768px) {
+  .filter-bar__fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.filter-bar__panel .form-actions {
+  margin-top: var(--space-3);
+  padding-top: 0;
+  border-top: 0;
 }
 
 .filter-bar__active {
@@ -7186,19 +7124,6 @@ a.docs-file-row__title:hover {
 
 .filter-bar__reset {
   font-weight: var(--font-medium);
-}
-
-/* Variante B: kompakt, Felder hinter «Filter» */
-.filter-bar__panel {
-  margin: 0;
-}
-
-.filter-bar__panel .disclosure__content {
-  padding: var(--space-3) 0 0;
-}
-
-.filter-bar__panel .filter-bar__main {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* --- Fehlerzusammenfassung oben im Formular (app.js initializeFieldErrors) --- */
@@ -7259,19 +7184,6 @@ a.docs-file-row__title:hover {
   border-radius: var(--radius-md);
 }
 
-.design-demo__variant--recommended {
-  border: 2px solid var(--color-interactive-primary);
-}
-
-.design-demo__variant-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
 .design-demo__state-label {
   margin: 0 0 var(--space-2);
   font-size: var(--text-xs);
@@ -7297,12 +7209,8 @@ a.docs-file-row__title:hover {
 @media (max-width: 640px) {
   .design-demo__variant {
     padding: var(--space-4) 0;
-    border-width: 2px 0 0;
-    border-radius: 0;
-  }
-
-  .design-demo__variant:not(.design-demo__variant--recommended) {
     border-width: 1px 0 0;
+    border-radius: 0;
   }
 
   .design-demo__frame {

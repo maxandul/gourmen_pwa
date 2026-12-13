@@ -1,32 +1,26 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}{{ folder_display_name }} – Dokumente – Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-  <div class="page-header">
-    <p class="page-back">
-      <a href="{{ url_for('docs.index') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Dokumente</span></a>
-    </p>
-    <div class="docs-folder-head">
-      <h1>{{ lucide_icon('folder') }} {{ folder_display_name }}</h1>
-      <div class="docs-folder-head__actions">
-        {% if current_user.is_admin() %}<a class="btn btn--outline" href="{{ url_for('docs.classify', drive_id=drive_folder_id) }}">Zuordnung</a>{% endif %}
-        {% if folder_drive_link %}
-          <a href="{{ folder_drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn--outline">
-            {{ lucide_icon('external-link') }} <span>In Drive öffnen</span>
-          </a>
-        {% endif %}
-        {% if can_upload %}<button type="button" class="btn btn--primary" data-docs-upload-trigger>
-          {{ lucide_icon('upload') }} <span>Hochladen</span>
-        </button>{% endif %}
-      </div>
-    </div>
-    <p class="docs-browser__breadcrumb text-muted" aria-label="Pfad">
-      Dokumente{% for seg in breadcrumbs %} › {{ seg.name }}{% endfor %}
-    </p>
-  </div>
+  {% set _page_title %}{{ folder_display_name }}{% endset %}
+  {% set _page_status %}Dokumente{% for seg in breadcrumbs %} › {{ seg.name }}{% endfor %}{% endset %}
+  {% call page_header(_page_title, icon='folder', back_url=url_for('docs.index'), back_label='Zurück zu Dokumente', status=_page_status) %}
+    {% if can_upload %}
+    <button type="button" class="btn btn--primary" data-docs-upload-trigger>
+      {{ lucide_icon('upload') }} <span>Hochladen</span>
+    </button>
+    {% endif %}
+    {% if folder_drive_link %}
+    <a href="{{ folder_drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn--outline">
+      {{ lucide_icon('external-link') }} <span>In Drive öffnen</span>
+    </a>
+    {% endif %}
+    {% if current_user.is_admin() %}<a class="btn btn--outline" href="{{ url_for('docs.classify', drive_id=drive_folder_id) }}">Zuordnung</a>{% endif %}
+  {% endcall %}
 
   <div class="page-content docs-browser">
     <div class="card card--filter tool-surface docs-browser__toolbar-card">

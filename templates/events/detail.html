@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
   <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
@@ -21,12 +22,8 @@
 {% block content %}
 {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'info') %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('events.index') }}">{{ lucide_icon('arrow-left') }}<span>Zurück zu Events</span></a>
-        </p>
-        <h1>{{ event_type_icon(event.event_typ) }}<span class="sr-only">{{ event.event_typ.value }}, </span>{{ event.display_date }}</h1>
-    </div>
+    {% set _page_title %}{{ event_type_icon(event.event_typ) }}<span class="sr-only">{{ event.event_typ.value }}, </span>{{ event.display_date }}{% endset %}
+    {{ page_header(_page_title, back_url=url_for('events.index'), back_label='Zurück zu Events') }}
 
     {% if prev_event or next_event %}
     <nav class="event-detail-nav page-actions page-actions--inline" aria-label="Event wechseln">

@@ -136,7 +136,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
 | `.container` | – | Page-Container mit Max-Width |
-| `.page-header` | – | Seitentitel-Bereich (nur `h1`) |
+| `.page-header` | – | Seitentitel-Bereich; nie von Hand bauen, sondern über das Makro `page_header` (siehe 5.11) |
 | `.page-back` | – | „Zurück"-Link mit chevron-left. Regel 5 (`docs/UX_KONZEPT.md`): eine Ebene hoch, Text «Zurück zu <Bereich>» (z.B. «Zurück zu Verein», «Zurück zu Sicherheit»). Kontoseiten Profil/Sicherheit/Einstellungen haben keinen. |
 | `.bottom-nav` | – | Bottom-Navigation Mobile. Markierter Bereich (`nav-item--active`, `aria-current="true"`) kommt aus `nav_area` (Context-Processor, `backend/services/navigation.py`), nicht aus Endpoint-Vergleichen im Template. |
 | `.sidebar` | – | Desktop-Sidebar ab 1024px (200px breit). Markierung wie Bottom-Nav über `nav_area`. Angemeldet ist `.main-content` um die Sidebar-Breite schmaler (`body[data-authenticated="true"]`), sonst ragt der Inhalt rechts heraus (A-014). |
@@ -379,7 +379,7 @@ Verhalten:
 | `.accounting-receipt-capture` | `__actions`, `__preview`, `__preview-img` | Beleg-Upload: getrennte Buttons «Foto aufnehmen» / «Datei wählen» + Bildvorschau |
 | `.accounting-receipt-upload__picker-panel` | – | Scrollbare Hülle für optionale Event/Kategorie-Selects (max-height, Touch-Scroll) |
 | `.accounting-year-create` | – | Admin-Block «Geschäftsjahr eröffnen» unter dem Filter-Disclosure |
-| `.accounting-index-actions` | `__action` | Aktionen-Block im Geschäftsjahr-Tool-Strip (`accounting/index.html`), analog `.events-index-capture`: `section-subtitle` + `tool-strip__actions`; Klick auf `__action` klappt Disclosure ein |
+| `.accounting-index-actions` | `__action` | Aktionen-Block im Geschäftsjahr-Tool-Strip (`accounting/index.html`): `section-subtitle` + `tool-strip__actions`; Klick auf `__action` klappt Disclosure ein. Wandert mit UX-5 in den Seitenkopf. |
 | `.accounting-stats-block` | `__heading` | Statistik-Sektion mit Heading + Tabelle direkt im Flow (kein Card), analog `.events-stats-restaurant-block` |
 | `.accounting-chart` | `__scroll`, `__container`, `__pie-wrap`, `--pie`, `--fullscreen` | Chart-Hülle Buchhaltungs-Statistik, analog `.events-stats-chart`; `--fullscreen` im Vollbild-Modal |
 | `.accounting-chart-expand-btn` | – | Vollbild-Button im `card__actions` der Chart-Cards (`data-chart-target`, `data-chart-canvas-id`) |
@@ -391,16 +391,18 @@ Verhalten:
 
 ### 5.11 Gemeinsame Bausteine UX-1b-3 (Musterseite `/demo/design-system`)
 
-**Stand 13.12.2026: Musterseite gebaut, Nutzerentscheid je Baustein offen.** Varianten-Modifier (`--actions-below`, `--labels-only`, `filter-bar__panel`, `data-error-focus="field"`) fallen nach dem Entscheid weg.
+**Entschieden 13.12.2026:** Seitenkopf mit Aktion rechts (am Computer), Tabs mit Icon über Text (Handy), Filterleiste kompakt, Fokus auf die Fehlerzusammenfassung. Seitenkopf, Tabs und Fehlerzusammenfassung gelten auf allen Seiten; die Filterleiste ist entschieden und dokumentiert, die Seiten stellen erst die Bereichspakete UX-2 ff. um.
 
 | Klasse / Datei | Modifikatoren / Teile | Zweck |
 |---|---|---|
-| `partials/_page_header.html` | Makro `page_header(title, icon, back_url, back_label, status, heading_id)`; Hauptaktion per `{% call %}` | Gemeinsamer Seitenkopf (Konzept 2): Zurück-Link → `h1` → Statuszeile → Hauptaktion. Icon über `icon=`; `scripts/build_icon_sprite.py` scannt diese Angabe. |
-| `.page-header` | `--with-action` (setzt das Makro), `--actions-below` (Variante B); `__main`, `__title`, `__status`, `__actions` | Handy: Aktion volle Breite unter dem Titel; ab 641 px Variante A rechts neben dem Titel. |
-| `.tabs__nav` (Handy) | `.tabs--labels-only` (Variante B) | Bis 4 Tabs teilen sich unter 641 px die Breite (Icon über Text), nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
-| `.filter-bar` | `__main`, `__search`, `__query`, `__submit`, `__more`, `__active`, `__chip`, `__reset`; `__panel` (Variante B) | Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019). Zusammen mit `.tool-surface` für die Fläche. Seiten stellen erst UX-2 ff. um. |
-| `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; Links springen zum Feld (öffnen Klappe/Tab). |
-| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__variant--recommended`, `__variant-title`, `__state-label`, `__frame` | Nur Musterseite: Rahmen um Beispiele und Varianten. |
+| `partials/_page_header.html` | Makro `page_header(title, icon, back_url, back_label, status, heading_id)`; Aktionen per `{% call %}` | **Einziger Weg zum Seitenkopf** (Konzept 2): Zurück-Link → `h1` → Statuszeile → Hauptaktion. Alle Seiten nutzen das Makro, keine eigenen `div.page-header` mehr (Ausnahme: Fehlerseiten 403/404/500 mit Fehlercode). Icon immer als Literal an `icon=`, `scripts/build_icon_sprite.py` scannt es. Titel oder Statuszeile mit Ausdrücken/Markup per `{% set %}…{% endset %}`. Bleibt der `{% call %}`-Inhalt leer (z. B. fehlende Rechte), entfällt der Aktionsbereich. Höchstens eine Hauptaktion (`btn--primary`), weitere Knöpfe `btn--outline`. |
+| `.page-header` | `--with-action` (setzt das Makro); `__main`, `__title`, `__status`, `__actions` | Handy: Aktionen volle Breite unter dem Titel; ab 641 px rechts neben dem Titel. |
+| `.tabs__nav` (Handy) | – | Bis 4 Tabs teilen sich unter 641 px die Breite, Icon über Text, nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
+| `.filter-bar` | `__search`, `__query`, `__submit`, `__panel`, `__fields`, `__active`, `__chip`, `__reset` | Kompakte Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019): Suche sichtbar, Status/Sortierung/seltene Filter in der Klappe `__panel` («Filter (N aktiv)»), aktive Filter als Chips mit «Filter zurücksetzen». Zusammen mit `.tool-surface`. **Seiten stellen erst UX-2 ff. um**; bis dahin nur auf der Musterseite. |
+| `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; bekommt den Fokus. Links springen zum Feld (öffnen Klappe/Tab). Templates brauchen nichts weiter als `.form-field__error`. |
+| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame` | Nur Musterseite: Rahmen um Beispiele. |
+
+Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `.docs-browser__upload-slot`/`__upload-btn` (Pfad steht in der Statuszeile, «Hochladen» im Seitenkopf), `.events-index-capture*` («Event erfassen» steht im Seitenkopf).
 
 ### 5.10 Deprecated / Legacy
 
@@ -518,6 +520,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-04-03 | BEM + Tokens, kein Tailwind | Maximale Kontrolle, kein Build-Step für CSS | gesamte UI (Phase 0a Redesign) |
 | 2026-12-12 | Markierter Bereich zentral über `nav_area` (UX-1a) | Eine Zuordnung für Sidebar und Bottom-Nav, nach Nutzeraufgabe statt Blueprint (A-002) | `_sidebar.html`, `_bottom_nav.html`, `backend/services/navigation.py` |
 | 2026-12-12 | Theme-Standard bleibt Hell, kein Systemmodus (bestehender Entscheid 05/2026 festgehalten) | Systemwechsel-Listener entfernt, weil Schalter und Darstellung auseinanderliefen (A-098) | `static/js/v2/theme.js` |
+| 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen
@@ -536,7 +539,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 ## 10. Demo-Page
 
-`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (UX-1b-3):** Seitenkopf, Tabs auf dem Handy, Filterleiste und Fehlerzusammenfassung in allen Zuständen, je höchstens zwei Varianten mit Empfehlung. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
+`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (UX-1b-3, entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
 
 ## 11. Quellen / Historie
 

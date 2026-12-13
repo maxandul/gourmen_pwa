@@ -1,12 +1,11 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_action_confirmation.html' import action_confirmation with context %}
 {% block title %}Einladung – {{ member.display_name }}{% endblock %}
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back"><a href="{{ url_for('admin.edit_member', member_id=member.id) }}">Zurück zum Mitglied</a></p>
-        <h1>Einladung · {{ member.display_name }}</h1>
-    </div>
+    {% set _page_title %}Einladung · {{ member.display_name }}{% endset %}
+    {{ page_header(_page_title, back_url=url_for('admin.edit_member', member_id=member.id), back_label='Zurück zum Mitglied') }}
     <div class="page-content">
         <div class="card"><div class="card__body">
             {% if invitation and invitation.delivery_status %}

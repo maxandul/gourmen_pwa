@@ -12,7 +12,7 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | UX-1a | Login-Checkbox, Rückwege/Markierung (A-002), Desktop-Breite (A-014, A-100), Flash (A-120), Theme (A-098) | umgesetzt auf Branch, Staging-Test offen |
 | UX-1b-1 | Unsichtbare Fehler: Tabs (A-003/004/015), Chart-Dialog (A-016), Formularfelder (A-017/018), Designwerte (A-099) | umgesetzt auf Branch `claude/ux-1b1-bausteine`, Staging-Test offen |
 | UX-1b-2 | CSS-Sanierung ohne sichtbare Änderung (A-006, A-007, Rest A-099), Bildvergleich | umgesetzt auf Branch `claude/ux-1b2-css-e24151`, Bildvergleich: Stile identisch, Pixel nur Kantenglättung; Staging-Test offen |
-| UX-1b-3 | Sichtbare Bausteine über Musterseite: Seitenkopf, Tabs Handy, Filterleiste (A-005/019), Fehlerzusammenfassung | Musterseite `/demo/design-system` auf Branch `claude/ux-1b3-bausteine-e2019a`, Nutzerentscheid je Baustein offen |
+| UX-1b-3 | Sichtbare Bausteine über Musterseite: Seitenkopf, Tabs Handy, Filterleiste (A-005/019), Fehlerzusammenfassung | Entschieden 13.12.2026 (Seitenkopf A, Tabs A, Filter kompakt, Fehlerfokus A, Hauptaktionen Events/Dokumente in den Seitenkopf); umgesetzt auf Branch `claude/ux-1b3-bausteine-e2019a`: Seitenkopf-Makro auf allen Seiten, Tabs und Fehlerzusammenfassung überall, PWA 3.17.1. **Filterleiste: Seiten in UX-2 ff.** Release offen |
 | UX-2 | Events | pending (Probe-Steckbrief Eventdetail vorhanden) |
 | UX-3 | Dashboard und GGL | pending |
 | UX-4 | Verein und Konto | pending |

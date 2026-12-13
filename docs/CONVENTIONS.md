@@ -558,8 +558,13 @@ Lesefehlerbehandlung. Regression: `tests/routes/test_sensitive_data_preservation
 - **Tabs**: kein seitenspezifisches Tab-JavaScript; `tabs.js` übernimmt
   ARIA, Tastatur und History. Links oder Formularfelder ausserhalb der Tabs,
   die den aktiven Tab mitführen sollen, bekommen `data-tab-sync`.
+- **Seitenkopf**: immer über das Makro `page_header` aus
+  `partials/_page_header.html`, nie ein eigenes `div.page-header`
+  (Ausnahme: Fehlerseiten). Hauptaktion per `{% call page_header(...) %}`,
+  Icon als Literal an `icon=`, Details in `docs/UI.md` 5.11.
 - **Formularfelder**: Label per `for` an die tatsächliche Feld-ID; Fehler als
-  `.form-field__error` im selben `.form-field` (Verknüpfung macht `app.js`).
+  `.form-field__error` im selben `.form-field` (Verknüpfung und
+  Fehlerzusammenfassung oben macht `app.js`).
 - **Modale Dialoge**: `.modal[aria-modal="true"][data-open]` – Fokusführung
   nicht selbst bauen, `focus-trap.js` übernimmt sie.
 

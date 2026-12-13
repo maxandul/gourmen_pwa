@@ -148,8 +148,8 @@ function initializeFlashMessages() {
 // im selben `.form-field`. Hier zentral verknuepfen (aria-invalid,
 // aria-describedby). UX-1b-3: pro Formular zusaetzlich eine
 // Fehlerzusammenfassung oben mit Links zu den Feldern (.error-summary).
-// Fokus: auf die Zusammenfassung; Formulare mit data-error-focus="field"
-// fokussieren stattdessen das erste fehlerhafte Feld (Variante B der Musterseite).
+// Fokus: auf die Zusammenfassung des ersten Formulars mit Fehlern
+// (entschieden 13.12.2026, docs/UX_KONZEPT.md Abschnitt 4).
 let fieldErrorUid = 0;
 
 function fieldLabelText(input) {
@@ -274,7 +274,7 @@ function initializeFieldErrors() {
     byForm.forEach((entries, form) => {
         const summary = buildErrorSummary(form, entries);
         if (!focusTarget) {
-            focusTarget = form.dataset.errorFocus === 'field' ? entries[0].input : summary;
+            focusTarget = summary;
         }
     });
     if (!focusTarget) focusTarget = firstInvalid;

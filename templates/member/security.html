@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
   <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
@@ -9,12 +10,7 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <h1>
-            {{ lucide_icon('shield') }}
-            Sicherheit &amp; 2FA
-        </h1>
-    </div>
+    {{ page_header('Sicherheit & 2FA', icon='shield') }}
 
     <div class="page-content">
         <p><a href="{{ url_for('admin.member_area_permissions', member_id=current_user.id) }}">Meine zusätzlichen Zugriffe</a></p>

@@ -1,8 +1,9 @@
 """
 Musterseite der gemeinsamen Bausteine (UX-Konzept, Abschnitt 8, Schicht 1).
 
-Zeigt Seitenkopf, Tabs, Filterleiste und Fehlerzusammenfassung in allen
-Zustaenden. Fuer alle angemeldeten Mitglieder erreichbar; aendert nie Daten.
+Zeigt die am 13.12.2026 entschiedenen Bausteine Seitenkopf, Tabs,
+Filterleiste und Fehlerzusammenfassung in allen Zustaenden. Fuer alle
+angemeldeten Mitglieder erreichbar; aendert nie Daten.
 """
 from flask import Blueprint, render_template, request
 from flask_login import login_required
@@ -17,11 +18,11 @@ _DEMO_FIELDS = (
 )
 
 
-def _demo_form_state(variant):
-    """Werte und Fehler des Beispielformulars, nur fuer die abgeschickte Variante."""
+def _demo_form_state():
+    """Werte und Fehler des Beispielformulars, sobald es abgeschickt wurde."""
     values = {name: '' for name, _label, _msg in _DEMO_FIELDS}
     errors = {}
-    if request.args.get('variante') == variant:
+    if request.args.get('beispiel') == 'formular':
         for name, _label, message in _DEMO_FIELDS:
             values[name] = (request.args.get(name) or '').strip()
             if not values[name]:
@@ -36,6 +37,5 @@ def design_system():
     return render_template(
         'demo/design-system.html',
         demo_fields=_DEMO_FIELDS,
-        form_a=_demo_form_state('a'),
-        form_b=_demo_form_state('b'),
+        form_state=_demo_form_state(),
     )
