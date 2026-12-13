@@ -78,17 +78,6 @@
   gap: var(--space-4);
 }
 
-.user-info {
-  display: flex;
-  align-items: center;
-}
-
-.user-name {
-  font-weight: var(--font-medium);
-  font-size: var(--text-base);
-  color: white;
-}
-
 /* Light Mode - Anpassungen für Buttons und Text */
 [data-theme="light"] .logo-link {
   background:
@@ -101,10 +90,6 @@
   background:
     linear-gradient(#243241, #243241) padding-box,
     var(--gradient-brand-text) border-box;
-}
-
-[data-theme="light"] .user-name {
-  color: var(--color-text-primary);
 }
 
 .user-actions {
@@ -475,29 +460,24 @@
   min-width: 0;
 }
 
-.flash-message-success,
 .flash-success {
   background: var(--brand-secondary-100);
   border-left: 4px solid var(--brand-secondary-600);
   color: var(--brand-secondary-900);
 }
 
-.flash-message-error,
-.flash-error,
-.flash-danger {
+.flash-error {
   background: var(--brand-accent-100);
   border-left: 4px solid var(--brand-accent-600);
   color: var(--brand-accent-900);
 }
 
-.flash-message-warning,
 .flash-warning {
   background: var(--brand-warm-100);
   border-left: 4px solid var(--brand-warm-600);
   color: var(--brand-warm-900);
 }
 
-.flash-message-info,
 .flash-info {
   background: var(--brand-primary-100);
   border-left: 4px solid var(--brand-primary-600);
