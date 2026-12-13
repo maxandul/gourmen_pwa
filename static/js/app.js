@@ -146,12 +146,107 @@ function initializeFlashMessages() {
 
 // Feldfehler (UX-1b-1, A-018): Jede `.form-field__error` gehoert zum Eingabefeld
 // im selben `.form-field`. Hier zentral verknuepfen (aria-invalid,
-// aria-describedby) und das erste fehlerhafte Feld fokussieren, damit
-// Screenreader und Tastatur direkt beim Fehler landen.
+// aria-describedby). UX-1b-3: pro Formular zusaetzlich eine
+// Fehlerzusammenfassung oben mit Links zu den Feldern (.error-summary).
+// Fokus: auf die Zusammenfassung; Formulare mit data-error-focus="field"
+// fokussieren stattdessen das erste fehlerhafte Feld (Variante B der Musterseite).
 let fieldErrorUid = 0;
+
+function fieldLabelText(input) {
+    let label = null;
+    if (input.id) {
+        label = document.querySelector('label[for="' + CSS.escape(input.id) + '"]');
+    }
+    if (!label) {
+        const field = input.closest('.form-field');
+        label = field && field.querySelector('.form-field__label, label');
+    }
+    const raw = label ? label.textContent : (input.getAttribute('aria-label') || input.name || '');
+    return raw.replace(/\*/g, '').replace(/\s+/g, ' ').trim().replace(/:$/, '');
+}
+
+function revealField(input) {
+    // Geschlossene Klappen oeffnen und inaktive Tabs aktivieren, damit das Feld sichtbar ist.
+    let node = input.parentElement;
+    while (node) {
+        if (node.tagName === 'DETAILS' && !node.open) node.open = true;
+        if (node.classList && node.classList.contains('tabs__panel') &&
+            !node.classList.contains('tabs__panel--active')) {
+            const tab = node.id && document.querySelector('[aria-controls="' + CSS.escape(node.id) + '"]');
+            if (tab) tab.click();
+        }
+        node = node.parentElement;
+    }
+}
+
+function buildErrorSummary(form, entries) {
+    const existing = form.querySelector('.error-summary');
+    if (existing) existing.remove();
+
+    const summary = document.createElement('div');
+    const titleId = 'error-summary-' + (++fieldErrorUid);
+    summary.className = 'alert alert--error error-summary';
+    summary.setAttribute('tabindex', '-1');
+    summary.setAttribute('role', 'group');
+    summary.setAttribute('aria-labelledby', titleId);
+
+    const spriteUse = document.querySelector('use[href*="lucide-sprite"]');
+    if (spriteUse) {
+        const sprite = spriteUse.getAttribute('href').split('#')[0];
+        const svgNs = 'http://www.w3.org/2000/svg';
+        const icon = document.createElementNS(svgNs, 'svg');
+        icon.setAttribute('class', 'alert__icon');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('fill', 'none');
+        icon.setAttribute('stroke', 'currentColor');
+        icon.setAttribute('stroke-width', '2');
+        icon.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS(svgNs, 'use');
+        use.setAttribute('href', sprite + '#circle-alert');
+        icon.appendChild(use);
+        summary.appendChild(icon);
+    }
+
+    const content = document.createElement('div');
+    content.className = 'alert__content';
+    const title = document.createElement('h2');
+    title.className = 'error-summary__title';
+    title.id = titleId;
+    title.textContent = entries.length === 1
+        ? 'Bitte 1 Angabe prüfen'
+        : 'Bitte ' + entries.length + ' Angaben prüfen';
+    content.appendChild(title);
+
+    const list = document.createElement('ul');
+    list.className = 'error-summary__list';
+    entries.forEach(({ input, error }) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        if (!input.id) input.id = 'field-' + (++fieldErrorUid);
+        link.href = '#' + input.id;
+        const label = fieldLabelText(input);
+        const message = error.textContent.replace(/\s+/g, ' ').trim();
+        link.textContent = label ? label + ': ' + message : message;
+        link.addEventListener('click', (event) => {
+            event.preventDefault();
+            revealField(input);
+            input.focus({ preventScroll: true });
+            input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+        item.appendChild(link);
+        list.appendChild(item);
+    });
+    content.appendChild(list);
+    summary.appendChild(content);
+
+    form.insertBefore(summary, form.firstChild);
+    return summary;
+}
+
 function initializeFieldErrors() {
     const errors = document.querySelectorAll('.form-field .form-field__error');
     let firstInvalid = null;
+    const byForm = new Map();
     errors.forEach(error => {
         if (!error.textContent.trim()) return;
         const field = error.closest('.form-field');
@@ -168,10 +263,25 @@ function initializeFieldErrors() {
         input.setAttribute('aria-describedby', described.join(' '));
         input.setAttribute('aria-invalid', 'true');
         if (!firstInvalid && !input.disabled) firstInvalid = input;
+        const form = input.form || error.closest('form');
+        if (form) {
+            if (!byForm.has(form)) byForm.set(form, []);
+            byForm.get(form).push({ input, error });
+        }
     });
+
+    let focusTarget = null;
+    byForm.forEach((entries, form) => {
+        const summary = buildErrorSummary(form, entries);
+        if (!focusTarget) {
+            focusTarget = form.dataset.errorFocus === 'field' ? entries[0].input : summary;
+        }
+    });
+    if (!focusTarget) focusTarget = firstInvalid;
+
     const focusTaken = document.activeElement && document.activeElement !== document.body;
-    if (firstInvalid && !focusTaken) {
-        firstInvalid.focus({ preventScroll: false });
+    if (focusTarget && !focusTaken) {
+        focusTarget.focus({ preventScroll: false });
     }
 }
 

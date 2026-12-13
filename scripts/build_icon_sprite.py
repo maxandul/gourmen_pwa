@@ -17,7 +17,9 @@ eigentliche Kern des Scripts:
      dupliziert, der Aufruf ist aber ueberall gleich.
   2. Literale `<use href="...#name">`-Attribute (auch ueber die
      `{% set _sprite = ... %}`-Variante).
-  3. Zweites Argument der `dashboard_intent_tile(href, icon_id, ...)`-Aufrufe.
+  3. Zweites Argument der `dashboard_intent_tile(href, icon_id, ...)`-Aufrufe
+     und das Schluesselwort `icon=` der `page_header(...)`-Aufrufe
+     (Seitenkopf-Makro `partials/_page_header.html`).
   4. Jinja-Variablen, die im selben Template aus einem Literal gesetzt werden
      (`{% set flash_icon = 'circle-x' %}`).
   5. `lucideInlineIcon('name')` in static/js - Icons, die JS ins DOM schreibt.
@@ -81,6 +83,7 @@ FINGERPRINTED = re.compile(r"\.[0-9a-f]{8}\.[a-z]+$")
 ALLOWED_DYNAMIC_ARGS = {
     "symbol_id": "Parameter des lucide_icon-Makros; die Aufrufer werden gescannt",
     "icon_id": "Parameter von dashboard_intent_tile; die Aufrufe werden gescannt",
+    "icon": "Parameter icon= von page_header; die Aufrufe werden gescannt",
     "symbolId": "Parameter von lucideInlineIcon(); die Aufrufer werden gescannt",
     "hit.icon_name": "aus drive_storage.py: mime_to_lucide_icon() / SearchHit-Default",
     "row.icon_name": "aus drive_storage.py: mime_to_lucide_icon() / FileRow-Default",
@@ -241,6 +244,42 @@ def _collect_calls(
     return refs
 
 
+def _collect_kwarg_calls(
+    path: Path,
+    text: str,
+    func: str,
+    keyword: str,
+    jinja_literals: dict[str, list[str]],
+) -> list[IconRef]:
+    """Icon-Namen aus dem Schluesselwort `keyword=` aller `func(...)`-Aufrufe.
+
+    Die Makro-Definition selbst (`keyword=None`) und Aufrufe ohne das
+    Schluesselwort liefern nichts.
+    """
+    refs: list[IconRef] = []
+    prefix = re.compile(rf"^{re.escape(keyword)}\s*=\s*")
+    for match in re.finditer(rf"\b{re.escape(func)}\s*\(", text):
+        args = _split_call_args(text, match.end() - 1)
+        if args is None:
+            raise BuildError(
+                f"{_origin(path, text, match.start())}: unbalancierte Klammern "
+                f"im Aufruf von {func}()"
+            )
+        for arg in args:
+            hit = prefix.match(arg)
+            if not hit:
+                continue
+            value = arg[hit.end():].strip()
+            if value == "None":
+                continue
+            what = f"{func}(), Schluesselwort {keyword}=,"
+            for name in _resolve_arg(
+                value, path, text, match.start(), jinja_literals, what
+            ):
+                refs.append(IconRef(name, _origin(path, text, match.start())))
+    return refs
+
+
 def _collect_use_hrefs(path: Path, text: str) -> list[IconRef]:
     """Icon-Namen aus literalen `<use href="...#name">`-Attributen."""
     refs: list[IconRef] = []
@@ -270,6 +309,7 @@ def collect_template_refs() -> list[IconRef]:
         literals = _jinja_set_literals(text)
         refs += _collect_calls(path, text, "lucide_icon", 0, literals)
         refs += _collect_calls(path, text, "dashboard_intent_tile", 1, literals)
+        refs += _collect_kwarg_calls(path, text, "page_header", "icon", literals)
         refs += _collect_use_hrefs(path, text)
     return refs
 

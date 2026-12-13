@@ -1,0 +1,38 @@
+{# Gemeinsamer Seitenkopf (UX-Konzept 2, UX-1b-3).
+   Aufbau: Zurueck-Link (ausser Ebene 1) -> Titel (h1, ohne Untertitel) ->
+   optionale Statuszeile -> Hauptaktion. Handy: Aktion volle Breite unter dem
+   Titel; ab 641 px rechts neben dem Titel.
+
+   Aufruf ohne Aktion:
+     {{ page_header('Mitglieder', icon='id-card', back_url=url_for('member.index'), back_label='Zurück zu Verein') }}
+   Mit Hauptaktion (Inhalt landet in .page-actions):
+     {% call page_header('Meine Belege', icon='receipt', back_url=..., back_label=...) %}
+       <a class="btn btn--primary" href="...">Beleg einreichen</a>
+     {% endcall %}
+   Titel mit eigenem Markup: {% set t %}...{% endset %} und title=t.
+   heading_tag nur auf der Musterseite (mehrere Beispielkoepfe, ein h1). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{% macro page_header(title, icon=None, back_url=None, back_label=None, status=None, heading_id=None, heading_tag='h1', modifier=None) -%}
+<div class="page-header{% if caller %} page-header--with-action{% endif %}{% if modifier %} {{ modifier }}{% endif %}">
+    {%- if back_url %}
+    <p class="page-back">
+        <a href="{{ back_url }}">{{ lucide_icon('chevron-left') }}<span>{{ back_label }}</span></a>
+    </p>
+    {%- endif %}
+    <div class="page-header__main">
+        <{{ heading_tag }} class="page-header__title"{% if heading_id %} id="{{ heading_id }}"{% endif %}>
+            {%- if icon %}{{ lucide_icon(icon) }}{% endif %}
+            {{ title }}
+        </{{ heading_tag }}>
+        {%- if status %}
+        <p class="page-header__status">{{ status }}</p>
+        {%- endif %}
+        {%- if caller %}
+        <div class="page-actions page-header__actions">
+            {{ caller() }}
+        </div>
+        {%- endif %}
+    </div>
+</div>
+{%- endmacro %}

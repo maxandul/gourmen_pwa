@@ -389,6 +389,19 @@ Verhalten:
 | `.data-table__sub` | – | Sekundäre, gedämpfte Zusatzzeile in einer Tabellenzelle (z. B. langer Drive-Dateiname unter dem Beleg-Anzeigenamen); `--text-xs`, umbruchfähig |
 | `.form-row--inline-submit` | – | Feld + Text-Submit-Button in einer Zeile (Budget «Speichern», Beleg «Verknüpfen»); anders als `--inline-remove` behält der Button seine Textbreite |
 
+### 5.11 Gemeinsame Bausteine UX-1b-3 (Musterseite `/demo/design-system`)
+
+**Stand 13.12.2026: Musterseite gebaut, Nutzerentscheid je Baustein offen.** Varianten-Modifier (`--actions-below`, `--labels-only`, `filter-bar__panel`, `data-error-focus="field"`) fallen nach dem Entscheid weg.
+
+| Klasse / Datei | Modifikatoren / Teile | Zweck |
+|---|---|---|
+| `partials/_page_header.html` | Makro `page_header(title, icon, back_url, back_label, status, heading_id)`; Hauptaktion per `{% call %}` | Gemeinsamer Seitenkopf (Konzept 2): Zurück-Link → `h1` → Statuszeile → Hauptaktion. Icon über `icon=`; `scripts/build_icon_sprite.py` scannt diese Angabe. |
+| `.page-header` | `--with-action` (setzt das Makro), `--actions-below` (Variante B); `__main`, `__title`, `__status`, `__actions` | Handy: Aktion volle Breite unter dem Titel; ab 641 px Variante A rechts neben dem Titel. |
+| `.tabs__nav` (Handy) | `.tabs--labels-only` (Variante B) | Bis 4 Tabs teilen sich unter 641 px die Breite (Icon über Text), nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
+| `.filter-bar` | `__main`, `__search`, `__query`, `__submit`, `__more`, `__active`, `__chip`, `__reset`; `__panel` (Variante B) | Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019). Zusammen mit `.tool-surface` für die Fläche. Seiten stellen erst UX-2 ff. um. |
+| `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; Links springen zum Feld (öffnen Klappe/Tab). |
+| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__variant--recommended`, `__variant-title`, `__state-label`, `__frame` | Nur Musterseite: Rahmen um Beispiele und Varianten. |
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
@@ -523,7 +536,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 ## 10. Demo-Page
 
-Die `/demo/design-system`-Route soll visuell alle Komponenten zeigen (Musterseite für UX-1b-3). **Stand 13.12.2026:** `backend/routes/demo.py` existiert, der Blueprint ist aber in `backend/app.py` nicht registriert und `templates/demo/design-system.html` fehlt – die Seite muss mit UX-1b-3 neu aufgebaut werden.
+`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (UX-1b-3):** Seitenkopf, Tabs auf dem Handy, Filterleiste und Fehlerzusammenfassung in allen Zuständen, je höchstens zwei Varianten mit Empfehlung. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
 
 ## 11. Quellen / Historie
 

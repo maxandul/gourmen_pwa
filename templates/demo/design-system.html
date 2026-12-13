@@ -1,0 +1,442 @@
+{% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% block title %}Musterseite Bausteine - Gourmen{% endblock %}
+
+{# Beispiel-Tabs. Icons als Literal (caller), damit build_icon_sprite.py sie findet. #}
+{% macro demo_tab(group, value, text, active=False) -%}
+<a href="{{ url_for('demo.design_system', tab=group ~ '-' ~ value) }}"
+   class="tabs__tab {{ 'tabs__tab--active' if active else '' }}"
+   role="tab" aria-selected="{{ 'true' if active else 'false' }}">
+    {{ caller() }}
+    {{ text }}
+</a>
+{%- endmacro %}
+
+{% macro demo_tabbar(label, panels, modifier='') -%}
+<div class="tabs tabs--panel {{ modifier }}" aria-label="{{ label }}">
+    <nav class="tabs__nav" role="tablist">
+        {{ caller() }}
+    </nav>
+    <div class="tabs__content">
+        {%- for text in panels %}
+        <div class="tabs__panel {{ 'tabs__panel--active' if loop.first else '' }}">
+            <p class="text-secondary">Inhalt «{{ text }}»</p>
+        </div>
+        {%- endfor %}
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro tabs_events(group, modifier='') -%}
+{% call demo_tabbar('Beispiel 4 Tabs (Events)', ['Heute', 'Kommend', 'Archiv', 'Statistik'], modifier) %}
+    {% call demo_tab(group, 'heute', 'Heute', True) %}{{ lucide_icon('calendar-clock') }}{% endcall %}
+    {% call demo_tab(group, 'kommend', 'Kommend') %}{{ lucide_icon('square-chevron-right') }}{% endcall %}
+    {% call demo_tab(group, 'archiv', 'Archiv') %}{{ lucide_icon('archive') }}{% endcall %}
+    {% call demo_tab(group, 'stats', 'Statistik') %}{{ lucide_icon('chart-column') }}{% endcall %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro tabs_event(group, modifier='') -%}
+{% call demo_tabbar('Beispiel 3 Tabs (Event)', ['Infos', 'BillBro', 'Bewertungen'], modifier) %}
+    {% call demo_tab(group, 'info', 'Infos', True) %}{{ lucide_icon('file-text') }}{% endcall %}
+    {% call demo_tab(group, 'billbro', 'BillBro') %}{{ lucide_icon('receipt') }}{% endcall %}
+    {% call demo_tab(group, 'ratings', 'Bewertungen') %}{{ lucide_icon('star') }}{% endcall %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro tabs_ggl(group, modifier='') -%}
+{% call demo_tabbar('Beispiel 3 Tabs (GGL)', ['Performance', 'Tabelle', 'Rennen'], modifier) %}
+    {% call demo_tab(group, 'performance', 'Performance', True) %}{{ lucide_icon('gauge') }}{% endcall %}
+    {% call demo_tab(group, 'tabelle', 'Tabelle') %}{{ lucide_icon('table-2') }}{% endcall %}
+    {% call demo_tab(group, 'rennen', 'Rennen') %}{{ lucide_icon('chart-line') }}{% endcall %}
+{% endcall %}
+{%- endmacro %}
+
+{% macro tabs_profile(group, modifier='') -%}
+{% call demo_tabbar('Beispiel 2 Tabs (Profil)', ['Profildaten', 'Sensible Daten'], modifier) %}
+    {% call demo_tab(group, 'profile', 'Profildaten', True) %}{{ lucide_icon('user') }}{% endcall %}
+    {% call demo_tab(group, 'sensitive', 'Sensible Daten') %}{{ lucide_icon('lock') }}{% endcall %}
+{% endcall %}
+{%- endmacro %}
+
+{# Filterleiste, Variante A: immer sichtbar. #}
+{% macro demo_filter_bar(prefix, query='', status='', year='', more_open=False) -%}
+<form class="filter-bar tool-surface" method="get" action="{{ url_for('demo.design_system', _anchor='filter') }}" role="search" aria-label="Events filtern">
+    <div class="filter-bar__main">
+        <div class="form-field filter-bar__search">
+            <label class="form-field__label" for="{{ prefix }}-q">Suche</label>
+            <div class="filter-bar__query">
+                <input type="search" id="{{ prefix }}-q" name="q" value="{{ query }}" class="form-field__input" placeholder="Restaurant, Küche, Ort">
+                <button type="submit" class="btn btn--outline filter-bar__submit" aria-label="Suchen">{{ lucide_icon('search') }}</button>
+            </div>
+        </div>
+        <div class="form-field">
+            <label class="form-field__label" for="{{ prefix }}-status">Status</label>
+            <select id="{{ prefix }}-status" name="status" class="form-field__select">
+                <option value="">Alle</option>
+                <option value="zugesagt" {{ 'selected' if status == 'zugesagt' else '' }}>Zugesagt</option>
+                <option value="offen">Offen</option>
+                <option value="abgesagt">Abgesagt</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label class="form-field__label" for="{{ prefix }}-sort">Sortierung</label>
+            <select id="{{ prefix }}-sort" name="sort" class="form-field__select">
+                <option value="neu">Neueste</option>
+                <option value="alt">Älteste</option>
+                <option value="name">Name A–Z</option>
+            </select>
+        </div>
+    </div>
+    <details class="disclosure filter-bar__more" {{ 'open' if more_open else '' }}>
+        <summary class="disclosure__summary">
+            {{ lucide_icon('chevron-down') }}
+            Weitere Filter{% if year %} (1 aktiv){% endif %}
+        </summary>
+        <div class="disclosure__content">
+            <div class="filter-bar__main">
+                <div class="form-field">
+                    <label class="form-field__label" for="{{ prefix }}-year">Jahr</label>
+                    <select id="{{ prefix }}-year" name="year" class="form-field__select">
+                        <option value="">Alle Jahre</option>
+                        <option value="2026">2026</option>
+                        <option value="2025" {{ 'selected' if year == '2025' else '' }}>2025</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label class="form-field__label" for="{{ prefix }}-org">Organisator</label>
+                    <select id="{{ prefix }}-org" name="org" class="form-field__select">
+                        <option value="">Alle</option>
+                        <option value="1">Max</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </details>
+    {%- if query or status or year %}
+    <div class="filter-bar__active">
+        <span>Aktive Filter:</span>
+        {% if query %}<a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Suche «{{ query }}» entfernen">Suche: {{ query }} {{ lucide_icon('x') }}</a>{% endif %}
+        {% if status %}<a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Status Zugesagt entfernen">Zugesagt {{ lucide_icon('x') }}</a>{% endif %}
+        {% if year %}<a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Jahr {{ year }} entfernen">{{ year }} {{ lucide_icon('x') }}</a>{% endif %}
+        <a class="filter-bar__reset" href="#filter">Filter zurücksetzen</a>
+    </div>
+    {%- endif %}
+</form>
+{%- endmacro %}
+
+{# Beispielliste unter der Filterleiste. #}
+{% macro demo_list(rows) -%}
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead><tr><th scope="col">Event</th><th scope="col">Restaurant</th></tr></thead>
+        <tbody>
+            {%- for date, place, state in rows %}
+            <tr>
+                <td><a class="data-table__link" href="#filter"><span class="data-table__link-label">{{ date }}</span>{{ lucide_icon('chevron-right', 'icon data-table__chev') }}</a></td>
+                <td>{{ place }}</td>
+            </tr>
+            {%- endfor %}
+        </tbody>
+    </table>
+</div>
+{%- endmacro %}
+
+{# Beispielformular fuer die Fehlerzusammenfassung. #}
+{% macro demo_form(variant, state, focus_field=False) -%}
+<form class="form" method="get" action="{{ url_for('demo.design_system', _anchor='fehler-' ~ variant) }}" novalidate
+      {% if focus_field %}data-error-focus="field"{% endif %}>
+    <input type="hidden" name="variante" value="{{ variant }}">
+    {%- for name, label, _msg in demo_fields %}
+    {%- set field_id = 'demo-' ~ variant ~ '-' ~ name %}
+    <div class="form-field">
+        <label class="form-field__label" for="{{ field_id }}">{{ label }} <span class="form-field__required" aria-hidden="true">*</span></label>
+        <input type="{{ 'date' if name == 'datum' else 'text' }}" id="{{ field_id }}" name="{{ name }}"
+               value="{{ state['values'][name] }}" class="form-field__input"
+               {% if name == 'betrag' %}inputmode="decimal"{% endif %}>
+        {%- if state['errors'][name] %}
+        <span class="form-field__error" id="{{ field_id }}-error">{{ state['errors'][name] }}</span>
+        {%- endif %}
+    </div>
+    {%- endfor %}
+    <div class="form-actions">
+        <a class="btn btn--outline" href="{{ url_for('demo.design_system', _anchor='fehler-' ~ variant) }}">Abbrechen</a>
+        <button type="submit" class="btn btn--primary">{{ lucide_icon('save') }}<span>Speichern</span></button>
+    </div>
+</form>
+{%- endmacro %}
+
+{% block content %}
+<div class="container">
+    {{ page_header('Musterseite Bausteine', icon='list-checks') }}
+
+    <div class="page-content">
+        <div class="alert alert--info">
+            {{ lucide_icon('info', 'alert__icon') }}
+            <div class="alert__content">
+                <p class="alert__title">So prüfst du die Bausteine</p>
+                <p class="alert__message">
+                    Diese Seite einmal auf dem Handy und einmal am Computer öffnen und oben
+                    rechts zwischen Hell und Dunkel wechseln. Pro Baustein gibt es höchstens
+                    zwei Varianten; die Empfehlung ist farbig umrandet und markiert. Farben, Abstände,
+                    Tippflächen und die Kopfzeile sind bereits bestätigt und hier nicht zur Wahl.
+                </p>
+            </div>
+        </div>
+
+        {# ================= 1. Seitenkopf ================= #}
+        <section class="design-demo__section" id="seitenkopf" aria-labelledby="demo-h-seitenkopf">
+            <h2 class="design-demo__heading" id="demo-h-seitenkopf">1. Seitenkopf mit Hauptaktion</h2>
+            <p class="design-demo__lead">
+                Reihenfolge überall gleich: Zurück-Link (nicht auf Bereichsstartseiten) → Titel →
+                bei Bedarf eine Statuszeile → Hauptaktion als sichtbarer Knopf. Höchstens eine
+                Hauptaktion; daneben nur «Bearbeiten». Auf dem Handy steht die Aktion in voller
+                Breite unter dem Titel.
+            </p>
+
+            <div class="design-demo__variant design-demo__variant--recommended">
+                <h3 class="design-demo__variant-title">Variante A: Aktion rechts neben dem Titel <span class="chip chip--accent chip--small">Empfehlung</span></h3>
+                <p class="design-demo__lead">Am Computer steht die Hauptaktion rechts neben dem Titel, wie im Konzept beschlossen. Der Titel bleibt links, die Seite wird nicht höher.</p>
+
+                <div>
+                    <p class="design-demo__state-label">Bereichsstart, mit Hauptaktion</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Events', icon='calendar', heading_tag='p') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('plus') }}<span>Event erfassen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Liste mit Zurück-Link und Hauptaktion</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Meine Belege', icon='receipt', back_url='#seitenkopf', back_label='Zurück zu Verein', heading_tag='p') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('plus') }}<span>Beleg einreichen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Detail mit Statuszeile, Hauptaktion und Bearbeiten</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Mi 14.01.2027', icon='utensils', back_url='#seitenkopf', back_label='Zurück zu Events', status='Zugesagt · BillBro offen', heading_tag='p') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('receipt') }}<span>BillBro starten</span></a>
+                            <a href="#seitenkopf" class="btn btn--outline">{{ lucide_icon('square-pen') }}<span>Bearbeiten</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Ohne Hauptaktion</p>
+                    <div class="design-demo__frame">
+                        {{ page_header('Buchung 2026-041', icon='book-open', back_url='#seitenkopf', back_label='Zurück zu Buchhaltung', status='Geschäftsjahr 2026 · offen', heading_tag='p') }}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Langer Titel</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Zahlungs- und Rückzahlungsstand der Vereinskorrektur', back_url='#seitenkopf', back_label='Zum Event', heading_tag='p') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('check') }}<span>Korrektur prüfen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="design-demo__variant">
+                <h3 class="design-demo__variant-title">Variante B: Aktion unter dem Titel</h3>
+                <p class="design-demo__lead">Auch am Computer steht die Hauptaktion unter dem Titel, linksbündig (so wie heute auf Mitglieder und Meine Belege).</p>
+                <div>
+                    <p class="design-demo__state-label">Liste mit Zurück-Link und Hauptaktion</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Meine Belege', icon='receipt', back_url='#seitenkopf', back_label='Zurück zu Verein', heading_tag='p', modifier='page-header--actions-below') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('plus') }}<span>Beleg einreichen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Detail mit Statuszeile, Hauptaktion und Bearbeiten</p>
+                    <div class="design-demo__frame">
+                        {% call page_header('Mi 14.01.2027', icon='utensils', back_url='#seitenkopf', back_label='Zurück zu Events', status='Zugesagt · BillBro offen', heading_tag='p', modifier='page-header--actions-below') %}
+                            <a href="#seitenkopf" class="btn btn--primary">{{ lucide_icon('receipt') }}<span>BillBro starten</span></a>
+                            <a href="#seitenkopf" class="btn btn--outline">{{ lucide_icon('square-pen') }}<span>Bearbeiten</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 2. Tabs ================= #}
+        <section class="design-demo__section" id="tabs" aria-labelledby="demo-h-tabs">
+            <h2 class="design-demo__heading" id="demo-h-tabs">2. Tabs auf dem Handy</h2>
+            <p class="design-demo__lead">
+                Höchstens 4 Tabs. Auf dem Handy teilen sich die Tabs die ganze Breite: nichts wird
+                abgeschnitten, nichts scrollt seitlich. Am Computer bleiben die Tabs wie heute.
+                Die Buchhaltung (heute 9 Tabs) bleibt bis zum Paket UX-5 seitlich scrollbar und
+                wird dort auf drei Arbeitsbereiche verteilt.
+            </p>
+
+            <div class="design-demo__variant design-demo__variant--recommended">
+                <h3 class="design-demo__variant-title">Variante A: Icon über dem Text <span class="chip chip--accent chip--small">Empfehlung</span></h3>
+                <p class="design-demo__lead">Die Icons bleiben wie am Computer erhalten und helfen beim schnellen Wiedererkennen. Die Tab-Leiste wird auf dem Handy etwas höher.</p>
+                <div>
+                    <p class="design-demo__state-label">4 Tabs (Events)</p>
+                    <div class="design-demo__frame">{{ tabs_events('a4') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">3 Tabs (Event)</p>
+                    <div class="design-demo__frame">{{ tabs_event('a3') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">3 Tabs (GGL)</p>
+                    <div class="design-demo__frame">{{ tabs_ggl('a3g') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">2 Tabs (Profil)</p>
+                    <div class="design-demo__frame">{{ tabs_profile('a2') }}</div>
+                </div>
+            </div>
+
+            <div class="design-demo__variant">
+                <h3 class="design-demo__variant-title">Variante B: nur Text</h3>
+                <p class="design-demo__lead">Auf dem Handy fallen die Icons weg, die Tab-Leiste bleibt flach. Am Computer sind die Icons weiterhin da.</p>
+                <div>
+                    <p class="design-demo__state-label">4 Tabs (Events)</p>
+                    <div class="design-demo__frame">{{ tabs_events('b4', 'tabs--labels-only') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">3 Tabs (Event)</p>
+                    <div class="design-demo__frame">{{ tabs_event('b3', 'tabs--labels-only') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">2 Tabs (Profil)</p>
+                    <div class="design-demo__frame">{{ tabs_profile('b2', 'tabs--labels-only') }}</div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 3. Filterleiste ================= #}
+        {% set demo_rows = [('Mi 14.01.2027', 'Trattoria Sempre', 'Zugesagt'), ('Do 11.12.2026', 'Zum Grünen Glas', 'Zugesagt')] %}
+        <section class="design-demo__section" id="filter" aria-labelledby="demo-h-filter">
+            <h2 class="design-demo__heading" id="demo-h-filter">3. Filterleiste</h2>
+            <p class="design-demo__lead">
+                Filter stehen direkt über der Liste und sind von der Hauptaktion im Seitenkopf
+                getrennt («Event erfassen» steckt nicht mehr in der Filter-Klappe). Suche zuerst,
+                daneben Status und Sortierung; seltene Filter unter «Weitere Filter». Aktive
+                Filter bleiben als Chips sichtbar, «Filter zurücksetzen» zeigt wieder alles.
+                Nach einem Filterwechsel beginnt die Liste auf Seite 1. Die Seiten selbst
+                stellen die Bereichspakete ab UX-2 um.
+            </p>
+
+            <div class="design-demo__variant design-demo__variant--recommended">
+                <h3 class="design-demo__variant-title">Variante A: immer sichtbar <span class="chip chip--accent chip--small">Empfehlung</span></h3>
+                <p class="design-demo__lead">Suche, Status und Sortierung sind ohne Aufklappen erreichbar. Auf dem Handy kostet das etwas Höhe, dafür sieht man sofort, wonach gefiltert ist.</p>
+                <div>
+                    <p class="design-demo__state-label">Ohne aktive Filter</p>
+                    <div class="design-demo__frame">
+                        {{ demo_filter_bar('fa1') }}
+                        {{ demo_list(demo_rows) }}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Mit aktiven Filtern</p>
+                    <div class="design-demo__frame">
+                        {{ demo_filter_bar('fa2', query='Pizza', status='zugesagt', year='2025') }}
+                        {{ demo_list(demo_rows[:1]) }}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Weitere Filter aufgeklappt</p>
+                    <div class="design-demo__frame">
+                        {{ demo_filter_bar('fa3', year='2025', more_open=True) }}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Keine Treffer</p>
+                    <div class="design-demo__frame">
+                        {{ demo_filter_bar('fa4', query='Sushi', year='2025') }}
+                        <div class="empty-state empty-state--filtered">
+                            <div class="empty-state__icon">{{ lucide_icon('search-x') }}</div>
+                            <p class="empty-state__message">Keine Treffer für diese Filter.</p>
+                            <a class="btn btn--outline" href="#filter">Filter zurücksetzen</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="design-demo__variant">
+                <h3 class="design-demo__variant-title">Variante B: kompakt hinter «Filter»</h3>
+                <p class="design-demo__lead">Nur die Suche ist sichtbar; Status, Sortierung und weitere Filter liegen in einer Klappe. Spart Höhe auf dem Handy, braucht aber einen Tipp mehr.</p>
+                <div>
+                    <p class="design-demo__state-label">Zugeklappt, mit aktiven Filtern</p>
+                    <div class="design-demo__frame">
+                        <form class="filter-bar tool-surface" method="get" action="{{ url_for('demo.design_system', _anchor='filter') }}" role="search" aria-label="Events filtern">
+                            <div class="form-field filter-bar__search">
+                                <label class="form-field__label" for="fb1-q">Suche</label>
+                                <div class="filter-bar__query">
+                                    <input type="search" id="fb1-q" name="q" value="Pizza" class="form-field__input" placeholder="Restaurant, Küche, Ort">
+                                    <button type="submit" class="btn btn--outline filter-bar__submit" aria-label="Suchen">{{ lucide_icon('search') }}</button>
+                                </div>
+                            </div>
+                            <details class="disclosure filter-bar__panel">
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }} Filter (2 aktiv)</summary>
+                                <div class="disclosure__content">
+                                    <div class="filter-bar__main">
+                                        <div class="form-field">
+                                            <label class="form-field__label" for="fb1-status">Status</label>
+                                            <select id="fb1-status" name="status" class="form-field__select"><option>Alle</option><option selected>Zugesagt</option></select>
+                                        </div>
+                                        <div class="form-field">
+                                            <label class="form-field__label" for="fb1-sort">Sortierung</label>
+                                            <select id="fb1-sort" name="sort" class="form-field__select"><option>Neueste</option></select>
+                                        </div>
+                                        <div class="form-field">
+                                            <label class="form-field__label" for="fb1-year">Jahr</label>
+                                            <select id="fb1-year" name="year" class="form-field__select"><option>Alle Jahre</option><option selected>2025</option></select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </details>
+                            <div class="filter-bar__active">
+                                <span>Aktive Filter:</span>
+                                <a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Suche «Pizza» entfernen">Suche: Pizza {{ lucide_icon('x') }}</a>
+                                <a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Status Zugesagt entfernen">Zugesagt {{ lucide_icon('x') }}</a>
+                                <a class="chip chip--info filter-bar__chip" href="#filter" aria-label="Filter Jahr 2025 entfernen">2025 {{ lucide_icon('x') }}</a>
+                                <a class="filter-bar__reset" href="#filter">Filter zurücksetzen</a>
+                            </div>
+                        </form>
+                        {{ demo_list(demo_rows[:1]) }}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 4. Fehlerzusammenfassung ================= #}
+        <section class="design-demo__section" id="fehler" aria-labelledby="demo-h-fehler">
+            <h2 class="design-demo__heading" id="demo-h-fehler">4. Fehlerzusammenfassung im Formular</h2>
+            <p class="design-demo__lead">
+                Bei Fehlern erscheint oben im Formular ein Kasten mit allen Fehlern; jeder Eintrag
+                springt zum Feld. Jedes Feld zeigt seinen Fehler zusätzlich direkt darunter, die
+                Eingaben bleiben erhalten. Zum Ausprobieren ein Feld leer lassen und «Speichern»
+                tippen. Gilt automatisch für alle Formulare der App.
+            </p>
+
+            <div class="design-demo__variant design-demo__variant--recommended" id="fehler-a">
+                <h3 class="design-demo__variant-title">Variante A: Fokus auf die Zusammenfassung <span class="chip chip--accent chip--small">Empfehlung</span></h3>
+                <p class="design-demo__lead">Nach dem Speichern springt die Seite zum Kasten. Man sieht alle Fehler auf einen Blick, auf dem Handy bleibt die Tastatur zu, Screenreader lesen alle Fehler vor.</p>
+                {% if not form_a['errors'] %}
+                <p class="design-demo__lead"><a href="{{ url_for('demo.design_system', variante='a', _anchor='fehler-a') }}">Beispiel mit Fehlern anzeigen</a></p>
+                {% endif %}
+                <div class="design-demo__frame">{{ demo_form('a', form_a) }}</div>
+            </div>
+
+            <div class="design-demo__variant" id="fehler-b">
+                <h3 class="design-demo__variant-title">Variante B: Fokus auf das erste fehlerhafte Feld</h3>
+                <p class="design-demo__lead">Nach dem Speichern steht der Cursor direkt im ersten fehlerhaften Feld (so steht es heute im Konzept). Auf dem Handy öffnet sich sofort die Tastatur, der Kasten kann dabei aus dem Bild rutschen.</p>
+                {% if not form_b['errors'] %}
+                <p class="design-demo__lead"><a href="{{ url_for('demo.design_system', variante='b', _anchor='fehler-b') }}">Beispiel mit Fehlern anzeigen</a></p>
+                {% endif %}
+                <div class="design-demo__frame">{{ demo_form('b', form_b, focus_field=True) }}</div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
