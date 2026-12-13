@@ -274,6 +274,329 @@
 </nav>
 {%- endmacro %}
 
+{# ================= UX-2 Bausteine Runde 2 ================= #}
+
+{# Schrittleiste BillBro. current = 1..4; Schritte sind keine Links. #}
+{% macro demo_stepper(current) -%}
+{% set labels = ['Angaben', 'Rechnung', 'Prüfen', 'Abschluss'] %}
+<nav class="stepper" aria-label="BillBro-Schritte">
+    <ol class="stepper__list">
+        {%- for label in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}" data-step-item="{{ i }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{# Inhalt je BillBro-Schritt (Organisation). #}
+{% macro demo_wizard_body(step) -%}
+{%- if step == 1 %}
+<p class="wizard__hint">Prüfe, wer da ist. Sobald alle Anwesenden ihre Angaben gemacht haben, schliesst du die Runde.</p>
+<p><strong>8 von 9 Anwesenden sind fertig.</strong></p>
+<ul class="more-actions">
+    <li class="more-actions__item">
+        <strong>Luca</strong>
+        <p class="more-actions__text">Zugesagt · Schätzung fehlt</p>
+        <button type="button" class="btn btn--outline btn--sm">Als abwesend markieren</button>
+    </li>
+    <li class="more-actions__item">
+        <strong>Alex</strong>
+        <p class="more-actions__text">Keine Antwort · wird beim Schliessen als abwesend geführt</p>
+    </li>
+</ul>
+<details class="disclosure">
+    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Alle Angaben ansehen (9)</summary>
+    <div class="disclosure__content"><p class="text-secondary">Liste aller Anwesenden mit Ess-Typ und Schätzung.</p></div>
+</details>
+{%- elif step == 2 %}
+<p class="wizard__hint">Gib den Betrag der Restaurantrechnung ohne Trinkgeld ein und wer bezahlt hat.</p>
+<ul class="wizard__done">
+    <li>{{ lucide_icon('check') }}Angaben: 9 anwesend, Runde geschlossen</li>
+</ul>
+<div class="form-field">
+    <label class="form-field__label" for="wz-bill">Rechnungsbetrag ohne Trinkgeld (CHF)</label>
+    <input type="text" id="wz-bill" class="form-field__input" inputmode="decimal" value="960.00">
+</div>
+<fieldset class="choice-list">
+    <legend class="choice-list__legend">Bezahlt von</legend>
+    <label class="choice-list__option"><input type="radio" name="wz-pay" checked> Verein (Vereinskarte)</label>
+    <label class="choice-list__option"><input type="radio" name="wz-pay"> Private Auslage durch ein anwesendes Mitglied</label>
+</fieldset>
+{%- elif step == 3 %}
+<p class="wizard__hint">Prüfe die Beträge. Mit dem Abschluss erhalten alle Anwesenden ihren Anteil.</p>
+<ul class="wizard__done">
+    <li>{{ lucide_icon('check') }}Angaben: 9 anwesend, Runde geschlossen</li>
+    <li>{{ lucide_icon('check') }}Rechnung: CHF 960.00, bezahlt vom Verein</li>
+</ul>
+<dl class="summary-list">
+    <dt>Restaurantrechnung</dt><dd>CHF 960.00</dd>
+    <dt>Trinkgeld</dt><dd>CHF 48.00 · 5.0 %</dd>
+    <dt class="summary-list__total">Gesamtbetrag</dt><dd class="summary-list__total">CHF 1’008.00</dd>
+</dl>
+<div class="form-field">
+    <label class="form-field__label" for="wz-total">Gesamtbetrag anpassen (CHF)</label>
+    <input type="text" id="wz-total" class="form-field__input" inputmode="decimal" value="1008.00">
+</div>
+<p class="wizard__hint">Danach: 9 Forderungen des Vereins. Änderungen sind nur noch über «Korrektur vorbereiten» möglich.</p>
+{%- else %}
+<div class="alert alert--success" role="status">
+    {{ lucide_icon('circle-check', 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message">BillBro ist abgeschlossen. 9 Forderungen sind erstellt.</p></div>
+</div>
+<dl class="summary-list">
+    <dt>Gesamtbetrag</dt><dd>CHF 1’008.00</dd>
+    <dt>Bester Tipp</dt><dd>Reto · CHF 2.00 daneben</dd>
+</dl>
+{%- endif %}
+{%- endmacro %}
+
+{# Aktionsleiste je Schritt: Weiter benennt das Ergebnis, Zurueck die Folge. #}
+{% macro demo_wizard_actions(step) -%}
+<div class="wizard__actions">
+    <div class="wizard__back">
+        {%- if step == 2 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="1">{{ lucide_icon('chevron-left') }}<span>Zurück zu Angaben</span></button>
+        <p class="wizard__back-note">Öffnet die Runde wieder, Eingaben bleiben.</p>
+        {%- elif step == 3 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="2">{{ lucide_icon('chevron-left') }}<span>Zurück zur Rechnung</span></button>
+        {%- elif step == 1 %}
+        <p class="wizard__pause">Du kannst jederzeit aufhören. Beim nächsten Mal geht es hier weiter.</p>
+        {%- endif %}
+    </div>
+    {%- if step == 1 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="2"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 2 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="3"><span>Rechnung speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 3 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="4">{{ lucide_icon('check') }}<span>Verbindlich abschliessen</span></button>
+    {%- else %}
+    <a href="#assistent" class="btn btn--primary">{{ lucide_icon('arrow-left') }}<span>Zum Event</span></a>
+    {%- endif %}
+</div>
+{%- endmacro %}
+
+{# Assistent: eigene Seite, ein Schritt auf einmal (interaktiv mit Weiter/Zurueck). #}
+{% macro demo_wizard_page() -%}
+{% set titles = ['Angaben prüfen', 'Rechnung erfassen', 'Prüfen und abschliessen', 'Abgeschlossen'] %}
+<div data-wizard>
+    {{ page_header('BillBro abrechnen', icon='receipt', back_url='#assistent', back_label='Zurück zum Event', status='Monatsessen · Mi 14.01.2027 · Trattoria Sempre', heading_tag='p') }}
+    <div>
+        {%- for step in [1, 2, 3, 4] %}
+        <section class="wizard__panel" data-step="{{ step }}" aria-labelledby="wz-title-{{ step }}"{% if step != 2 %} hidden{% endif %}>
+            <div class="wizard">
+                <div class="wizard__head">
+                    {{ demo_stepper(step) }}
+                    <h2 class="wizard__step-title" id="wz-title-{{ step }}" tabindex="-1">
+                        <span class="wizard__step-count">Schritt {{ step }} von 4</span>
+                        {{ titles[step - 1] }}
+                    </h2>
+                </div>
+                <div class="wizard__body">{{ demo_wizard_body(step) }}</div>
+                {{ demo_wizard_actions(step) }}
+            </div>
+        </section>
+        {%- endfor %}
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro demo_quota_table(rows) -%}
+<details class="disclosure chart-panel__table">
+    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Werte als Tabelle</summary>
+    <div class="disclosure__content">
+        <table class="data-table">
+            <thead><tr><th scope="col">Mitglied</th><th scope="col">Teilnahme</th></tr></thead>
+            <tbody>
+                {%- for name, value in rows %}
+                <tr{% if name == 'Du' %} class="ranking__row--self"{% endif %}><td>{{ name }}</td><td>{{ value }} %</td></tr>
+                {%- endfor %}
+            </tbody>
+        </table>
+    </div>
+</details>
+{%- endmacro %}
+
+{% macro demo_chart_bars() -%}
+{% set rows = [('Reto', 100), ('Sandro', 91), ('Max', 91), ('Du', 82), ('Luca', 73), ('Pascal', 64), ('Alex', 45), ('Marco', 27)] %}
+<section class="chart-panel" aria-labelledby="chart-a-title">
+    <div class="chart-panel__head">
+        <div>
+            <h3 class="chart-panel__title" id="chart-a-title">Teilnahme je Mitglied</h3>
+            <p class="chart-panel__meta">In Prozent der 11 Monatsessen 2026</p>
+        </div>
+    </div>
+    <ul class="bar-list">
+        {%- for name, value in rows %}
+        <li class="bar-list__row{{ ' bar-list__row--self' if name == 'Du' else '' }}">
+            <span class="bar-list__label">{{ name }}</span>
+            <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ value }}%"></span></span>
+            <span class="bar-list__value">{{ value }} %</span>
+        </li>
+        {%- endfor %}
+    </ul>
+    {{ demo_quota_table(rows) }}
+</section>
+{%- endmacro %}
+
+{% macro demo_chart_share() -%}
+{% set rows = [('Italienisch', 4, 36), ('Schweizerisch', 3, 27), ('Asiatisch', 2, 18), ('Spanisch', 1, 9), ('Andere', 1, 9)] %}
+<section class="chart-panel" aria-labelledby="chart-share-title">
+    <div class="chart-panel__head"><div>
+        <h3 class="chart-panel__title" id="chart-share-title">Küchen</h3>
+        <p class="chart-panel__meta">Anzahl Monatsessen 2026 und Anteil</p>
+    </div></div>
+    <ul class="bar-list bar-list--share">
+        {%- for name, count, pct in rows %}
+        <li class="bar-list__row">
+            <span class="bar-list__label">{{ name }}</span>
+            <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ pct / 36 * 100 }}%"></span></span>
+            <span class="bar-list__value">{{ count }} · {{ pct }} %</span>
+        </li>
+        {%- endfor %}
+    </ul>
+</section>
+{%- endmacro %}
+
+{% macro demo_chart_trend() -%}
+<section class="chart-panel" aria-labelledby="chart-trend-title">
+    <div class="chart-panel__head"><div>
+        <h3 class="chart-panel__title" id="chart-trend-title">Kosten je Monatsessen</h3>
+        <p class="chart-panel__meta">Durchschnittlicher Anteil in CHF, 2026</p>
+    </div></div>
+    <ul class="chart-legend">
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--self"></span>Anteil je Abend</li>
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--dashed"></span>Durchschnitt CHF 104</li>
+    </ul>
+    <div class="chart-panel__canvas"><canvas id="demo-chart-trend" role="img" aria-label="Liniendiagramm Kosten je Monatsessen 2026, Werte in der Tabelle darunter"></canvas></div>
+    <details class="disclosure chart-panel__table">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Werte als Tabelle</summary>
+        <div class="disclosure__content"><p class="text-secondary">Monat und Anteil in CHF.</p></div>
+    </details>
+</section>
+{%- endmacro %}
+
+{% macro demo_chart_many() -%}
+<section class="chart-panel" aria-labelledby="chart-many-title">
+    <div class="chart-panel__head"><div>
+        <h3 class="chart-panel__title" id="chart-many-title">GGL-Punkte im Verlauf</h3>
+        <p class="chart-panel__meta">Summe der Punkte nach jedem Monatsessen, Saison 2026</p>
+    </div></div>
+    <ul class="chart-legend">
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--self"></span>Du</li>
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--strong"></span>Reto (1. Rang)</li>
+        <li class="chart-legend__item"><span class="chart-legend__swatch"></span>Alle anderen</li>
+    </ul>
+    <div class="chart-panel__canvas"><canvas id="demo-chart-many" role="img" aria-label="Liniendiagramm GGL-Punkte im Verlauf, Werte in der Rangliste"></canvas></div>
+</section>
+{%- endmacro %}
+
+{# Breite Tabelle: GGL-Rangliste mit 6 Spalten #}
+{% macro demo_wide_table() -%}
+{% set rows = [(1, 'Reto', 92, 11, '8.4', '12.10', False), (2, 'Max', 85, 11, '7.7', '15.40', False), (3, 'Marco', 81, 10, '8.1', '13.90', True), (4, 'Sandro', 77, 11, '7.0', '18.20', False), (5, 'Luca-Alessandro', 64, 9, '7.1', '21.50', False), (6, 'Pascal', 58, 8, '7.3', '11.80', False)] %}
+{% set cols = [('Pkt', 'Punkte', 'desc'), ('Ev.', 'Events', 'desc'), ('Ø Pkt', 'Punkte je Event', 'desc'), ('Ø ±', 'Daneben je Schätzung in CHF', 'asc')] %}
+<div class="data-table-scroll-outer">
+    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="GGL-Rangliste">
+        <table class="data-table ranking data-table--sticky-start" data-demo-sort>
+            <caption class="sr-only">GGL-Rangliste Saison 2026, sortierbar</caption>
+            <thead><tr>
+                <th scope="col" class="ranking__rank">{{ lucide_icon('trophy', 'ranking__rank-icon') }}<span class="sr-only">Rang</span></th>
+                <th scope="col">Name</th>
+                {%- for short, full, best in cols %}
+                <th scope="col" class="ranking__value"{% if loop.first %} aria-sort="descending"{% endif %}>
+                    <button type="button" class="sort-button" data-sort-col="{{ loop.index + 1 }}" data-sort-best="{{ best }}" aria-label="Nach {{ full }} sortieren">{{ short }}{{ lucide_icon('chevron-down') }}</button>
+                </th>
+                {%- endfor %}
+            </tr></thead>
+            <tbody>
+                {%- for rank, name, pts, ev, avg, diff, me in rows %}
+                <tr{% if me %} class="ranking__row--self"{% endif %}>
+                    <td class="ranking__rank">{{ rank }}</td>
+                    <td><span class="data-table__truncate">{{ name }}</span>{% if me %}<span class="sr-only"> (du)</span>{% endif %}</td>
+                    <td class="ranking__value" data-value="{{ pts }}">{{ pts }}</td>
+                    <td class="ranking__value" data-value="{{ ev }}">{{ ev }}</td>
+                    <td class="ranking__value" data-value="{{ avg }}">{{ avg }}</td>
+                    <td class="ranking__value" data-value="{{ diff }}">{{ diff }}</td>
+                </tr>
+                {%- endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="data-table-legend">Pkt Punkte · Ev. Events · Ø Pkt Punkte je Event · Ø ± daneben je Schätzung in CHF<span class="data-table-legend__swipe"> · seitlich wischen für mehr</span></p>
+{%- endmacro %}
+
+{# Geschichte aus den Zahlen #}
+{% macro story_value(text) -%}<span class="number-story__value">{{ text }}</span>{%- endmacro %}
+
+{# Rangliste: BillBro-Schaetzrangliste #}
+{% macro demo_ranking() -%}
+{% set rows = [(1, 'Reto', '1’010.00', '2.00', False), (2, 'Max', '1’020.00', '12.00', False), (3, 'Marco', '990.00', '18.00', True), (3, 'Sandro', '1’026.00', '18.00', False), (5, 'Luca', '950.00', '58.00', False)] %}
+<div class="data-table-wrap">
+    <table class="data-table ranking">
+        <caption class="sr-only">Schätzrangliste, Gesamtbetrag CHF 1’008.00</caption>
+        <thead><tr><th scope="col" class="ranking__rank">{{ lucide_icon('trophy', 'ranking__rank-icon') }}<span class="sr-only">Rang</span></th><th scope="col">Name</th><th scope="col" class="ranking__value">Schätzung</th><th scope="col" class="ranking__value">Daneben</th></tr></thead>
+        <tbody>
+            {%- for rank, name, guess, diff, me in rows %}
+            <tr{% if me %} class="ranking__row--self"{% endif %}>
+                <td class="ranking__rank">{{ rank }}</td>
+                <td>{{ name }}{% if me %}<span class="sr-only"> (du)</span>{% endif %}</td>
+                <td class="ranking__value">{{ guess }}</td>
+                <td class="ranking__value">{{ diff }}</td>
+            </tr>
+            {%- endfor %}
+        </tbody>
+    </table>
+</div>
+{%- endmacro %}
+
+{# Karte «Jetzt zu tun» #}
+{% macro demo_next_step(label, text, quiet=False) -%}
+<section class="next-step{{ ' next-step--quiet' if quiet else '' }}" aria-label="Jetzt zu tun">
+    <p class="next-step__label">{{ label }}</p>
+    <p class="next-step__text">{{ text }}</p>
+    {%- if caller is defined %}
+    <div class="next-step__actions">{{ caller() }}</div>
+    {%- endif %}
+</section>
+{%- endmacro %}
+
+{# Bewertungseingabe: eine Kategorie #}
+{% macro demo_rating(prefix, name, label, optional=False, checked=None) -%}
+<fieldset class="rating-input">
+    <legend class="rating-input__legend"><span>{{ label }}</span>{% if optional %}<span class="rating-input__optional">freiwillig</span>{% endif %}</legend>
+    <div class="rating-input__options">
+        {%- for v in [1, 2, 3, 4, 5] %}
+        <label class="rating-input__option">
+            <input type="radio" name="{{ prefix }}-{{ name }}" value="{{ v }}"{% if checked == v %} checked{% endif %}>
+            <span>{{ v }}</span>
+        </label>
+        {%- endfor %}
+    </div>
+    <div class="rating-input__scale" aria-hidden="true"><span>schwach</span><span>hervorragend</span></div>
+    {%- if optional %}
+    <label class="rating-input__none"><input type="radio" name="{{ prefix }}-{{ name }}" value=""> Keine Angabe</label>
+    {%- endif %}
+</fieldset>
+{%- endmacro %}
+
+{# «Weitere Aktionen» #}
+{% macro demo_more_actions_list() -%}
+<ul class="more-actions">
+    <li class="more-actions__item">
+        <a href="#weitere-aktionen" class="btn btn--outline btn--sm">Korrektur vorbereiten</a>
+        <p class="more-actions__text">Beträge nach dem Abschluss ändern. Du siehst zuerst eine Vorschau Vorher/Nachher.</p>
+    </li>
+    <li class="more-actions__item">
+        <button type="button" class="btn btn--danger-text" data-demo-dialog="demo-dialog">{{ lucide_icon('trash-2') }}<span>Event löschen</span></button>
+        <p class="more-actions__text">Löscht das Event mit allen Zusagen. Nur möglich, solange BillBro nicht abgeschlossen ist.</p>
+    </li>
+</ul>
+{%- endmacro %}
+
 {% block content %}
 <div class="container">
     {{ page_header('Musterseite Bausteine', icon='list-checks') }}
@@ -541,12 +864,388 @@
                 </div>
             </div>
         </section>
+        {# ================= 10. Assistent ================= #}
+        <section class="design-demo__section" id="assistent" aria-labelledby="demo-h-assistent">
+            <h2 class="design-demo__heading" id="demo-h-assistent">10. Assistent mit Schrittleiste</h2>
+            <p class="design-demo__lead">
+                Für Abläufe in fester Reihenfolge: BillBro für die Organisation, BillBro-Korrektur,
+                später Merch-Runde und 2FA einrichten. Jederzeit sichtbar: wo bin ich
+                (Schrittleiste und «Schritt 2 von 4»), was muss ich tun (ein Satz), wie geht es
+                weiter (Hauptknopf benennt das Ergebnis) und wie zurück (benannter Knopf mit
+                Folge, Zurück-Link zum Event). Die Schrittleiste selbst ist nicht anklickbar.
+                Beispiel: BillBro aus Sicht der Organisation; Mitglieder sehen nur ihre kurze
+                Eingabe im Event.
+            </p>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Eigene Seite, immer nur ein Schritt; Knöpfe auf dem Handy unten fixiert (zum Ausprobieren durchklicken)</p>
+                <div class="design-demo__frame">{{ demo_wizard_page() }}</div>
+            </div>
+
+        </section>
+
+        {# ================= 11. Diagramme ================= #}
+        <section class="design-demo__section" id="diagramm" aria-labelledby="demo-h-diagramm">
+            <h2 class="design-demo__heading" id="demo-h-diagramm">11. Diagramme: welche Form für welche Frage</h2>
+            <p class="design-demo__lead">
+                Gleicher Rahmen für alle Diagramme (Events, GGL, Buchhaltung): Titel, darunter
+                Einheit und Zeitraum, dein eigener Wert in Orange, die anderen in Grau,
+                darunter «Werte als Tabelle». Ohne Daten ein Satz statt einer leeren Grafik.
+                Keine Kuchen- oder Ringdiagramme, kein Vollbild nötig, Legende nur, wenn es
+                mehrere Linien gibt.
+            </p>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Vergleich je Mitglied, Organisator oder Restaurant: waagrechte Balken, sortiert (ersetzt die heutigen Balken)</p>
+                <div class="design-demo__frame">{{ demo_chart_bars() }}</div>
+            </div>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Anteile, z.B. Küchen oder Ausgaben nach Kategorie: ebenfalls Balken, mit Anzahl und Prozent (ersetzt Kuchen und Ring)</p>
+                <div class="design-demo__frame">{{ demo_chart_share() }}</div>
+            </div>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Verlauf über die Zeit: Linie, Durchschnitt gestrichelt</p>
+                <div class="design-demo__frame">{{ demo_chart_trend() }}</div>
+            </div>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Verlauf mit vielen Personen (GGL): nur du und der Erste farbig, alle anderen dünn und grau</p>
+                <div class="design-demo__frame">{{ demo_chart_many() }}</div>
+            </div>
+
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Ohne Daten</p>
+                <div class="design-demo__frame">
+                    <section class="chart-panel" aria-labelledby="chart-empty-title">
+                        <div class="chart-panel__head"><div>
+                            <h3 class="chart-panel__title" id="chart-empty-title">Teilnahme je Mitglied</h3>
+                            <p class="chart-panel__meta">In Prozent der Monatsessen 2027</p>
+                        </div></div>
+                        <p class="chart-panel__empty">Für 2027 gibt es noch keine Monatsessen.</p>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 12. Rangliste ================= #}
+        <section class="design-demo__section" id="rangliste" aria-labelledby="demo-h-rangliste">
+            <h2 class="design-demo__heading" id="demo-h-rangliste">12. Rangliste mit eigener Zeile</h2>
+            <p class="design-demo__lead">
+                Schmale Tabelle: Rang, Name, Wert. Die eigene Zeile hat eine dezente Fläche und
+                das Zeichen «Du». Gleichstand teilt den Rang (zweimal 3., dann 5.). Für die
+                BillBro-Schätzrangliste, Restaurant-Bewertungen und später die GGL.
+            </p>
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">{{ demo_ranking() }}</div>
+            </div>
+        </section>
+
+        {# ================= 13. Jetzt zu tun ================= #}
+        <section class="design-demo__section" id="jetzt" aria-labelledby="demo-h-jetzt">
+            <h2 class="design-demo__heading" id="demo-h-jetzt">13. Karte «Jetzt zu tun»</h2>
+            <p class="design-demo__lead">
+                Oben auf Detailseiten (Event): ein Satz, was jetzt ansteht, und genau eine
+                Hauptaktion. Ändert sich mit dem Zustand. Ist nichts zu tun, sagt die ruhige Form,
+                worauf man wartet, statt zu verschwinden.
+            </p>
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Antwort offen</p>
+                    <div class="design-demo__frame">
+                        {% call demo_next_step('Jetzt zu tun', 'Kommst du am Mi 14.01.2027?') %}
+                            <a href="#jetzt" class="btn btn--primary">{{ lucide_icon('check') }}<span>Zusagen</span></a>
+                            <a href="#jetzt" class="btn btn--outline">{{ lucide_icon('x') }}<span>Absagen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Am Abend: Angaben für BillBro fehlen</p>
+                    <div class="design-demo__frame">
+                        {% call demo_next_step('Jetzt zu tun', 'Gib deinen Ess-Typ und deine Schätzung an.') %}
+                            <a href="#jetzt" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Angaben machen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Organisation: BillBro läuft</p>
+                    <div class="design-demo__frame">
+                        {% call demo_next_step('Jetzt zu tun', 'BillBro abrechnen · Schritt 2 von 4: Rechnung erfassen') %}
+                            <a href="#assistent" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro weiterführen</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Nach dem Event</p>
+                    <div class="design-demo__frame">
+                        {% call demo_next_step('Jetzt zu tun', 'Wie war es in der Trattoria Sempre?') %}
+                            <a href="#bewertung" class="btn btn--primary">{{ lucide_icon('star') }}<span>Bewerten</span></a>
+                        {% endcall %}
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Nichts zu tun</p>
+                    <div class="design-demo__frame">
+                        {{ demo_next_step('Gerade nichts zu tun', 'Max rechnet BillBro ab. Danach siehst du hier deinen Anteil.', quiet=True) }}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 14. Bewertungseingabe ================= #}
+        <section class="design-demo__section" id="bewertung" aria-labelledby="demo-h-bewertung">
+            <h2 class="design-demo__heading" id="demo-h-bewertung">14. Bewertungseingabe</h2>
+            <p class="design-demo__lead">
+                Nichts ist vorausgewählt (heute 5/5/5). Essen ist Pflicht, Getränke und Service
+                sind freiwillig; «Keine Angabe» nimmt eine Auswahl wieder zurück. Grosse
+                Tippflächen, mit Tastatur bedienbar.
+            </p>
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">
+                    {{ demo_rating('ra', 'essen', 'Essen') }}
+                    {{ demo_rating('ra', 'getraenke', 'Getränke', optional=True, checked=4) }}
+                    {{ demo_rating('ra', 'service', 'Service', optional=True) }}
+                </div>
+            </div>
+        </section>
+
+        {# ================= 15. Warteschlange ================= #}
+        <section class="design-demo__section" id="warteschlange" aria-labelledby="demo-h-warteschlange">
+            <h2 class="design-demo__heading" id="demo-h-warteschlange">15. Warteschlange</h2>
+            <p class="design-demo__lead">
+                Viele gleiche Einträge nacheinander (Bereinigung, später Bankimport): oben der
+                Fortschritt in Worten und als Balken, genau ein Eintrag, darunter «Speichern und
+                weiter», «Überspringen» und «Vorheriges». Nach dem Speichern kurz «Rückgängig».
+            </p>
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">
+                    {{ page_header('Bereinigung', icon='brush-cleaning', back_url='#warteschlange', back_label='Zurück zu Events', status='Event 2 von 5 · 1 erledigt · 0 übersprungen', heading_tag='p') }}
+                    <div class="queue-head">
+                        <div class="queue-head__bar" aria-hidden="true"><span class="queue-head__fill" style="width: 20%"></span></div>
+                        <div class="undo-note" role="status">
+                            <span>Monatsessen 14.11.2026 gespeichert.</span>
+                            <a href="#warteschlange">Rückgängig</a>
+                        </div>
+                    </div>
+                    <div class="wizard__body">
+                        <p class="next-step__text">Do 11.12.2026 · Zum Grünen Glas</p>
+                        <fieldset class="choice-list">
+                            <legend class="choice-list__legend">Warst du dabei?</legend>
+                            <label class="choice-list__option"><input type="radio" name="q-dabei"> Ja, war dabei</label>
+                            <label class="choice-list__option"><input type="radio" name="q-dabei"> Nein</label>
+                        </fieldset>
+                        <div class="queue-actions">
+                            <a href="#warteschlange" class="btn btn--primary"><span>Speichern und weiter</span>{{ lucide_icon('chevron-right') }}</a>
+                            <a href="#warteschlange" class="btn btn--outline">Überspringen</a>
+                            <a href="#warteschlange" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Vorheriges</span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 16. Weitere Aktionen ================= #}
+        <section class="design-demo__section" id="weitere-aktionen" aria-labelledby="demo-h-weitere">
+            <h2 class="design-demo__heading" id="demo-h-weitere">16. Weitere Aktionen</h2>
+            <p class="design-demo__lead">
+                Ganz unten auf Detailseiten, nur für Berechtigte: seltene und gefährliche
+                Aktionen, jede mit einem Satz zur Folge. Löschen ist ein Textknopf in Gefahrfarbe
+                und öffnet den Bestätigungsdialog.
+            </p>
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen (2)</summary>
+                        <div class="disclosure__content">{{ demo_more_actions_list() }}</div>
+                    </details>
+                </div>
+            </div>
+        </section>
+        {# ================= 17. Tabellen mit vielen Spalten ================= #}
+        <section class="design-demo__section" id="breite-tabelle" aria-labelledby="demo-h-breit">
+            <h2 class="design-demo__heading" id="demo-h-breit">17. Tabellen mit vielen Spalten</h2>
+            <p class="design-demo__lead">
+                Für die GGL-Rangliste, die Restaurant-Bewertungen und die Bewertungen anderer im
+                Event. Alle Spalten bleiben, man wischt seitlich; Rang und Name bleiben stehen.
+                Jede Wertspalte ist sortierbar, so sieht man auch, wer bei «Ø daneben» am besten
+                war; der Rang bleibt dabei der offizielle. Spalten so schmal wie möglich: Pokal
+                statt «Rang», kurze Spaltenköpfe mit einer Erklärung darunter, lange Namen
+                gekürzt. Die eigene Zeile ist farbig, ohne Zeichen «Du».
+            </p>
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Zum Ausprobieren: Spaltenkopf antippen sortiert, nochmals antippen dreht die Richtung</p>
+                <div class="design-demo__frame">{{ demo_wide_table() }}</div>
+            </div>
+        </section>
+
+        {# ================= 18. Geschichte aus den Zahlen ================= #}
+        <section class="design-demo__section" id="zahlen-geschichte" aria-labelledby="demo-h-story">
+            <h2 class="design-demo__heading" id="demo-h-story">18. Geschichte aus den Zahlen</h2>
+            <p class="design-demo__lead">
+                Kurze Sätze, die eine Auswertung erzählen (Event-Statistik, GGL). Steht direkt
+                unter den Kennzahlen, vor den Diagrammen. Zuerst du, dann die Rekorde. Ein Fakt
+                je Satz, Zahlen und Namen hervorgehoben, höchstens drei Sätze je Abschnitt; der
+                Rest unter «Mehr Fakten». Fehlen Daten, fällt der Satz weg statt «keine Daten»
+                zu melden. Ein Augenzwinkern ist erwünscht.
+            </p>
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Event-Statistik</p>
+                    <div class="design-demo__frame">
+                        <section class="number-story" aria-label="Geschichte aus den Zahlen 2026">
+                            <div class="number-story__section">
+                                <h3 class="number-story__heading">{{ lucide_icon('user') }}Dein Jahr</h3>
+                                <p class="number-story__fact">Du warst an {{ story_value('9 von 11') }} Monatsessen dabei. Das ist Platz {{ story_value('4') }} im Verein.</p>
+                                <p class="number-story__fact">Meistens gehst du {{ story_value('all-in') }} ({{ story_value('56 %') }}), sparsam warst du genau {{ story_value('einmal') }}.</p>
+                                <p class="number-story__fact">Im Schnitt hast du {{ story_value('CHF 104.20') }} pro Abend bezahlt, {{ story_value('CHF 3.10') }} weniger als der Durchschnitt.</p>
+                            </div>
+                            <div class="number-story__section">
+                                <h3 class="number-story__heading">{{ lucide_icon('trophy') }}Rekorde</h3>
+                                <p class="number-story__fact">Am teuersten: {{ story_value('Trattoria Sempre') }} bei {{ story_value('Reto') }}, {{ story_value('CHF 131.40') }} pro Kopf.</p>
+                                <p class="number-story__fact">Am günstigsten: {{ story_value('Pho Saigon') }} bei {{ story_value('Luca') }}, {{ story_value('CHF 68.90') }} pro Kopf.</p>
+                                <p class="number-story__fact">Das meiste Trinkgeld bekam {{ story_value('Zum Grünen Glas') }}: {{ story_value('CHF 85.00') }}.</p>
+                                <details class="disclosure">
+                                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Mehr Fakten (2)</summary>
+                                    <div class="disclosure__content">
+                                        <p class="number-story__fact">Am häufigsten gab es {{ story_value('italienisch') }}, nämlich {{ story_value('4-mal') }}.</p>
+                                        <p class="number-story__fact">Am besten bewertet: {{ story_value('Zum Grünen Glas') }} mit {{ story_value('4.6 von 5') }}.</p>
+                                    </div>
+                                </details>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">GGL</p>
+                    <div class="design-demo__frame">
+                        <section class="number-story" aria-label="Geschichte aus den Zahlen Saison 2026">
+                            <div class="number-story__section">
+                                <h3 class="number-story__heading">{{ lucide_icon('target') }}Abstände</h3>
+                                <p class="number-story__fact">Auf {{ story_value('Max') }} (2. Rang) fehlen dir {{ story_value('4 Punkte') }}.</p>
+                                <p class="number-story__fact">Zur Spitze ({{ story_value('Reto') }}) sind es {{ story_value('11 Punkte') }}.</p>
+                            </div>
+                            <div class="number-story__section">
+                                <h3 class="number-story__heading">{{ lucide_icon('receipt') }}Deine Schätzungen</h3>
+                                <p class="number-story__fact">Am nächsten warst du im {{ story_value('März') }}: nur {{ story_value('CHF 2.00') }} daneben, die drittbeste Schätzung der Saison.</p>
+                                <p class="number-story__fact">Im {{ story_value('Oktober') }} lagst du {{ story_value('CHF 61.50') }} zu tief. Das passiert den Besten.</p>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </section>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+(function () {
+    // Nur Musterseite: Assistent durchklicken (echte Seiten laden je Schritt neu).
+    document.querySelectorAll('[data-wizard]').forEach(function (wizard) {
+        wizard.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-wizard-go]');
+            if (!button) { return; }
+            var target = button.getAttribute('data-wizard-go');
+            wizard.querySelectorAll('[data-step]').forEach(function (panel) {
+                panel.hidden = panel.getAttribute('data-step') !== target;
+            });
+            // Neuer Schritt beginnt oben mit der Schrittleiste; Fokus auf den Schritttitel.
+            var panel = wizard.querySelector('[data-step="' + target + '"]');
+            var title = wizard.querySelector('#wz-title-' + target);
+            if (panel && title) {
+                panel.scrollIntoView({ block: 'start' });
+                title.focus({ preventScroll: true });
+            }
+        });
+    });
+})();
+
+(function () {
+    // Nur Musterseite: Tabelle sortieren. Erster Klick: beste Richtung der Spalte, zweiter dreht.
+    document.querySelectorAll('[data-demo-sort]').forEach(function (table) {
+        table.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-sort-col]');
+            if (!button) { return; }
+            var th = button.closest('th');
+            var col = Number(button.getAttribute('data-sort-col'));
+            var current = th.getAttribute('aria-sort');
+            var dir;
+            if (current) {
+                dir = current === 'ascending' ? 'descending' : 'ascending';
+            } else {
+                dir = button.getAttribute('data-sort-best') === 'asc' ? 'ascending' : 'descending';
+            }
+            table.querySelectorAll('th[aria-sort]').forEach(function (cell) { cell.removeAttribute('aria-sort'); });
+            th.setAttribute('aria-sort', dir);
+            var body = table.tBodies[0];
+            var rows = Array.prototype.slice.call(body.rows);
+            rows.sort(function (a, b) {
+                var va = Number(a.cells[col].getAttribute('data-value'));
+                var vb = Number(b.cells[col].getAttribute('data-value'));
+                return dir === 'ascending' ? va - vb : vb - va;
+            });
+            rows.forEach(function (row) { body.appendChild(row); });
+        });
+    });
+})();
+
+(function () {
+    // Nur Musterseite: Liniendiagramme mit der Diagrammbibliothek (Verlauf).
+    if (typeof Chart === 'undefined') { return; }
+    var styles = getComputedStyle(document.documentElement);
+    function token(name) { return styles.getPropertyValue(name).trim(); }
+    var self = token('--color-interactive-primary');
+    var strong = token('--color-text-primary');
+    var muted = token('--brand-primary-400');
+    var text = token('--color-text-secondary');
+    var grid = token('--color-border-default');
+    var months = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov'];
+    var base = {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        elements: { point: { radius: 0, hitRadius: 8 } },
+        scales: {
+            x: { ticks: { color: text, autoSkip: true, maxRotation: 0 }, grid: { display: false } },
+            y: { ticks: { color: text }, grid: { color: grid } }
+        }
+    };
+
+    var trend = document.getElementById('demo-chart-trend');
+    if (trend) {
+        var values = [96, 112, 101, 88, 120, 99, 108, 94, 117, 103, 106];
+        new Chart(trend, {
+            type: 'line',
+            data: { labels: months, datasets: [
+                { data: values, borderColor: self, borderWidth: 3, tension: 0, pointRadius: 3, pointBackgroundColor: self },
+                { data: months.map(function () { return 104; }), borderColor: text, borderWidth: 2, borderDash: [6, 4] }
+            ] },
+            options: base
+        });
+    }
+
+    var many = document.getElementById('demo-chart-many');
+    if (many) {
+        function series(step, seed) {
+            var sum = 0;
+            return months.map(function (_, i) { sum += step + ((i * seed) % 5) - 2; return sum; });
+        }
+        var others = [7, 6.5, 6, 5.5, 5, 4.5].map(function (step, i) {
+            return { data: series(step, i + 2), borderColor: muted, borderWidth: 1, tension: 0.25 };
+        });
+        new Chart(many, {
+            type: 'line',
+            data: { labels: months, datasets: others.concat([
+                { data: series(8.4, 3), borderColor: strong, borderWidth: 2.5, tension: 0.25 },
+                { data: series(7.4, 4), borderColor: self, borderWidth: 3, tension: 0.25 }
+            ]) },
+            options: base
+        });
+    }
+})();
+
 (function () {
     // Nur Musterseite: Dialog oeffnen. Die echte Einbindung kommt mit den UX-2-Seiten.
     document.querySelectorAll('[data-demo-dialog]').forEach(function (button) {

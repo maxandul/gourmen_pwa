@@ -417,6 +417,33 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 | `.pager` | `__prev`, `__next`, `__status` | Seitenwechsel unter Listen (A-122): «Zurück · Seite x von y · Weiter»; nicht mögliche Richtung als `aria-disabled` stehen lassen (Layout bleibt ruhig). Unter 400 px steht der Status über den Knöpfen. Löst `landing-pagination` und die Archiv-Knöpfe ab. |
 | `.design-demo__dialog-preview` | – | Nur Musterseite: Dialog-Inhalt ohne Überlagerung zeigen. |
 
+### 5.13 Bausteine UX-2 Runde 2 (Musterseite Abschnitte 10–18)
+
+**Entschieden am 13.12.2026** (Assistent als eigene Seite, Diagramme als HTML-Balken bzw. Linie, Bewertung mit Zahlen 1–5, «Weitere Aktionen» zugeklappt, breite Tabellen seitlich wischbar und sortierbar, Geschichte aus den Zahlen). CSS in `components.css` Abschnitt «UX-2 BAUSTEINE RUNDE 2». Token neu: `--layout-bottom-nav-height` (Bottom-Nav, Bezug für fixierte Aktionsleisten).
+
+| Klasse | Modifikatoren / Teile | Zweck |
+|---|---|---|
+| `.stepper` | `__list`, `__step`, `__step--done`, `__step--current`, `__marker`, `__label` | Schrittleiste (Konzept 2.8): erledigt mit Haken, aktuell markiert und `aria-current="step"`, Zustand zusätzlich als Text für Screenreader. Nicht anklickbar (BILLBRO_INTERAKTION). Soll `.billbro-workflow` und `.merch-round-workflow` ablösen. |
+| `.wizard` | `__head`, `__step-title`, `__step-count`, `__hint`, `__body`, `__done`, `__actions`, `__back`, `__back-note`, `__pause`, `__panel` | Assistent als eigene Seite, ein Schritt auf einmal (jeder Schritt lädt neu): Schrittleiste, «Schritt x von y» mit Titel, ein Satz was zu tun ist, nur die Aufgabe des Schritts, erledigte Schritte als Einzeiler. `__actions`: Weiter benennt das Ergebnis, Zurück die Folge; unter 1024 px über der Bottom-Nav fixiert. |
+| `.summary-list` | `__total` | Zweispaltige Übersicht «Bezeichnung … Betrag» (Prüfschritt, Abschluss). |
+| `.choice-list` | `__legend`, `__option` | Radio-Auswahl mit 44-px-Zeilen (Zahlweg, «Warst du dabei?»). |
+| `.chart-panel` | `__head`, `__title`, `__meta`, `__canvas`, `__empty`, `__table` | Gemeinsamer Diagrammrahmen: Titel, Einheit/Zeitraum, Diagramm, «Werte als Tabelle», ohne Daten ein Satz. Eigener Wert Orange, andere Grau. Kein Vollbild. |
+| `.chart-legend` | `__item`, `__swatch`, `__swatch--self`, `--strong`, `--dashed` | Legende nur bei mehreren Linien (Verlauf; Durchschnitt gestrichelt). |
+| `.bar-list` | `--share`; `__row`, `__row--self`, `__label`, `__track`, `__bar`, `__value` | Waagrechte Balken in HTML, sortiert: Vergleiche (je Mitglied, Organisator, Restaurant) und mit `--share` Anteile «Anzahl · %» (ersetzt Kuchen- und Ringdiagramme). |
+| `.ranking` | `__rank`, `__rank-icon`, `__value`, `__row--self` | Rangliste auf `.data-table`: Pokal statt «Rang», Zahl ohne Punkt, Name, Wert; eigene Zeile nur mit Fläche (für Screenreader «(du)»); Gleichstand teilt den Rang. |
+| `.next-step` | `--quiet`; `__label`, `__text`, `__actions` | Karte «Jetzt zu tun» oben auf Detailseiten: ein Satz, eine Hauptaktion; ruhige Form, wenn man nur wartet. |
+| `.rating-input` | `__legend`, `__optional`, `__options`, `__option`, `__scale`, `__none` | Bewertung 1–5 ohne Vorauswahl als Radio-Gruppe; freiwillige Kategorien mit «Keine Angabe». |
+| `.queue-head` | `__status`, `__bar`, `__fill` | Fortschritt der Warteschlange (Konzept 2.9). |
+| `.queue-actions` | – | «Speichern und weiter», «Überspringen», «Vorheriges». |
+| `.undo-note` | – | Kurzer Hinweis nach dem Speichern mit «Rückgängig». |
+| `.more-actions` | `__item`, `__text` | «Weitere Aktionen» am Seitenende in einer zugeklappten `.disclosure` «Weitere Aktionen (n)», jede Aktion mit Folgensatz. |
+| `.btn--danger-text` | – | Textknopf in Gefahrfarbe (Löschen), keine alleinstehende Papierkorb-Schaltfläche. |
+| `.data-table--sticky-start` | Hülle `.data-table-scroll-outer` > `.data-table-wrap.data-table-scroll-inner.data-table-wrap--scroll`; `.data-table__truncate`, `.data-table-legend`, `__swipe` | Tabelle mit vielen Spalten: seitlich wischen, Rang (2.25 rem) und Name (gekürzt auf 6.5 rem) bleiben stehen; kurze Spaltenköpfe, Abkürzungen einmal unter der Tabelle erklärt. Fade rechts über `restaurants-table-scroll.js`. |
+| `.sort-button` | in `th` mit `aria-sort` | Sortierbarer Spaltenkopf: erster Klick sortiert in die «beste» Richtung der Spalte, zweiter dreht; der Rang bleibt der offizielle. Löst `.events-stats-sort-btn` ab. |
+| `.number-story` | `__section`, `__heading`, `__fact`, `__value` | Geschichte aus den Zahlen unter den Kennzahlen (Event-Statistik, GGL): zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt, Rest in «Mehr Fakten»; fehlende Daten lassen den Satz weg. Löst `.metrics-insight-panel` ab. |
+
+**Diagrammregeln (Abschnitt 11):** Vergleich → `.bar-list`; Anteile → `.bar-list--share`; Verlauf über die Zeit → Linie mit Chart.js im `.chart-panel__canvas`, Durchschnitt gestrichelt; Verlauf mit vielen Personen → nur «Du» (Orange) und Erster (Textfarbe) hervorgehoben, alle anderen dünn in Grau. Umsetzung je Bereich: Events in UX-2, GGL und Buchhaltung in ihren Paketen.
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
@@ -533,6 +560,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-04-03 | BEM + Tokens, kein Tailwind | Maximale Kontrolle, kein Build-Step für CSS | gesamte UI (Phase 0a Redesign) |
 | 2026-12-12 | Markierter Bereich zentral über `nav_area` (UX-1a) | Eine Zuordnung für Sidebar und Bottom-Nav, nach Nutzeraufgabe statt Blueprint (A-002) | `_sidebar.html`, `_bottom_nav.html`, `backend/services/navigation.py` |
 | 2026-12-12 | Theme-Standard bleibt Hell, kein Systemmodus (bestehender Entscheid 05/2026 festgehalten) | Systemwechsel-Listener entfernt, weil Schalter und Darstellung auseinanderliefen (A-098) | `static/js/v2/theme.js` |
+| 2026-12-13 | Bausteine UX-2 Runde 2: Assistent als eigene Seite mit Schrittleiste (ein Schritt auf einmal, benannte Weiter-/Zurück-Knöpfe, auf dem Handy fixiert), Diagramme ohne Kuchen/Ring (Balken in HTML für Vergleiche und Anteile, Linie für Verläufe), Bewertung 1–5 ohne Vorauswahl, «Weitere Aktionen» zugeklappt, breite Tabellen seitlich wischbar und sortierbar mit schmalen stehenden Spalten, kein «Du»-Zeichen in Ranglisten, Geschichte aus den Zahlen unter Kennzahlen | Nutzerentscheid auf der Musterseite; Leitfrage: wo bin ich, was tun, wie weiter, wie zurück; BillBro-Organisation ohne langes Scrollen; sortieren auch nach Nebenwerten | `components.css` Abschnitt UX-2 Runde 2, `demo/design-system.html` Abschnitte 10–18, Token `--layout-bottom-nav-height` |
 | 2026-12-13 | Bausteine UX-2: Hero als Karte (A), Listenzeile als Fläche mit Trennlinien (A), Kennzahl-Kacheln (A), Bestätigungsdialog auf dem Handy unten angedockt (B), Seitenwechsel Zurück/Weiter mit «Seite x von y» (A) | Nutzerentscheid auf der Musterseite nach Empfehlung; grosse Tippflächen, ruhige Listen, Daumenbereich | `components.css` Abschnitt UX-2, `demo/design-system.html` Abschnitte 5–9 |
 | 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | _aktuell_ | _zukünftige Einträge hier_ | | |

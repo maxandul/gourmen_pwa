@@ -78,20 +78,22 @@ nach Empfehlung): Hero als Karte mit Knöpfen darunter, Listenzeile als eine
 Fläche mit Trennlinien, Kennzahlen als Kacheln, Bestätigungsdialog auf dem Handy
 unten angedockt, Seitenwechsel «Zurück · Seite x von y · Weiter».
 
-**Bausteinrunde 2, noch offen (Bausteininventur, Konzept 8 Schritt 3).** Diese
-Elemente kommen in UX-2 vor, sind aber noch nicht auf der Musterseite
-entschieden. Sie kommen dort zuerst als Beispiel hin, bevor die Seiten-Mockups
-sie zeigen:
+**Bausteinrunde 2, entschieden 13.12.2026** (Musterseite Abschnitte 10–18;
+Bausteininventur, Konzept 8 Schritt 3). Leitfrage vom Nutzer: Man weiss
+jederzeit, wo man ist, was zu tun ist, wie es weitergeht und wie zurück;
+BillBro für die Organisation ohne langes Scrollen.
 
-| Element | Wo in UX-2 | Heute | Später auch |
+| Element | Entscheid | Wo in UX-2 | Später auch |
 |---|---|---|---|
-| **Schrittleiste / Assistent** (erledigt, aktuell, offen; Zurück/Weiter; Vorschau vor Abschluss) | BillBro-Tab, BillBro-Korrektur | `.billbro-workflow` (Muster 10/2026 nur für BillBro), daneben eigene `.merch-round-workflow` | Merch-Runde, 2FA einrichten, Bestellung |
-| **Diagramm mit Werttabelle** (Titel, Einheit, «Du»-Balken, «Werte als Tabelle», Vergrössern, Zustand ohne Daten/Offline) | Events › Statistik | `.events-stats-chart`, Regeln in Konzept 5, aber kein Beispiel | GGL, Buchhaltung |
-| **Rangliste mit «Du»-Zeile** | Statistik (Restaurants), BillBro-Schätzrangliste, Bewertungen anderer | mehrere eigene Tabellen | GGL |
-| **Karte «Jetzt zu tun»** (eine Hauptaktion je Zustand) | Eventdetail | `.dashboard-intent` als Kandidat | Detailseiten anderer Bereiche |
-| **Bewertungseingabe** (Essen, Getränke, Service 1–5, ohne Vorauswahl; Getränke/Service optional nach F7) | Eventdetail, Bereinigung | Auswahlfelder mit 5/5/5 vorausgewählt | – |
-| **Warteschlangen-Kopf** (Fortschritt, Überspringen, Letzte Änderung zurücknehmen) | Bereinigung | Muster 10/2026 bestätigt, kein Beispiel | Bankimport prüfen |
-| **«Weitere Aktionen»** am Seitenende (gefährliche Aktionen mit Folgensatz) | Eventdetail | Regel im Konzept, kein Baustein | alle Detailseiten |
+| **Assistent mit Schrittleiste** | Eigene Seite, ein Schritt auf einmal; Weiter benennt das Ergebnis, Zurück die Folge; Knöpfe auf dem Handy unten fixiert. Ersetzt `.billbro-workflow` | BillBro-Organisation, BillBro-Korrektur | Merch-Runde (`.merch-round-workflow`), 2FA einrichten |
+| **Diagramme** | Vergleich und Anteile als HTML-Balken (keine Kuchen/Ringe), Verlauf als Linie mit gestricheltem Durchschnitt, viele Personen: nur du und der Erste farbig; kein Vollbild; «Werte als Tabelle» | Events › Statistik (5 Diagramme) | GGL (2 Verläufe), Buchhaltung (Saldo, Jahre, Ring) |
+| **Rangliste** | Pokal statt «Rang», eigene Zeile nur farbig (kein «Du»-Zeichen) | BillBro-Schätzrangliste | GGL |
+| **Tabellen mit vielen Spalten** | Seitlich wischen, Rang und Name stehen, schmale Spalten, jede Wertspalte sortierbar | Statistik (Restaurants), Bewertungen anderer | GGL-Rangliste |
+| **Karte «Jetzt zu tun»** | Ein Satz, eine Hauptaktion je Zustand; ruhige Form, wenn man wartet | Eventdetail | Detailseiten anderer Bereiche |
+| **Bewertungseingabe** | Zahlen 1–5 als Knöpfe, ohne Vorauswahl; Getränke/Service freiwillig mit «Keine Angabe» (F7) | Eventdetail, Bereinigung | – |
+| **Warteschlange** | Fortschritt in Worten und Balken, «Speichern und weiter», «Überspringen», «Vorheriges», «Rückgängig» | Bereinigung | Bankimport prüfen |
+| **«Weitere Aktionen»** | Zugeklappt am Seitenende, jede Aktion mit Folgensatz, Löschen als Textknopf | Eventdetail | alle Detailseiten |
+| **Geschichte aus den Zahlen** | Unter den Kennzahlen: zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt; fehlende Daten lassen den Satz weg. Ersetzt `.metrics-insight-panel` | Events › Statistik | GGL |
 
 Die Frage, wie Information dargestellt wird (Hero, Liste, Tabelle, Diagramm),
 entscheiden die Steckbriefe nach Konzept Abschnitt 5; wie sich ein Baustein
@@ -134,8 +136,8 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
 ## Nächste Schritte
 
 1. ~~Bausteinrunde 1 auf der Musterseite~~ entschieden 13.12.2026.
-2. Bausteinrunde 2 (Tabelle oben) auf der Musterseite, Nutzer entscheidet je Baustein.
+2. ~~Bausteinrunde 2 auf der Musterseite~~ entschieden 13.12.2026.
 3. Mockups der Schlüsselseiten im App-Look: Events mit Hero und Archiv-Filter,
    Eventdetail in drei Zuständen (vor dem Anlass, am Abend, nach Abschluss),
-   Formular, Bereinigung.
+   Formular, Bereinigung, BillBro-Organisation als Assistent.
 4. Vor der Umsetzung frage ich kurz nach.

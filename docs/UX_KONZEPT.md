@@ -183,8 +183,10 @@ Detailseite. Kein Löschen pro Zeile. Tabellenmuster in Abschnitt 5.
 ### 2.5 Auswertung (GGL, Event-Statistik, Buchhaltungsstatistik)
 
 Zeitraum-/Saisonwahl als sichtbares Auswahlfeld oben (nicht in einer Klappe) →
-wenige Kennzahlen (2–4 Kacheln) → Diagramm → Tabelle mit allen Werten. Die eigene
-Zeile ist mit «Du» und dezenter Fläche markiert. Auswerten ändert nie Daten.
+wenige Kennzahlen (2–4 Kacheln) → Geschichte aus den Zahlen (kurze Sätze, zuerst
+du, dann Rekorde) → Diagramm → Tabelle mit allen Werten. Die eigene Zeile ist mit
+einer dezenten Fläche markiert (kein Zeichen «Du», entschieden 13.12.2026).
+Auswerten ändert nie Daten.
 
 ### 2.6 Detail
 
@@ -302,7 +304,7 @@ Bestätigt (10/2026), `LISTEN_CHARTS_ENTWURF.md`. Kurzfassung:
 |---|---|---|---|
 | **Finden und öffnen** | Mitglieder, Buchungen, Events, Belege, Bestellungen | Ruhige Liste: Titel, wichtigster Status/Betrag, zweite Zeile; antippen öffnet Detail | Tabelle, erste Spalte als Link mit Pfeil (`.data-table__link`) |
 | **Werte vergleichen** | Budget/Ist, Jahresplanung, Kontenplan | Tabelle bleibt; nur sie scrollt seitlich, erste Spalte fixiert, Hinweis auf weitere Spalten | Volle Tabelle, Beträge rechtsbündig, Totalzeile |
-| **Rangliste** | GGL, Bewertungen | Schmale Tabelle: Rang, Name, Punkte; eigene Zeile «Du» | gleich, mehr Platz |
+| **Rangliste** | GGL, Bewertungen | Pokal statt «Rang», Name gekürzt; beide bleiben stehen, weitere Spalten seitlich wischbar, jede Wertspalte sortierbar (offizieller Rang bleibt); eigene Zeile farbig | alle Spalten sichtbar, sortierbar |
 
 **Filter (kompakt, entschieden 13.12.2026):** Suche immer sichtbar und volle
 Breite; Status, Sortierung und seltene Filter in einer Klappe «Filter (N aktiv)»;
@@ -313,14 +315,16 @@ Bereichspakete ab UX-2 um.
 
 **Diagramme:**
 - Balken für Vergleiche (Budget), gemeinsamer Nullpunkt, Überschreitung benannt.
+  Vergleiche je Person/Organisator/Restaurant und Anteile als waagrechte Balken in
+  HTML, sortiert; keine Kuchen- oder Ringdiagramme (entschieden 13.12.2026).
 - Linien für Verläufe (GGL), Einheit und Zeitraum beschriftet; Rangdiagramm mit
   Rang 1 oben.
 - Jedes Diagramm hat die Werte auch als Tabelle (aufklappbar).
-- Vergrössern öffnet einen Dialog mit Tastaturführung; Escape schliesst.
+- Kein Vergrössern nötig: Balken sind HTML und lesbar, Linien haben eine feste Höhe.
 - Keine erfundenen Nullwerte; ohne Daten ein Satz statt einer leeren Kurve.
-- **Offen:** elf Mitglieder gleichzeitig als Linien. Vorschlag: eigene Linie plus
-  eine wählbare Vergleichsperson, alle anderen grau; bei der GGL-Umsetzung
-  zeigen und entscheiden.
+- Viele Personen als Linien (GGL): nur die eigene Linie (Orange) und der Erste
+  hervorgehoben, alle anderen dünn und grau (entschieden 13.12.2026). Eine
+  wählbare Vergleichsperson kann bei der GGL-Umsetzung dazukommen.
 
 **Mobil vs. Desktop:** Unter etwa 650 px Inhaltsbreite Listen statt Tabellen
 (nur Muster «Finden und öffnen»). Die Seite selbst scrollt nie seitlich, nur
@@ -498,4 +502,5 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 13.12.2026 | UX-1b-3 Bausteine auf der Musterseite: Seitenkopf-Aktion am Desktop rechts neben dem Titel (A), Handy-Tabs mit Icon über Text (A), Filterleiste kompakt hinter «Filter» (B), Fokus auf Fehlerzusammenfassung (A), versteckte Hauptaktionen Events/Dokumente in den Seitenkopf (A). Filterleiste: Seiten in UX-2 ff. | Nutzer |
 | 13.12.2026 | UX-2 Steckbriefe bestätigt (alle Empfehlungen F1–F15). Bausteine Hero, Listenzeile, Kennzahl-Kacheln, Bestätigungsdialog (Handy unten angedockt) und Seitenwechsel auf der Musterseite entschieden | Nutzer |
 | 13.12.2026 | Arbeitsregel Bausteininventur (Abschnitt 8, Schritt 3): noch nicht optimierte Elemente zuerst als Beispiel auf die Musterseite, bevor sie auf Seiten kommen | Nutzer |
+| 13.12.2026 | UX-2 Bausteinrunde 2 auf der Musterseite entschieden: Assistent als eigene Seite, Diagrammformen je Frage (keine Kuchen/Ringe, kein Vergrössern), Rangliste ohne «Du»-Zeichen, breite Tabellen seitlich wischbar und sortierbar, «Jetzt zu tun», Bewertung 1–5, Warteschlange, «Weitere Aktionen» zugeklappt, Geschichte aus den Zahlen (Abschnitte 2.5 und 5 angepasst) | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

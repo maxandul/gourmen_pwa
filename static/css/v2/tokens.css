@@ -115,6 +115,7 @@
 
   /* Abstand Page-Header → Nav, Filter-Leisten, erster Content-Block */
   --layout-page-header-after-gap: var(--space-4);
+  --layout-bottom-nav-height: 80px; /* Bottom-Nav unter 1024 px (layout.css), Bezug fuer fixierte Aktionsleisten */
 
   /* ============================================
      TYPOGRAPHY SCALE (1.25 ratio)

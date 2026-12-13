@@ -299,7 +299,7 @@
   bottom: 0;
   left: 0;
   right: 0;
-  height: 80px;
+  height: var(--layout-bottom-nav-height);
   background: var(--color-surface);
   border-top: 1px solid var(--color-border-subtle);
   display: flex;
