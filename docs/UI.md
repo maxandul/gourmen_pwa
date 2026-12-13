@@ -404,6 +404,19 @@ Verhalten:
 
 Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `.docs-browser__upload-slot`/`__upload-btn` (Pfad steht in der Statuszeile, «Hochladen» im Seitenkopf), `.events-index-capture*` («Event erfassen» steht im Seitenkopf).
 
+### 5.12 Bausteine UX-2 (Musterseite `/demo/design-system` Abschnitte 5–9)
+
+**Entschieden 13.12.2026:** Hero als Karte mit Knöpfen darunter, Listenzeile als eine Fläche mit Trennlinien, Kennzahlen als Kacheln, Bestätigungsdialog auf dem Handy unten angedockt (Computer: Mitte), Seitenwechsel «Zurück · Seite x von y · Weiter». Erster Einsatz in UX-2 Events; CSS in `components.css` Abschnitt «UX-2 BAUSTEINE».
+
+| Klasse | Modifikatoren / Teile | Zweck |
+|---|---|---|
+| `.hero` | `__eyebrow`, `__body`, `__title`, `__meta`, `__status`, `__actions` | Hero nach Konzept 2.3: nur heute/jetzt, oben auf Ebene-1-Seiten, höchstens einer (zwei Events am selben Tag untereinander, `.hero + .hero`). Serverseitig ein-/ausgeblendet. Knöpfe auf dem Handy volle Breite, ab 641 px nebeneinander. Löst `.events-today-hero` und `.dashboard-trip-hero` ab. |
+| `.item-list` | `__item`, `__link`, `__icon`, `__body`, `__head`, `__title`, `__status`, `__status--open`, `__meta`, `__chev` | Listenzeile für das Muster «Finden und öffnen» unter 650 px (Konzept 5): eine Fläche mit Trennlinien, Titel und Status oben, zweite Zeile darunter, ganze Zeile öffnet das Detail. Nur «Antwort offen» farbig (`__status--open`, Hover-Linkfarbe wegen Kontrast), sonst ruhig. |
+| `.metric-tiles` / `.metric-tile` | `__label`, `__value`, `__unit` | 2–4 Kennzahlen auf Auswertungen als `<dl>`: Handy 2 × 2, ab 768 px vier nebeneinander. Einheit («von 11») bricht nur als Ganzes um. Löst `.metrics-spotlight` auf Auswertungen ab. |
+| `.confirm-dialog` | `__panel`, `__title`, `__text`, `__actions` | Bestätigung nach Konzept 3 (`<dialog>` + `form method="dialog"`, `showModal()`): ein Satz zur Folge, zwei benannte Knöpfe, sicherer Knopf mit `autofocus`, Escape schliesst. Unter 641 px unten angedockt (Safe Area), sonst Mitte. Ersetzt `confirm()` je Bereichspaket. |
+| `.pager` | `__prev`, `__next`, `__status` | Seitenwechsel unter Listen (A-122): «Zurück · Seite x von y · Weiter»; nicht mögliche Richtung als `aria-disabled` stehen lassen (Layout bleibt ruhig). Unter 400 px steht der Status über den Knöpfen. Löst `landing-pagination` und die Archiv-Knöpfe ab. |
+| `.design-demo__dialog-preview` | – | Nur Musterseite: Dialog-Inhalt ohne Überlagerung zeigen. |
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
@@ -520,6 +533,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-04-03 | BEM + Tokens, kein Tailwind | Maximale Kontrolle, kein Build-Step für CSS | gesamte UI (Phase 0a Redesign) |
 | 2026-12-12 | Markierter Bereich zentral über `nav_area` (UX-1a) | Eine Zuordnung für Sidebar und Bottom-Nav, nach Nutzeraufgabe statt Blueprint (A-002) | `_sidebar.html`, `_bottom_nav.html`, `backend/services/navigation.py` |
 | 2026-12-12 | Theme-Standard bleibt Hell, kein Systemmodus (bestehender Entscheid 05/2026 festgehalten) | Systemwechsel-Listener entfernt, weil Schalter und Darstellung auseinanderliefen (A-098) | `static/js/v2/theme.js` |
+| 2026-12-13 | Bausteine UX-2: Hero als Karte (A), Listenzeile als Fläche mit Trennlinien (A), Kennzahl-Kacheln (A), Bestätigungsdialog auf dem Handy unten angedockt (B), Seitenwechsel Zurück/Weiter mit «Seite x von y» (A) | Nutzerentscheid auf der Musterseite nach Empfehlung; grosse Tippflächen, ruhige Listen, Daumenbereich | `components.css` Abschnitt UX-2, `demo/design-system.html` Abschnitte 5–9 |
 | 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
@@ -539,7 +553,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 ## 10. Demo-Page
 
-`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (UX-1b-3, entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
+`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung (UX-1b-3) sowie Hero, Listenzeile, Kennzahlen, Bestätigungsdialog und Seitenwechsel (UX-2) in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
 
 ## 11. Quellen / Historie
 

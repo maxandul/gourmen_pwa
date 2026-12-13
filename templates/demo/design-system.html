@@ -170,6 +170,110 @@
 </form>
 {%- endmacro %}
 
+{# ================= UX-2 Bausteine (entschieden 13.12.2026) ================= #}
+
+{# Hero: heutiges Event. state 'open' = Antwort offen, 'billbro' = am Abend. #}
+{% macro demo_hero(state) -%}
+<section class="hero" aria-label="Heute">
+    <p class="hero__eyebrow">{{ lucide_icon('calendar-clock') }}Heute · Monatsessen</p>
+    <div class="hero__body">
+        <p class="hero__title">Trattoria Sempre</p>
+        <p class="hero__meta">19:00 · Zürich Wiedikon · Organisation Max</p>
+        {%- if state == 'open' %}
+        <p class="hero__status">Du hast noch nicht geantwortet.</p>
+        {%- else %}
+        <p class="hero__status">Zugesagt · BillBro offen</p>
+        {%- endif %}
+    </div>
+    <div class="hero__actions">
+        {%- if state == 'open' %}
+        <a href="#hero" class="btn btn--primary">{{ lucide_icon('check') }}<span>Zusagen</span></a>
+        <a href="#hero" class="btn btn--outline">{{ lucide_icon('x') }}<span>Absagen</span></a>
+        {%- else %}
+        <a href="#hero" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro</span></a>
+        {%- endif %}
+    </div>
+</section>
+{%- endmacro %}
+
+{# Listenzeile: Beispielliste Events › Kommend #}
+{% macro demo_item_list() -%}
+{% set items = [
+    ('utensils', 'Mi 14.01.2027', 'Trattoria Sempre · Organisation Max', 'Antwort offen', True),
+    ('utensils', 'Do 11.02.2027', 'Zum Grünen Glas · Organisation Reto', 'Zugesagt', False),
+    ('bus', 'Sa 06.03.2027', 'Ausflug Bodensee · Organisation Sandro', 'Abgesagt', False),
+    ('landmark', 'Fr 26.03.2027', 'Generalversammlung · Restaurant Kreuz, Zürich Altstetten', 'Zugesagt', False),
+] %}
+<ul class="item-list">
+    {%- for icon, title, meta, status, is_open in items %}
+    <li class="item-list__item">
+        <a class="item-list__link" href="#liste">
+            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+            <span class="item-list__body">
+                <span class="item-list__head">
+                    <span class="item-list__title">{{ title }}</span>
+                    <span class="item-list__status{{ ' item-list__status--open' if is_open else '' }}">{{ status }}</span>
+                </span>
+                <span class="item-list__meta">{{ meta }}</span>
+            </span>
+            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+        </a>
+    </li>
+    {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{# Kennzahl-Kacheln: Events › Statistik #}
+{% macro demo_metric_tiles() -%}
+<dl class="metric-tiles">
+    <div class="metric-tile">
+        <dt class="metric-tile__label">Monatsessen 2026</dt>
+        <dd class="metric-tile__value">11</dd>
+    </div>
+    <div class="metric-tile">
+        <dt class="metric-tile__label">Deine Teilnahmen</dt>
+        <dd class="metric-tile__value">9 <span class="metric-tile__unit">von 11</span></dd>
+    </div>
+    <div class="metric-tile">
+        <dt class="metric-tile__label">Bewertung im Schnitt</dt>
+        <dd class="metric-tile__value">4.3 <span class="metric-tile__unit">von 5</span></dd>
+    </div>
+    <div class="metric-tile">
+        <dt class="metric-tile__label">Neue Restaurants</dt>
+        <dd class="metric-tile__value">7</dd>
+    </div>
+</dl>
+{%- endmacro %}
+
+{# Bestaetigungsdialog: Inhalt, im echten <dialog> und als Vorschau #}
+{% macro demo_confirm_panel(prefix, focus=True) -%}
+<form method="dialog" class="confirm-dialog__panel">
+    <h2 class="confirm-dialog__title" id="{{ prefix }}-title">Event löschen?</h2>
+    <p class="confirm-dialog__text" id="{{ prefix }}-text">Das Monatsessen vom 14.01.2027 wird mit allen Zusagen gelöscht. Das lässt sich nicht rückgängig machen.</p>
+    <div class="confirm-dialog__actions">
+        <button type="submit" value="cancel" class="btn btn--outline"{{ ' autofocus' if focus else '' }}>Nicht löschen</button>
+        <button type="submit" value="confirm" class="btn btn--danger">{{ lucide_icon('trash-2') }}<span>Event löschen</span></button>
+    </div>
+</form>
+{%- endmacro %}
+
+{# Seitenwechsel: «Zurueck · Seite x von y · Weiter» #}
+{% macro demo_pager(page, total) -%}
+<nav class="pager" aria-label="Seiten des Archivs">
+    {%- if page > 1 %}
+    <a class="btn btn--outline pager__prev" href="#seitenwechsel">{{ lucide_icon('chevron-left') }}<span>Zurück</span></a>
+    {%- else %}
+    <span class="btn btn--outline pager__prev" aria-disabled="true">{{ lucide_icon('chevron-left') }}<span>Zurück</span></span>
+    {%- endif %}
+    <span class="pager__status">Seite {{ page }} von {{ total }}</span>
+    {%- if page < total %}
+    <a class="btn btn--outline pager__next" href="#seitenwechsel"><span>Weiter</span>{{ lucide_icon('chevron-right') }}</a>
+    {%- else %}
+    <span class="btn btn--outline pager__next" aria-disabled="true"><span>Weiter</span>{{ lucide_icon('chevron-right') }}</span>
+    {%- endif %}
+</nav>
+{%- endmacro %}
+
 {% block content %}
 <div class="container">
     {{ page_header('Musterseite Bausteine', icon='list-checks') }}
@@ -180,9 +284,11 @@
             <div class="alert__content">
                 <p class="alert__title">Entschieden am 13.12.2026</p>
                 <p class="alert__message">
-                    Diese Seite zeigt die vier gemeinsamen Bausteine so, wie sie in der ganzen App
-                    gelten. Seitenkopf, Tabs und Fehlerzusammenfassung sind überall umgesetzt; die
-                    Filterleiste kommt mit den Bereichspaketen ab UX-2 auf die einzelnen Seiten.
+                    Diese Seite zeigt die gemeinsamen Bausteine so, wie sie in der ganzen App
+                    gelten. Seitenkopf, Tabs und Fehlerzusammenfassung (1–4) sind überall
+                    umgesetzt. Filterleiste, Hero, Listenzeile, Kennzahlen, Bestätigungsdialog und
+                    Seitenwechsel kommen mit den Bereichspaketen ab UX-2 auf die einzelnen Seiten.
+                    Neue Bausteine erscheinen zuerst hier, bevor sie auf Seiten eingesetzt werden.
                     Zum Prüfen einmal auf dem Handy und einmal am Computer öffnen und oben rechts
                     zwischen Hell und Dunkel wechseln.
                 </p>
@@ -337,6 +443,120 @@
                 <div class="design-demo__frame">{{ demo_form(form_state) }}</div>
             </div>
         </section>
+        {# ================= 5. Hero ================= #}
+        <section class="design-demo__section" id="hero" aria-labelledby="demo-h-hero">
+            <h2 class="design-demo__heading" id="demo-h-hero">5. Hero</h2>
+            <p class="design-demo__lead">
+                Nur für etwas, das heute oder jetzt zählt, oben auf einer Bereichsstartseite
+                (Events, später Dashboard). Höchstens einer; bei zwei Events am selben Tag
+                untereinander. Erscheint nur am Tag selbst und verschwindet danach von allein.
+                Eine Hauptaktion: Antwort geben, am Abend BillBro. Knöpfe auf dem Handy in
+                voller Breite.
+            </p>
+
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Antwort offen</p>
+                    <div class="design-demo__frame">{{ demo_hero('open') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Am Abend, zugesagt</p>
+                    <div class="design-demo__frame">{{ demo_hero('billbro') }}</div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 6. Listenzeile ================= #}
+        <section class="design-demo__section" id="liste" aria-labelledby="demo-h-liste">
+            <h2 class="design-demo__heading" id="demo-h-liste">6. Listenzeile auf dem Handy</h2>
+            <p class="design-demo__lead">
+                Für Listen zum Finden und Öffnen (Events, später Mitglieder, Buchungen, Belege)
+                auf schmalen Bildschirmen statt einer breiten Tabelle: eine Fläche, Zeilen mit
+                Trennlinien. Oben Titel und dein Status als Text, darunter eine zweite Zeile.
+                Nur «Antwort offen» ist farbig. Die ganze Zeile öffnet die Detailseite. Am
+                Computer bleibt die Tabelle.
+            </p>
+
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">{{ demo_item_list() }}</div>
+            </div>
+        </section>
+
+        {# ================= 7. Kennzahlen ================= #}
+        <section class="design-demo__section" id="kennzahlen" aria-labelledby="demo-h-kennzahlen">
+            <h2 class="design-demo__heading" id="demo-h-kennzahlen">7. Kennzahlen</h2>
+            <p class="design-demo__lead">
+                Zwei bis vier Kacheln oben auf Auswertungen (Event-Statistik, später GGL und
+                Buchhaltung), unter der sichtbaren Jahreswahl und über dem Diagramm. Handy
+                2 × 2, Computer nebeneinander.
+            </p>
+
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">{{ demo_metric_tiles() }}</div>
+            </div>
+        </section>
+
+        {# ================= 8. Bestaetigungsdialog ================= #}
+        <section class="design-demo__section" id="dialog" aria-labelledby="demo-h-dialog">
+            <h2 class="design-demo__heading" id="demo-h-dialog">8. Bestätigungsdialog</h2>
+            <p class="design-demo__lead">
+                Ersetzt das graue Browserfenster «OK / Abbrechen» bei Aktionen unter «Weitere
+                Aktionen» (z.B. Event löschen). Ein Satz zur Folge, zwei benannte Knöpfe; der
+                sichere Knopf hat den Fokus, Escape schliesst ohne Folge. Auf dem Handy unten
+                angedockt (Daumenbereich), am Computer in der Mitte. Wo Geld betroffen ist,
+                gibt es statt eines Dialogs eine Vorschauseite.
+            </p>
+
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">
+                    <div class="design-demo__dialog-preview">{{ demo_confirm_panel('dlg-prev', focus=False) }}</div>
+                </div>
+                <div>
+                    <button type="button" class="btn btn--outline" data-demo-dialog="demo-dialog">Dialog ausprobieren</button>
+                </div>
+            </div>
+
+            <dialog class="confirm-dialog" id="demo-dialog" aria-labelledby="dlg-title" aria-describedby="dlg-text">
+                {{ demo_confirm_panel('dlg') }}
+            </dialog>
+        </section>
+
+        {# ================= 9. Seitenwechsel ================= #}
+        <section class="design-demo__section" id="seitenwechsel" aria-labelledby="demo-h-seitenwechsel">
+            <h2 class="design-demo__heading" id="demo-h-seitenwechsel">9. Seitenwechsel</h2>
+            <p class="design-demo__lead">
+                Unter langen Listen (Events › Archiv, später Buchungen): «Zurück · Seite 2 von 5 ·
+                Weiter». Filter, Sortierung und Scrollposition bleiben beim Blättern erhalten.
+                Auf sehr schmalen Handys steht «Seite 2 von 5» über den Knöpfen.
+            </p>
+
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Mittlere Seite</p>
+                    <div class="design-demo__frame">{{ demo_pager(2, 5) }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Erste Seite</p>
+                    <div class="design-demo__frame">{{ demo_pager(1, 5) }}</div>
+                </div>
+            </div>
+        </section>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    // Nur Musterseite: Dialog oeffnen. Die echte Einbindung kommt mit den UX-2-Seiten.
+    document.querySelectorAll('[data-demo-dialog]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var dialog = document.getElementById(button.getAttribute('data-demo-dialog'));
+            if (dialog && typeof dialog.showModal === 'function') {
+                dialog.showModal();
+            }
+        });
+    });
+})();
+</script>
 {% endblock %}

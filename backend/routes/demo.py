@@ -1,9 +1,10 @@
 """
 Musterseite der gemeinsamen Bausteine (UX-Konzept, Abschnitt 8, Schicht 1).
 
-Zeigt die am 13.12.2026 entschiedenen Bausteine Seitenkopf, Tabs,
-Filterleiste und Fehlerzusammenfassung in allen Zustaenden. Fuer alle
-angemeldeten Mitglieder erreichbar; aendert nie Daten.
+Zeigt die am 13.12.2026 entschiedenen Bausteine (Seitenkopf, Tabs,
+Filterleiste, Fehlerzusammenfassung; fuer UX-2 Hero, Listenzeile,
+Kennzahlen, Bestaetigungsdialog, Seitenwechsel) in allen Zustaenden. Fuer
+alle angemeldeten Mitglieder erreichbar; aendert nie Daten.
 """
 from flask import Blueprint, render_template, request
 from flask_login import login_required

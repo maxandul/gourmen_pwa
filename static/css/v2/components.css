@@ -5848,3 +5848,348 @@ a.docs-file-row__title:hover {
     background: none;
   }
 }
+
+/* ============================================
+   UX-2 BAUSTEINE (entschieden 13.12.2026, Musterseite /demo/design-system)
+   Hero, Listenzeile, Kennzahl-Kachel, Bestaetigungsdialog, Seitenwechsel.
+   docs/UI.md 5.12
+   ============================================ */
+
+/* --- Hero: nur fuer heute/jetzt, hoechstens einer pro Ebene-1-Seite --- */
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--card-radius);
+  border: 1px solid color-mix(in srgb, var(--logo-orange) 60%, var(--card-border));
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--logo-orange) 10%, var(--card-bg)) 0%,
+      var(--card-bg) 60%,
+      color-mix(in srgb, var(--logo-teal) 8%, var(--card-bg)) 100%);
+  box-shadow: var(--card-shadow);
+}
+
+.hero + .hero {
+  margin-top: var(--space-3);
+}
+
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-link-hover);
+}
+
+.hero__eyebrow .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.hero__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hero__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-semibold);
+  line-height: 1.2;
+  color: var(--color-text-primary);
+}
+
+.hero__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.hero__status {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-primary);
+}
+
+.hero__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 641px) {
+  .hero__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* --- Listenzeile (Muster «Finden und öffnen», Handy unter 650 px) --- */
+.item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+
+.item-list__item + .item-list__item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.item-list__link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.item-list__link:hover {
+  background: var(--color-surface-hover);
+  text-decoration: none;
+}
+
+.item-list__link:focus-visible {
+  outline: 2px solid var(--color-interactive-primary);
+  outline-offset: -2px;
+}
+
+.item-list__icon {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+}
+
+.item-list__icon .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.item-list__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.item-list__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+
+.item-list__title {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.item-list__meta {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.item-list__status {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Nur «Antwort offen» hervorheben; alle anderen Status bleiben ruhig.
+   Hover-Linkfarbe statt Logo-Orange: genug Kontrast fuer kleine Schrift. */
+.item-list__status--open {
+  color: var(--color-text-link-hover);
+  font-weight: var(--font-semibold);
+}
+
+.item-list__chev {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+}
+
+.item-list__chev .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* --- Kennzahl-Kacheln (Auswertungen, 2 bis 4 Stück) --- */
+.metric-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .metric-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+}
+
+.metric-tile__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.metric-tile__value {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--font-bold);
+  line-height: 1.1;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-tile__unit {
+  white-space: nowrap;
+  font-size: var(--text-base);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+}
+
+/* --- Bestaetigungsdialog: Folge in einem Satz, zwei benannte Knoepfe --- */
+.confirm-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  width: min(28rem, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+}
+
+.confirm-dialog::backdrop {
+  background: var(--color-bg-overlay);
+}
+
+.confirm-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xl);
+}
+
+.confirm-dialog__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+}
+
+.confirm-dialog__text {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 641px) {
+  .confirm-dialog__actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
+/* Handy: unten angedockt (Daumenbereich), Computer: in der Mitte */
+@media (max-width: 640px) {
+  .confirm-dialog {
+    width: 100vw;
+    margin: auto 0 0;
+  }
+
+  .confirm-dialog__panel {
+    padding-bottom: calc(var(--space-5) + var(--safe-area-bottom));
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+}
+
+/* --- Seitenwechsel unter Listen --- */
+.pager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.pager .btn {
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+
+.pager__prev {
+  justify-self: start;
+}
+
+.pager__next {
+  justify-self: end;
+}
+
+.pager__status {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Sehr schmale Bildschirme: Status ueber den Knoepfen */
+@media (max-width: 400px) {
+  .pager {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pager .pager__status {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: center;
+  }
+}
+
+.pager [aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Musterseite: Dialog-Vorschau ohne Ueberlagerung */
+.design-demo__dialog-preview {
+  max-width: 28rem;
+}

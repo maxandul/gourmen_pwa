@@ -66,28 +66,37 @@ werden entfernt.
 |---|---|
 | Seitenkopf `page_header` (seit UX-1b-3 überall) | Events: «Event erfassen» + «Jahresplanung»; Event: «Bearbeiten» + Statuszeile; Formular: Statuszeile beim Bearbeiten; Bereinigung: Fortschritt als Statuszeile; BillBro-Seiten: Rückweg über das Makro statt Absatz im Inhalt |
 | Filterleiste `.filter-bar` (erstmals auf echten Seiten) | nur **Events › Archiv**: Suche sichtbar, Klappe mit Jahr, Organisator, Event-Typ. Kommend ohne, Statistik mit sichtbarer Auswahl statt Filterleiste |
-| Hero | Events, nur am Eventtag (Dashboard-Hero folgt in UX-3) |
+| Hero `.hero` | Events, nur am Eventtag (Dashboard-Hero folgt in UX-3) |
 | Fehlerzusammenfassung | Formular, Bewertung, BillBro-Eingaben (automatisch) |
-| Neu nötig: Seitenwechsel | gemeinsamer Baustein im V2-Bundle (A-122), zuerst auf der Musterseite |
-| Neu nötig: Karte «Jetzt zu tun» | Eventdetail; prüfen, ob `.dashboard-intent` genügt, sonst Registry-Eintrag mit Begründung |
+| Seitenwechsel `.pager` | Events › Archiv (A-122) |
+| Listenzeile `.item-list` | Events › Kommend und Archiv unter 650 px |
+| Kennzahl-Kacheln `.metric-tiles` | Events › Statistik (vier Kacheln) |
+| Bestätigungsdialog `.confirm-dialog` | «Event löschen», «Bewertung löschen», «Teilnahme entfernen» unter «Weitere Aktionen» |
 
-**Vor den Seiten-Mockups einmal zu entscheiden (Schicht 1, Musterseite).** UX-2
-setzt als erstes Paket Bausteine ein, die noch nirgends entschieden sind. Sie
-kommen zuerst mit Varianten auf `/demo/design-system` (Handy und Desktop, hell
-und dunkel) und gelten danach für alle Bereiche:
+**Bausteinrunde 1, entschieden 13.12.2026** (Musterseite Abschnitte 5–9, je
+nach Empfehlung): Hero als Karte mit Knöpfen darunter, Listenzeile als eine
+Fläche mit Trennlinien, Kennzahlen als Kacheln, Bestätigungsdialog auf dem Handy
+unten angedockt, Seitenwechsel «Zurück · Seite x von y · Weiter».
 
-| Baustein | Erster Einsatz in UX-2 |
-|---|---|
-| Hero | Events am Eventtag (später Dashboard, UX-3) |
-| Listenzeile fürs Handy (Muster «Finden und öffnen») | Events › Kommend und Archiv unter 650 px |
-| Kennzahl-Kachel | Events › Statistik (vier Kacheln) |
-| Bestätigungsdialog | «Event löschen», «Teilnahme entfernen» unter «Weitere Aktionen» |
-| Seitenwechsel | Events › Archiv (A-122) |
+**Bausteinrunde 2, noch offen (Bausteininventur, Konzept 8 Schritt 3).** Diese
+Elemente kommen in UX-2 vor, sind aber noch nicht auf der Musterseite
+entschieden. Sie kommen dort zuerst als Beispiel hin, bevor die Seiten-Mockups
+sie zeigen:
+
+| Element | Wo in UX-2 | Heute | Später auch |
+|---|---|---|---|
+| **Schrittleiste / Assistent** (erledigt, aktuell, offen; Zurück/Weiter; Vorschau vor Abschluss) | BillBro-Tab, BillBro-Korrektur | `.billbro-workflow` (Muster 10/2026 nur für BillBro), daneben eigene `.merch-round-workflow` | Merch-Runde, 2FA einrichten, Bestellung |
+| **Diagramm mit Werttabelle** (Titel, Einheit, «Du»-Balken, «Werte als Tabelle», Vergrössern, Zustand ohne Daten/Offline) | Events › Statistik | `.events-stats-chart`, Regeln in Konzept 5, aber kein Beispiel | GGL, Buchhaltung |
+| **Rangliste mit «Du»-Zeile** | Statistik (Restaurants), BillBro-Schätzrangliste, Bewertungen anderer | mehrere eigene Tabellen | GGL |
+| **Karte «Jetzt zu tun»** (eine Hauptaktion je Zustand) | Eventdetail | `.dashboard-intent` als Kandidat | Detailseiten anderer Bereiche |
+| **Bewertungseingabe** (Essen, Getränke, Service 1–5, ohne Vorauswahl; Getränke/Service optional nach F7) | Eventdetail, Bereinigung | Auswahlfelder mit 5/5/5 vorausgewählt | – |
+| **Warteschlangen-Kopf** (Fortschritt, Überspringen, Letzte Änderung zurücknehmen) | Bereinigung | Muster 10/2026 bestätigt, kein Beispiel | Bankimport prüfen |
+| **«Weitere Aktionen»** am Seitenende (gefährliche Aktionen mit Folgensatz) | Eventdetail | Regel im Konzept, kein Baustein | alle Detailseiten |
 
 Die Frage, wie Information dargestellt wird (Hero, Liste, Tabelle, Diagramm),
 entscheiden die Steckbriefe nach Konzept Abschnitt 5; wie sich ein Baustein
 verhält (Kopf, Scrollen, Grösse, Tippflächen), entscheidet die Musterseite
-einmal; die Geräteprüfung folgt nach der Umsetzung (Ablauf Schritt 5).
+einmal; die Geräteprüfung folgt nach der Umsetzung (Ablauf Schritt 6).
 
 ## Ohne Frage umgesetzt (Muss: Regel, Fehler oder Barriere)
 
@@ -124,8 +133,9 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
 
 ## Nächste Schritte
 
-1. Die fünf Bausteine oben auf der Musterseite, Nutzer entscheidet je Baustein.
-2. Mockups der Schlüsselseiten im App-Look: Events mit Hero und Archiv-Filter,
+1. ~~Bausteinrunde 1 auf der Musterseite~~ entschieden 13.12.2026.
+2. Bausteinrunde 2 (Tabelle oben) auf der Musterseite, Nutzer entscheidet je Baustein.
+3. Mockups der Schlüsselseiten im App-Look: Events mit Hero und Archiv-Filter,
    Eventdetail in drei Zuständen (vor dem Anlass, am Abend, nach Abschluss),
    Formular, Bereinigung.
-3. Vor der Umsetzung frage ich kurz nach.
+4. Vor der Umsetzung frage ich kurz nach.

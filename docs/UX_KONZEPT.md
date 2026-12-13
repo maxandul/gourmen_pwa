@@ -472,10 +472,15 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 
 1. Dieses Dokument, `docs/UI.md` und die betroffenen Befunde in `FINDINGS.md` lesen.
 2. Steckbriefe für alle Seiten des Bereichs, eine gemeinsame Durchsicht mit dem Nutzer.
-3. Mockup der Schlüsselseiten im App-Look.
-4. Umsetzung auf eigenem Branch, nur dieser Bereich, dafür vollständig.
-5. Handy, Tablet, Desktop, Hell und Dunkel prüfen.
-6. Staging, Test durch den Nutzer, dann Release. Abweichungstabelle (Abschnitt 7)
+3. **Bausteininventur:** Jedes Element des Bereichs, das noch nicht auf der
+   Musterseite entschieden ist (z.B. Diagramme, Schrittleiste, Rangliste), kommt
+   zuerst als Beispiel in allen Zuständen auf die Musterseite (Handy und Desktop,
+   hell und dunkel, bei echter Wahl mit Varianten); der Nutzer entscheidet einmal.
+   Kein Seiten-Mockup mit einem Element, das dort noch fehlt (Entscheid 13.12.2026).
+4. Mockup der Schlüsselseiten im App-Look.
+5. Umsetzung auf eigenem Branch, nur dieser Bereich, dafür vollständig.
+6. Handy, Tablet, Desktop, Hell und Dunkel prüfen.
+7. Staging, Test durch den Nutzer, dann Release. Abweichungstabelle (Abschnitt 7)
    nachführen.
 
 ---
@@ -491,4 +496,6 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 12.12.2026 | Arbeitsweise in drei Schichten und Form des Seitensteckbriefs (Probe Eventdetail) bestätigt | Nutzer |
 | 13.12.2026 | UX-1b in drei Pakete geteilt, Fehler vor CSS-Sanierung | Nutzer |
 | 13.12.2026 | UX-1b-3 Bausteine auf der Musterseite: Seitenkopf-Aktion am Desktop rechts neben dem Titel (A), Handy-Tabs mit Icon über Text (A), Filterleiste kompakt hinter «Filter» (B), Fokus auf Fehlerzusammenfassung (A), versteckte Hauptaktionen Events/Dokumente in den Seitenkopf (A). Filterleiste: Seiten in UX-2 ff. | Nutzer |
+| 13.12.2026 | UX-2 Steckbriefe bestätigt (alle Empfehlungen F1–F15). Bausteine Hero, Listenzeile, Kennzahl-Kacheln, Bestätigungsdialog (Handy unten angedockt) und Seitenwechsel auf der Musterseite entschieden | Nutzer |
+| 13.12.2026 | Arbeitsregel Bausteininventur (Abschnitt 8, Schritt 3): noch nicht optimierte Elemente zuerst als Beispiel auf die Musterseite, bevor sie auf Seiten kommen | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |
