@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_form_macros.html" import required_mark, field_errors %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -10,15 +11,8 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('accounting.index', year=fiscal_year.id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zur Buchhaltung</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('book-open') }}
-            Buchung erfassen ({{ fiscal_year.year }})
-        </h1>
-    </div>
+    {% set _page_title %}Buchung erfassen ({{ fiscal_year.year }}){% endset %}
+    {{ page_header(_page_title, icon='book-open', back_url=url_for('accounting.index', year=fiscal_year.id), back_label='Zurück zur Buchhaltung') }}
 
     <div class="page-content">
         <nav class="cleanup-step-nav" aria-label="Schritte Buchung erfassen">

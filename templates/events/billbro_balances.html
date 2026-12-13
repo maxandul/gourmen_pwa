@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'events/_billbro_draft_summary.html' import money %}
 {% block title %}Zahlungsstand - Gourmen{% endblock %}
-{% block content %}<div class="container"><div class="page-header"><h1>Zahlungs- und Rückzahlungsstand</h1></div><div class="page-content">
+{% block content %}<div class="container">{{ page_header('Zahlungs- und Rückzahlungsstand') }}<div class="page-content">
 <p class="page-back"><a href="{{ url_for('billbro.correction_drafts',event_id=event.id) if can_view_all else url_for('events.detail',event_id=event.id,tab='billbro') }}">Zurück</a></p>
 <p>Erfasste Eingänge und tatsächliche Rückzahlungen bleiben getrennt sichtbar. Offene Rückzahlungen müssen ausserhalb der App ausgeführt und anschliessend mit dem Bankausgang abgeglichen werden.</p>
 {% for claim in claims %}<section><h2>{{ claim.member.display_name }}</h2><p>Soll {{ money(claim.expected_rappen) }} · Eingang brutto {{ money(claim.paid_rappen) }} · zurückgezahlt {{ money(claim.refunded_rappen) }} · verbleibend netto {{ money(claim.net_paid_rappen) }}</p><p>Forderung offen {{ money(claim.open_rappen) }} · Rückzahlung offen {{ money(claim.refund_due_rappen) }}</p>

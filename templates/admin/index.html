@@ -1,26 +1,12 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% set _sprite = url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') %}
 
 {% block title %}Admin - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-  <div class="page-header">
-    <p class="page-back">
-      <a href="{{ url_for('member.index') }}">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <use href="{{ _sprite }}#chevron-left"></use>
-        </svg>
-        <span>Zurück zu Verein</span>
-      </a>
-    </p>
-    <h1>
-      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <use href="{{ _sprite }}#settings"></use>
-      </svg>
-      Admin-Bereich
-    </h1>
-  </div>
+  {{ page_header('Admin-Bereich', icon='settings', back_url=url_for('member.index'), back_label='Zurück zu Verein') }}
 
   <div class="page-content admin-hub">
     {% if not current_user.is_admin() %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
   <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
@@ -9,21 +10,13 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zum Merch</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('pencil') }}
-            Bestellung bearbeiten ({{ order.created_at.strftime('%d.%m.%Y') }})
-        </h1>
-        <div class="page-actions">
-            <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}" class="btn btn--outline">
-                {{ lucide_icon('x') }}
-                Abbrechen
-            </a>
-        </div>
-    </div>
+    {% set _page_title %}Bestellung bearbeiten ({{ order.created_at.strftime('%d.%m.%Y') }}){% endset %}
+    {% call page_header(_page_title, icon='pencil', back_url=url_for('member.merch', tab='orders', order_id=order.id), back_label='Zurück zum Merch') %}
+        <a href="{{ url_for('member.merch', tab='orders', order_id=order.id) }}" class="btn btn--outline">
+            {{ lucide_icon('x') }}
+            Abbrechen
+        </a>
+    {% endcall %}
 
     <div class="page-content">
         <form method="POST" action="{{ url_for('member.merch_order_edit', order_id=order.id) }}" class="form" id="merch-order-form">

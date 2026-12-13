@@ -136,7 +136,8 @@ hier die verbindliche Beschreibung.
 (`h1`, ohne Untertitel) → bei Bedarf eine Statuszeile (z.B. «Zugesagt · BillBro
 offen», «Geschäftsjahr 2026 · offen») → Hauptaktion als sichtbarer Knopf.
 Hauptaktion auf dem Handy volle Breite unter dem Titel, auf dem Desktop rechts
-neben dem Titel.
+neben dem Titel (bestätigt 13.12.2026). Technisch immer über das Makro
+`partials/_page_header.html` (UX-1b-3, alle Seiten).
 
 ### 2.1 Startseite (nur Dashboard)
 
@@ -231,8 +232,8 @@ falsches «Alles erledigt». Bestätigt (10/2026), `INLINE_WARTESCHLANGE_ENTWURF
    «Verwaltung» direkt.
 2. **Hero nur für heute/jetzt**, höchstens einer, oben auf Dashboard oder
    Bereichsstart. Der Events-Tab «Heute» entfällt zugunsten des Heros.
-3. **Hauptaktion immer als sichtbarer Knopf unter dem Titel**, nie in einer
-   Filter-Klappe. Filter stehen getrennt direkt über der Liste.
+3. **Hauptaktion immer als sichtbarer Knopf im Seitenkopf** (Handy unter, Desktop
+   rechts neben dem Titel), nie in einer Filter-Klappe. Filter stehen getrennt direkt über der Liste.
 4. **Höchstens 4 Tabs, auf dem Handy alle sichtbar.** Mehr Themen werden zu
    Unterseiten bzw. Arbeitsbereichen (Buchhaltung: Buchen / Planen und
    auswerten / Abschliessen und prüfen).
@@ -279,7 +280,7 @@ falsches «Alles erledigt». Bestätigt (10/2026), `INLINE_WARTESCHLANGE_ENTWURF
 | Zustand | Darstellung |
 |---|---|
 | **Erfolg** | Kurze Meldung oben auf der Zielseite («Event gespeichert»), schliessbar, verschwindet beim nächsten Seitenwechsel. Kein «erfolgreich», kein Ausrufezeichen. |
-| **Fehler am Feld** | Meldung direkt unter dem Feld, Feld rot umrandet; zusätzlich Zusammenfassung oben mit Links zu den Feldern; erstes fehlerhaftes Feld im Fokus. Eingaben bleiben immer erhalten. |
+| **Fehler am Feld** | Meldung direkt unter dem Feld, Feld rot umrandet; zusätzlich Zusammenfassung oben mit Links zu den Feldern; die Zusammenfassung bekommt den Fokus (Entscheid 13.12.2026, Tastatur bleibt zu, Screenreader liest alle Fehler). Eingaben bleiben immer erhalten. |
 | **Speicherfehler** | Meldung oben über dem Formular, Eingaben erhalten, «Erneut versuchen». Bei unklarem Ergebnis (Geld!) nicht zum blinden Wiederholen auffordern, sondern aktuellen Stand anzeigen. |
 | **Leer (noch nichts da)** | Ruhiger Satz mit nächstem Schritt («Noch keine Belege. Beleg einreichen»), keine Nullstatistik. |
 | **Keine Treffer** | «Keine Treffer für diese Filter», Filter bleiben sichtbar, «Filter zurücksetzen». |
@@ -303,10 +304,12 @@ Bestätigt (10/2026), `LISTEN_CHARTS_ENTWURF.md`. Kurzfassung:
 | **Werte vergleichen** | Budget/Ist, Jahresplanung, Kontenplan | Tabelle bleibt; nur sie scrollt seitlich, erste Spalte fixiert, Hinweis auf weitere Spalten | Volle Tabelle, Beträge rechtsbündig, Totalzeile |
 | **Rangliste** | GGL, Bewertungen | Schmale Tabelle: Rang, Name, Punkte; eigene Zeile «Du» | gleich, mehr Platz |
 
-**Filter:** Suche zuerst und volle Breite, daneben/darunter Status und
-Sortierung. Seltene Filter unter «Weitere Filter»; aktive Filter bleiben als
-Chips sichtbar. Filterwechsel → Seite 1. Die bisherige Klappe (`.tool-surface`)
-nur noch für seltene Filter, nie für Hauptaktionen oder Saisonwahl.
+**Filter (kompakt, entschieden 13.12.2026):** Suche immer sichtbar und volle
+Breite; Status, Sortierung und seltene Filter in einer Klappe «Filter (N aktiv)»;
+aktive Filter bleiben als Chips sichtbar, dazu «Filter zurücksetzen».
+Filterwechsel → Seite 1. Die Klappe enthält nur Filter, nie Hauptaktionen oder
+Saisonwahl. Baustein `.filter-bar` (docs/UI.md 5.11); die Seiten stellen die
+Bereichspakete ab UX-2 um.
 
 **Diagramme:**
 - Balken für Vergleiche (Budget), gemeinsamer Nullpunkt, Überschreitung benannt.
@@ -343,7 +346,7 @@ abgeschnitten werden.
 **Darf nie abweichen**
 
 - Rahmen: Kopfzeile, vier Bereiche, Kontomenü, Hell/Dunkel.
-- Seitenkopf: Zurück-Link oben links, `h1` ohne Untertitel, Hauptaktion darunter.
+- Seitenkopf: Zurück-Link oben links, `h1` ohne Untertitel, Hauptaktion im Seitenkopf (Makro `page_header`).
 - Zurück eine Ebene hoch; markierter Bereich korrekt.
 - Speichern/Abbrechen am Formularende; Gefahrenaktionen nur unter «Weitere Aktionen».
 - Höchstens eine Hauptaktion je Seite bzw. Schritt.
@@ -365,9 +368,9 @@ Entscheidungslog (Abschnitt 9).
 |---|---|
 | ~~Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich~~ **erledigt UX-1a** (zentrale Zuordnung `nav_area`) | A-002 |
 | ~~Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop~~ **erledigt UX-1a** | A-014, A-100 |
-| ~~Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert~~ **erledigt UX-1b-1**; offen: auf dem Handy abgeschnitten (UX-1b-3, max. 4 Tabs) | A-003, A-004, A-015 |
-| Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert | A-005, A-019 |
-| ~~Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug~~ **erledigt UX-1b-1**; offen: Fehlerzusammenfassung oben (Baustein Formularfeld, UX-1b-3) | A-017, A-018 |
+| ~~Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert~~ **erledigt UX-1b-1**; ~~auf dem Handy abgeschnitten~~ **erledigt UX-1b-3** (bis 4 Tabs teilen sich die Breite, Icon über Text; Buchhaltung mit 9 Tabs bis UX-5 scrollbar) | A-003, A-004, A-015 |
+| Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert. **UX-1b-3:** Baustein kompakte Filterleiste entschieden; versteckte Neu-Knöpfe auf Events («Event erfassen») und Dokumente («Hochladen») in den Seitenkopf verschoben. Offen: Seiten auf `.filter-bar` umstellen (UX-2 ff., je Bereichspaket) | A-005, A-019 |
+| ~~Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug~~ **erledigt UX-1b-1**; ~~Fehlerzusammenfassung oben~~ **erledigt UX-1b-3** (automatisch in allen Formularen, Fokus auf die Zusammenfassung) | A-017, A-018 |
 | ~~Flash-Meldung lässt sich nicht schliessen~~ **erledigt UX-1a** (Fehler/Warnung bleiben bis zum Schliessen) | A-120 |
 | ~~Theme-Schalter und Zustand laufen auseinander~~ **erledigt UX-1a** (Standard Hell, kein Systemmodus) | A-098 |
 | ~~Chart-Vollbild ohne Tastaturführung~~ **erledigt UX-1b-1** | A-016 |
@@ -423,7 +426,10 @@ Chart-Dialog A-016, Formularfelder A-017/A-018, Designwerte A-099) – umgesetzt
 13.12.2026 auf eigenem Branch; **UX-1b-2** CSS-Sanierung ohne sichtbare
 Änderung (A-006, A-007) mit automatischem Bildvergleich – umgesetzt 13.12.2026 auf eigenem Branch; **UX-1b-3** sichtbare
 Bausteine (Seitenkopf mit Hauptaktion, Tabs auf dem Handy, Filterleiste
-A-005/A-019, Fehlerzusammenfassung) über die Musterseite entscheiden.
+A-005/A-019, Fehlerzusammenfassung) über die Musterseite entscheiden –
+entschieden 13.12.2026 und auf eigenem Branch umgesetzt: Seitenkopf-Makro auf
+allen Seiten, Tabs und Fehlerzusammenfassung überall; Filterleiste nur
+entschieden und dokumentiert, die Seiten folgen in UX-2 ff.
 Abweichung von Abschnitt 8 (CSS zuerst) bewusst: Fehler sind klein und sofort
 spürbar.
 
@@ -484,4 +490,5 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 12.12.2026 | Gesamtdokument und Paketreihenfolge UX-1 bis UX-7 abgenommen | Nutzer |
 | 12.12.2026 | Arbeitsweise in drei Schichten und Form des Seitensteckbriefs (Probe Eventdetail) bestätigt | Nutzer |
 | 13.12.2026 | UX-1b in drei Pakete geteilt, Fehler vor CSS-Sanierung | Nutzer |
+| 13.12.2026 | UX-1b-3 Bausteine auf der Musterseite: Seitenkopf-Aktion am Desktop rechts neben dem Titel (A), Handy-Tabs mit Icon über Text (A), Filterleiste kompakt hinter «Filter» (B), Fokus auf Fehlerzusammenfassung (A), versteckte Hauptaktionen Events/Dokumente in den Seitenkopf (A). Filterleiste: Seiten in UX-2 ff. | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

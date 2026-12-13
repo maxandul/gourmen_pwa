@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_action_confirmation.html" import action_confirmation with context %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -10,15 +11,8 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('admin.member_security_overview', member_id=member.id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zur Sicherheitsübersicht</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('shield-off') }}
-            2FA zurücksetzen · {{ member.display_name_with_spirit }}
-        </h1>
-    </div>
+    {% set _page_title %}2FA zurücksetzen · {{ member.display_name_with_spirit }}{% endset %}
+    {{ page_header(_page_title, icon='shield-off', back_url=url_for('admin.member_security_overview', member_id=member.id), back_label='Zurück zur Sicherheitsübersicht') }}
     
     <div class="page-content">
         <div class="card">

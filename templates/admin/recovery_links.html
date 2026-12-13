@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
+{% from 'partials/_page_header.html' import page_header %}
 {% block title %}Wiederherstellungslinks – Gourmen{% endblock %}
-{% block content %}<div class="container"><div class="page-header"><h1>Wiederherstellungslinks</h1><p>{{ member.display_name }}</p></div>
+{% block content %}<div class="container">{{ page_header('Wiederherstellungslinks', status=member.display_name) }}
 <div class="page-content"><p>Vom Maildienst angenommen bedeutet noch keine bestaetigte Zustellung. Bei unklarem Versand wird nicht automatisch erneut gesendet. Ein neuer bewusster Antrag ersetzt den vorherigen Link desselben Zwecks.</p>
 {% set labels={'pending':'Vorbereitet, Versand nicht bestaetigt','sending':'Versandausgang ungeklaert','accepted':'Vom Maildienst angenommen','unconfirmed':'Versand nicht bestaetigt','obsolete':'Nicht mehr aktuell'} %}
 {% for row in rows %}<div class="card"><div class="card__body">

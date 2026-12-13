@@ -245,7 +245,8 @@ li {
   margin-bottom: var(--layout-page-header-after-gap);
 }
 
-.page-header h1 {
+.page-header h1,
+.page-header__title {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -255,7 +256,8 @@ li {
   margin-bottom: var(--space-2);
 }
 
-.page-header h1 .icon {
+.page-header h1 .icon,
+.page-header__title .icon {
   width: 1.75rem;
   height: 1.75rem;
   flex-shrink: 0;

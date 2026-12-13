@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_action_confirmation.html" import action_confirmation with context %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
@@ -6,15 +7,7 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('member.security') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Sicherheit</span></a>
-        </p>
-        <h1>
-            {{ lucide_icon('shield-off') }}
-            2FA deaktivieren
-        </h1>
-    </div>
+    {{ page_header('2FA deaktivieren', icon='shield-off', back_url=url_for('member.security'), back_label='Zurück zu Sicherheit') }}
 
     <div class="page-content">
         <div class="card">

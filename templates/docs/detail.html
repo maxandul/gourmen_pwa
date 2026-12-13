@@ -1,19 +1,14 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}{{ drive_filename }} – Dokumente – Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-  <div class="page-header">
-    <p class="page-back">
-      <a href="{{ url_for('docs.folder_view', drive_folder_id=document.drive_parent_id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zum Ordner</span></a>
-    </p>
-    <h1>{{ lucide_icon('file') }} {{ drive_filename }}</h1>
-    <p class="docs-browser__breadcrumb text-muted" aria-label="Pfad">
-      Dokumente{% for seg in breadcrumbs %} › {{ seg.name }}{% endfor %}
-    </p>
-  </div>
+  {% set _page_title %}{{ drive_filename }}{% endset %}
+  {% set _page_status %}Dokumente{% for seg in breadcrumbs %} › {{ seg.name }}{% endfor %}{% endset %}
+  {{ page_header(_page_title, icon='file', back_url=url_for('docs.folder_view', drive_folder_id=document.drive_parent_id), back_label='Zurück zum Ordner', status=_page_status) }}
 
   {% if sync_failed %}
   <div class="alert alert--warning">

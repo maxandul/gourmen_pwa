@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'events/_billbro_draft_summary.html' import summary %}
 {% block title %}Finanzkorrektur prüfen - Gourmen{% endblock %}
-{% block content %}<div class="container"><div class="page-header"><h1>Finanzkorrektur prüfen</h1></div><div class="page-content">
+{% block content %}<div class="container">{{ page_header('Finanzkorrektur prüfen') }}<div class="page-content">
 <p class="page-back"><a href="{{ url_for('billbro.correction_drafts',event_id=event.id) }}">Zurück zu Entwürfen</a></p>
 <p>Vorbereitet von {{ draft.actor.display_name }}. Bisherige Bankeingänge und tatsächliche Rückzahlungen bleiben erhalten. Mit deiner Bestätigung werden die neuen Anteile und offenen Beträge wirksam. Es wird nichts überwiesen oder versandt.</p>
 {% if error %}<p class="form-field__error" role="alert">{{ error }}</p>{% endif %}

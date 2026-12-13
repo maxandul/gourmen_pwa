@@ -26,7 +26,7 @@ def test_docs_index_renders_with_event_dropdown(logged_in_client, app):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert 'id="docs-browser-toolbar"' in html
-    assert "Suchen &amp; Hochladen" in html
+    assert "<span>Suchen</span>" in html
     assert "docs-browser" in html
     assert "Dokumente</h1>" in html
     assert "Cafe RueTest" in html

@@ -1,16 +1,12 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% block title %}2FA Verifizierung - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <h1>
-            {{ lucide_icon('shield-check') }}
-            Zwei-Faktor-Authentifizierung
-        </h1>
-    </div>
+    {{ page_header('Zwei-Faktor-Authentifizierung', icon='shield-check') }}
 
     <div class="page-content">
         <div class="card">

@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
+{% from 'partials/_page_header.html' import page_header %}
 {% block title %}Abrechnung korrigieren - Gourmen{% endblock %}
 {% macro money(value) %}{{ '%.2f'|format(value / 100) }} CHF{% endmacro %}
 {% macro payee(mode, payer) %}{% if mode == 'vereinskonto' %}Vereinskonto{% elif mode == 'mitglied' %}{{ members.get(payer, 'Mitglied') }}{% else %}Noch nicht festgelegt{% endif %}{% endmacro %}
 {% macro kind_label(value) %}{{ {'SPARSAM':'Sparsam','NORMAL':'Normal','ALLIN':'All-In'}.get(value, value) }}{% endmacro %}
 {% block content %}
-<div class="container"><div class="page-header"><h1>Abrechnung korrigieren</h1></div><div class="page-content">
+<div class="container">{{ page_header('Abrechnung korrigieren') }}<div class="page-content">
 <p class="page-back"><a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}">Zurück zu BillBro</a></p>
 <p>Hier können Restaurantrechnung, Gesamtbetrag, Zahlweg, Anwesenheit und Ess-Typen einer unbezahlten Abrechnung korrigiert werden. Ursprüngliche Antworten und Schätzungen bleiben erhalten. Geänderte Rechnung oder Anwesenheit berechnet die GGL-Ergebnisse neu. Bereits bezahlte oder verbuchte Vorgänge benötigen den Finanzkorrekturweg.</p>
 {% if event.is_paid_by_club %}<p><a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Bei erfassten Zahlungen: Vereinskorrektur als Entwurf vorbereiten</a></p>{% endif %}

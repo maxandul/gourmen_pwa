@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
   <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
@@ -18,23 +19,14 @@
   'RECHNUNGSPRUEFER': 'Rechnungsprüfer',
 } %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            <a href="{{ url_for('member.index') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Verein</span></a>
-        </p>
-        <h1 id="admin-members-heading">
-            {{ lucide_icon('id-card') }}
-            Mitglieder
-        </h1>
+    {% call page_header('Mitglieder', icon='id-card', back_url=url_for('member.index'), back_label='Zurück zu Verein', heading_id='admin-members-heading') %}
         {% if current_user.is_admin() %}
-        <div class="page-actions">
             <a href="{{ url_for('admin.create_member') }}" class="btn btn--primary">
                 {{ lucide_icon('user-plus') }}
                 Neues Mitglied
             </a>
-        </div>
         {% endif %}
-    </div>
+    {% endcall %}
 
     <div class="page-content page-content--admin-members-table">
         <div class="data-table-scroll-outer">

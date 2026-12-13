@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% set _sprite = url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') %}
 
@@ -6,12 +7,14 @@
 
 {% block content %}
 <div class="container">
-  <div class="page-header">
-    <p class="page-back">
-      <a href="{{ url_for('member.index') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu Verein</span></a>
-    </p>
-    <h1>{{ lucide_icon('folder') }} Dokumente</h1>
-  </div>
+  {% call page_header('Dokumente', icon='folder', back_url=url_for('member.index'), back_label='Zurück zu Verein') %}
+    {% if can_upload %}
+    <button type="button" class="btn btn--primary" data-docs-upload-trigger>
+      {{ lucide_icon('upload') }}
+      <span>Hochladen</span>
+    </button>
+    {% endif %}
+  {% endcall %}
 
   <div class="page-content docs-browser">
     {% if current_user.is_admin() %}<a class="btn btn--outline" href="{{ url_for('docs.classify', drive_id=root_folder_id) }}">Root-Zuordnung</a> <a class="btn btn--outline" href="{{ url_for('docs.deletion_requests') }}">Loeschauftraege</a>{% endif %}
@@ -20,7 +23,7 @@
         <details id="docs-browser-toolbar" class="disclosure" {% if search_query %}open{% endif %}>
           <summary class="disclosure__summary">
             {{ lucide_icon('chevron-down') }}
-            <span>Suchen &amp; Hochladen</span>
+            <span>Suchen</span>
             {% if search_query %}
               <span class="chip chip--info">{{ search_query|truncate(32, True, '…') }}</span>
             {% endif %}
@@ -53,12 +56,6 @@
                   </div>
                 </div>
               </form>
-              <div class="docs-browser__upload-slot">
-                {% if can_upload %}<button type="button" class="btn btn--primary docs-browser__upload-btn" data-docs-upload-trigger>
-                  {{ lucide_icon('upload') }}
-                  <span>Hochladen</span>
-                </button>{% endif %}
-              </div>
             </div>
           </div>
         </details>

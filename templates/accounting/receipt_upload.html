@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_form_macros.html" import required_mark, field_errors %}
 {% macro lucide_icon(symbol_id, icon_class='icon') -%}
 <svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -10,19 +11,8 @@
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <p class="page-back">
-            {% if context_booking %}
-            <a href="{{ url_for('accounting.booking_detail', booking_id=context_booking.id) }}">{{ lucide_icon('chevron-left') }}<span>Zurück zur Buchung</span></a>
-            {% else %}
-            <a href="{{ url_for('member.receipts') }}">{{ lucide_icon('chevron-left') }}<span>Zurück zu meinen Belegen</span></a>
-            {% endif %}
-        </p>
-        <h1>
-            {{ lucide_icon('receipt') }}
-            Beleg einreichen
-        </h1>
-    </div>
+    {% if context_booking %}{% set _back_url = url_for('accounting.booking_detail', booking_id=context_booking.id) %}{% set _back_label = 'Zurück zur Buchung' %}{% else %}{% set _back_url = url_for('member.receipts') %}{% set _back_label = 'Zurück zu meinen Belegen' %}{% endif %}
+    {{ page_header('Beleg einreichen', icon='receipt', back_url=_back_url, back_label=_back_label) }}
 
     <div class="page-content accounting-receipt-upload">
         <nav class="cleanup-step-nav" aria-label="Schritte Beleg einreichen">

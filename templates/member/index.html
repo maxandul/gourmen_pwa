@@ -1,18 +1,12 @@
 {% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
 {% set _sprite = url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') %}
 
 {% block title %}Verein - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    <div class="page-header">
-        <h1>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <use href="{{ _sprite }}#landmark"></use>
-            </svg>
-            Verein
-        </h1>
-    </div>
+    {{ page_header('Verein', icon='landmark') }}
 
     <div class="page-content">
         <div class="settings-nav">

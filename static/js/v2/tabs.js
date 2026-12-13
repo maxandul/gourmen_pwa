@@ -25,14 +25,14 @@
   const THRESHOLD = 2; // kleine Toleranz für Rundung
   let uid = 0;
 
+  // Nur die Tab-Leiste seitlich verschieben, nie die Seite (UX-1b-3: bis 4 Tabs
+  // passen auf dem Handy ohne Scrollen; scrollIntoView verschob sonst die Seite).
   const scrollActiveTabIntoView = (nav) => {
     const active = nav.querySelector('.tabs__tab--active');
-    if (!active) return;
-    active.scrollIntoView({
-      block: 'nearest',
-      inline: 'center',
-      behavior: 'auto',
-    });
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const navBox = nav.getBoundingClientRect();
+    const tabBox = active.getBoundingClientRect();
+    nav.scrollLeft += (tabBox.left + tabBox.width / 2) - (navBox.left + navBox.width / 2);
   };
 
   const updateFades = (container, nav) => {
