@@ -17,20 +17,28 @@ Diese drei stabilen Anchor-Docs sind Pflicht-Lektüre, je nach Aufgabe:
 
 Bei aktiver Initiative zusätzlich deren `docs/initiatives/<name>/README.md` und das relevante `PHASE_NN_*.md`.
 
-**Aktuelle Initiative (Stand):** `docs/initiatives/workspace-railway/` (Google Workspace + Shared Drive; Domain/DNS Infomaniak).  
+**Aktuelle Initiative (Stand 13.12.2026):** [`docs/initiatives/ux-pakete/`](docs/initiatives/ux-pakete/README.md)
+nach dem [UX-Gesamtkonzept](docs/UX_KONZEPT.md). UX-1 ist live (PRs #29–#31, PWA 3.17.1),
+UX-2 Events läuft. Pro Paket ein eigener Branch von `master`, Staging-Test durch den
+Nutzer vor jedem Release.  
+Weiterhin aktiv: `docs/initiatives/workspace-railway/` (Google Workspace + Shared Drive; Domain/DNS Infomaniak).  
 Strategischer Rahmen: **`docs/STRATEGY_2026.md`** (Source-of-Truth-Karte: Mail/Storage/Auth-Entscheidungen).  
 Die fruehere Initiative liegt im Archiv unter `docs/initiatives/_archive/2026-04_modules-and-hosting/` – nur historische Referenz.
 
-## Einstieg für die App-Audit-Umsetzung
+## App-Audit
 
-Für Arbeiten an der laufenden App-Audit-Branchkette zusätzlich
-[Agenteneinstieg](docs/initiatives/app-audit/AGENT_HANDOFF.md) und
-[Umsetzungsplan](docs/initiatives/app-audit/IMPLEMENTATION_PLAN.md) lesen.
-Der Plan steuert die aktuelle Paketfolge; ältere Fortsetzungsdokumente sind Verlauf.
-**Seit 12.12.2026 gilt zuerst die [Release-Vorbereitung](docs/initiatives/app-audit/RELEASE_VORBEREITUNG.md)**
-(bestehenden Stand live-faehig machen, keine neuen Pakete).
-Die beauftragte lokale Branchkette erhalten, nicht gemäss generischem
-Initiative-Beispiel von master neu beginnen. U1 ist noch nicht abgeschlossen.
+Die Audit-Kette ist seit 12.12.2026 live (PR #28, Alembic `u30120261021`).
+Fachregeln, offene Befunde und restliche Pakete: [Umsetzungsplan](docs/initiatives/app-audit/IMPLEMENTATION_PLAN.md);
+Release-Stand und Aufräumpunkte: [Release-Vorbereitung, "Nach dem Release"](docs/initiatives/app-audit/RELEASE_VORBEREITUNG.md).
+Neue Arbeit immer von `master` auf einem neuen Branch beginnen. Merge auf master
+deployt production samt Migrationen.
+
+## Railway-Konfiguration (`railway.json`)
+
+Die Produktionsdienste haben Build-/Deploy-Einstellungen (preDeploy-Migration,
+`bash start.sh`, Healthcheck) inzwischen direkt in Railway gespeichert. Railway
+unterstützt Config as Code über `railway.json` noch bis 2027-01-01. Die Datei
+bleibt bis dahin unverändert liegen und kann danach entfernt werden – nicht vorher.
 
 ## Cursor-Rules
 
@@ -42,7 +50,11 @@ Initiative-Beispiel von master neu beginnen. U1 ist noch nicht abgeschlossen.
 - `master` – produktiv
 - `docs/*` – Doku-Restrukturierung
 - `phase/NN-<initiative>-<name>` – einzelne Phasen einer Initiative
-- `redesign` – historischer Branch (Initiative abgeschlossen)
+- `claude/<paket>-<id>` – Arbeitsbranches der Claude-Sitzungen (z. B. UX-Pakete)
+- Gemergte Branches werden nach dem Release gelöscht. Bewusst behalten (nicht gemergt):
+  `phase/10-merch-wip` (Merch v2, wartet auf den v1/v2-Entscheid),
+  `fix/cleanup-and-member-forms` (Bugfix Juli 2026, nie released),
+  `handoff/gourmen-cursor-20261212` (nur GitHub; Postgres-Abnahme-Snapshot, nie released)
 
 ## GitHub- und Railway-CLI
 

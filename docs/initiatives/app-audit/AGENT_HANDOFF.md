@@ -1,8 +1,9 @@
 # Agenteneinstieg: App-Audit-Umsetzung
 
-> **Aktuelle Phase ab 12.12.2026: [Release-Vorbereitung](RELEASE_VORBEREITUNG.md).**
-> Nutzerentscheid: zuerst bestehenden Stand live-faehig machen, keine neuen Pakete.
-> U3-02 ist zurueckgestellt. Ergebnisse, Grenzen und naechste Schritte dort.
+> **Stand 12.12.2026: Release erfolgt.** Die App-Audit-Kette ist live (PR #28,
+> Merge-Commit `5795e37`, Alembic `u30120261021`). Neue Arbeit startet von `master`
+> auf einem neuen Branch. Offene Punkte und die noch zu treffende Richtungsentscheidung:
+> [RELEASE_VORBEREITUNG.md, Abschnitt "Nach dem Release"](RELEASE_VORBEREITUNG.md#nach-dem-release-12122026).
 
 Stand: 10.11.2026. B02-Anwendungsabschluss: `4bc210e`; separate Migration: `b9727e4`. **U1 ist insgesamt offen.**
 

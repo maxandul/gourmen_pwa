@@ -196,3 +196,38 @@ Nach dem Test stoppen oder loeschen (laufende Kosten).
   (`gunicorn ... --workers=2`), der von `start.sh` (1 Worker, 8 Threads)
   abwich; durch die Umstellung ist dort jetzt `bash start.sh` gespeichert (das
   war schon vorher der wirksame Wert).
+
+## Nach dem Release (12.12.2026)
+
+**Live:** PR #28 als Merge-Commit `5795e37` (kein Squash, Migrationen bleiben
+einzeln). `web` und `cron-reminders` SUCCESS, Alembic `u30120261021`, alle 12
+Konten noch mit Zugangsversion `0` (Altsitzungen werden uebernommen), `/health`
+200, keine Fehler in den Logs. Klicktest des Nutzers mit echtem Konto: "klappt alles".
+
+**Aufraeumen (klein, je mit Nutzerfreigabe):**
+- Backup `instance/prod_backup_2026-12-12_vor_release.sql` (echte Mitgliederdaten)
+  sicher verwahren oder loeschen; Nutzer entscheidet.
+- Railway-Umgebung `staging` loeschen oder stoppen, sobald nicht mehr gebraucht
+  (laufende Kosten). Fuer kuenftige Releases ist sie nuetzlich.
+- `static/js/pwa.b29448bd.js` im naechsten Release entfernen.
+- `railway.json` nach dem 01.01.2027 entfernen (Werte stehen in den Service-Einstellungen).
+- Offener Codex-Bot-Kommentar auf PR #28 ("Migrationen getrennt committen") ist
+  unzutreffend: alle 22 Migrationen haben eigene Commits.
+
+**Aufräumen erledigt (13.12.2026, nach UX-1):**
+- 43 lokale und 14 GitHub-Branches gelöscht, die vollständig in master stecken
+  (bzw. vollständig in einem behaltenen Branch). Behalten: siehe `AGENTS.md`, Abschnitt Branches.
+- 14 verwaiste Hash-Dateien in `static/` entfernt (darunter `pwa.b29448bd.js`);
+  die Dateien des vorherigen Live-Stands `0c54661` bleiben einen Release lang liegen.
+- Lokale Prod-Backups: die drei älteren gelöscht, nur
+  `instance/prod_backup_2026-12-13_vor_ux1b3.sql` bleibt.
+- Offen bleiben: Railway-Umgebung `staging` (folgt derzeit `claude/ux-1b3-bausteine-e2019a`),
+  `railway.json` nach dem 01.01.2027.
+
+**Richtungsentscheid des Nutzers (offen):**
+- (a) **Sichtbare UX-Phase:** u.a. Login-Checkbox "Angemeldet bleiben" vor die
+  Felder (Autofill meldet sonst vorher an), weitere Verbesserungen, die Mitglieder merken.
+- (b) **Restliche Audit-Pakete** gemaess [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md),
+  naechstes waere U3-02 (GGL-Rang im Dashboard bei Gleichstand).
+- Lehre aus der Kette: kleinere Pakete, frueher releasen, Staging vor jedem Release
+  vom Nutzer testen lassen, Dokumentationsaufwand pro Paket verringern.
