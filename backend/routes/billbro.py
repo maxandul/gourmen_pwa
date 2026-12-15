@@ -1161,40 +1161,104 @@ def organizer_esstyp(event_id):
         flash('Ess-Typen gespeichert.', 'success')
     return _billbro_return(event_id, 'billbro-attendance', step=2)
 
+def _correction_values(form):
+    """Formularwerte der Korrektur als dict fuer Service und Template.
+
+    Der Schritt «Aendern» hat je Person ein einziges Auswahlfeld ``person_<id>``
+    (``absent`` oder ein Ess-Typ). Es wird hier in die Felder des Service
+    uebersetzt (``attendance_<id>`` / ``esstyp_<id>``); diese werden weiterhin
+    auch direkt angenommen (versteckte Felder im Schritt «Pruefen»).
+    """
+    kinds = {item.value for item in Esstyp}
+    values = {key: form.get(key) for key in form}
+    for key in [k for k in values if k.startswith('person_')]:
+        raw = values.pop(key)
+        suffix = key[len('person_'):]
+        if raw == 'absent':
+            values[f'attendance_{suffix}'] = 'absent'
+        elif raw in kinds or not raw:
+            values[f'attendance_{suffix}'] = 'present'
+            values[f'esstyp_{suffix}'] = raw
+        else:
+            values[f'attendance_{suffix}'] = raw
+    return values
+
+
+def _correction_people(parts, values):
+    """Zeilen fuer «Anwesenheit und Ess-Typ»: gewaehlter Wert je Person, getrennt
+    nach oben (anwesend oder neu als anwesend gewaehlt) und «Nicht anwesend»."""
+    kinds = {item.value for item in Esstyp}
+    present, absent = [], []
+    for part in parts:
+        stored_kind = part.esstyp.value if part.esstyp else ''
+        attendance = values.get(f'attendance_{part.id}', 'present' if part.billbro_attending else 'absent')
+        kind = values.get(f'esstyp_{part.id}', stored_kind)
+        if attendance == 'absent':
+            selected, invalid = 'absent', False
+        elif attendance == 'present':
+            selected, invalid = kind, bool(kind) and kind not in kinds
+        else:
+            selected, invalid = attendance, True
+        row = dict(part=part, selected=selected or '', invalid=invalid,
+                   stored_kind=stored_kind if part.billbro_attending else None)
+        (present if part.billbro_attending or selected != 'absent' else absent).append(row)
+    return present, absent
+
+
 @bp.route('/<int:event_id>/correction', methods=['GET', 'POST'])
 @login_required
 def correction(event_id):
-    """Explicit unpaid correction: prepare, inspect, then confirm."""
+    """Abrechnung korrigieren in 3 Schritten: Aendern, Pruefen, Gespeichert (UX-2 Nachbesserung).
+
+    Fachlogik unveraendert im BillBroCorrectionService: lesende Vorschau mit
+    signiertem Token, gespeichert wird erst mit ``action=confirm``. ``action=edit``
+    fuehrt von «Pruefen» zurueck zu «Aendern» und behaelt alle Eingaben.
+    """
     from backend.services.billbro_correction import BillBroCorrectionService, CorrectionError
     from backend.models.billbro_correction import BillBroCorrection
     event = _get_visible_event_or_404(event_id)
     if not AreaPermissionService.can_manage_event(current_user, event):
         abort(403)
-    values = request.form if request.method == 'POST' else dict(
+    values = _correction_values(request.form) if request.method == 'POST' else dict(
         total=f'{(event.gesamtbetrag_rappen or 0) / 100:.2f}',
         invoice=f'{(event.rechnungsbetrag_rappen or 0) / 100:.2f}',
         paid_by=event.bill_paid_by.value if event.bill_paid_by else '',
         payer_member_id=str(event.bill_payer_member_id or ''), reason='')
     preview = None
     error = None
-    if request.method == 'POST':
+    action = request.form.get('action') if request.method == 'POST' else None
+    if action == 'confirm':
         try:
-            if request.form.get('action') == 'confirm':
-                _, changed = BillBroCorrectionService.confirm(event_id, current_user, request.form.get('preview_token'))
-                flash('Korrektur mit Historie gespeichert.' if changed else 'Diese Korrektur wurde bereits gespeichert.', 'success')
-                return redirect(url_for('billbro.correction', event_id=event_id))
-            preview = BillBroCorrectionService.preview(event_id, current_user, request.form)
+            _, changed = BillBroCorrectionService.confirm(event_id, current_user, request.form.get('preview_token'))
+        except CorrectionError as exc:
+            db.session.rollback()
+            error = str(exc)
+        else:
+            if not changed:
+                flash('Diese Korrektur wurde bereits gespeichert.', 'info')
+            return redirect(url_for('billbro.correction', event_id=event_id, gespeichert=1))
+    elif request.method == 'POST' and action != 'edit':
+        try:
+            preview = BillBroCorrectionService.preview(event_id, current_user, values)
         except CorrectionError as exc:
             db.session.rollback()
             error = str(exc)
     correction_parts = BillBroCorrectionService.candidates(event, list(event.participations))
     members = {p.member_id: p.member.display_name for p in correction_parts}
     history = BillBroCorrection.query.filter_by(event_id=event_id).order_by(BillBroCorrection.id.desc()).all()
+    if preview:
+        # Nur Personen zeigen, die vorher oder nachher dabei sind bzw. GGL-Werte haben.
+        preview['rows'] = [r for r in preview['rows'] if r['before_attending'] or r['after_attending']]
+        preview['ggl_rows'] = [r for r in preview['ggl_rows']
+                               if r['before']['rank'] is not None or r['after']['rank'] is not None]
+    step = 2 if preview else (3 if request.method == 'GET' and request.args.get('gespeichert') and history else 1)
+    people, absent_people = _correction_people(correction_parts, values)
     # UX-2 A2/B5: Vereinskorrektur anbieten, sobald die einfache Korrektur gesperrt ist
     # (Zahlungen, abgeschlossene Posten, Bankzuordnung oder Buchung zum Event).
     has_payments = event.is_paid_by_club and BillBroCorrectionService.needs_finance_path(event)
-    return render_template('events/billbro_correction.html', event=event, values=values,
-                           preview=preview, error=error, members=members, history=history, correction_parts=correction_parts,
+    return render_template('events/billbro_correction.html', event=event, values=values, step=step,
+                           preview=preview, error=error, members=members, history=history,
+                           people=people, absent_people=absent_people,
                            has_payments=has_payments), 400 if error else 200
 
 

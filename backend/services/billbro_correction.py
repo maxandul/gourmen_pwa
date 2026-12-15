@@ -1,7 +1,7 @@
 """Version-bound unpaid amount/payer corrections with complete claim evidence."""
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import date, datetime, time
 from enum import Enum
 from uuid import uuid4
 from types import SimpleNamespace
@@ -32,7 +32,8 @@ def digest(value):
 def record(obj):
     def value(raw):
         if isinstance(raw, Enum): return raw.value
-        if isinstance(raw, (date, datetime)): return raw.isoformat()
+        # time: Event.beginn (UX-2); ohne das scheitert die Vorschau an der JSON-Ausgabe.
+        if isinstance(raw, (date, datetime, time)): return raw.isoformat()
         return raw
     return {col.name: value(getattr(obj, col.name)) for col in obj.__table__.columns}
 
@@ -133,18 +134,16 @@ class BillBroCorrectionService:
                     types[str(part.id)] = Esstyp(form.get(f'esstyp_{part.id}', part.esstyp.value if part.esstyp else '')).value
                 except ValueError:
                     raise CorrectionError('Für jede anwesende Person einen gültigen Ess-Typ wählen.') from None
-        return dict(reason=reason, total=total, invoice=invoice, paid_by=mode.value, payer=payer, types=types, attendance=attendance,
-                    private_unpaid_confirmed=form.get('private_unpaid_confirmed') == 'yes',
-                    private_unpaid_note=(form.get('private_unpaid_note') or '').strip())
+        return dict(reason=reason, total=total, invoice=invoice, paid_by=mode.value, payer=payer, types=types, attendance=attendance)
 
     @classmethod
     def validate(cls, event, parts, claims, years, proposed, *, paid_club_draft=False):
         if event.gesamtbetrag_rappen is None or not event.rechnungsbetrag_rappen:
             raise CorrectionError('Dieser Weg benötigt einen vollständigen bestehenden Abschluss.')
-        if not paid_club_draft and event.bill_paid_by == BillPaidBy.MITGLIED and (
-                proposed.get('private_unpaid_confirmed') is not True or
-                not 1 <= len(proposed.get('private_unpaid_note', '')) <= 1000):
-            raise CorrectionError('Private Zahlungen sind der App unbekannt. Zuerst klären und mit Vermerk bestätigen, dass noch keine privaten Zahlungen erfolgt sind. Bei Zahlung oder unklarem Stand ist der Finanzklärungsweg erforderlich.')
+        # UX-2 Nachbesserung (Nutzerentscheid): keine Pflichtbestaetigung mehr zu privaten
+        # Zahlungen. Die App kennt sie nicht; die Seite weist darauf hin, dass eine
+        # Differenz direkt mit der auslegenden Person ausgeglichen wird. Erfasste
+        # Zahlungen, Bankzuordnungen und Buchungen sperren weiterhin (siehe unten).
         if proposed['total'] < proposed['invoice']:
             raise CorrectionError('Gesamtbetrag darf die Restaurantrechnung nicht unterschreiten.')
         attending = {p.member_id for p in parts if p.billbro_attending}
@@ -282,10 +281,6 @@ class BillBroCorrectionService:
                 db.session.delete(claim)
             db.session.flush()
             after = cls.load(event_id, actor)[4]
-            if before['event']['bill_paid_by'] == BillPaidBy.MITGLIED.value:
-                after['private_unpaid_clarification'] = dict(
-                    statement='Organisation erklärt nach Klärung: keine privaten Zahlungen erfolgt.',
-                    note=proposed['private_unpaid_note'])
             history = BillBroCorrection(event_id=event.id, actor_id=actor.id, reason=proposed['reason'],
                                        request_hash=request_hash, before_json=before, after_json=after)
             db.session.add(history)

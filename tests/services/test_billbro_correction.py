@@ -228,5 +228,6 @@ def test_existing_year_links_and_ggl_values_survive_correction(app, client, fina
 def test_preview_distinguishes_own_share_from_new_claim(app, client, final_round):
     response = client.post(url(final_round), data={'total':'100', 'paid_by':'mitglied', 'payer_member_id':str(final_round[0]), 'reason':'Private payer'})
     assert response.status_code == 200
-    # UX-2: Vorher/Nachher als Tabelle; Spalten Anteil und Offener Posten
-    assert '<td>CHF 33.34 → CHF 33.34</td>\n                            <td>CHF 33.34 → CHF 0.00</td>' in response.text
+    # UX-2 Nachbesserung: eine Spalte Anteil; wer auslegt, behaelt den Anteil ohne offenen Posten
+    assert response.text.count('<td>CHF 33.33</td>') == 2
+    assert response.text.count('<td>CHF 33.34<br><small class="text-secondary">legt aus, kein offener Posten</small></td>') == 1
