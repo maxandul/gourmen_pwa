@@ -28,6 +28,7 @@ class CalendarFeedService:
     RELEVANT_FIELDS = frozenset(
         {
             "datum",
+            "beginn",
             "event_typ",
             "audience",
             "restaurant",

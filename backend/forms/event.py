@@ -28,6 +28,38 @@ PLACE_FIELDS = (
 )
 
 
+class JsonListHiddenField(HiddenField):
+    """Verstecktes Feld fuer eine JSON-Liste (``Event.place_types``).
+
+    Beim Bearbeiten laedt ``EventForm(obj=event)`` die gespeicherte Python-Liste.
+    Ein normales HiddenField wuerde sie als Python-repr (``['a', 'b']``) ausgeben,
+    das beim Speichern kein gueltiges JSON ist. Darum hier immer JSON ausgeben.
+    """
+
+    def _value(self):
+        if isinstance(self.data, (list, tuple)):
+            return json.dumps(list(self.data))
+        return super()._value()
+
+
+def parse_place_types(raw):
+    """Liste aus dem Formularwert lesen; None bei leer oder ungueltig."""
+    if raw is None or raw == '':
+        return None
+    if isinstance(raw, (list, tuple)):
+        value = list(raw)
+    else:
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(value, list) or len(value) > 50:
+        return None
+    if not all(isinstance(v, str) and len(v) <= 100 for v in value):
+        return None
+    return value
+
+
 def _http_url(value):
     if not value:
         return True
@@ -64,7 +96,7 @@ class EventForm(FlaskForm):
     place_address = HiddenField()
     place_lat = HiddenField()
     place_lng = HiddenField()
-    place_types = HiddenField()
+    place_types = JsonListHiddenField()
     place_website = HiddenField()
     place_maps_url = HiddenField()
     place_price_level = HiddenField()
@@ -96,11 +128,7 @@ class EventForm(FlaskForm):
     def validate_place_types(self, field):
         if not field.data:
             return
-        try:
-            value = json.loads(field.data)
-        except (TypeError, ValueError):
-            raise ValidationError('Restaurantangaben ungültig. Bitte das Restaurant neu auswählen.') from None
-        if not isinstance(value, list) or not all(isinstance(v, str) and len(v) <= 100 for v in value) or len(value) > 50:
+        if parse_place_types(field.data) is None:
             raise ValidationError('Restaurantangaben ungültig. Bitte das Restaurant neu auswählen.')
 
     def validate_place_website(self, field):
@@ -160,7 +188,7 @@ def apply_event_form(event, form, *, keep_time=None):
     event.place_address = _text(form.place_address.data, 500)
     event.place_lat = float(form.place_lat.data) if form.place_lat.data else None
     event.place_lng = float(form.place_lng.data) if form.place_lng.data else None
-    event.place_types = json.loads(form.place_types.data) if form.place_types.data else None
+    event.place_types = parse_place_types(form.place_types.data)
     event.place_website = _text(form.place_website.data, 500)
     event.place_maps_url = _text(form.place_maps_url.data, 500)
     event.place_price_level = int(form.place_price_level.data) if form.place_price_level.data else None

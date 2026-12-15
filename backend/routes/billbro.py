@@ -59,6 +59,18 @@ def _apply_payment(event):
     return None
 
 
+def _log_payment_audit(event):
+    """Zahlweg-Aenderung protokollieren (gleiches Format wie set_payment)."""
+    SecurityService.log_audit_event(
+        AuditAction.BILLBRO_SET_TOTAL, 'event', event.id,
+        extra_data={
+            'action': 'set_payment',
+            'paid_by': event.bill_paid_by.value,
+            'payer_member_id': event.bill_payer_member_id,
+        }
+    )
+
+
 def _amount_error(event, field, message):
     """Ungueltiger Betrag: Fehler direkt am Feld, Eingabe bleibt erhalten (UX-2, Seite E entfaellt)."""
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -288,7 +300,8 @@ def enter_bill(event_id):
         return _amount_error(event, 'rechnungsbetrag', str(exc))
 
     # Assistent: Zahlweg kommt im selben Formular mit (Rechenlogik unveraendert).
-    if 'paid_by' in request.form:
+    payment_in_form = 'paid_by' in request.form
+    if payment_in_form:
         error = _apply_payment(event)
         if error:
             flash(error, 'error')
@@ -326,6 +339,8 @@ def enter_bill(event_id):
             'supports_ggl': event.supports_ggl,
         }
     )
+    if payment_in_form:
+        _log_payment_audit(event)  # B7: Zahlweg im Assistenten ebenfalls protokollieren
     
     flash('Rechnungsbetrag eingegeben - bitte Gesamtbetrag bestätigen oder anpassen', 'info')
     return _billbro_return(event_id, 'billbro-tip-suggestion')
@@ -347,15 +362,7 @@ def set_payment(event_id):
         return _billbro_return(event_id, 'billbro-payment')
 
     db.session.commit()
-
-    SecurityService.log_audit_event(
-        AuditAction.BILLBRO_SET_TOTAL, 'event', event.id,
-        extra_data={
-            'action': 'set_payment',
-            'paid_by': event.bill_paid_by.value,
-            'payer_member_id': event.bill_payer_member_id,
-        }
-    )
+    _log_payment_audit(event)
 
     if event.is_paid_by_club:
         flash('Zahlweg gespeichert: Die Rechnung geht aufs Vereinskonto.', 'success')
@@ -941,10 +948,9 @@ def correction(event_id):
     correction_parts = BillBroCorrectionService.candidates(event, list(event.participations))
     members = {p.member_id: p.member.display_name for p in correction_parts}
     history = BillBroCorrection.query.filter_by(event_id=event_id).order_by(BillBroCorrection.id.desc()).all()
-    from backend.models.accounting import MemberClaim
-    # UX-2 A2: Vereinskorrektur nur anbieten, wenn schon Zahlungen erfasst sind.
-    has_payments = event.is_paid_by_club and MemberClaim.query.filter(
-        MemberClaim.event_id == event_id, MemberClaim.paid_rappen > 0).first() is not None
+    # UX-2 A2/B5: Vereinskorrektur anbieten, sobald die einfache Korrektur gesperrt ist
+    # (Zahlungen, abgeschlossene Posten, Bankzuordnung oder Buchung zum Event).
+    has_payments = event.is_paid_by_club and BillBroCorrectionService.needs_finance_path(event)
     return render_template('events/billbro_correction.html', event=event, values=values,
                            preview=preview, error=error, members=members, history=history, correction_parts=correction_parts,
                            has_payments=has_payments), 400 if error else 200

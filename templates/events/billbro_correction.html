@@ -13,7 +13,7 @@
     <div class="page-content">
         <p>Korrigierbar sind Rechnung, Gesamtbetrag, Zahlweg, Anwesenheit und Ess-Typen, solange nichts bezahlt ist. Ursprüngliche Antworten und Schätzungen bleiben erhalten; die GGL wird bei Bedarf neu berechnet.</p>
         {% if has_payments %}
-        <p class="alert alert--info">Es sind schon Zahlungen erfasst. <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Vereinskorrektur als Entwurf vorbereiten</a></p>
+        <p class="alert alert--info">Die einfache Korrektur ist gesperrt, weil schon Zahlungen oder Buchungen erfasst sind. <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}">Vereinskorrektur als Entwurf vorbereiten</a></p>
         {% endif %}
         {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}
 

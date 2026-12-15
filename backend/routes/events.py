@@ -518,6 +518,24 @@ def billbro_pending(event):
     return attending, [p for p in attending if p.esstyp is None]
 
 
+def _claim_needs_payment(claim) -> bool:
+    """«Jetzt zu tun: zahlen» nur fuer wirklich offene Anteile (B8).
+
+    Vereinsanteil: offen und Restbetrag > 0 (erlassen/beglichen zaehlt nicht).
+    Privater Anteil: wird nie als bezahlt markiert; zeigen, bis das Mitglied die
+    private Erinnerung ausblendet (wie im Bereich «Private Erinnerungen»).
+    """
+    from backend.models.accounting import ClaimStatus
+
+    if claim is None or claim.status == ClaimStatus.ERLASSEN:
+        return False
+    if claim.creditor_member_id is None:
+        return claim.is_open and claim.open_rappen > 0
+    if claim.creditor_member_id == claim.member_id:
+        return False
+    return claim.expected_rappen > 0 and not claim.private_reminder_hidden
+
+
 def build_event_detail_context(event, active_tab=None, amount_error=None):
     """Kontext der Event-Detailseite (UX-2). Auch fuer Feldfehler aus BillBro genutzt."""
     from backend.models.accounting import ClaimType, MemberClaim
@@ -598,7 +616,7 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
             todo = {'kind': 'billbro_input'}
         elif is_attending and billbro_relevant and not has_final:
             todo = {'kind': 'billbro_wait', 'phase': phase}
-        elif own_claim is not None and own_claim.open_rappen > 0:
+        elif _claim_needs_payment(own_claim):
             todo = {'kind': 'pay', 'claim': own_claim}
         elif can_rate and not user_rating:
             todo = {'kind': 'rate'}

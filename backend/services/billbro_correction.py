@@ -69,6 +69,22 @@ class BillBroCorrectionService:
         return event.supports_ggl and (proposed['invoice'] != event.rechnungsbetrag_rappen or
             any(proposed['attendance'][str(p.id)] != p.billbro_attending for p in parts))
 
+    @staticmethod
+    def needs_finance_path(event):
+        """True, wenn die einfache Korrektur gesperrt ist und nur der Vereinsweg bleibt (B5).
+
+        Gleiche Sperrgruende wie in ``validate`` (ohne paid_club_draft): Zahlungen
+        oder abgeschlossene Posten, Bankzuordnungen oder Buchungen zum Event.
+        Nur lesend; die eigentliche Pruefung bleibt in ``validate``.
+        """
+        claims = MemberClaim.query.filter_by(event_id=event.id).all()
+        if any(c.paid_rappen != 0 or c.status != ClaimStatus.OFFEN or c.settled_at is not None for c in claims):
+            return True
+        if claims and BankPaymentAllocation.query.filter(
+                BankPaymentAllocation.claim_id.in_([c.id for c in claims])).first() is not None:
+            return True
+        return Booking.query.filter_by(event_id=event.id).first() is not None
+
     @classmethod
     def load(cls, event_id, actor, lock=False):
         query = Event.query.filter_by(id=event_id).populate_existing()
