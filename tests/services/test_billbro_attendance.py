@@ -39,10 +39,12 @@ def test_organizer_attendance_preserves_original_answer_and_inputs(app, client, 
             assert part.billbro_attending is expected
             assert part.esstyp == Esstyp.NORMAL and part.guess_bill_amount_rappen == 9900
             assert Participation.query.filter_by(billbro_attending=expected, member_id=round_data[0]).count() == 1
-    # UX-2: Anwesenheit und Antworten stehen im Assistenten «BillBro abrechnen»; offene Antwort heisst «Offen».
-    response = client.get(f'/billbro/{round_data[1]}/abrechnen')
+    # UX-2 Nachbesserung: Schritt «Anwesenheit» nennt die urspruengliche Antwort nur,
+    # wenn sie von der Anwesenheit abweicht (ohne Antwort / hatte abgesagt).
+    response = client.get(f'/billbro/{round_data[1]}/abrechnen?schritt=2')
     assert response.status_code == 200
-    assert ('Offen' if rsvp is None else 'Zugesagt' if rsvp else 'Abgesagt') in response.text
+    assert ('ohne Antwort' in response.text) is (rsvp is None)
+    assert ('hatte abgesagt' in response.text) is (rsvp is False)
 
 
 def test_absence_correction_recomputes_claims_and_ggl_without_changing_rsvp(app, client, final_round):
@@ -96,8 +98,10 @@ def test_new_attendee_only_created_on_confirm_without_fabricated_rsvp(app, clien
         assert part.calculated_share_rappen == 2500
         assert sum(c.expected_rappen for c in MemberClaim.query.all()) == 10000
         assert BillBroCorrection.query.count() == 1
-    response = client.get(f'/billbro/{final_round[1]}/abrechnen')
-    assert response.status_code == 200 and 'Offen' in response.text
+    # UX-2 Nachbesserung: der abgeschlossene Assistent listet niemanden mehr; die
+    # fehlende Antwort bleibt im Korrekturverlauf als «Offen» sichtbar.
+    response = client.get(url(final_round))
+    assert response.status_code == 200 and 'Antwort Offen' in response.text
 
 
 @pytest.mark.parametrize('failure_target', [Participation, BillBroCorrection])

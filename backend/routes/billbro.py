@@ -1,7 +1,7 @@
 from backend.routes.billbro_guard import before_billbro_finalization
 from backend.services.area_permissions import AreaPermissionService
 from datetime import datetime
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, abort
+from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, abort, session
 from flask_login import login_required, current_user
 from flask_wtf import FlaskForm
 from wtforms import SelectField, StringField, SubmitField
@@ -32,10 +32,66 @@ bp = Blueprint('billbro', __name__)
 SETTLE_RETURN = 'abrechnen'
 
 
-def _billbro_return(event_id, anchor=None):
-    if request.form.get('return_to') == SETTLE_RETURN:
-        return redirect(url_for('billbro.settle', event_id=event_id))
+# Eigener Gesamtbetrag aus dem Schritt «Rechnung»: bis zum Abschluss nur in der
+# Sitzung gemerkt (kein Datenbankfeld). Der Schritt «Pruefen» zeigt ihn an und
+# sendet ihn als gesamtbetrag_manual an set_total; dort wird er erneut geprueft.
+OWN_TOTAL_SESSION_KEY = 'billbro_own_total'
+
+
+def _in_settle():
+    return request.form.get('return_to') == SETTLE_RETURN
+
+
+def _billbro_return(event_id, anchor=None, step=None):
+    if _in_settle():
+        return redirect(url_for('billbro.settle', event_id=event_id, schritt=step))
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor=anchor))
+
+
+def _own_total(event):
+    """Im Schritt «Rechnung» gewaehlter eigener Gesamtbetrag in Rappen, sonst None."""
+    value = (session.get(OWN_TOTAL_SESSION_KEY) or {}).get(str(event.id))
+    return value if _valid_total(event, value) else None
+
+
+def _remember_own_total(event_id, rappen):
+    stored = dict(session.get(OWN_TOTAL_SESSION_KEY) or {})
+    if rappen is None:
+        if str(event_id) not in stored:
+            return
+        stored.pop(str(event_id))
+    else:
+        stored[str(event_id)] = rappen
+    if stored:
+        session[OWN_TOTAL_SESSION_KEY] = stored
+    else:
+        session.pop(OWN_TOTAL_SESSION_KEY, None)
+
+
+def _suggested_total(event):
+    """Vorschlag wie accept_suggested_total: Rechnung plus Trinkgeld, auf 10 Franken aufgerundet."""
+    auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
+    return ((auto_total + 999) // 1000) * 1000
+
+
+def _close_round(event):
+    """Runde schliessen (ohne Commit): tatsaechliche Anwesenheit festhalten.
+
+    Liegt schon eine Rechnung vor (zurueck zur Anwesenheit und wieder vor, B3),
+    werden Differenzen und GGL-Punkte mit der bestehenden Regel neu abgeleitet,
+    weil Anwesenheit oder Schaetzungen inzwischen geaendert sein koennen.
+    """
+    for part in event.participations:
+        if part.billbro_attendance is None:
+            part.billbro_attendance = part.billbro_attending
+    event.billbro_closed = True
+    if event.supports_ggl and event.rechnungsbetrag_rappen:
+        db.session.flush()
+        parts = Participation.query.filter_by(event_id=event.id).all()
+        projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen)
+        for row in parts:
+            for field, value in projected[row.id].items():
+                setattr(row, field, value)
 
 
 def _apply_payment(event):
@@ -78,11 +134,12 @@ def _amount_error(event, field, message):
     error = dict(field=field, message=message,
                  value=request.form.get(field, '') if field else '',
                  esstyp=request.form.get('esstyp', ''))
-    if field == 'guess_amount':
+    if field == 'guess_amount' and not _in_settle():
         from backend.routes.events import build_event_detail_context
         return render_template('events/detail.html',
                                **build_event_detail_context(event, active_tab='billbro', amount_error=error)), 400
-    # Rechnung und Gesamtbetrag gehoeren zur Organisation: zurueck in den Assistenten.
+    # Rechnung und Gesamtbetrag gehoeren zur Organisation: zurueck in den Assistenten
+    # (ebenso die eigenen Angaben, wenn sie im Assistenten eingegeben wurden).
     return render_template('events/billbro_settle.html',
                            **_settle_context(event, amount_error=error)), 400
 
@@ -145,23 +202,72 @@ def index():
                          Esstyp=Esstyp)
 
 
+def _bill_form(event, amount_error):
+    """Werte fuer den Schritt «Rechnung»: nach einem Fehler die Eingabe, sonst der gespeicherte Stand."""
+    form = request.form if (amount_error and request.method == 'POST') else {}
+    own_total = _own_total(event)
+    stored_bill = f'{event.rechnungsbetrag_rappen / 100:.2f}' if event.rechnungsbetrag_rappen else ''
+    error_field = amount_error.get('field') if amount_error else None
+    if 'payer_member_id' in form:
+        try:
+            payer = int(form.get('payer_member_id') or 0) or None
+        except ValueError:
+            payer = None
+    else:
+        payer = event.bill_payer_member_id
+    own_mode = (error_field == 'gesamtbetrag_manual' or form.get('total_mode') == 'own'
+                or (not form and own_total is not None))
+    return dict(
+        bill=form.get('rechnungsbetrag', stored_bill),
+        mode='own' if own_mode else 'suggested',
+        own=form.get('gesamtbetrag_manual', f'{own_total / 100:.2f}' if own_total is not None else ''),
+        paid_by=form.get('paid_by') or (event.bill_paid_by.value if event.bill_paid_by else BillPaidBy.VEREINSKONTO.value),
+        payer=payer,
+    )
+
+
 def _settle_context(event, amount_error=None, step_override=None):
-    from backend.routes.events import billbro_pending, billbro_phase
+    """Kontext des Assistenten «BillBro abrechnen» (5 Schritte, UX-2 Nachbesserung).
+
+    1 Deine Angaben, 2 Anwesenheit, 3 Rechnung, 4 Pruefen, 5 Abschluss. Der Schritt
+    folgt dem Zustand des Events (``billbro_phase``); ``?schritt=`` wechselt nur
+    zwischen Ansichten, die im selben Zustand erlaubt sind (1/2 bei offener Runde,
+    3 statt 4 bei gespeicherter Rechnung).
+    """
+    from backend.routes.events import billbro_inputs_done, billbro_pending, billbro_phase
     attending, pending = billbro_pending(event)
+    pending_ids = {p.member_id for p in pending}
     phase = billbro_phase(event)
-    step = phase
-    # Zurueck zur Rechnung (Schritt 3 -> 2) ist eine Ansicht; der Betrag wird beim Speichern ueberschrieben.
-    if step_override == 2 and phase == 3:
-        step = 2
-    if amount_error and amount_error.get('field') == 'rechnungsbetrag' and phase in (2, 3):
-        step = 2
-    eligible = event.eligible_members_query().order_by(Member.vorname, Member.nachname).all()
     parts = {p.member_id: p for p in event.participations}
+    own = parts.get(current_user.id)
+    own_attending = bool(own and own.billbro_attending)
+    own_done = own_attending and billbro_inputs_done(event, own)
+    error_field = amount_error.get('field') if amount_error else None
+
+    step = phase
+    if phase == 2 and own_attending and (step_override == 1 or (not own_done and step_override != 2)):
+        step = 1
+    elif phase == 4 and step_override == 3:
+        step = 3
+    if error_field == 'guess_amount' and phase == 2 and own_attending:
+        step = 1
+    elif error_field in ('rechnungsbetrag', 'gesamtbetrag_manual', 'payer_member_id') and phase < 5:
+        step = 3
+
+    eligible = event.eligible_members_query().order_by(Member.vorname, Member.nachname).all()
+    attending = sorted(attending, key=lambda p: (p.member_id not in pending_ids,
+                                                  (p.member.vorname or '').lower(), (p.member.nachname or '').lower()))
     others = [m for m in eligible if not (parts.get(m.id) and parts[m.id].billbro_attending)]
-    suggested_total = None
+
+    suggested_total = review = None
     if event.rechnungsbetrag_rappen:
-        auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
-        suggested_total = ((auto_total + 999) // 1000) * 1000  # Anzeige wie accept_suggested_total
+        suggested_total = _suggested_total(event)
+        own_total = _own_total(event)
+        total = own_total if own_total is not None else suggested_total
+        tip = total - event.rechnungsbetrag_rappen
+        review = dict(total=total, tip=tip, own=own_total is not None,
+                      tip_percent=round(tip * 100 / event.rechnungsbetrag_rappen, 1),
+                      manual_value=f'{own_total / 100:.2f}' if own_total is not None else None)
     best = None
     if event.supports_ggl and event.gesamtbetrag_rappen is not None:
         ranked = sorted((p for p in attending if p.diff_amount_rappen is not None), key=lambda p: p.diff_amount_rappen)
@@ -171,7 +277,9 @@ def _settle_context(event, amount_error=None, step_override=None):
         from backend.models.accounting import ClaimType, MemberClaim
         claims_count = MemberClaim.query.filter_by(event_id=event.id, claim_type=ClaimType.ESSENSANTEIL).count()
     return dict(event=event, step=step, phase=phase, attending=attending, pending=pending,
-                others=others, participations_by_member=parts, suggested_total=suggested_total,
+                pending_ids=pending_ids, others=others, participations_by_member=parts,
+                own=own if own_attending else None, own_done=own_done,
+                suggested_total=suggested_total, review=review, bill_form=_bill_form(event, amount_error),
                 best=best, claims_count=claims_count, amount_error=amount_error,
                 return_to=SETTLE_RETURN)
 
@@ -184,6 +292,8 @@ def settle(event_id):
     if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur die Organisation kann BillBro abrechnen.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+    if event.gesamtbetrag_rappen is not None:
+        _remember_own_total(event.id, None)
     return render_template('events/billbro_settle.html',
                            **_settle_context(event, step_override=request.args.get('schritt', type=int)))
 
@@ -203,20 +313,20 @@ def compute(event_id):
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return jsonify({'error': 'Keine Teilnahme'}), 400
         flash('Keine Teilnahme', 'error')
-        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+        return _billbro_return(event_id, step=1)
 
     if event.billbro_closed:
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return jsonify({'error': 'BillBro ist geschlossen'}), 400
         flash('BillBro ist geschlossen – keine Änderungen mehr möglich', 'error')
-        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+        return _billbro_return(event_id, step=1)
     
     form = BillBroForm()
     if not form.validate() or not form.esstyp.data or form.esstyp.data == '':
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return jsonify({'error': 'Bitte wähle einen Ess-Typ.'}), 400
         flash('Bitte wähle einen Ess-Typ.', 'error')
-        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+        return _billbro_return(event_id, step=1)
 
     guess_rappen = None
     if event.supports_ggl:
@@ -234,7 +344,7 @@ def compute(event_id):
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return jsonify({'error': 'Diese Schätzung wurde bereits abgegeben. Wähle einen anderen Betrag.'}), 400
             flash('Diese Schätzung wurde bereits abgegeben. Wähle einen anderen Betrag.', 'error')
-            return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+            return _billbro_return(event_id, step=1)
 
         participation.guess_bill_amount_rappen = guess_rappen
         if event.rechnungsbetrag_rappen:
@@ -273,9 +383,11 @@ def compute(event_id):
             payload['guess_amount'] = MoneyService.to_franken(guess_rappen)
         return jsonify(payload)
     
+    if _in_settle():
+        # Assistent: der naechste Schritt (Anwesenheit) zeigt «Deine Angaben» als erledigt.
+        return _billbro_return(event_id, step=2)
     flash(success_msg, 'success')
-    anchor = 'billbro-my-guess' if event.supports_ggl else 'billbro-my-esstyp'
-    return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor=anchor))
+    return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-angaben'))
 
 
 # Ergebnisse-Seite entfernt; Rangliste wird direkt in BillBro angezeigt
@@ -299,13 +411,25 @@ def enter_bill(event_id):
     except ValueError as exc:
         return _amount_error(event, 'rechnungsbetrag', str(exc))
 
+    # Assistent: «Vorschlag uebernehmen» oder eigener Gesamtbetrag. Der eigene Betrag
+    # wird hier nur geprueft und gemerkt; verbindlich wird er erst mit set_total.
+    total_mode = request.form.get('total_mode')
+    own_total = None
+    if total_mode == 'own':
+        try:
+            own_total = MoneyService.parse_positive_rappen(request.form.get('gesamtbetrag_manual'))
+        except ValueError as exc:
+            return _amount_error(event, 'gesamtbetrag_manual', str(exc))
+        if own_total < rechnungsbetrag_rappen:
+            return _amount_error(event, 'gesamtbetrag_manual', 'Gesamtbetrag kann nicht kleiner als Rechnungsbetrag sein.')
+
     # Assistent: Zahlweg kommt im selben Formular mit (Rechenlogik unveraendert).
     payment_in_form = 'paid_by' in request.form
     if payment_in_form:
         error = _apply_payment(event)
         if error:
-            flash(error, 'error')
-            return _billbro_return(event_id)
+            db.session.rollback()
+            return _amount_error(event, 'payer_member_id', error)
 
     # Calculate tip (for display, but don't set gesamtbetrag yet)
     tip_rappen = rechnungsbetrag_rappen * 7 // 100  # 7% tip
@@ -329,6 +453,10 @@ def enter_bill(event_id):
             )
 
         GGLService.calculate_event_points(event_id)
+    else:
+        db.session.commit()
+    if total_mode is not None:
+        _remember_own_total(event_id, own_total)
     
     # Log audit event
     SecurityService.log_audit_event(
@@ -342,6 +470,8 @@ def enter_bill(event_id):
     if payment_in_form:
         _log_payment_audit(event)  # B7: Zahlweg im Assistenten ebenfalls protokollieren
     
+    if _in_settle():
+        return _billbro_return(event_id)  # weiter zu «Pruefen», die Seite zeigt den Stand
     flash('Rechnungsbetrag eingegeben - bitte Gesamtbetrag bestätigen oder anpassen', 'info')
     return _billbro_return(event_id, 'billbro-tip-suggestion')
 
@@ -481,8 +611,7 @@ def set_total(event_id):
     gesamtbetrag_manual = request.form.get('gesamtbetrag_manual')
     if not gesamtbetrag_manual:
         # If no manual amount provided, use automatic calculation
-        auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
-        gesamtbetrag_rappen = ((auto_total + 999) // 1000) * 1000  # Round to next 10 CHF
+        gesamtbetrag_rappen = _suggested_total(event)  # Round to next 10 CHF
     else:
         # Use manual amount
         try:
@@ -499,7 +628,8 @@ def set_total(event_id):
     try:
         BillBroShareService.finalize(event, gesamtbetrag_rappen, current_user)
     except ShareError as exc:
-        return _amount_error(event, 'gesamtbetrag_manual' if request.form.get('gesamtbetrag_manual') else None, str(exc))
+        # Kein Betragsfehler (z. B. fehlender Ess-Typ): als allgemeiner Hinweis im Schritt «Pruefen».
+        return _amount_error(event, None, str(exc))
 
     # Log audit event
     SecurityService.log_audit_event(
@@ -512,6 +642,9 @@ def set_total(event_id):
         }
     )
     
+    _remember_own_total(event_id, None)
+    if _in_settle():
+        return _billbro_return(event_id)  # Schritt «Abschluss» bestaetigt selbst
     is_manual = gesamtbetrag_manual is not None
     flash(f'Gesamtbetrag {"manuell " if is_manual else "automatisch "}festgelegt und Anteile berechnet', 'success')
     return _billbro_return(event_id, 'billbro-share')
@@ -571,8 +704,7 @@ def accept_suggested_total(event_id):
         return _billbro_return(event_id)
     
     # Calculate suggested total (rounded to next 10 CHF)
-    auto_total = event.rechnungsbetrag_rappen + (event.trinkgeld_rappen or 0)
-    gesamtbetrag_rappen = ((auto_total + 999) // 1000) * 1000
+    gesamtbetrag_rappen = _suggested_total(event)
     
     if not _valid_total(event, gesamtbetrag_rappen):
         return _amount_error(event, None, 'Gesamtbetrag liegt ausserhalb des gültigen Bereichs. Rechnung und Trinkgeld prüfen.')
@@ -580,7 +712,8 @@ def accept_suggested_total(event_id):
     try:
         BillBroShareService.finalize(event, gesamtbetrag_rappen, current_user)
     except ShareError as exc:
-        return _amount_error(event, 'gesamtbetrag_manual' if request.form.get('gesamtbetrag_manual') else None, str(exc))
+        # Kein Betragsfehler (z. B. fehlender Ess-Typ): als allgemeiner Hinweis im Schritt «Pruefen».
+        return _amount_error(event, None, str(exc))
 
     # Log audit event
     SecurityService.log_audit_event(
@@ -594,6 +727,9 @@ def accept_suggested_total(event_id):
         }
     )
     
+    _remember_own_total(event_id, None)
+    if _in_settle():
+        return _billbro_return(event_id)  # Schritt «Abschluss» bestaetigt selbst
     flash('Vorgeschlagenen Gesamtbetrag akzeptiert und Anteile berechnet', 'success')
     return _billbro_return(event_id, 'billbro-share')
 
@@ -857,7 +993,7 @@ def _mark_attendance(event_id, member_id, attending):
         flash(str(exc), 'error')
     else:
         flash('Anwesenheit gespeichert. Die ursprüngliche Antwort bleibt erhalten.', 'success')
-    return _billbro_return(event_id, 'billbro-attendance')
+    return _billbro_return(event_id, 'billbro-attendance', step=2)
 
 
 @bp.route('/<int:event_id>/mark_absent/<int:member_id>', methods=['POST'])
@@ -879,6 +1015,7 @@ def mark_present(event_id, member_id):
 @before_billbro_finalization
 def toggle_billbro_status(event_id):
     """Toggle BillBro status (close/reopen) - organizer only"""
+    from backend.routes.events import billbro_pending
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
@@ -888,19 +1025,35 @@ def toggle_billbro_status(event_id):
     
     # Toggle status
     if event.billbro_closed:
-        # Reopen BillBro
+        # Reopen BillBro. Eine gespeicherte Rechnung bleibt erhalten (B3).
         event.billbro_closed = False
-        if event.supports_ggl:
+        if _in_settle():
+            if event.rechnungsbetrag_rappen:
+                flash('Die Runde ist wieder offen. Die Rechnung bleibt gespeichert.', 'info')
+        elif event.supports_ggl:
             flash('BillBro wieder geöffnet - Teilnehmer können Schätzungen ändern', 'success')
         else:
             flash('BillBro wieder geöffnet - Teilnehmer können den Ess-Typ ändern', 'success')
     else:
-        # Record actual attendance without inventing an RSVP.
-        for part in event.participations:
-            if part.billbro_attendance is None:
-                part.billbro_attendance = part.billbro_attending
-        event.billbro_closed = True
-        if event.supports_ggl:
+        if _in_settle():
+            # Assistent: erst schliessen, wenn bei niemandem Anwesenden Angaben fehlen.
+            attending, pending = billbro_pending(event)
+            if not attending or pending:
+                db.session.rollback()
+                flash('Niemand ist als anwesend erfasst.' if not attending else
+                      f'Bei {len(pending)} Anwesenden fehlen noch Angaben. Markiere sie als abwesend oder warte auf ihre Eingabe.',
+                      'error')
+                return _billbro_return(event_id, step=2)
+        try:
+            # Record actual attendance without inventing an RSVP.
+            _close_round(event)
+        except ValueError as exc:
+            db.session.rollback()
+            flash(str(exc), 'error')
+            return _billbro_return(event_id, 'billbro-attendance', step=2)
+        if _in_settle():
+            pass  # der Schritt «Rechnung» zeigt «Runde geschlossen»
+        elif event.supports_ggl:
             flash('BillBro abgeschlossen - Schätzungen können nicht mehr geändert werden', 'success')
         else:
             flash('Ess-Typ-Runde abgeschlossen - Ess-Typen können nicht mehr geändert werden', 'success')
@@ -917,7 +1070,96 @@ def toggle_billbro_status(event_id):
     )
 
     billbro_anchor = 'billbro-enter-bill' if event.billbro_closed else 'billbro-attendance'
-    return _billbro_return(event_id, billbro_anchor)
+    # Assistent: nach dem Schliessen immer zur Rechnung (auch wenn schon eine gespeichert ist),
+    # nach dem Oeffnen zur Anwesenheit.
+    return _billbro_return(event_id, billbro_anchor, step=3 if event.billbro_closed else 2)
+
+
+@bp.route('/<int:event_id>/esstypen', methods=['POST'])
+@login_required
+@before_billbro_finalization
+def organizer_esstyp(event_id):
+    """Organisation setzt Ess-Typen fuer Anwesende: nur Events ohne GGL (B4).
+
+    Ein Formular fuer den ganzen Schritt «Anwesenheit»: Ess-Typen speichern
+    (``esstyp_<member_id>``), dazu wahlweise eine Person als abwesend/anwesend
+    markieren (``absent`` / ``present``) oder die Runde schliessen (``then=close``).
+    Nur der Ess-Typ: keine Schaetzung, die urspruengliche Antwort bleibt unberuehrt.
+    Bei GGL-Events gibt jede Person Ess-Typ und Schaetzung selbst ein.
+    """
+    from backend.routes.events import billbro_pending
+    event = _get_visible_event_or_404(event_id)
+
+    if not AreaPermissionService.can_manage_event(current_user, event):
+        flash('Nur die Organisation kann Ess-Typen für andere setzen.', 'error')
+        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
+    if event.supports_ggl:
+        flash('Bei Monatsessen geben alle ihren Ess-Typ und ihre Schätzung selbst ein.', 'error')
+        return _billbro_return(event_id, step=2)
+    if event.billbro_closed:
+        flash('Die Runde ist geschlossen. Gehe zurück zur Anwesenheit, um Ess-Typen zu ändern.', 'error')
+        return _billbro_return(event_id)
+
+    valid = {item.value for item in Esstyp}
+    changed = []
+    absent_ids = []
+    for part in event.participations:
+        raw = request.form.get(f'esstyp_{part.member_id}')
+        if not raw or not part.billbro_attending:
+            continue
+        if raw == 'absent':
+            # Auswahl «Abwesend» in der Liste: nach dem Speichern der Ess-Typen markieren (B2).
+            absent_ids.append(part.member_id)
+            continue
+        if raw not in valid:
+            db.session.rollback()
+            flash('Bitte einen gültigen Ess-Typ wählen.', 'error')
+            return _billbro_return(event_id, step=2)
+        if part.esstyp is None or part.esstyp.value != raw:
+            part.esstyp = Esstyp(raw)
+            changed.append((part.id, part.member_id, raw))
+    db.session.commit()
+    for part_id, member_id, raw in changed:
+        SecurityService.log_audit_event(
+            AuditAction.BILLBRO_RECORD_GUESS, 'participation', part_id,
+            extra_data={'event_id': event_id, 'member_id': member_id, 'esstyp': raw,
+                        'set_by_organizer': True}
+        )
+
+    # Gleiche Regel wie mark_absent / mark_present; Ess-Typen sind schon gespeichert.
+    from backend.services.billbro_attendance import BillBroAttendanceService, AttendanceError
+    present_id = request.form.get('present', type=int)
+    marks = [(member_id, False) for member_id in absent_ids]
+    if present_id:
+        marks.append((present_id, True))
+    for member_id, attending in marks:
+        try:
+            BillBroAttendanceService.mark(event_id, member_id, current_user, attending)
+        except AttendanceError as exc:
+            flash(str(exc), 'error')
+            return _billbro_return(event_id, 'billbro-attendance', step=2)
+    if present_id:
+        return _billbro_return(event_id, 'billbro-attendance', step=2)
+
+    if request.form.get('then') == 'close':
+        event = _get_visible_event_or_404(event_id)
+        attending, pending = billbro_pending(event)
+        if not attending or pending:
+            names = ', '.join(p.member.display_spirit_rufname for p in pending)
+            flash('Niemand ist als anwesend erfasst.' if not attending else
+                  f'Ess-Typ fehlt noch für: {names}. Wähle ihn oder markiere die Person als abwesend.', 'error')
+            return _billbro_return(event_id, step=2)
+        _close_round(event)
+        db.session.commit()
+        SecurityService.log_audit_event(
+            AuditAction.BILLBRO_TOGGLE_STATUS, 'event', event.id,
+            extra_data={'event_id': event_id, 'new_status': 'closed'}
+        )
+        return _billbro_return(event_id, 'billbro-enter-bill', step=3)
+
+    if changed and not _in_settle():
+        flash('Ess-Typen gespeichert.', 'success')
+    return _billbro_return(event_id, 'billbro-attendance', step=2)
 
 @bp.route('/<int:event_id>/correction', methods=['GET', 'POST'])
 @login_required

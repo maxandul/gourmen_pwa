@@ -164,14 +164,14 @@
                 <li><a class="chip chip--info" href="#detail-bewertungen">8 Bewerten</a></li>
                 <li><a class="chip chip--info" href="#formular">9 Event erfassen</a></li>
                 <li><a class="chip chip--info" href="#bereinigung">10 Bereinigung</a></li>
-                <li><a class="chip chip--accent" href="#billbro-neu">11 BillBro neu (Entwurf)</a></li>
-                <li><a class="chip chip--accent" href="#billbro-korrektur-neu">12 Korrigieren neu (Entwurf)</a></li>
+                <li><a class="chip chip--accent" href="#billbro-neu">11 BillBro neu</a></li>
+                <li><a class="chip chip--accent" href="#billbro-korrektur-neu">12 Korrigieren neu</a></li>
             </ul>
         </nav>
 
         {# ================= 11. BillBro abrechnen, Nachbesserung ================= #}
         <section class="design-demo__section" id="billbro-neu" aria-labelledby="h-billbro-neu">
-            <h2 class="design-demo__heading" id="h-billbro-neu">11. BillBro abrechnen: neuer Ablauf (Entwurf nach dem Staging-Test)</h2>
+            <h2 class="design-demo__heading" id="h-billbro-neu">11. BillBro abrechnen: neuer Ablauf (entschieden 15.12.2026, umgesetzt)</h2>
             <p class="design-demo__lead">
                 Zum Durchklicken. Neu gegenüber Abschnitt 6: zuerst deine eigenen Angaben (Schritt 1),
                 dann die Anwesenheit (Schritt 2), wo du jede Person bis zum Abschluss als abwesend markieren
@@ -192,7 +192,7 @@
 
         {# ================= 12. Abrechnung korrigieren, Nachbesserung ================= #}
         <section class="design-demo__section" id="billbro-korrektur-neu" aria-labelledby="h-korrektur-neu">
-            <h2 class="design-demo__heading" id="h-korrektur-neu">12. Abrechnung korrigieren: neuer Ablauf (Entwurf)</h2>
+            <h2 class="design-demo__heading" id="h-korrektur-neu">12. Abrechnung korrigieren: neuer Ablauf (entschieden 15.12.2026, umgesetzt)</h2>
             <p class="design-demo__lead">
                 Gleicher Assistent wie beim Abrechnen: Ändern → Prüfen → Gespeichert. Alle bisherigen
                 Angaben sind vorausgefüllt, «Zurück» führt zur Abrechnung bzw. einen Schritt zurück,
@@ -822,7 +822,7 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{{ url_for('static', filename='js/v2/billbro-settle.js') }}?v=1.0.0" defer></script>
+<script src="{{ url_for('static', filename='js/v2/billbro-settle.js') }}?v=1.1.0" defer></script>
 <script>
 {{ wizard_script() }}
 {{ sort_script() }}

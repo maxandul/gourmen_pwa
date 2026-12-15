@@ -5816,6 +5816,13 @@ a.docs-file-row__title:hover {
   color: var(--color-text-tertiary);
 }
 
+/* Knopf in einem eigenen Formular fuellt die Leiste wie ein direkter Knopf */
+.wizard__actions .form {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
 @media (max-width: 1023px) {
   .wizard__actions {
     position: sticky;
@@ -6591,8 +6598,10 @@ th[aria-sort="ascending"] .sort-button .icon {
 }
 
 /* ==========================================================================
-   UX-2 NACHBESSERUNG (Vorschlag 13.12.2026, Musterseite Abschnitte 19-20,
-   Entwuerfe /demo/events-entwurf Abschnitte 11-12)
+   UX-2 NACHBESSERUNG (entschieden 15.12.2026, Musterseite Abschnitte 19-21,
+   Entwuerfe /demo/events-entwurf Abschnitte 11-12). Im Einsatz: .person-list,
+   .settle-total, .flow, .disclosure-group. Erst Musterseite: .tabs--flat,
+   .data-table-wrap--bleed (Ausrollen in eigenem Paket).
    ========================================================================== */
 
 /* Personenliste mit Bedienelement rechts (BillBro Anwesenheit, Korrektur).
@@ -6686,7 +6695,7 @@ th[aria-sort="ascending"] .sort-button .icon {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Grundsaetze (Vorschlag): ein Abstand zwischen Bloecken --- */
+/* --- Grundsaetze: ein Abstand zwischen Bloecken --- */
 /* Bloecke einer Seite oder eines Tabs (Card, Tabelle, Liste, Diagramm, Hinweis,
    Aufklapper) stehen immer --space-5 auseinander; Cards bringen keinen eigenen
    Abstand mit. Innerhalb eines Blocks gilt --space-4. */
@@ -6809,7 +6818,7 @@ th[aria-sort="ascending"] .sort-button .icon {
   padding: 0 0 var(--space-4) calc(18px + var(--space-2));
 }
 
-/* Musterseite: Vorschlag «Seitenrand 16 px auf dem Handy» schon im Beispiel zeigen */
+/* Musterseite: «Seitenrand 16 px auf dem Handy» schon im Beispiel zeigen */
 @media (max-width: 640px) {
   .design-demo__frame--edge {
     margin-inline: calc(-1 * var(--space-4));

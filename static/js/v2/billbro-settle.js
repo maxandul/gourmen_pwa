@@ -53,10 +53,21 @@
         if (input) { input.required = own.checked; }
     }
 
+    /* «Auslegendes Mitglied» nur zeigen, wenn ein Mitglied auslegt. */
+    function syncPayer(root) {
+        var payer = root.querySelector('[data-settle-payer]');
+        var field = root.querySelector('[data-settle-payer-field]');
+        if (!payer || !field) { return; }
+        field.hidden = !payer.checked;
+        var select = field.querySelector('select');
+        if (select) { select.required = payer.checked; }
+    }
+
     document.querySelectorAll('[data-settle-live]').forEach(function (root) {
         root.addEventListener('input', function () { update(root); });
-        root.addEventListener('change', function () { syncOwnTotal(root); });
+        root.addEventListener('change', function () { syncOwnTotal(root); syncPayer(root); });
         update(root);
         syncOwnTotal(root);
+        syncPayer(root);
     });
 })();

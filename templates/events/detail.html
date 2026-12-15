@@ -15,7 +15,7 @@
 {% set has_bill = event.rechnungsbetrag_rappen is not none %}
 {% set has_final = event.gesamtbetrag_rappen is not none %}
 {% set is_attending = participation and participation.billbro_attending %}
-{% set phase_labels = {1: 'Angaben', 2: 'Rechnung', 3: 'Prüfen', 4: 'abgeschlossen'} %}
+{% set phase_labels = {2: 'Angaben', 3: 'Rechnung', 4: 'Prüfen', 5: 'abgeschlossen'} %}
 {% set detail_url = url_for('events.detail', event_id=event.id) %}
 
 {# Statuszeile: Restaurant · Nur Vorstand · eigene Teilnahme · BillBro-Phase #}
@@ -68,12 +68,14 @@
                 {% endcall %}
             {% endif %}
         {% elif k == 'settle' %}
-            {% if todo.phase == 1 %}
-                {% set _text %}BillBro abrechnen · Schritt 1 von 4: Angaben prüfen. {{ todo.attending - todo.pending }} von {{ todo.attending }} Anwesenden sind fertig.{% endset %}
-            {% elif todo.phase == 2 %}
-                {% set _text = 'BillBro abrechnen · Schritt 2 von 4: Rechnung erfassen.' %}
+            {% if todo.step == 1 %}
+                {% set _text = 'BillBro abrechnen · Schritt 1 von 5: Deine Angaben.' %}
+            {% elif todo.step == 2 %}
+                {% set _text %}BillBro abrechnen · Schritt 2 von 5: Anwesenheit prüfen. {{ todo.attending - todo.pending }} von {{ todo.attending }} Anwesenden sind fertig.{% endset %}
+            {% elif todo.step == 3 %}
+                {% set _text = 'BillBro abrechnen · Schritt 3 von 5: Rechnung erfassen.' %}
             {% else %}
-                {% set _text = 'BillBro abrechnen · Schritt 3 von 4: Gesamtbetrag prüfen und abschliessen.' %}
+                {% set _text = 'BillBro abrechnen · Schritt 4 von 5: Prüfen und abschliessen.' %}
             {% endif %}
             {% call em.next_step(_text) %}
                 <a href="{{ url_for('billbro.settle', event_id=event.id) }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro abrechnen</span></a>
@@ -83,7 +85,7 @@
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-angaben') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Angaben machen</span></a>
             {% endcall %}
         {% elif k == 'billbro_wait' %}
-            {{ em.next_step('Deine Angaben sind gespeichert. Warten auf die Abrechnung.' if todo.phase == 1 else 'Warten auf die Abrechnung durch die Organisation.', quiet=True) }}
+            {{ em.next_step('Deine Angaben sind gespeichert. Warten auf die Abrechnung.' if todo.phase == 2 else 'Warten auf die Abrechnung durch die Organisation.', quiet=True) }}
         {% elif k == 'pay' %}
             {% set claim = todo.claim %}
             {% set _text %}Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an {{ claim.creditor.display_name if claim.creditor else 'den Verein' }}.{% if claim.creditor_member_id is none %} Noch offen: {{ em.chf(claim.open_rappen) }}.{% endif %}{% endset %}
@@ -190,7 +192,8 @@
                         <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--outline btn--sm">Aktualisieren</a>
                     </div>
 
-                    {{ em.billbro_stepper(5 if has_final else billbro_phase) }}
+                    {# Schritt 1 («Deine Angaben») ist persoenlich; Schritte 2-5 folgen dem Event. #}
+                    {{ em.billbro_stepper(6 if has_final else (1 if billbro_phase == 2 and is_attending and not my_billbro_done else billbro_phase)) }}
 
                     {% if is_organizer and not has_final %}
                     <p class="wizard__hint">
@@ -202,10 +205,12 @@
 
                     {# Eigene Angaben (Mitglieder und Organisation, wenn anwesend) #}
                     {% if is_attending and not has_final %}
-                        {% set my_done = participation.esstyp is not none and (not event.supports_ggl or participation.guess_bill_amount_rappen is not none) %}
-                        {% if not event.billbro_closed and (not my_done or (amount_error and amount_error.field == 'guess_amount')) %}
+                        {# A2: «Angaben aendern» oeffnet dasselbe Formular mit den bisherigen Werten;
+                           gespeichert wird erst mit «Angaben speichern», «Abbrechen» laesst alles stehen. #}
+                        {% if not event.billbro_closed and (not my_billbro_done or billbro_edit_mode or (amount_error and amount_error.field == 'guess_amount')) %}
                         {% set guess_error = amount_error.message if amount_error and amount_error.field == 'guess_amount' else None %}
                         {% set selected_esstyp = (amount_error.esstyp if amount_error else None) or (participation.esstyp.value if participation.esstyp else None) %}
+                        {% set stored_guess = '%.2f'|format(participation.guess_bill_amount_rappen / 100) if participation.guess_bill_amount_rappen is not none else '' %}
                         <form method="POST" action="{{ url_for('billbro.compute', event_id=event.id) }}" class="form card" id="billbro-angaben" data-billbro-input>
                             <div class="card__header"><h2 class="card__title">Deine Angaben</h2></div>
                             <div class="card__body">
@@ -220,7 +225,7 @@
                                 <div class="form-field">
                                     <label class="form-field__label" for="guess_amount">Deine Schätzung der Rechnung ohne Trinkgeld (CHF)</label>
                                     <input type="text" id="guess_amount" name="guess_amount" class="form-field__input" inputmode="decimal" placeholder="z.B. 950.00" required
-                                           value="{{ amount_error.value if guess_error else '' }}"{% if guess_error %} aria-invalid="true" aria-describedby="guess_amount-error"{% else %} aria-describedby="guess_amount-help"{% endif %}>
+                                           value="{{ amount_error.value if guess_error else stored_guess }}"{% if guess_error %} aria-invalid="true" aria-describedby="guess_amount-error"{% else %} aria-describedby="guess_amount-help"{% endif %}>
                                     {% if guess_error %}
                                     <p class="form-field__error" id="guess_amount-error" role="alert">{{ guess_error }}</p>
                                     {% else %}
@@ -229,6 +234,9 @@
                                 </div>
                                 {% endif %}
                                 <div class="form-actions">
+                                    {% if my_billbro_done %}
+                                    <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-angaben') }}" class="btn btn--outline">Abbrechen</a>
+                                    {% endif %}
                                     <button type="submit" class="btn btn--primary">{{ lucide_icon('save') }}<span>Angaben speichern</span></button>
                                 </div>
                             </div>
@@ -242,10 +250,7 @@
                                     {% if event.supports_ggl %}<dt>Schätzung</dt><dd>{{ em.chf(participation.guess_bill_amount_rappen) }}</dd>{% endif %}
                                 </dl>
                                 {% if not event.billbro_closed %}
-                                <form method="POST" action="{{ url_for('billbro.update_guess', event_id=event.id) }}" class="form">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn--outline btn--sm">{{ lucide_icon('square-pen') }}<span>Angaben ändern</span></button>
-                                </form>
+                                <p><a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', angaben='aendern', _anchor='billbro-angaben') }}" class="btn btn--outline btn--sm">{{ lucide_icon('square-pen') }}<span>Angaben ändern</span></a></p>
                                 {% else %}
                                 <p class="text-secondary">Die Runde ist geschlossen. Änderungen macht die Organisation.</p>
                                 {% endif %}
@@ -449,8 +454,8 @@
                 <ul class="more-actions">
                     {% if can_correct %}
                     <li class="more-actions__item">
-                        <a href="{{ url_for('billbro.correction', event_id=event.id) }}" class="btn btn--outline btn--sm">Korrektur vorbereiten</a>
-                        <p class="more-actions__text">Beträge nachträglich ändern, mit Vorschau Vorher/Nachher und Verlauf.</p>
+                        <a href="{{ url_for('billbro.correction', event_id=event.id) }}" class="btn btn--outline btn--sm">Abrechnung korrigieren</a>
+                        <p class="more-actions__text">Beträge, Zahlweg, Anwesenheit oder Ess-Typen ändern. Du siehst vor dem Speichern, was sich ändert.</p>
                     </li>
                     {% endif %}
                     {% if can_drafts %}

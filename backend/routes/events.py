@@ -500,22 +500,32 @@ DETAIL_TABS = ('info', 'billbro', 'ratings')
 
 
 def billbro_phase(event) -> int:
-    """BillBro-Schritt 1-4: Angaben, Rechnung, Pruefen, Abschluss (nur Anzeige)."""
+    """BillBro-Schritt aus dem Zustand des Events (Assistent mit 5 Schritten).
+
+    2 Anwesenheit (Runde offen), 3 Rechnung, 4 Pruefen, 5 Abschluss. Schritt 1
+    («Deine Angaben») ist persoenlich und haengt nicht am Event, siehe
+    ``billbro_inputs_done``. Eine gespeicherte Rechnung bleibt erhalten, wenn die
+    Runde wieder geoeffnet wird (B3); dann gilt wieder Schritt 2.
+    """
     if event.gesamtbetrag_rappen is not None:
-        return 4
-    if event.rechnungsbetrag_rappen is not None:
-        return 3
-    if event.billbro_closed:
+        return 5
+    if not event.billbro_closed:
         return 2
-    return 1
+    if event.rechnungsbetrag_rappen is not None:
+        return 4
+    return 3
+
+
+def billbro_inputs_done(event, participation) -> bool:
+    """Angaben einer Person vollstaendig: Ess-Typ, bei GGL auch die Schaetzung."""
+    return bool(participation and participation.esstyp is not None and
+                (not event.supports_ggl or participation.guess_bill_amount_rappen is not None))
 
 
 def billbro_pending(event):
-    """Anwesende ohne Angabe (Schaetzung bei GGL, sonst Ess-Typ)."""
+    """Anwesende, bei denen Angaben fehlen (Ess-Typ, bei GGL auch die Schaetzung)."""
     attending = [p for p in event.participations if p.billbro_attending]
-    if event.supports_ggl:
-        return attending, [p for p in attending if p.guess_bill_amount_rappen is None]
-    return attending, [p for p in attending if p.esstyp is None]
+    return attending, [p for p in attending if not billbro_inputs_done(event, p)]
 
 
 def _claim_needs_payment(claim) -> bool:
@@ -601,6 +611,10 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
 
     # Jetzt zu tun: genau eine Aufgabe (EVENTDETAIL Abschnitt 2)
     phase = billbro_phase(event)
+    my_billbro_done = is_attending and billbro_inputs_done(event, participation)
+    # A2: «Angaben aendern» zeigt das Formular mit den bisherigen Werten.
+    billbro_edit_mode = (request.args.get('angaben') == 'aendern' and my_billbro_done
+                         and not event.billbro_closed and not has_final)
     answered = bool(participation and participation.responded_at)
     todo = None
     if not beitritt_ok:
@@ -611,8 +625,10 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     if todo is None and beitritt_ok and event_day_reached:
         billbro_relevant = not billbro_optional or billbro_started
         if is_organizer and billbro_relevant and not has_final:
-            todo = {'kind': 'settle', 'phase': phase, 'pending': len(pending), 'attending': len(attending)}
-        elif is_attending and billbro_relevant and phase == 1 and participation in pending:
+            step = 1 if (phase == 2 and is_attending and not my_billbro_done) else phase
+            todo = {'kind': 'settle', 'phase': phase, 'step': step,
+                    'pending': len(pending), 'attending': len(attending)}
+        elif is_attending and billbro_relevant and phase == 2 and participation in pending:
             todo = {'kind': 'billbro_input'}
         elif is_attending and billbro_relevant and not has_final:
             todo = {'kind': 'billbro_wait', 'phase': phase}
@@ -652,6 +668,8 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         active_tab=tab,
         form=billbro_form,
         billbro_phase=phase,
+        my_billbro_done=my_billbro_done,
+        billbro_edit_mode=billbro_edit_mode,
         billbro_attending_list=attending,
         billbro_pending_list=pending,
         billbro_optional=billbro_optional,

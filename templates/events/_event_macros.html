@@ -91,10 +91,11 @@
 </section>
 {%- endmacro %}
 
-{# Schrittleiste BillBro (Angaben, Rechnung, Pruefen, Abschluss); current 5 = alles erledigt #}
-{% macro billbro_stepper(current) -%}
-{% set labels = ['Angaben', 'Rechnung', 'Prüfen', 'Abschluss'] %}
-<nav class="stepper" aria-label="BillBro-Schritte">
+{# Schrittleiste BillBro (Deine Angaben, Anwesenheit, Rechnung, Pruefen, Abschluss);
+   current 6 = alles erledigt. Mit labels auch fuer «Abrechnung korrigieren». #}
+{% macro billbro_stepper(current, labels=None, aria_label='BillBro-Schritte') -%}
+{% set labels = labels or ['Deine Angaben', 'Anwesenheit', 'Rechnung', 'Prüfen', 'Abschluss'] %}
+<nav class="stepper" aria-label="{{ aria_label }}">
     <ol class="stepper__list">
         {%- for label in labels %}
         {%- set i = loop.index %}
