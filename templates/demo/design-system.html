@@ -3,6 +3,7 @@
 {% from 'partials/_page_header.html' import page_header %}
 {% from 'demo/_billbro_wizard.html' import demo_wizard_page, wizard_script %}
 {% from 'demo/_demo_scripts.html' import sort_script %}
+{% import 'demo/_grundsaetze.html' as grundsaetze %}
 
 {% block title %}Musterseite Bausteine - Gourmen{% endblock %}
 
@@ -1009,6 +1010,11 @@
                 </div>
             </div>
         </section>
+
+        {# ================= 19-21. Grundsaetze (Vorschlag Nachbesserung UX-2) ================= #}
+        {{ grundsaetze.cards_section() }}
+        {{ grundsaetze.tables_section() }}
+        {{ grundsaetze.disclosure_section() }}
     </div>
 </div>
 {% endblock %}

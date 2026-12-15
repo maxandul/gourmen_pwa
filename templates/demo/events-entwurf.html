@@ -3,6 +3,7 @@
 {% from 'partials/_page_header.html' import page_header %}
 {% from 'demo/_billbro_wizard.html' import demo_stepper, demo_wizard_page, wizard_script %}
 {% from 'demo/_demo_scripts.html' import sort_script %}
+{% import 'demo/_billbro_flow2.html' as flow2 %}
 
 {% block title %}Entwürfe Events - Gourmen{% endblock %}
 
@@ -163,8 +164,45 @@
                 <li><a class="chip chip--info" href="#detail-bewertungen">8 Bewerten</a></li>
                 <li><a class="chip chip--info" href="#formular">9 Event erfassen</a></li>
                 <li><a class="chip chip--info" href="#bereinigung">10 Bereinigung</a></li>
+                <li><a class="chip chip--accent" href="#billbro-neu">11 BillBro neu (Entwurf)</a></li>
+                <li><a class="chip chip--accent" href="#billbro-korrektur-neu">12 Korrigieren neu (Entwurf)</a></li>
             </ul>
         </nav>
+
+        {# ================= 11. BillBro abrechnen, Nachbesserung ================= #}
+        <section class="design-demo__section" id="billbro-neu" aria-labelledby="h-billbro-neu">
+            <h2 class="design-demo__heading" id="h-billbro-neu">11. BillBro abrechnen: neuer Ablauf (Entwurf nach dem Staging-Test)</h2>
+            <p class="design-demo__lead">
+                Zum Durchklicken. Neu gegenüber Abschnitt 6: zuerst deine eigenen Angaben (Schritt 1),
+                dann die Anwesenheit (Schritt 2), wo du jede Person bis zum Abschluss als abwesend markieren
+                kannst (und zurück). Der Hinweis auf Rechnung und Trinkgeld steht nach der Anwesenheit.
+                Schritt 3 zeigt beim Eintippen sofort den Betrag zum Bezahlen, «Prüfen» ist eine kurze
+                Übersicht ohne Personenliste, und jeder Schritt hat ein benanntes Zurück um genau einen Schritt.
+                Die Organisation sieht nur «fertig» oder «fehlt», nicht die Schätzungen der anderen.
+            </p>
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Monatsessen (mit GGL)</p>
+                <div class="design-demo__frame">{{ flow2.settle_page() }}</div>
+            </div>
+            <div class="design-demo__variant">
+                <p class="design-demo__state-label">Schritt 2 bei Ausflug, GV oder Essen (Buchhaltung): ohne Schätzung, Organisation setzt Ess-Typen</p>
+                <div class="design-demo__frame">{{ flow2.settle_step1_without_ggl() }}</div>
+            </div>
+        </section>
+
+        {# ================= 12. Abrechnung korrigieren, Nachbesserung ================= #}
+        <section class="design-demo__section" id="billbro-korrektur-neu" aria-labelledby="h-korrektur-neu">
+            <h2 class="design-demo__heading" id="h-korrektur-neu">12. Abrechnung korrigieren: neuer Ablauf (Entwurf)</h2>
+            <p class="design-demo__lead">
+                Gleicher Assistent wie beim Abrechnen: Ändern → Prüfen → Gespeichert. Alle bisherigen
+                Angaben sind vorausgefüllt, «Zurück» führt zur Abrechnung bzw. einen Schritt zurück,
+                die «Vorschau» heisst jetzt «Prüfen» und sagt, dass noch nichts gespeichert ist.
+                Die Pflichtbestätigung zu privaten Zahlungen entfällt, ein Satz erklärt den Ausgleich.
+            </p>
+            <div class="design-demo__variant">
+                <div class="design-demo__frame">{{ flow2.correction_page() }}</div>
+            </div>
+        </section>
 
         {# ================= 1. Events am Eventtag ================= #}
         <section class="design-demo__section" id="events-heute" aria-labelledby="h-events-heute">
@@ -784,6 +822,7 @@
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/v2/billbro-settle.js') }}?v=1.0.0" defer></script>
 <script>
 {{ wizard_script() }}
 {{ sort_script() }}

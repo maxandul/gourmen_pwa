@@ -1,0 +1,187 @@
+{# Musterseite Abschnitte 19-21 (Vorschlag 13.12.2026, Nachbesserung UX-2):
+   Grundsaetze fuer Cards und Abstaende, Tabellen auf dem Handy, Aufklapper.
+   Je Beispiel «heute» gegen Vorschlag; Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{% macro tabs_bar(flat) -%}
+<div class="tabs tabs--panel{{ ' tabs--flat' if flat else '' }}" aria-label="Event (Beispiel)">
+    <nav class="tabs__nav" role="tablist">
+        <a href="#grundsatz-cards" class="tabs__tab tabs__tab--active" role="tab" aria-selected="true">{{ lucide_icon('file-text') }}Infos</a>
+        <a href="#grundsatz-cards" class="tabs__tab" role="tab" aria-selected="false">{{ lucide_icon('receipt') }}BillBro</a>
+        <a href="#grundsatz-cards" class="tabs__tab" role="tab" aria-selected="false">{{ lucide_icon('star') }}Bewertungen</a>
+    </nav>
+    <div class="tabs__content">
+        <div class="tabs__panel tabs__panel--active{{ ' flow' if flat else '' }}" role="tabpanel">
+            {{ caller() }}
+        </div>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro restaurant_card() -%}
+<div class="card">
+    <div class="card__header"><h4 class="card__title">{{ lucide_icon('utensils') }}Restaurant</h4></div>
+    <div class="card__body">
+        <dl class="summary-list">
+            <dt>Name</dt><dd>Trattoria Sempre</dd>
+            <dt>Adresse</dt><dd>Seestrasse 12, 8000 Zürich</dd>
+            <dt>Beginn</dt><dd>ab 19:00</dd>
+        </dl>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro share_table(bleed=False) -%}
+<div class="data-table-wrap{{ ' data-table-wrap--bleed' if bleed else '' }}">
+    <table class="data-table">
+        <thead><tr><th scope="col">Person</th><th scope="col">Ess-Typ</th><th scope="col">Anteil</th><th scope="col">Offen</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Dario</th><td>Normal</td><td>128.75</td><td>0.00</td></tr>
+            <tr><th scope="row">Luca</th><td>All-In</td><td>154.50</td><td>154.50</td></tr>
+            <tr><th scope="row">Marco</th><td>Sparsam</td><td>103.00</td><td>0.00</td></tr>
+        </tbody>
+    </table>
+</div>
+{%- endmacro %}
+
+{# ---------- 19 Cards und Abstaende ---------- #}
+{% macro cards_section() -%}
+<section class="design-demo__section" id="grundsatz-cards" aria-labelledby="demo-h-cards">
+    <h2 class="design-demo__heading" id="demo-h-cards">19. Grundsatz: Cards und Abstände (Vorschlag)</h2>
+    <p class="design-demo__lead">Heute stecken Cards in einer weissen Tab-Fläche, die selbst wie eine Card wirkt. Auf dem Handy entsteht so ein doppelter Rand, und die Abstände springen zwischen 0 und 80 Pixel (gemessen auf Eventdetail und Archiv).</p>
+    <div class="alert alert--info" role="note">
+        {{ lucide_icon('info', 'alert__icon') }}
+        <div class="alert__content">
+            <p class="alert__title">Vorschlag als Regel</p>
+            <ul class="alert__message">
+                <li><strong>Eine Card</strong> fasst eine Einheit mit Titel zusammen, die man als Ganzes liest oder ausfüllt: eine Formulargruppe, eine Werteliste («Restaurant», «Dein Anteil»), «Deine Angaben».</li>
+                <li><strong>Keine Card</strong> um Tabellen, Listen, Ranglisten, Diagramme, Hinweise, Aufklapper oder einzelne Knöpfe. Die haben ihre eigene Fläche; darüber steht ein Abschnittstitel. Nie eine Card in einer Card.</li>
+                <li><strong>Tab-Inhalt ohne eigene Fläche:</strong> Er steht wie jede Seite direkt auf dem Hintergrund. Den aktiven Tab erkennt man an Linie und Farbe.</li>
+                <li><strong>Ein Abstand:</strong> Zwischen zwei Blöcken immer 24 px, innerhalb eines Blocks 16 px.</li>
+                <li><strong>Seitenrand auf dem Handy 16 px</strong> statt heute 32 px (Hauptbereich und Container rücken beide je 16 px ein). Gilt sinnvollerweise für alle Seiten auf einmal.</li>
+            </ul>
+        </div>
+    </div>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Heute: Card in der Tab-Fläche, Tabelle in einer Card</p>
+            <div class="design-demo__frame">
+                {% call tabs_bar(False) %}
+                    {{ restaurant_card() }}
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('receipt') }}Anteile</h4></div>
+                        <div class="card__body">{{ share_table() }}</div>
+                    </div>
+                {% endcall %}
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Vorschlag: Tab ohne Fläche, Card nur für die Werteliste, Tabelle mit Titel, Seitenrand 16 px</p>
+            <div class="design-demo__frame design-demo__frame--edge">
+                {% call tabs_bar(True) %}
+                    {{ restaurant_card() }}
+                    <h4 class="flow__title">{{ lucide_icon('receipt') }}Anteile</h4>
+                    {{ share_table(bleed=True) }}
+                {% endcall %}
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
+
+{# ---------- 20 Tabellen auf dem Handy ---------- #}
+{% macro tables_section() -%}
+<section class="design-demo__section" id="grundsatz-tabellen" aria-labelledby="demo-h-tabellen">
+    <h2 class="design-demo__heading" id="demo-h-tabellen">20. Grundsatz: Tabellen auf dem Handy (Vorschlag)</h2>
+    <p class="design-demo__lead">Auf dem Handy zählt jeder Zentimeter Breite. Heute beginnt jeder Inhalt 32 px vom Rand. Eine Tabelle in einer Card verliert links und rechts nochmals je 25 px, in einer Tab-Fläche je gut 40 px. Die Beispiele A und B zeigen schon den vorgeschlagenen Seitenrand von 16 px. Am Computer bleibt die Tabelle immer eine Fläche mit Rahmen. Am besten auf dem Handy ansehen.</p>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Heute: Tabelle in einer Card</p>
+            <div class="design-demo__frame">
+                <div class="card"><div class="card__header"><h4 class="card__title">Anteile</h4></div><div class="card__body">{{ share_table() }}</div></div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">A (Empfehlung): randlos bis an den Bildschirmrand</p>
+            <div class="design-demo__frame design-demo__frame--edge">
+                <h4 class="flow__title">Anteile</h4>
+                {{ share_table(bleed=True) }}
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">B: eigene Fläche in Inhaltsbreite, ohne Card</p>
+            <div class="design-demo__frame design-demo__frame--edge">
+                <h4 class="flow__title">Anteile</h4>
+                {{ share_table() }}
+            </div>
+        </div>
+    </div>
+    <p class="design-demo__lead">Bei A beginnt der Text in der ersten Spalte trotzdem auf derselben Linie wie der übrige Seitentext. Breite Tabellen (Abschnitt 17) lassen sich weiterhin seitlich wischen.</p>
+</section>
+{%- endmacro %}
+
+{# ---------- 21 Aufklapper ---------- #}
+{% macro disclosure_section() -%}
+<section class="design-demo__section" id="grundsatz-aufklapper" aria-labelledby="demo-h-aufklapper">
+    <h2 class="design-demo__heading" id="demo-h-aufklapper">21. Grundsatz: Inhalte unter Aufklappern (Vorschlag)</h2>
+    <div class="alert alert--info" role="note">
+        {{ lucide_icon('info', 'alert__icon') }}
+        <div class="alert__content">
+            <p class="alert__title">Vorschlag als Regel</p>
+            <ul class="alert__message">
+                <li><strong>Wofür:</strong> Nebensachen, die man selten braucht: Details, Erklärungen, «Weitere Aktionen», ältere Einträge. Nie das, was der aktuelle Schritt braucht.</li>
+                <li><strong>Titel:</strong> was drin ist, die Anzahl rechts. Die ganze Zeile ist tippbar.</li>
+                <li><strong>Inhalt:</strong> dieselbe Form wie offen auf der Seite. Personen stehen als Zeilen mit Name links und Angabe rechts, nicht als Text mit Punkten dazwischen.</li>
+                <li><strong>Mehrere untereinander</strong> bilden eine Gruppe mit Trennlinien statt loser Links.</li>
+                <li><strong>Offen</strong>, wenn darin ein Fehler steht oder man gerade dort arbeitet.</li>
+            </ul>
+        </div>
+    </div>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Heute (BillBro-Assistent): Personen als Text</p>
+            <div class="design-demo__frame">
+                <details class="disclosure" open>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Alle Angaben ansehen (3)</summary>
+                    <div class="disclosure__content">
+                        <dl class="summary-list">
+                            <dt>Dario</dt><dd>Zugesagt · Normal · CHF 925.00</dd>
+                            <dt>Luca</dt><dd>Zugesagt · Ess-Typ fehlt · Schätzung fehlt</dd>
+                            <dt>Marco</dt><dd>Zugesagt · Sparsam · CHF 990.50</dd>
+                        </dl>
+                    </div>
+                </details>
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Nicht anwesend (2)</summary>
+                    <div class="disclosure__content"><p>…</p></div>
+                </details>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Vorschlag: Gruppe mit Anzahl, Personen als Zeilen</p>
+            <div class="design-demo__frame">
+                <div class="disclosure-group">
+                    <details class="disclosure" open>
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Zugesagt<span class="disclosure__count">3</span></summary>
+                        <div class="disclosure__content">
+                            <ul class="person-list">
+                                <li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Dario</span></span><span class="person-list__meta">Normal</span></li>
+                                <li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Luca</span></span><span class="person-list__meta person-list__meta--missing">Angaben fehlen</span></li>
+                                <li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Marco</span></span><span class="person-list__meta">Sparsam</span></li>
+                            </ul>
+                        </div>
+                    </details>
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Offen<span class="disclosure__count">1</span></summary>
+                        <div class="disclosure__content"><ul class="person-list"><li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Nico</span></span><span class="person-list__meta">Keine Antwort</span></li></ul></div>
+                    </details>
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Abgesagt<span class="disclosure__count">2</span></summary>
+                        <div class="disclosure__content"><ul class="person-list"><li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Fabio</span></span><span class="person-list__meta">Ferien</span></li><li class="person-list__item"><span class="person-list__body"><span class="person-list__name">Jonas</span></span><span class="person-list__meta">Abgesagt</span></li></ul></div>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
