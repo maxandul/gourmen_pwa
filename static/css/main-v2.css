@@ -7188,6 +7188,13 @@ a.docs-file-row__title:hover {
   color: var(--color-text-tertiary);
 }
 
+/* Knopf in einem eigenen Formular fuellt die Leiste wie ein direkter Knopf */
+.wizard__actions .form {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
 @media (max-width: 1023px) {
   .wizard__actions {
     position: sticky;
@@ -7960,4 +7967,232 @@ th[aria-sort="ascending"] .sort-button .icon {
 /* Event-Formular: uebernommene Adresse unter dem Restaurant */
 .event-form .summary-list {
   margin-bottom: var(--space-4);
+}
+
+/* ==========================================================================
+   UX-2 NACHBESSERUNG (entschieden 15.12.2026, Musterseite Abschnitte 19-21,
+   Entwuerfe /demo/events-entwurf Abschnitte 11-12). Im Einsatz: .person-list,
+   .settle-total, .flow, .disclosure-group. Erst Musterseite: .tabs--flat,
+   .data-table-wrap--bleed (Ausrollen in eigenem Paket).
+   ========================================================================== */
+
+/* Personenliste mit Bedienelement rechts (BillBro Anwesenheit, Korrektur).
+   Eine Flaeche mit Trennlinien wie .item-list, aber die Zeile ist kein Link. */
+.person-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+
+.person-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.person-list__item + .person-list__item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.person-list__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.person-list__name {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.person-list__meta {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Fehlende Angabe hervorheben wie «Antwort offen» */
+.person-list__meta--missing {
+  color: var(--color-text-link-hover);
+  font-weight: var(--font-semibold);
+}
+
+.person-list__control {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.person-list__control .form {
+  margin: 0;
+}
+
+.person-list__control .form-field__select {
+  width: auto;
+  min-width: 7.5rem;
+}
+
+/* Betrag zum Bezahlen: rechnet waehrend der Eingabe mit (BillBro Schritt Rechnung) */
+.settle-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--color-surface-secondary);
+}
+
+.settle-total__label,
+.settle-total__detail {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.settle-total__amount {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--font-bold);
+  line-height: 1.1;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Grundsaetze: ein Abstand zwischen Bloecken --- */
+/* Bloecke einer Seite oder eines Tabs (Card, Tabelle, Liste, Diagramm, Hinweis,
+   Aufklapper) stehen immer --space-5 auseinander; Cards bringen keinen eigenen
+   Abstand mit. Innerhalb eines Blocks gilt --space-4. */
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.flow > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Abschnittstitel ueber einer Tabelle oder Liste (statt Card-Kopf) */
+.flow__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 calc(var(--space-3) - var(--space-5));
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
+}
+
+.flow__title .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-text-tertiary);
+}
+
+/* Tab-Inhalt ohne eigene Flaeche: Inhalt steht wie auf jeder Seite direkt auf
+   dem Hintergrund; der aktive Tab bleibt durch Linie und Farbe erkennbar. */
+.tabs.tabs--flat {
+  box-shadow: none;
+  overflow: visible;
+}
+
+.tabs.tabs--flat .tabs__nav {
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.tabs.tabs--flat .tabs__tab--active,
+.tabs.tabs--flat .tabs__tab--active:hover {
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--color-interactive-primary);
+}
+
+.tabs.tabs--flat .tabs__content {
+  padding: var(--space-5) 0 0;
+  background: transparent;
+}
+
+.tabs.tabs--flat .tabs__panel--active > .data-table-wrap:first-child,
+.tabs.tabs--flat .tabs__panel--active > .card:first-of-type:not(.card--filter),
+.tabs.tabs--flat .tabs__panel--active > .empty-state:first-of-type {
+  border-top: 1px solid var(--card-border);
+  border-top-left-radius: var(--card-radius);
+  border-top-right-radius: var(--card-radius);
+}
+
+/* Tabelle auf dem Handy randlos bis an den Bildschirmrand (nie in einer Card) */
+@media (max-width: 640px) {
+  .data-table-wrap--bleed,
+  .data-table-scroll-outer--bleed {
+    margin-inline: calc(-1 * var(--space-4));
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+
+  .data-table-scroll-outer--bleed > .data-table-wrap {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+
+  .data-table-wrap--bleed .data-table th:first-child,
+  .data-table-wrap--bleed .data-table td:first-child,
+  .data-table-scroll-outer--bleed .data-table th:first-child,
+  .data-table-scroll-outer--bleed .data-table td:first-child {
+    padding-left: var(--space-4);
+  }
+
+  .data-table-wrap--bleed .data-table th:last-child,
+  .data-table-wrap--bleed .data-table td:last-child,
+  .data-table-scroll-outer--bleed .data-table th:last-child,
+  .data-table-scroll-outer--bleed .data-table td:last-child {
+    padding-right: var(--space-4);
+  }
+}
+
+/* Aufklapper als Gruppe: mehrere untereinander bilden eine Liste mit
+   Trennlinien; ganze Zeile tippbar, Anzahl im Titel, Inhalt eingerueckt. */
+.disclosure-group {
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.disclosure-group > .disclosure {
+  margin: 0;
+}
+
+.disclosure-group > .disclosure + .disclosure {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.disclosure-group .disclosure__summary {
+  min-height: 44px;
+  padding: var(--space-2) 0;
+}
+
+.disclosure-group .disclosure__count {
+  margin-left: auto;
+  font-weight: var(--font-normal);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosure-group .disclosure__content {
+  padding: 0 0 var(--space-4) calc(18px + var(--space-2));
+}
+
+/* Musterseite: «Seitenrand 16 px auf dem Handy» schon im Beispiel zeigen */
+@media (max-width: 640px) {
+  .design-demo__frame--edge {
+    margin-inline: calc(-1 * var(--space-4));
+  }
 }
