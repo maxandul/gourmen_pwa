@@ -719,11 +719,38 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Funktion auf statt eine eigene Fehlerseite zu rendern (Status 400, Eingabe
   erhalten). Tabs sind Links (`?tab=info|billbro|ratings`), nur der aktive
   Tab wird gerendert.
-- **BillBro-Assistent:** Organisation rechnet auf `/billbro/<id>/abrechnen`
-  ab (ein Schritt pro Seite, Schritt aus dem Zustand des Events). Formulare
-  des Assistenten senden `return_to=abrechnen`; `_billbro_return` leitet dann
-  zum Assistenten statt zum Tab zurueck. Rechenlogik bleibt in den
-  bestehenden Routen/Services.
+- **BillBro-Assistent (5 Schritte, seit 15.12.2026):** Organisation rechnet
+  auf `/billbro/<id>/abrechnen` ab: Deine Angaben → Anwesenheit → Rechnung →
+  Pruefen → Abschluss. Ein Schritt pro Seite; der Schritt folgt aus dem
+  Zustand des Events (`billbro_phase` in `backend/routes/events.py`: Runde
+  offen = 2, geschlossen ohne Rechnung = 3, mit Rechnung = 4, Gesamtbetrag
+  final = 5; Schritt 1 nur solange die Organisation anwesend ist).
+  `?schritt=` blaettert nur innerhalb desselben Zustands zurueck (1↔2, 3↔4),
+  nie nach vorn. Formulare des Assistenten senden `return_to=abrechnen`;
+  `_billbro_return(event_id, anchor, step)` leitet dann zum Assistenten statt
+  zum Tab zurueck. Rechenlogik bleibt in den bestehenden Routen/Services
+  (`MoneyService`, `BillBroShareService.finalize`).
+  - Die Runde schliesst im Assistenten nur, wenn keine anwesende Person mehr
+    Angaben schuldet (sonst zuerst «Abwesend» markieren). «Zurueck zur
+    Anwesenheit» oeffnet die Runde wieder, die Rechnung bleibt gespeichert;
+    beim erneuten Schliessen werden GGL-Raenge neu berechnet.
+  - Ein eigener Gesamtbetrag wird bis zum Abschluss nur in der Flask-Sitzung
+    gemerkt (`billbro_own_total`, je Event) und erst in «Pruefen» ueber
+    `set_total` verbindlich. Vorher steht nichts davon in der Datenbank.
+  - Ess-Typen fuer andere setzt die Organisation ueber
+    `POST /billbro/<id>/esstypen` – nur bei Events ohne GGL, nur bei offener
+    Runde, nur Ess-Typ (nie Schaetzung), mit Audit `set_by_organizer`. Bei
+    Monatsessen gibt jede Person ihre Angaben selbst ein.
+  - «Angaben aendern» im Eventdetail ist ein Link (`?angaben=aendern`), der
+    das Formular mit den gespeicherten Werten zeigt. Nichts wird vorab
+    geloescht.
+- **Korrektur-Assistent (3 Schritte):** `/billbro/<id>/correction` fuehrt
+  Aendern → Pruefen → Gespeichert. Je Person ein Feld `person_<id>`
+  (`absent` oder Ess-Typ); `_correction_values` uebersetzt es in die Felder
+  des Service (`attendance_<id>`, `esstyp_<id>`), die Vorschau traegt diese
+  als versteckte Felder weiter. `action=edit` fuehrt mit allen Eingaben zu
+  Schritt 1 zurueck, `action=confirm` speichert und leitet auf
+  `?gespeichert=1` (Schritt 3). Vorschauvertrag v5 bleibt.
 - **Ein Event-Formular:** `backend/forms/event.py` (`EventForm`,
   `apply_event_form`) fuer Erfassen (`/events/new`) und Bearbeiten. Leere
   Felder leeren den gespeicherten Wert (A-027); Places-Werte werden
@@ -1182,6 +1209,13 @@ Signiertes Payload ist allein massgeblich beim Bestaetigen; nachtraegliche
 unsignierte Formularwerte ersetzen die Erklaerung nicht. History.after_json
 haelt private_unpaid_clarification fest. Bestehende Zahlungs-/Buchungs-/Jahres-
 grenzen gelten unveraendert; Erklaerung ist kein Zahlungsnachweis.
+**Abgeloest 15.12.2026 (UX-2 Nachbesserung, Nutzerentscheid):** Die
+Pflichterklaerung entfaellt. `BillBroCorrectionService.validate` verlangt
+weder `private_unpaid_confirmed` noch Vermerk; gesendete Altfelder werden
+ignoriert, neue Historien speichern kein `private_unpaid_clarification`.
+Die Korrekturseite zeigt stattdessen einen Hinweissatz zum privaten Ausgleich.
+Vorschauvertrag bleibt v5; alte Historien mit Vermerk bleiben lesbar.
+Erfasste Zahlungen, Zuordnungen und Buchungen sperren weiterhin.
 
 
 U2-17c1a: BillBroDraftService trennt bezahlte Vereinsentwuerfe vom wirksamen

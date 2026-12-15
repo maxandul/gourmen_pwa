@@ -1,6 +1,6 @@
 # UX-2 Events: Übersicht der Seitensteckbriefe
 
-Stand: 13.12.2026. **Durchsicht erledigt:** Der Nutzer hat am 13.12.2026 alle
+Stand: 15.12.2026 (Nachbesserung, siehe «Nächste Schritte» 6). **Durchsicht erledigt:** Der Nutzer hat am 13.12.2026 alle
 Empfehlungen zu F1–F15 bestätigt (Konzept Abschnitt 8, Ablauf je Paket,
 Schritt 2). Die Fragen unten gelten damit als entschieden wie empfohlen.
 
@@ -160,3 +160,14 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
    **F7 «Getränke/Service optional»** (Wortwahl des Nutzers: «optional», nicht
    «freiwillig»; `drinks_rating`/`service_rating` nullable; Mittelwerte zählen
    nur angegebene Kategorien).
+6. ~~Nachbesserung nach Staging-Test und Prüfung~~ 15.12.2026, ohne Migration
+   ([Stand](UX2_NACHBESSERUNG.md)): Befunde B1, B5–B8 behoben; **BillBro
+   abrechnen in 5 Schritten** (Deine Angaben → Anwesenheit → Rechnung → Prüfen
+   → Abschluss; A1–A4, B2–B4), **«Angaben ändern» mit bisherigen Werten** (A2),
+   **Abrechnung korrigieren in 3 Schritten** mit eingetragenen Werten (A5); die
+   Pflichtbestätigung zu privaten Zahlungen entfällt, ein Hinweissatz ersetzt
+   sie. PWA 3.17.6.
+7. **Offen, eigene Pakete nach dem Release:** Gestaltungsgrundsätze A6–A8 auf
+   die Seiten ausrollen (Tab ohne Fläche, Tabellen randlos, Seitenrand 16 px,
+   Aufklapper; entschieden, Muster auf `/demo/design-system` Abschnitte 19–21)
+   und «Verein übernimmt aus Budget» (zuerst Konzept).

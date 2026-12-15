@@ -34,6 +34,15 @@ Gemeinsam für alle fünf (Muss, ohne Frage):
 
 ## A. Abrechnung korrigieren
 
+> **Nachbesserung 15.12.2026 (gilt vor dem Text unten):** Die Seite ist ein
+> Assistent in drei Schritten, **Ändern → Prüfen → Gespeichert**. Alle
+> bisherigen Angaben sind eingetragen. Je Person steht eine einzige Auswahl
+> (Sparsam, Normal, All-In, Abwesend) in einer Personenliste; Abwesende stehen
+> im Aufklapper «Nicht anwesend». «Zurück zum Ändern» behält alle Eingaben.
+> Die Klärung zu privaten Zahlungen (A5, Kontrollkästchen und Vermerk)
+> **entfällt**; an ihrer Stelle steht ein Hinweissatz. «Prüfen» zeigt nur, was
+> sich ändert («vorher → nachher»), und eine Tabelle Person · Ess-Typ · Anteil.
+
 **Zweck:** Eine abgeschlossene, noch unbezahlte Abrechnung nachvollziehbar
 korrigieren. **Hauptfrage Organisation:** Was ändert sich für wen, bevor ich bestätige?
 

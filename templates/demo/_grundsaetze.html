@@ -1,6 +1,7 @@
-{# Musterseite Abschnitte 19-21 (Vorschlag 13.12.2026, Nachbesserung UX-2):
+{# Musterseite Abschnitte 19-21 (entschieden 15.12.2026, Nachbesserung UX-2):
    Grundsaetze fuer Cards und Abstaende, Tabellen auf dem Handy, Aufklapper.
-   Je Beispiel «heute» gegen Vorschlag; Beispieldaten erfunden. #}
+   Je Beispiel «heute» gegen die neue Regel; Beispieldaten erfunden.
+   Das Ausrollen auf die Seiten ist ein eigenes Paket. #}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro tabs_bar(flat) -%}
@@ -47,12 +48,12 @@
 {# ---------- 19 Cards und Abstaende ---------- #}
 {% macro cards_section() -%}
 <section class="design-demo__section" id="grundsatz-cards" aria-labelledby="demo-h-cards">
-    <h2 class="design-demo__heading" id="demo-h-cards">19. Grundsatz: Cards und Abstände (Vorschlag)</h2>
+    <h2 class="design-demo__heading" id="demo-h-cards">19. Grundsatz: Cards und Abstände (entschieden 15.12.2026)</h2>
     <p class="design-demo__lead">Heute stecken Cards in einer weissen Tab-Fläche, die selbst wie eine Card wirkt. Auf dem Handy entsteht so ein doppelter Rand, und die Abstände springen zwischen 0 und 80 Pixel (gemessen auf Eventdetail und Archiv).</p>
     <div class="alert alert--info" role="note">
         {{ lucide_icon('info', 'alert__icon') }}
         <div class="alert__content">
-            <p class="alert__title">Vorschlag als Regel</p>
+            <p class="alert__title">Die Regel (gilt; die Seiten folgen in einem eigenen Paket)</p>
             <ul class="alert__message">
                 <li><strong>Eine Card</strong> fasst eine Einheit mit Titel zusammen, die man als Ganzes liest oder ausfüllt: eine Formulargruppe, eine Werteliste («Restaurant», «Dein Anteil»), «Deine Angaben».</li>
                 <li><strong>Keine Card</strong> um Tabellen, Listen, Ranglisten, Diagramme, Hinweise, Aufklapper oder einzelne Knöpfe. Die haben ihre eigene Fläche; darüber steht ein Abschnittstitel. Nie eine Card in einer Card.</li>
@@ -76,7 +77,7 @@
             </div>
         </div>
         <div>
-            <p class="design-demo__state-label">Vorschlag: Tab ohne Fläche, Card nur für die Werteliste, Tabelle mit Titel, Seitenrand 16 px</p>
+            <p class="design-demo__state-label">Neu: Tab ohne Fläche, Card nur für die Werteliste, Tabelle mit Titel, Seitenrand 16 px</p>
             <div class="design-demo__frame design-demo__frame--edge">
                 {% call tabs_bar(True) %}
                     {{ restaurant_card() }}
@@ -92,8 +93,8 @@
 {# ---------- 20 Tabellen auf dem Handy ---------- #}
 {% macro tables_section() -%}
 <section class="design-demo__section" id="grundsatz-tabellen" aria-labelledby="demo-h-tabellen">
-    <h2 class="design-demo__heading" id="demo-h-tabellen">20. Grundsatz: Tabellen auf dem Handy (Vorschlag)</h2>
-    <p class="design-demo__lead">Auf dem Handy zählt jeder Zentimeter Breite. Heute beginnt jeder Inhalt 32 px vom Rand. Eine Tabelle in einer Card verliert links und rechts nochmals je 25 px, in einer Tab-Fläche je gut 40 px. Die Beispiele A und B zeigen schon den vorgeschlagenen Seitenrand von 16 px. Am Computer bleibt die Tabelle immer eine Fläche mit Rahmen. Am besten auf dem Handy ansehen.</p>
+    <h2 class="design-demo__heading" id="demo-h-tabellen">20. Grundsatz: Tabellen auf dem Handy (entschieden 15.12.2026: A)</h2>
+    <p class="design-demo__lead">Auf dem Handy zählt jeder Zentimeter Breite. Heute beginnt jeder Inhalt 32 px vom Rand. Eine Tabelle in einer Card verliert links und rechts nochmals je 25 px, in einer Tab-Fläche je gut 40 px. Die Beispiele A und B zeigen schon den entschiedenen Seitenrand von 16 px. Am Computer bleibt die Tabelle immer eine Fläche mit Rahmen. Am besten auf dem Handy ansehen.</p>
     <div class="design-demo__variant">
         <div>
             <p class="design-demo__state-label">Heute: Tabelle in einer Card</p>
@@ -102,14 +103,14 @@
             </div>
         </div>
         <div>
-            <p class="design-demo__state-label">A (Empfehlung): randlos bis an den Bildschirmrand</p>
+            <p class="design-demo__state-label">A (entschieden): randlos bis an den Bildschirmrand</p>
             <div class="design-demo__frame design-demo__frame--edge">
                 <h4 class="flow__title">Anteile</h4>
                 {{ share_table(bleed=True) }}
             </div>
         </div>
         <div>
-            <p class="design-demo__state-label">B: eigene Fläche in Inhaltsbreite, ohne Card</p>
+            <p class="design-demo__state-label">B (nicht gewählt): eigene Fläche in Inhaltsbreite, ohne Card</p>
             <div class="design-demo__frame design-demo__frame--edge">
                 <h4 class="flow__title">Anteile</h4>
                 {{ share_table() }}
@@ -123,11 +124,11 @@
 {# ---------- 21 Aufklapper ---------- #}
 {% macro disclosure_section() -%}
 <section class="design-demo__section" id="grundsatz-aufklapper" aria-labelledby="demo-h-aufklapper">
-    <h2 class="design-demo__heading" id="demo-h-aufklapper">21. Grundsatz: Inhalte unter Aufklappern (Vorschlag)</h2>
+    <h2 class="design-demo__heading" id="demo-h-aufklapper">21. Grundsatz: Inhalte unter Aufklappern (entschieden 15.12.2026)</h2>
     <div class="alert alert--info" role="note">
         {{ lucide_icon('info', 'alert__icon') }}
         <div class="alert__content">
-            <p class="alert__title">Vorschlag als Regel</p>
+            <p class="alert__title">Die Regel (gilt; die Seiten folgen in einem eigenen Paket)</p>
             <ul class="alert__message">
                 <li><strong>Wofür:</strong> Nebensachen, die man selten braucht: Details, Erklärungen, «Weitere Aktionen», ältere Einträge. Nie das, was der aktuelle Schritt braucht.</li>
                 <li><strong>Titel:</strong> was drin ist, die Anzahl rechts. Die ganze Zeile ist tippbar.</li>
@@ -158,7 +159,7 @@
             </div>
         </div>
         <div>
-            <p class="design-demo__state-label">Vorschlag: Gruppe mit Anzahl, Personen als Zeilen</p>
+            <p class="design-demo__state-label">Neu: Gruppe mit Anzahl, Personen als Zeilen</p>
             <div class="design-demo__frame">
                 <div class="disclosure-group">
                     <details class="disclosure" open>

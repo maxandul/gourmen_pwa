@@ -348,6 +348,10 @@ Unbezahlte Korrektur verlangt deshalb eine ausdrueckliche Erklaerung nach
 Klaerung plus Vermerk. Die Historie benennt dies als Erklaerung der Organisation,
 nicht als Banknachweis. Bekannte Zahlungen bleiben gesperrt; keine laufende
 private Zahlungskontrolle und keine automatische Zahlung werden eingefuehrt.
+**Seit 15.12.2026 (Nutzerentscheid):** Die Erklaerung mit Vermerk ist keine
+Pflicht mehr. Die Korrektur zeigt den Hinweis «Private Zahlungen kennt die
+App nicht. Wer … schon bezahlt hat, gleicht eine Differenz direkt mit … aus.»
+Bekannte Zahlungen bleiben gesperrt.
 
 
 Vereinskorrekturentwurf (U2-17c1a): gespeicherter Vorschlag der Organisation
