@@ -46,6 +46,15 @@ def give_guesses(app, ids, values=(9000, 9500, 11000)):
         db.session.commit()
 
 
+def without_bill(app, ids):
+    """Zustand vor der Rechnung: Schaetzungen sind aenderbar (mit Rechnung gesperrt,
+    siehe tests/routes/test_billbro_guess_lock.py)."""
+    with app.app_context():
+        event = db.session.get(Event, ids[1])
+        event.rechnungsbetrag_rappen = event.trinkgeld_rappen = None
+        db.session.commit()
+
+
 def login(client, member_id):
     with client.session_transaction() as state:
         state['_user_id'] = auth_id(client, member_id)
@@ -141,6 +150,7 @@ def test_member_sees_own_details_but_no_steps(app, client, round_data):
 
 
 def test_wizard_own_details_show_previous_values(app, client, round_data):
+    without_bill(app, round_data)
     assert post(client, round_data, 'compute', esstyp='SPARSAM', guess_amount='95.50').status_code == 302
     page = client.get(settle_url(round_data, 1)).text
     assert 'Schritt 1 von 5' in page and 'value="95.50"' in page
@@ -170,6 +180,7 @@ def test_detail_todo_names_the_open_step(app, client, round_data):
 
 def test_detail_edit_own_details_is_prefilled_and_keeps_values_until_saved(app, client, round_data):
     # Als Mitglied (nicht Organisation): die Organisation hat ihre Angaben als Schritt 1.
+    without_bill(app, round_data)
     member_id = others(app, round_data)[0]
     login(client, member_id)
     client.post(f'/billbro/{round_data[1]}/compute', data={'esstyp': 'ALLIN', 'guess_amount': '95'})

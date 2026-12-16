@@ -114,6 +114,21 @@
 {%- if rappen is none %}–{% else %}CHF {{ '{:,.2f}'.format(rappen / 100)|replace(',', '’') }}{% endif -%}
 {%- endmacro %}
 
+{# «Deine Angaben» bei GGL, sobald eine Rechnung gespeichert ist: die Schaetzung
+   steht nur lesbar da (kein Eingabefeld, der Server lehnt Aenderungen ab). Der
+   Ess-Typ darueber bleibt aenderbar. `error`: Meldung, wenn ein altes Formular
+   noch eine andere Schaetzung geschickt hat (die Route zeigt sie zusaetzlich
+   oben auf der Seite, weil hier kein Feld den Fokus bekommt). #}
+{% macro billbro_guess_locked(rappen, error=None) -%}
+<div class="form-field" id="billbro-schaetzung">
+    {% if error %}<p class="form-field__error" id="guess_amount-error" role="alert">{{ error }}</p>{% endif %}
+    <dl class="summary-list">
+        <dt>Deine Schätzung</dt><dd>{{ chf(rappen) }}</dd>
+    </dl>
+    <small class="form-field__help">{% if not error %}Die Rechnung ist schon erfasst, darum bleibt deine Schätzung stehen. {% endif %}Den Ess-Typ kannst du noch ändern.</small>
+</div>
+{%- endmacro %}
+
 {# Bestaetigungsdialog (Konzept 3): Folge in einem Satz, sicherer Knopf mit Fokus.
    Der Ausloeser ist ein Knopf mit data-dialog-open="<id>". #}
 {% macro confirm_dialog(id, title, text, action, confirm_label, cancel_label, danger=True) -%}

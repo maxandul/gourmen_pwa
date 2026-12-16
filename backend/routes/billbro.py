@@ -55,6 +55,23 @@ def _settle_url(event_id, step=None):
     return url_for('events.detail', event_id=event_id, tab='billbro', schritt=step, _anchor=SETTLE_ANCHOR)
 
 
+GUESS_LOCKED_MESSAGE = 'Die Rechnung ist schon erfasst. Deine Schätzung bleibt, wie sie war.'
+
+
+def guess_locked(event, participation):
+    """GGL: Mit gespeicherter Rechnung bleibt eine abgegebene Schaetzung stehen.
+
+    «Zurueck zur Anwesenheit» oeffnet die Runde wieder, waehrend der
+    Rechnungsbetrag bekannt ist. Wer schon geschaetzt hat, darf die Schaetzung
+    dann nicht mehr aendern (der Ess-Typ bleibt aenderbar). Wer noch keine
+    Schaetzung hat, darf sie einmal abgeben, sonst liesse sich die Runde nicht
+    schliessen. ``reset_bill`` loescht die Rechnung und hebt die Sperre auf.
+    """
+    return bool(event.supports_ggl and event.rechnungsbetrag_rappen is not None
+                and participation is not None
+                and participation.guess_bill_amount_rappen is not None)
+
+
 def _own_total(event):
     """Im Schritt «Rechnung» gewaehlter eigener Gesamtbetrag in Rappen, sonst None."""
     value = (session.get(OWN_TOTAL_SESSION_KEY) or {}).get(str(event.id))
@@ -336,7 +353,25 @@ def compute(event_id):
         return _billbro_return(event_id, step=1)
 
     guess_rappen = None
-    if event.supports_ggl:
+    locked = guess_locked(event, participation)
+    if locked:
+        # Rechnung gespeichert: die Schaetzung bleibt. Das Formular schickt sie in
+        # diesem Zustand nicht mit; ein abweichender Wert (altes Formular, eigener
+        # Request) wird abgelehnt, derselbe Wert geht durch.
+        guess_rappen = participation.guess_bill_amount_rappen
+        submitted = (form.guess_amount.data or '').strip()
+        if submitted:
+            try:
+                unchanged = MoneyService.parse_positive_rappen(submitted) == guess_rappen
+            except ValueError:
+                unchanged = False
+            if not unchanged:
+                # Das Feld hat hier kein Eingabeelement, das den Fokus bekommt: die
+                # Meldung steht darum auch oben auf der Seite (sonst unter dem Falz).
+                if request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+                    flash(GUESS_LOCKED_MESSAGE, 'error')
+                return _amount_error(event, 'guess_amount', GUESS_LOCKED_MESSAGE)
+    elif event.supports_ggl:
         try:
             guess_rappen = MoneyService.parse_positive_rappen(form.guess_amount.data)
         except ValueError as exc:
@@ -378,7 +413,7 @@ def compute(event_id):
         }
     )
 
-    success_msg = 'Schätzung gespeichert' if event.supports_ggl else 'Ess-Typ gespeichert'
+    success_msg = 'Schätzung gespeichert' if event.supports_ggl and not locked else 'Ess-Typ gespeichert'
     
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         payload = {
@@ -860,7 +895,12 @@ def update_guess(event_id):
     if event.billbro_closed:
         flash('BillBro ist geschlossen – keine Änderungen mehr möglich', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
-    
+
+    if guess_locked(event, participation):
+        # Zuruecksetzen und neu schaetzen wuerde die Sperre umgehen.
+        flash(GUESS_LOCKED_MESSAGE, 'error')
+        return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor='billbro-angaben'))
+
     # Clear existing guess / esstyp to allow new one
     participation.guess_bill_amount_rappen = None
     participation.esstyp = None
@@ -918,6 +958,11 @@ def record_guess(event_id, member_id):
         return _amount_error(event, 'guess_amount', str(exc))
     if esstyp not in {item.value for item in Esstyp}:
         return _amount_error(event, 'guess_amount', 'Gültigen Ess-Typ auswählen und Schätzung erneut eingeben.')
+    if guess_locked(event, participation) and guess_rappen != participation.guess_bill_amount_rappen:
+        # Rechnung gespeichert: auch die Organisation aendert keine abgegebene Schaetzung mehr.
+        flash(f'Die Rechnung ist schon erfasst. Die Schätzung von {participation.member.display_name} '
+              'bleibt, wie sie war.', 'error')
+        return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
     # Check for duplicate guesses (same event, different member)
     existing_guess = Participation.query.filter_by(

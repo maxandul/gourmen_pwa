@@ -14,7 +14,7 @@ from werkzeug.exceptions import HTTPException
 from backend.extensions import db
 from backend.models.event import Event, EventType, EventAudience
 from backend.models.participation import Participation, Esstyp
-from backend.routes.billbro import BillBroForm
+from backend.routes.billbro import BillBroForm, guess_locked
 from backend.models.member import Member, Role
 from backend.services.places import PlacesService
 from backend.services.notifier import NotifierService
@@ -695,6 +695,8 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         may_rate=may_rate,
         can_rate=can_rate,
         rating_edit_mode=rating_edit_mode,
+        # GGL: Mit gespeicherter Rechnung bleibt die eigene Schaetzung stehen (nur lesbar).
+        billbro_guess_locked=guess_locked(event, participation),
         todo=todo,
         prev_event=neighbour(-1),
         next_event=neighbour(1),

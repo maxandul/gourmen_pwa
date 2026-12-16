@@ -229,7 +229,9 @@
                                     <label class="choice-list__option"><input type="radio" name="esstyp" value="{{ value }}" required{% if selected_esstyp == value %} checked{% endif %}> {{ label }}</label>
                                     {% endfor %}
                                 </fieldset>
-                                {% if event.supports_ggl %}
+                                {% if event.supports_ggl and billbro_guess_locked %}
+                                {{ em.billbro_guess_locked(participation.guess_bill_amount_rappen, guess_error) }}
+                                {% elif event.supports_ggl %}
                                 <div class="form-field">
                                     <label class="form-field__label" for="guess_amount">Deine Schätzung der Rechnung ohne Trinkgeld (CHF)</label>
                                     <input type="text" id="guess_amount" name="guess_amount" class="form-field__input" inputmode="decimal" placeholder="z.B. 950.00" required
