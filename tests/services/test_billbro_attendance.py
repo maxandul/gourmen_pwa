@@ -41,7 +41,7 @@ def test_organizer_attendance_preserves_original_answer_and_inputs(app, client, 
             assert Participation.query.filter_by(billbro_attending=expected, member_id=round_data[0]).count() == 1
     # UX-2 Nachbesserung: Schritt «Anwesenheit» nennt die urspruengliche Antwort nur,
     # wenn sie von der Anwesenheit abweicht (ohne Antwort / hatte abgesagt).
-    response = client.get(f'/billbro/{round_data[1]}/abrechnen?schritt=2')
+    response = client.get(f'/events/{round_data[1]}?tab=billbro&schritt=2')
     assert response.status_code == 200
     assert ('ohne Antwort' in response.text) is (rsvp is None)
     assert ('hatte abgesagt' in response.text) is (rsvp is False)

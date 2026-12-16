@@ -26,7 +26,8 @@ WIZARD = {'return_to': 'abrechnen'}
 
 
 def settle_url(ids, step=None):
-    return f'/billbro/{ids[1]}/abrechnen' + (f'?schritt={step}' if step else '')
+    """Die Schritte stehen im Tab BillBro des Events (Entscheid 16.12.2026)."""
+    return f'/events/{ids[1]}?tab=billbro' + (f'&schritt={step}' if step else '')
 
 
 def post(client, ids, path, **data):
@@ -77,11 +78,15 @@ def no_ggl_round(app, client, round_data):
 def test_wizard_walks_through_five_steps(app, client, round_data):
     page = client.get(settle_url(round_data)).text
     assert 'Schritt 1 von 5' in page and 'Ich war nicht dabei' in page
-    for label in ['Deine Angaben', 'Anwesenheit', 'Rechnung', 'Prüfen', 'Abschluss']:
+    # Alles im Tab: keine eigene Seite, kein Knopf dorthin, keine zweite Karte «Deine Angaben».
+    assert 'id="tab-billbro"' in page and 'id="billbro-schritt"' in page and 'tabs--wizard' in page
+    assert '/abrechnen' not in page and 'card__title">Deine Angaben' not in page
+    assert 'BillBro abrechnen · Schritt' not in page and 'billbro-settle.js' in page
+    for label in ['Deine Angaben', 'Anwesen&shy;heit', 'Rechnung', 'Prüfen', 'Abschluss']:
         assert f'<span class="stepper__label">{label}' in page
 
     response = post(client, round_data, 'compute', esstyp='ALLIN', guess_amount='95')
-    assert response.status_code == 302 and response.location.endswith('abrechnen?schritt=2')
+    assert response.status_code == 302 and response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     page = client.get(settle_url(round_data)).text
     assert 'Schritt 2 von 5' in page and page.count('Angaben fehlen</span>') == 2
     assert 'Zurück zu deinen Angaben' in page
@@ -89,11 +94,11 @@ def test_wizard_walks_through_five_steps(app, client, round_data):
 
     # Solange Angaben fehlen, schliesst der Assistent die Runde nicht.
     response = post(client, round_data, 'toggle_status')
-    assert response.location.endswith('abrechnen?schritt=2') and state(app, round_data)[0] is False
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt') and state(app, round_data)[0] is False
 
     give_guesses(app, round_data)
     response = post(client, round_data, 'toggle_status')
-    assert response.location.endswith('abrechnen?schritt=3') and state(app, round_data)[0] is True
+    assert response.location.endswith('?tab=billbro&schritt=3#billbro-schritt') and state(app, round_data)[0] is True
     page = client.get(response.location).text
     assert 'Schritt 3 von 5' in page and 'Zurück zur Anwesenheit' in page and 'data-settle-live' in page
 
@@ -106,8 +111,33 @@ def test_wizard_walks_through_five_steps(app, client, round_data):
 
     assert post(client, round_data, 'accept_suggested_total').status_code == 302
     page = client.get(settle_url(round_data)).text
-    assert 'Schritt 5 von 5' in page and 'BillBro ist abgeschlossen.' in page and 'Abrechnung korrigieren' in page
+    # Nach dem Abschluss zeigt der Tab das Ergebnis wie fuer alle, ohne Schritte.
+    assert 'BillBro ist abgeschlossen. 3 Anteile sind als Forderungen erfasst.' in page
+    assert 'id="billbro-schritt"' not in page and 'id="billbro-anteil"' in page
+    assert 'Abrechnung korrigieren' in page and 'billbro-settle.js' not in page
     assert state(app, round_data) == (True, 96000, 103000)
+
+
+def test_old_settle_address_leads_into_the_tab(app, client, round_data):
+    response = client.get(f'/billbro/{round_data[1]}/abrechnen')
+    assert response.status_code == 302 and response.location.endswith(f'/events/{round_data[1]}?tab=billbro#billbro-schritt')
+    response = client.get(f'/billbro/{round_data[1]}/abrechnen?schritt=2')
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
+    # Auf dem Tab Infos fuehrt «Jetzt zu tun» in den Tab, nicht auf eine eigene Seite.
+    with app.app_context():
+        db.session.get(Event, round_data[1]).datum = datetime.now() - timedelta(days=1)
+        db.session.commit()
+    page = client.get(f'/events/{round_data[1]}').text
+    assert 'BillBro abrechnen · Schritt 1 von 5' in page and '/abrechnen' not in page
+    assert f'/events/{round_data[1]}?tab=billbro#billbro-schritt' in page
+
+
+def test_member_sees_own_details_but_no_steps(app, client, round_data):
+    login(client, others(app, round_data)[0])
+    page = client.get(settle_url(round_data, 2)).text
+    assert 'id="billbro-schritt"' not in page and 'tabs--wizard' not in page
+    assert 'card__title">Deine Angaben' in page and 'Runde schliessen' not in page
+    assert 'mark_absent' not in page and 'billbro-settle.js' not in page
 
 
 def test_wizard_own_details_show_previous_values(app, client, round_data):
@@ -139,6 +169,9 @@ def test_detail_todo_names_the_open_step(app, client, round_data):
 # ---------- A2: «Angaben aendern» zeigt die bisherigen Werte ----------
 
 def test_detail_edit_own_details_is_prefilled_and_keeps_values_until_saved(app, client, round_data):
+    # Als Mitglied (nicht Organisation): die Organisation hat ihre Angaben als Schritt 1.
+    member_id = others(app, round_data)[0]
+    login(client, member_id)
     client.post(f'/billbro/{round_data[1]}/compute', data={'esstyp': 'ALLIN', 'guess_amount': '95'})
     page = client.get(f'/events/{round_data[1]}?tab=billbro').text
     assert 'angaben=aendern' in page and 'update_guess' not in page and 'name="guess_amount"' not in page
@@ -147,17 +180,23 @@ def test_detail_edit_own_details_is_prefilled_and_keeps_values_until_saved(app, 
     assert 'value="95.00"' in page and 'Abbrechen' in page
     assert re.search(r'name="esstyp" value="ALLIN" required checked', page)
     with app.app_context():  # nur ansehen aendert nichts
-        own = Participation.query.filter_by(member_id=round_data[0]).one()
+        own = Participation.query.filter_by(member_id=member_id).one()
         assert own.esstyp == Esstyp.ALLIN and own.guess_bill_amount_rappen == 9500
 
     client.post(f'/billbro/{round_data[1]}/compute', data={'esstyp': 'NORMAL', 'guess_amount': '97'})
     with app.app_context():
-        own = Participation.query.filter_by(member_id=round_data[0]).one()
+        own = Participation.query.filter_by(member_id=member_id).one()
         assert own.esstyp == Esstyp.NORMAL and own.guess_bill_amount_rappen == 9700
 
+    # Ungueltige Schaetzung: Fehler am Feld im Tab, Eingabe bleibt.
+    response = client.post(f'/billbro/{round_data[1]}/compute', data={'esstyp': 'SPARSAM', 'guess_amount': 'abc'})
+    assert response.status_code == 400 and 'id="guess_amount-error"' in response.text and 'value="abc"' in response.text
+    assert 'id="billbro-schritt"' not in response.text
+
     # Nach dem Schliessen der Runde gibt es kein Bearbeiten mehr.
-    give_guesses(app, round_data)
-    post(client, round_data, 'toggle_status')
+    with app.app_context():
+        db.session.get(Event, round_data[1]).billbro_closed = True
+        db.session.commit()
     page = client.get(f'/events/{round_data[1]}?tab=billbro&angaben=aendern').text
     assert 'name="guess_amount"' not in page and 'Die Runde ist geschlossen.' in page
 
@@ -172,7 +211,7 @@ def test_person_with_inputs_can_be_marked_absent_and_back(app, client, round_dat
     assert f'/billbro/{round_data[1]}/mark_absent/{member_id}' in page
 
     response = post(client, round_data, f'mark_absent/{member_id}')
-    assert response.location.endswith('abrechnen?schritt=2')
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     page = client.get(response.location).text
     assert 'Anwesend (2)' in page and 'Zugesagt, als abwesend markiert' in page
     assert f'/billbro/{round_data[1]}/mark_present/{member_id}' in page
@@ -181,13 +220,13 @@ def test_person_with_inputs_can_be_marked_absent_and_back(app, client, round_dat
         assert part.teilnahme is True and not part.billbro_attending
         assert part.esstyp == Esstyp.NORMAL and part.guess_bill_amount_rappen == 9500
 
-    assert post(client, round_data, f'mark_present/{member_id}').location.endswith('abrechnen?schritt=2')
+    assert post(client, round_data, f'mark_present/{member_id}').location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     assert 'Anwesend (3)' in client.get(settle_url(round_data, 2)).text
 
 
 def test_organizer_not_present_skips_own_details(app, client, round_data):
     response = post(client, round_data, f'mark_absent/{round_data[0]}')
-    assert response.location.endswith('abrechnen?schritt=2')
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     for step in (None, 1):
         page = client.get(settle_url(round_data, step)).text
         assert 'Schritt 2 von 5' in page and 'Du bist nicht als anwesend erfasst' in page
@@ -211,14 +250,14 @@ def test_back_to_attendance_keeps_bill_and_own_total(app, client, round_data):
     assert 'Schritt 3 von 5' in page and 'value="200.00"' in page and 'value="230.00"' in page
     assert 'Die gespeicherte Rechnung bleibt.' in page
     response = post(client, round_data, 'toggle_status')
-    assert response.location.endswith('abrechnen?schritt=2') and state(app, round_data) == (False, 20000, None)
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt') and state(app, round_data) == (False, 20000, None)
     assert 'Die Rechnung bleibt gespeichert.' in client.get(response.location).text
 
     # Anwesenheit aendern, wieder schliessen: GGL-Punkte folgen der neuen Anwesenheit.
     absent = others(app, round_data)[1]
     post(client, round_data, f'mark_absent/{absent}')
     response = post(client, round_data, 'toggle_status')
-    assert response.location.endswith('abrechnen?schritt=3') and state(app, round_data) == (True, 20000, None)
+    assert response.location.endswith('?tab=billbro&schritt=3#billbro-schritt') and state(app, round_data) == (True, 20000, None)
     with app.app_context():
         parts = {p.member_id: p for p in Participation.query}
         assert parts[absent].points is None and parts[absent].rank is None
@@ -231,7 +270,7 @@ def test_back_to_attendance_keeps_bill_and_own_total(app, client, round_data):
     with app.app_context():
         claims = MemberClaim.query.all()
         assert len(claims) == 1 and claims[0].creditor_member_id == round_data[0] and claims[0].expected_rappen == 11500
-    assert 'Schritt 5 von 5' in client.get(settle_url(round_data)).text
+    assert 'BillBro ist abgeschlossen. 1 Anteil ist als Forderung erfasst.' in client.get(settle_url(round_data)).text
 
 
 def test_own_total_below_bill_is_rejected_before_any_write(app, client, round_data):
@@ -256,11 +295,11 @@ def test_no_ggl_event_can_be_settled_without_organizer_attending(app, client, no
 
     # Ohne Ess-Typen schliesst die Runde nicht.
     response = post(client, no_ggl_round, 'esstypen', then='close')
-    assert response.location.endswith('abrechnen?schritt=2') and state(app, no_ggl_round)[0] is False
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt') and state(app, no_ggl_round)[0] is False
 
     # Ess-Typ setzen und eine Person als abwesend waehlen, nur speichern.
     response = post(client, no_ggl_round, 'esstypen', then='save', **{f'esstyp_{first}': 'ALLIN', f'esstyp_{second}': 'absent'})
-    assert response.location.endswith('abrechnen?schritt=2')
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     with app.app_context():
         parts = {p.member_id: p for p in Participation.query}
         assert parts[first].esstyp == Esstyp.ALLIN and parts[first].guess_bill_amount_rappen is None
@@ -270,9 +309,9 @@ def test_no_ggl_event_can_be_settled_without_organizer_attending(app, client, no
         assert any((row.extra_json or {}).get('set_by_organizer') for row in audit)
 
     # «Ist da» holt die Person zurueck; danach Ess-Typ setzen und Runde schliessen.
-    assert post(client, no_ggl_round, 'esstypen', present=str(second)).location.endswith('abrechnen?schritt=2')
+    assert post(client, no_ggl_round, 'esstypen', present=str(second)).location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     response = post(client, no_ggl_round, 'esstypen', then='close', **{f'esstyp_{second}': 'SPARSAM'})
-    assert response.location.endswith('abrechnen?schritt=3') and state(app, no_ggl_round)[0] is True
+    assert response.location.endswith('?tab=billbro&schritt=3#billbro-schritt') and state(app, no_ggl_round)[0] is True
 
     assert post(client, no_ggl_round, 'enter_bill', rechnungsbetrag='100', total_mode='suggested', paid_by='vereinskonto').status_code == 302
     assert post(client, no_ggl_round, 'accept_suggested_total').status_code == 302
@@ -288,7 +327,7 @@ def test_organizer_esstyp_rejects_invalid_value_without_partial_write(app, clien
     first, second = others(app, no_ggl_round)
     before = snapshot(app, no_ggl_round[1])
     response = post(client, no_ggl_round, 'esstypen', then='save', **{f'esstyp_{first}': 'NORMAL', f'esstyp_{second}': 'RIESIG'})
-    assert response.location.endswith('abrechnen?schritt=2')
+    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
     assert snapshot(app, no_ggl_round[1]) == before
 
 
@@ -299,10 +338,12 @@ def test_organizer_esstyp_only_for_organizer_and_only_without_ggl(app, client, r
     login(client, first)
     before = snapshot(app, no_ggl_round[1])
     response = client.post(f'/billbro/{no_ggl_round[1]}/esstypen', data={**WIZARD, 'then': 'close', f'esstyp_{second}': 'ALLIN'})
-    assert response.status_code == 302 and '/abrechnen' not in response.location
+    assert response.status_code == 302 and 'schritt' not in response.location
     assert snapshot(app, no_ggl_round[1]) == before
-    response = client.get(settle_url(no_ggl_round))
-    assert response.status_code == 302 and '/abrechnen' not in response.location
+    # Die alte Adresse leitet Mitglieder ohne Schritt-Anker in den Tab; dort stehen keine Schritte.
+    response = client.get(f'/billbro/{no_ggl_round[1]}/abrechnen')
+    assert response.status_code == 302 and response.location.endswith('?tab=billbro')
+    assert 'id="billbro-schritt"' not in client.get(settle_url(no_ggl_round, 2)).text
     assert client.post(f'/billbro/{no_ggl_round[1]}/toggle_status', data=WIZARD).status_code == 302
     assert client.post(f'/billbro/{no_ggl_round[1]}/mark_absent/{second}', data=WIZARD).status_code == 302
     assert snapshot(app, no_ggl_round[1]) == before

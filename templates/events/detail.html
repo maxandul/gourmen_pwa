@@ -6,8 +6,9 @@
 
 {# Eventdetail (UX-2, Steckbrief EVENTDETAIL.md): Titel und Statuszeile, eine Karte
    «Jetzt zu tun», Tabs Infos / BillBro / Bewertungen, am Ende Vorheriges/Naechstes
-   und «Weitere Aktionen». Die Organisation rechnet BillBro im Assistenten ab
-   (billbro.settle), nicht im Tab. #}
+   und «Weitere Aktionen». Die Organisation rechnet BillBro direkt im Tab BillBro
+   ab, Schritt fuer Schritt (events/_billbro_wizard.html, Entscheid 16.12.2026);
+   es gibt dafuer keine eigene Seite mehr. #}
 
 {% block title %}{{ em.title_label(event) }} - Gourmen{% endblock %}
 
@@ -17,6 +18,8 @@
 {% set is_attending = participation and participation.billbro_attending %}
 {% set phase_labels = {2: 'Angaben', 3: 'Rechnung', 4: 'Prüfen', 5: 'abgeschlossen'} %}
 {% set detail_url = url_for('events.detail', event_id=event.id) %}
+{# Organisation im Tab BillBro, noch nicht abgeschlossen: der Tab zeigt die Schritte. #}
+{% set wizard_active = settle is not none and not has_final %}
 
 {# Statuszeile: Restaurant · Nur Vorstand · eigene Teilnahme · BillBro-Phase #}
 {% set status_parts = (['ab ' ~ event.beginn_label] if event.beginn else []) + [em.restaurant_label(event)|string] %}
@@ -67,7 +70,8 @@
                 </form>
                 {% endcall %}
             {% endif %}
-        {% elif k == 'settle' %}
+        {% elif k == 'settle' and not wizard_active %}
+            {# Im Tab BillBro stehen die Schritte selbst; die Karte waere dort doppelt. #}
             {% if todo.step == 1 %}
                 {% set _text = 'BillBro abrechnen · Schritt 1 von 5: Deine Angaben.' %}
             {% elif todo.step == 2 %}
@@ -78,7 +82,7 @@
                 {% set _text = 'BillBro abrechnen · Schritt 4 von 5: Prüfen und abschliessen.' %}
             {% endif %}
             {% call em.next_step(_text) %}
-                <a href="{{ url_for('billbro.settle', event_id=event.id) }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro abrechnen</span></a>
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-schritt') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Zum Tab BillBro</span></a>
             {% endcall %}
         {% elif k == 'billbro_input' %}
             {% call em.next_step('Gib deinen Ess-Typ und deine Schätzung an.' if event.supports_ggl else 'Wähle deinen Ess-Typ für BillBro.') %}
@@ -100,7 +104,7 @@
         {% endif %}
 
         {# ---------- Tabs ---------- #}
-        <div class="tabs tabs--panel" aria-label="Event">
+        <div class="tabs tabs--panel{{ ' tabs--wizard' if wizard_active else '' }}" aria-label="Event">
             <nav class="tabs__nav" role="tablist">
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='info') }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'info' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'info' else 'false' }}">
                     {{ lucide_icon('file-text') }}
@@ -192,19 +196,23 @@
                         <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--outline btn--sm">Aktualisieren</a>
                     </div>
 
+                    {% if wizard_active %}
+                    {# Organisation: die fuenf Schritte direkt hier, ein Schritt auf einmal. #}
+                    {% include 'events/_billbro_wizard.html' %}
+                    {% else %}
                     {# Schritt 1 («Deine Angaben») ist persoenlich; Schritte 2-5 folgen dem Event. #}
                     {{ em.billbro_stepper(6 if has_final else (1 if billbro_phase == 2 and is_attending and not my_billbro_done else billbro_phase)) }}
-
-                    {% if is_organizer and not has_final %}
-                    <p class="wizard__hint">
-                        {% if billbro_optional %}BillBro ist bei diesem Event optional. {% endif %}
-                        Du rechnest im Assistenten Schritt für Schritt ab.
-                    </p>
-                    <p><a href="{{ url_for('billbro.settle', event_id=event.id) }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro abrechnen</span></a></p>
                     {% endif %}
 
-                    {# Eigene Angaben (Mitglieder und Organisation, wenn anwesend) #}
-                    {% if is_attending and not has_final %}
+                    {% if has_final and settle is not none %}
+                    <ul class="wizard__done">
+                        <li>{{ lucide_icon('check') }}BillBro ist abgeschlossen.{% if settle.claims_count %} {{ settle.claims_count }} {{ 'Anteil ist als Forderung' if settle.claims_count == 1 else 'Anteile sind als Forderungen' }} erfasst.{% endif %} Ändern geht über «Abrechnung korrigieren» unter «Weitere Aktionen».</li>
+                    </ul>
+                    {% endif %}
+
+                    {# Eigene Angaben der Mitglieder (die Organisation hat sie als Schritt 1) #}
+                    {% if wizard_active %}
+                    {% elif is_attending and not has_final %}
                         {# A2: «Angaben aendern» oeffnet dasselbe Formular mit den bisherigen Werten;
                            gespeichert wird erst mit «Angaben speichern», «Abbrechen» laesst alles stehen. #}
                         {% if not event.billbro_closed and (not my_billbro_done or billbro_edit_mode or (amount_error and amount_error.field == 'guess_amount')) %}
@@ -483,4 +491,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/v2/event-detail.js') }}?v=1.0.0" defer></script>
+{% if settle is not none and event.gesamtbetrag_rappen is none %}
+<script src="{{ url_for('static', filename='js/v2/billbro-settle.js') }}?v=1.1.0" defer></script>
+{% endif %}
 {% endblock %}

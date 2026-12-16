@@ -101,7 +101,8 @@
         {%- set i = loop.index %}
         <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}"{% if i == current %} aria-current="step"{% endif %}>
             <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
-            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+            {#- Auf dem Handy ist die Spalte schmaler als das Wort: sauber trennen statt mitten im Wort. #}
+            <span class="stepper__label">{% if label == 'Anwesenheit' %}Anwesen&shy;heit{% else %}{{ label }}{% endif %}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
         </li>
         {%- endfor %}
     </ol>

@@ -27,9 +27,11 @@ def _get_visible_event_or_404(event_id: int) -> Event:
 
 bp = Blueprint('billbro', __name__)
 
-# Rueckweg nach einer Aktion: der Assistent «BillBro abrechnen» schickt
-# return_to=abrechnen mit, damit die Organisation im Assistenten bleibt.
+# Rueckweg nach einer Aktion: die Schritte «BillBro abrechnen» im Tab BillBro
+# (Organisation) schicken return_to=abrechnen mit. Dann fuehrt der Rueckweg zum
+# passenden Schritt im Tab statt zu einem Anker der Mitglieder-Ansicht.
 SETTLE_RETURN = 'abrechnen'
+SETTLE_ANCHOR = 'billbro-schritt'
 
 
 # Eigener Gesamtbetrag aus dem Schritt «Rechnung»: bis zum Abschluss nur in der
@@ -44,8 +46,13 @@ def _in_settle():
 
 def _billbro_return(event_id, anchor=None, step=None):
     if _in_settle():
-        return redirect(url_for('billbro.settle', event_id=event_id, schritt=step))
+        return redirect(_settle_url(event_id, step))
     return redirect(url_for('events.detail', event_id=event_id, tab='billbro', _anchor=anchor))
+
+
+def _settle_url(event_id, step=None):
+    """Adresse eines Schritts von «BillBro abrechnen» im Tab BillBro."""
+    return url_for('events.detail', event_id=event_id, tab='billbro', schritt=step, _anchor=SETTLE_ANCHOR)
 
 
 def _own_total(event):
@@ -134,14 +141,11 @@ def _amount_error(event, field, message):
     error = dict(field=field, message=message,
                  value=request.form.get(field, '') if field else '',
                  esstyp=request.form.get('esstyp', ''))
-    if field == 'guess_amount' and not _in_settle():
-        from backend.routes.events import build_event_detail_context
-        return render_template('events/detail.html',
-                               **build_event_detail_context(event, active_tab='billbro', amount_error=error)), 400
-    # Rechnung und Gesamtbetrag gehoeren zur Organisation: zurueck in den Assistenten
-    # (ebenso die eigenen Angaben, wenn sie im Assistenten eingegeben wurden).
-    return render_template('events/billbro_settle.html',
-                           **_settle_context(event, amount_error=error)), 400
+    # Alles steht im Tab BillBro: Mitglieder sehen den Fehler an «Deine Angaben»,
+    # die Organisation im passenden Schritt (settle_context waehlt ihn aus dem Feld).
+    from backend.routes.events import build_event_detail_context
+    return render_template('events/detail.html',
+                           **build_event_detail_context(event, active_tab='billbro', amount_error=error)), 400
 
 
 def _valid_total(event, total):
@@ -226,8 +230,10 @@ def _bill_form(event, amount_error):
     )
 
 
-def _settle_context(event, amount_error=None, step_override=None):
-    """Kontext des Assistenten «BillBro abrechnen» (5 Schritte, UX-2 Nachbesserung).
+def settle_context(event, amount_error=None, step_override=None):
+    """Kontext der Schritte «BillBro abrechnen» im Tab BillBro (5 Schritte, UX-2 Nachbesserung).
+
+    Wird von ``build_event_detail_context`` fuer die Organisation aufgerufen.
 
     1 Deine Angaben, 2 Anwesenheit, 3 Rechnung, 4 Pruefen, 5 Abschluss. Der Schritt
     folgt dem Zustand des Events (``billbro_phase``); ``?schritt=`` wechselt nur
@@ -287,15 +293,16 @@ def _settle_context(event, amount_error=None, step_override=None):
 @bp.route('/<int:event_id>/abrechnen')
 @login_required
 def settle(event_id):
-    """BillBro abrechnen (Organisation): eigene Seite, ein Schritt auf einmal (UX-2)."""
+    """Fruehere eigene Seite «BillBro abrechnen»: leitet in den Tab BillBro weiter.
+
+    Seit 16.12.2026 findet das Abrechnen im Tab statt (events/_billbro_wizard.html).
+    Die Adresse bleibt fuer alte Links und Lesezeichen bestehen.
+    """
     event = _get_visible_event_or_404(event_id)
     if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Nur die Organisation kann BillBro abrechnen.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
-    if event.gesamtbetrag_rappen is not None:
-        _remember_own_total(event.id, None)
-    return render_template('events/billbro_settle.html',
-                           **_settle_context(event, step_override=request.args.get('schritt', type=int)))
+    return redirect(_settle_url(event_id, request.args.get('schritt', type=int)))
 
 @bp.route('/<int:event_id>/compute', methods=['POST'])
 @login_required

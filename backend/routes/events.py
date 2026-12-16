@@ -643,6 +643,15 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     if tab not in DETAIL_TABS or (tab == 'ratings' and not event.allow_ratings) or (tab == 'billbro' and not show_billbro_tab):
         tab = 'info'
 
+    # BillBro abrechnen findet im Tab BillBro statt (Entscheid 16.12.2026): die
+    # Organisation bekommt dort den Kontext der fuenf Schritte. ``?schritt=``
+    # blaettert nur innerhalb desselben Zustands (siehe settle_context).
+    settle = None
+    if is_organizer and tab == 'billbro':
+        from backend.routes.billbro import settle_context
+        settle = settle_context(event, amount_error=amount_error,
+                                step_override=request.args.get('schritt', type=int))
+
     # Navigation: vorheriges/naechstes Event (stabile Sortierung: datum, id)
     def neighbour(direction):
         if direction < 0:
@@ -690,6 +699,7 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         prev_event=neighbour(-1),
         next_event=neighbour(1),
         amount_error=amount_error,
+        settle=settle,
     )
 
 
