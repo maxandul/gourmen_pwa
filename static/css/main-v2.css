@@ -7195,11 +7195,36 @@ a.docs-file-row__title:hover {
   margin: 0;
 }
 
+/* Assistent im Tab (Eventdetail, Tab BillBro): Die Aktionsleiste soll auch hier
+   auf dem Handy ueber der Bottom-Nav haften. Das overflow: hidden des Tab-Rahmens
+   wuerde das verhindern; clip schneidet gleich ab, ohne einen Scrollbereich zu
+   bilden. Aeltere Browser ignorieren clip, dann steht die Leiste am Ende des
+   Schritts. */
+.tabs.tabs--panel.tabs--wizard {
+  overflow: clip;
+}
+
+.tabs--wizard .wizard {
+  scroll-margin-top: var(--space-10);
+}
+
+.tabs--wizard .wizard__actions {
+  background: var(--tabs-panel-body-bg);
+}
+
 @media (max-width: 1023px) {
   .wizard__actions {
     position: sticky;
     bottom: calc(var(--layout-bottom-nav-height) + var(--safe-area-bottom));
     z-index: var(--z-sticky);
+  }
+
+  /* Die haftende Leiste darf Fehlerzusammenfassung und fokussierte Felder nicht
+     verdecken: beim Hinscrollen (Fokus, Sprung aus der Zusammenfassung) Platz
+     in der Hoehe von Leiste plus Bottom-Nav freihalten. */
+  .wizard .error-summary,
+  .wizard .form-field {
+    scroll-margin-bottom: 18rem;
   }
 }
 
