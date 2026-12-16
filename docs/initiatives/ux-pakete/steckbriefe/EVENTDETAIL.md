@@ -31,8 +31,9 @@ Oben auf der Seite, direkt unter Titel und Statuszeile, steht immer genau
 
 | Zustand | Mitglied | Organisator |
 |---|---|---|
-| Antwort offen | **Zusagen** / Absagen (zwei Knöpfe) | wie Mitglied; zusätzlich «3 Antworten offen» |
-| Zugesagt, vor dem Anlass | keine Aufgabe: «Du bist dabei» und «Antwort ändern» | «Bearbeiten» (Nebenaktion) |
+| Antwort offen | **Zusagen** / Absagen (zwei Knöpfe) | keine Frage nach Zu- oder Absage (Entscheid 16.12.2026); fehlt die Zusage noch: **Ich bin dabei** und «Organisation tauschen» |
+| Vor dem Anlass | keine Aufgabe: «Du bist dabei» und «Antwort ändern» | ohne Restaurant: **Details erfassen** und «Organisation tauschen»; mit Restaurant ruhig: «Details ändern» und «Organisation tauschen» |
+| Am Eventtag, BillBro noch nicht begonnen | – | ohne Restaurant: **Details erfassen** («Erfasse zuerst das Restaurant»); mit Restaurant: **BillBro starten** |
 | Am Abend, Schätz-/Ess-Typ-Runde offen | **Schätzen** bzw. **Ess-Typ wählen** | **Runde schliessen**, sobald alle erfasst sind (vorher «Warten auf 2 Schätzungen») |
 | Rechnung fehlt | «Warten auf die Abrechnung» | **Rechnung eingeben** (mit Zahlweg) |
 | Gesamtbetrag offen | «Warten auf die Abrechnung» | **Gesamtbetrag bestätigen** (Vorschlag mit 7 % Trinkgeld) |
@@ -53,8 +54,10 @@ Oben auf der Seite, direkt unter Titel und Statuszeile, steht immer genau
 5. **Karte «Jetzt zu tun»** (Abschnitt 2)
 6. **Tabs** Infos / BillBro / Bewertungen (BillBro nach F2/F4, Bewertungen nach F8)
 7. Seitenende: **Vorheriges / Nächstes Event**, darunter **Weitere Aktionen**
-   (Korrektur und Verlauf, Vereinskorrektur, Event löschen), jeweils mit Folgensatz
-   und eigenem Bestätigungsdialog
+   (Abrechnung korrigieren, Korrektur-Entwürfe ansehen, Event löschen), jeweils mit
+   einem kurzen Satz, der ohne Vorwissen verständlich ist (16.12.2026: «Korrektur-Entwürfe»
+   statt «Vereinskorrektur», nur wenn es Entwürfe gibt oder die einfache Korrektur
+   gesperrt ist) und eigenem Bestätigungsdialog
 
 Keine Filterleiste. Seitenkopf-Baustein und Tabs sind seit UX-1b-3 vorhanden.
 

@@ -719,6 +719,19 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Funktion auf statt eine eigene Fehlerseite zu rendern (Status 400, Eingabe
   erhalten). Tabs sind Links (`?tab=info|billbro|ratings`), nur der aktive
   Tab wird gerendert.
+- **«Jetzt zu tun» fuer die Organisation (seit 16.12.2026):** Wer das Event
+  organisiert (`event.organisator_id`, nicht jede Person mit Bearbeitungsrecht),
+  wird nicht nach Zu- oder Absage gefragt. `todo.kind` ist bis zum Event
+  `organize` (Details erfassen, «Organisation tauschen» = Bearbeiten-Formular
+  am Anker `#organisation`), ab dem Eventtag `restaurant_first` (kein Restaurant
+  und BillBro nicht begonnen) oder `settle` (`started` False = «BillBro
+  starten»), nach dem Abschluss wie fuer alle `pay` bzw. `rate`. Fehlt der
+  Organisation die Zusage (Jahresplanung, Wechsel der Organisation), zeigt
+  `organize` einmal «Ich bin dabei». Die Karte fuehrt nur; Rechte und
+  Teilnahme-Daten sind unveraendert.
+- **«Weitere Aktionen» ohne leere Eintraege:** «Korrektur-Entwuerfe ansehen»
+  erscheint nur, wenn es Entwuerfe gibt oder die einfache Korrektur gesperrt ist
+  (`billbro_drafts_relevant` im Detail-Kontext).
 - **BillBro abrechnen im Tab (5 Schritte, seit 15.12.2026; im Tab seit
   16.12.2026):** Alles zu BillBro steht im Tab BillBro des Events
   (`/events/<id>?tab=billbro`), es gibt keine eigene Seite. Mitglieder sehen

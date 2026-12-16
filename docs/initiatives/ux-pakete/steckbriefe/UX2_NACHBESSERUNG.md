@@ -72,6 +72,24 @@ Technik (Details in `docs/CONVENTIONS.md`, «Event-Seiten (UX-2)»):
   «Pruefen» ueber `set_total` verbindlich (keine Migration).
 - Rechenlogik unveraendert (`MoneyService`: 7 % Trinkgeld, auf 10 Franken auf).
 
+### Organisation: «Jetzt zu tun» und «Weitere Aktionen» (Rueckmeldung des Nutzers, 16.12.)
+
+- **Karte «Jetzt zu tun»:** Wer das Event organisiert, wird nicht mehr nach Zu-
+  oder Absage gefragt («Als Organisator ist es nicht moeglich, abwesend zu sein»).
+  Bis zum Event: «Details erfassen» (solange das Restaurant fehlt) und
+  «Organisation tauschen» (Bearbeiten-Formular, Feld Organisation mit Hinweis).
+  Ab dem Eventtag: «BillBro starten», sobald das Restaurant erfasst ist; sonst
+  zuerst «Details erfassen». Nach dem Abschluss wie bisher zahlen bzw. bewerten.
+  Fehlt der Organisation die Zusage (Jahresplanung legt keine an; Wechsel der
+  Organisation), zeigt die Karte einmal «Ich bin dabei». Admins, die das Event
+  nicht selbst organisieren, sehen weiter «Zusagen / Absagen».
+- **«Weitere Aktionen»:** Der Satz «Du siehst vor dem Speichern, was sich aendert»
+  ist weg. «Vereinskorrektur ansehen» heisst «Korrektur-Entwuerfe ansehen», mit dem
+  Satz «Vorbereitete Korrekturen, die die Finanzen noch bestaetigen muessen.», und
+  erscheint nur noch, wenn es Entwuerfe gibt oder die einfache Korrektur gesperrt ist.
+- Tests: `tests/routes/test_event_organizer_todo.py`. Nur Python und Templates,
+  kein neuer Cache-Buster, keine Migration.
+
 ### Abrechnung korrigieren: 3 Schritte
 
 Seite `/billbro/<id>/correction`. Entwurf: Abschnitt 12. Aendern → Pruefen →
@@ -129,6 +147,18 @@ Schritt 3 «Rechnung» (neben «Bezahlt von»); Schritt 2 braeuchte dann keine E
   Die Person bekommt dann keinen Anteil. Ob die Organisation bei Monatsessen den
   Ess-Typ fuer andere setzen darf (ohne Schaetzung, ohne GGL-Punkte), ist eine
   Regelfrage fuer den Verein.
+- **Organisation ist immer dabei: nur die Karte ist umgestellt, die Daten nicht.**
+  Offen ist, ob die App die Zusage der Organisation selbst setzen soll
+  (Jahresplanung, Wechsel der Organisation, bestehende Events), ob eine Absage der
+  Organisation abgelehnt wird und ob «Ich war nicht dabei» in Schritt 1 sowie
+  «Abwesend» fuer die Organisation in Schritt 2 entfallen (heute moeglich, B4).
+  Das aendert die Regel «Wechsel der Organisation bedeutet keine Zu- oder Absage»
+  (`docs/DOMAIN.md`) und braucht fuer bestehende Events eine Datenkorrektur.
+  Eventliste («Heute»-Karte) und Dashboard fragen die Organisation ohne Antwort
+  weiterhin nach Zu- oder Absage.
+- **«Organisation tauschen» ist ein Abgeben**, kein Tausch zweier Events: Das
+  Formular setzt eine andere Person als Organisation dieses Events. Ein echter
+  Tausch (A uebernimmt Maerz von B, B den Juni von A) waere eine neue Funktion.
 - **Erste Schaetzung nach gespeicherter Rechnung.** Wer noch keine Schaetzung hat
   (z. B. nachtraeglich als anwesend markiert), darf sie auch dann einmal abgeben,
   wenn der Rechnungsbetrag schon erfasst ist – sonst schliesst die Runde nicht.

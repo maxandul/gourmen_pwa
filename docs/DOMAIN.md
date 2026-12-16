@@ -313,6 +313,14 @@ Ein Wechsel der Eventorganisation bedeutet keine Zu- oder Absage. Bestehende
 Teilnahmen, Schaetzungen und Anteile beider Mitglieder bleiben erhalten.
 Ein neues Organisationsmitglied ohne Teilnahme muss diese separat angeben.
 
+Wer ein Event organisiert, ist dabei (Entscheid 16.12.2026). Die Eventseite fragt
+die Organisation darum nicht nach Zu- oder Absage. Ihre Aufgaben der Reihe nach:
+bis zum Event die Details erfassen (z. B. Restaurant) oder die Organisation
+tauschen, am Event BillBro starten (sobald das Restaurant erfasst ist), nach dem
+Abschluss das Event bewerten. Wer nicht kommen kann, gibt die Organisation an ein
+anderes Mitglied ab. Fehlt der Organisation die Zusage noch (Jahresplanung,
+Wechsel), bestaetigt sie einmal «Ich bin dabei».
+
 
 Unbezahlte BillBro-Korrektur (U2-17b1): Die Organisation kann Gesamtbetrag
 und Zahlweg mit Grund/Vorschau korrigieren. Alte und neue Forderungen bleiben
