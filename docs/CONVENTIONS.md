@@ -741,7 +741,9 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Organisation (Schritt 2), keine Zu-/Absage-Knoepfe in der «Heute»-Karte der
   Eventliste. Neue Stellen, die `organisator_id` setzen, rufen
   `ensure_attending` auf. Nicht betroffen: Bereinigung vergangener Events und
-  «Abrechnung korrigieren» (Vergangenheit bleibt korrigierbar).
+  «Abrechnung korrigieren» (Vergangenheit bleibt korrigierbar). Bestehende
+  kommende Events: einmalige Datenmigration `u40320261216_organizer_attends`
+  (nur offene Events ab heute ohne Antwort der Organisation).
 - **«Jetzt zu tun» nach dem Abschluss: Bewerten vor Zahlen (seit 16.12.2026):**
   `rate` kommt vor `pay`. Ist der eigene Anteil noch offen, traegt `rate` ihn
   mit (`todo.claim`): Die Karte nennt den Anteil und zeigt «Zahlungsstand

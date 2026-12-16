@@ -113,10 +113,14 @@ angemeldet erfasst werden, alles andere macht keinen Sinn»):
   ein offener Anteil steht auf derselben Karte («Zahlungsstand ansehen» als
   zweiter Knopf) und wird nach der Bewertung zur eigenen Aufgabe.
 - **Bestehende Events:** Aeltere, noch kommende Events (v. a. aus der
-  Jahresplanung) haben keine Zusage der Organisation. Der Code traegt sie nicht
-  nach; dafuer braucht es eine einmalige Datenkorrektur (siehe «Fuer spaeter»).
-  Bis dahin zeigt die Karte dort «Ich bin dabei». Aeltere Daten mit abwesender
-  Organisation (B4) bleiben abrechenbar.
+  Jahresplanung) haben keine Zusage der Organisation. Die Datenmigration
+  `u40320261216_organizer_attends` traegt sie einmalig nach (vom Nutzer am
+  16.12. freigegeben): nur Events ab heute, nur solange BillBro offen ist (nicht
+  geschlossen, keine Rechnung, kein Gesamtbetrag), nur wenn die Organisation noch
+  nicht geantwortet hat. Eine ausdrueckliche Absage und vergangene Events
+  bleiben; dort zeigt die Karte «Ich bin dabei». Kein Schema, Downgrade laesst
+  die Daten stehen. Test: `tests/models/test_organizer_attends_migration.py`.
+  Aeltere Daten mit abwesender Organisation (B4) bleiben abrechenbar.
 - Nicht angefasst: Bereinigung vergangener Events («War nicht dabei»),
   «Abrechnung korrigieren» (Anwesenheit nach dem Abschluss) und das Dashboard
   (eine Absage von dort lehnt der Server ab).
@@ -178,14 +182,10 @@ Schritt 3 «Rechnung» (neben «Bezahlt von»); Schritt 2 braeuchte dann keine E
   Die Person bekommt dann keinen Anteil. Ob die Organisation bei Monatsessen den
   Ess-Typ fuer andere setzen darf (ohne Schaetzung, ohne GGL-Punkte), ist eine
   Regelfrage fuer den Verein.
-- **Organisation ist immer dabei: Datenkorrektur fuer bestehende Events offen.**
-  Die Regel ist gebaut (siehe oben). Kommende Events, die vor dieser Aenderung
-  angelegt wurden, haben teils keine Zusage der Organisation. Vorschlag: einmalige
-  Datenmigration (eigener Commit), die fuer Events ab heute ohne Antwort der
-  Organisation die Zusage eintraegt; ausdrueckliche Absagen und vergangene Events
-  bleiben unberuehrt. Braucht die Freigabe des Nutzers (Migration laeuft beim
-  Release in Production). Das Dashboard zeigt der Organisation ohne Antwort bis
-  dahin weiter «Zusagen / Absagen»; die Absage lehnt der Server ab.
+- **Organisation hatte ausdruecklich abgesagt (aeltere Daten).** Die
+  Datenmigration laesst solche Absagen stehen. Die Karte zeigt dort «Ich bin
+  dabei» und «Organisation tauschen»; das Dashboard zeigt weiter «Zusagen /
+  Absagen», eine erneute Absage lehnt der Server ab.
 - **«Organisation tauschen» ist ein Abgeben**, kein Tausch zweier Events: Das
   Formular setzt eine andere Person als Organisation dieses Events. Ein echter
   Tausch (A uebernimmt Maerz von B, B den Juni von A) waere eine neue Funktion.
