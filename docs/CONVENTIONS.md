@@ -719,18 +719,27 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Funktion auf statt eine eigene Fehlerseite zu rendern (Status 400, Eingabe
   erhalten). Tabs sind Links (`?tab=info|billbro|ratings`), nur der aktive
   Tab wird gerendert.
-- **BillBro-Assistent (5 Schritte, seit 15.12.2026):** Organisation rechnet
-  auf `/billbro/<id>/abrechnen` ab: Deine Angaben → Anwesenheit → Rechnung →
-  Pruefen → Abschluss. Ein Schritt pro Seite; der Schritt folgt aus dem
-  Zustand des Events (`billbro_phase` in `backend/routes/events.py`: Runde
+- **BillBro abrechnen im Tab (5 Schritte, seit 15.12.2026; im Tab seit
+  16.12.2026):** Alles zu BillBro steht im Tab BillBro des Events
+  (`/events/<id>?tab=billbro`), es gibt keine eigene Seite. Mitglieder sehen
+  dort «Deine Angaben», die Organisation die Schritte Deine Angaben →
+  Anwesenheit → Rechnung → Pruefen → Abschluss
+  (`templates/events/_billbro_wizard.html`, Kontext `settle` aus
+  `settle_context` in `backend/routes/billbro.py`, eingebunden von
+  `build_event_detail_context`). Ein Schritt auf einmal; der Schritt folgt aus
+  dem Zustand des Events (`billbro_phase` in `backend/routes/events.py`: Runde
   offen = 2, geschlossen ohne Rechnung = 3, mit Rechnung = 4, Gesamtbetrag
-  final = 5; Schritt 1 nur solange die Organisation anwesend ist).
+  final = 5; Schritt 1 nur solange die Organisation anwesend ist). Nach dem
+  Abschluss zeigt der Tab das Ergebnis wie fuer alle.
   `?schritt=` blaettert nur innerhalb desselben Zustands zurueck (1↔2, 3↔4),
-  nie nach vorn. Formulare des Assistenten senden `return_to=abrechnen`;
-  `_billbro_return(event_id, anchor, step)` leitet dann zum Assistenten statt
-  zum Tab zurueck. Rechenlogik bleibt in den bestehenden Routen/Services
+  nie nach vorn. Formulare der Schritte senden `return_to=abrechnen`;
+  `_billbro_return(event_id, anchor, step)` leitet dann auf
+  `?tab=billbro&schritt=<n>#billbro-schritt`. Feldfehler rendern dieselbe
+  Detailseite mit Status 400 (`_amount_error`), der Schritt folgt aus dem
+  Feld. Die fruehere Adresse `/billbro/<id>/abrechnen` leitet nur noch in den
+  Tab weiter. Rechenlogik bleibt in den bestehenden Routen/Services
   (`MoneyService`, `BillBroShareService.finalize`).
-  - Die Runde schliesst im Assistenten nur, wenn keine anwesende Person mehr
+  - Die Runde schliesst in den Schritten nur, wenn keine anwesende Person mehr
     Angaben schuldet (sonst zuerst «Abwesend» markieren). «Zurueck zur
     Anwesenheit» oeffnet die Runde wieder, die Rechnung bleibt gespeichert;
     beim erneuten Schliessen werden GGL-Raenge neu berechnet.

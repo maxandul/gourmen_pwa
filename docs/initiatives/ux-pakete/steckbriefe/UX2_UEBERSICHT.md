@@ -166,7 +166,9 @@ später), tote BillBro-Routen ohne Template (A-001, U6), RSVP-Erinnerungsempfän
    → Abschluss; A1–A4, B2–B4), **«Angaben ändern» mit bisherigen Werten** (A2),
    **Abrechnung korrigieren in 3 Schritten** mit eingetragenen Werten (A5); die
    Pflichtbestätigung zu privaten Zahlungen entfällt, ein Hinweissatz ersetzt
-   sie. PWA 3.17.6.
+   sie. PWA 3.17.6. **16.12.2026:** BillBro abrechnen steht im Tab BillBro
+   des Events statt auf einer eigenen Seite (Nutzerentscheid nach dem
+   Staging-Test; `/billbro/<id>/abrechnen` leitet weiter). PWA 3.17.7.
 7. **Offen, eigene Pakete nach dem Release:** Gestaltungsgrundsätze A6–A8 auf
    die Seiten ausrollen (Tab ohne Fläche, Tabellen randlos, Seitenrand 16 px,
    Aufklapper; entschieden, Muster auf `/demo/design-system` Abschnitte 19–21)

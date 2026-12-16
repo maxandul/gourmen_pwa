@@ -12,7 +12,7 @@ Bezeichnungen:
 
 Tests: `tests/routes/test_ux2_nachbesserung.py` (B1, B5–B8) und
 `tests/routes/test_ux2_billbro_flow.py` (Ablauf, Korrektur, Rechte).
-Keine Migration. PWA 3.17.6.
+Keine Migration. PWA 3.17.7 (3.17.6 war der Stand vom 15.12. auf Staging).
 
 ### Befunde der ersten Runde
 
@@ -26,9 +26,15 @@ Keine Migration. PWA 3.17.6.
 
 ### BillBro abrechnen: Ablauf mit 5 Schritten
 
-Seite `/billbro/<id>/abrechnen`, Template `templates/events/billbro_settle.html`.
-Entwurf dazu: `/demo/events-entwurf#billbro-neu` (Abschnitt 11), vom Nutzer am
-15.12. bestaetigt.
+**Ort (Entscheid des Nutzers vom 16.12. nach dem Staging-Test):** Alles findet im
+Tab BillBro des Events statt (`/events/<id>?tab=billbro`), Template
+`templates/events/_billbro_wizard.html`. Am 15.12. stand der Ablauf auf einer
+eigenen Seite `/billbro/<id>/abrechnen`; im Tab standen daneben weiterhin «Deine
+Angaben» und die Schrittleiste, also doppelt. Die eigene Seite ist entfernt, ihre
+Adresse leitet in den Tab weiter. Mitglieder sehen im Tab wie bisher nur «Deine
+Angaben»; nach dem Abschluss sehen alle das Ergebnis.
+Entwurf dazu: `/demo/events-entwurf#billbro-neu` (Abschnitt 11, dort noch als
+eigene Seite gezeichnet), vom Nutzer am 15.12. bestaetigt.
 
 1. **Deine Angaben:** Ess-Typ und Schaetzung der Organisation. Ohne GGL nur der
    Ess-Typ. Ist die Organisation nicht anwesend («Ich war nicht dabei»), entfaellt
@@ -132,6 +138,7 @@ Schritt 3 «Rechnung» (neben «Bezahlt von»); Schritt 2 braeuchte dann keine E
 
 Ein Skript mit In-Memory-SQLite, Testdaten und Auto-Login, Port 5055. Es liegt
 **nicht** im Repo, weil es Auto-Login enthaelt: `preview_server.py` im Notizordner
-der Session «UX-2 Events»
-(`%APPDATA%\Claude\side-session-notes\local_c70d76bf-76a2-40b6-ad3f-41d11e4703a0\`).
+der Session «UX-2 Events» (Ordner `side-session-notes\local_c70d76bf-76a2-40b6-ad3f-41d11e4703a0\`
+im Datenordner der Claude-App; seit 16.12. unter
+`%LOCALAPPDATA%\Claude-Data\…`, vorher `%APPDATA%\Claude\`).
 Start: `python preview_server.py <worktree> 5055`.
