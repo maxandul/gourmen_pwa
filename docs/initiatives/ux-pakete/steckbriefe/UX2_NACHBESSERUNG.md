@@ -37,10 +37,12 @@ Entwurf dazu: `/demo/events-entwurf#billbro-neu` (Abschnitt 11, dort noch als
 eigene Seite gezeichnet), vom Nutzer am 15.12. bestaetigt.
 
 1. **Deine Angaben:** Ess-Typ und Schaetzung der Organisation. Ohne GGL nur der
-   Ess-Typ. Ist die Organisation nicht anwesend («Ich war nicht dabei»), entfaellt
-   der Schritt.
+   Ess-Typ. «Ich war nicht dabei» gibt es nur fuer Berechtigte, die das Event
+   nicht selbst organisieren (z. B. Admin); dann entfaellt der Schritt. Wer
+   organisiert, ist dabei (Entscheid 16.12.).
 2. **Anwesenheit:** Liste «Fertig» / «Angaben fehlen». Jede Person laesst sich bis
-   zum Abschluss als «Abwesend» oder «Ist da» markieren (B2). Die Organisation sieht
+   zum Abschluss als «Abwesend» oder «Ist da» markieren (B2), ausser die
+   Organisation selbst (Zeile «organisiert», ohne «Abwesend»). Die Organisation sieht
    die Schaetzungen der anderen nicht. Abwesende stehen im Aufklapper «Nicht
    anwesend». Ohne GGL setzt die Organisation hier die Ess-Typen fuer andere (B4).
    «Runde schliessen und weiter» geht erst, wenn niemand Anwesendes mehr Angaben
@@ -89,6 +91,35 @@ Technik (Details in `docs/CONVENTIONS.md`, «Event-Seiten (UX-2)»):
   erscheint nur noch, wenn es Entwuerfe gibt oder die einfache Korrektur gesperrt ist.
 - Tests: `tests/routes/test_event_organizer_todo.py`. Nur Python und Templates,
   kein neuer Cache-Buster, keine Migration.
+
+### Wer organisiert, ist dabei (Entscheide des Nutzers, 16.12., zweite Runde)
+
+Der Nutzer hat die offene Regelfrage entschieden («Der Organisator soll direkt als
+angemeldet erfasst werden, alles andere macht keinen Sinn»):
+
+- **Zusage automatisch:** Event erfassen (wie bisher), neu auch Jahresplanung und
+  Wechsel der Organisation (`EventOrganizerService.ensure_attending`). Beim
+  Wechsel bleibt die Antwort der bisherigen Organisation; eine fruehere Absage
+  der neuen Organisation wird zur Zusage. Nach «Runde schliessen» oder mit
+  Abrechnung aendert der Wechsel keine Teilnahme mehr.
+- **Keine Absage, kein «Abwesend»:** `events.rsvp` und
+  `BillBroAttendanceService.mark` lehnen es fuer die Organisation ab und
+  verweisen auf «Organisation tauschen». «Ich war nicht dabei» (Schritt 1) und
+  «Abwesend» in der eigenen Zeile (Schritt 2, auch in der Ess-Typ-Auswahl ohne
+  GGL) werden der Organisation nicht mehr angeboten. Die «Heute»-Karte der
+  Eventliste fragt die Organisation nicht mehr.
+- **Text am Eventtag:** «Nach dem Essen kannst du hier BillBro starten.»
+- **Bewerten vor Zahlen:** Nach dem Abschluss kommt fuer alle zuerst «Bewerten»;
+  ein offener Anteil steht auf derselben Karte («Zahlungsstand ansehen» als
+  zweiter Knopf) und wird nach der Bewertung zur eigenen Aufgabe.
+- **Bestehende Events:** Aeltere, noch kommende Events (v. a. aus der
+  Jahresplanung) haben keine Zusage der Organisation. Der Code traegt sie nicht
+  nach; dafuer braucht es eine einmalige Datenkorrektur (siehe «Fuer spaeter»).
+  Bis dahin zeigt die Karte dort «Ich bin dabei». Aeltere Daten mit abwesender
+  Organisation (B4) bleiben abrechenbar.
+- Nicht angefasst: Bereinigung vergangener Events («War nicht dabei»),
+  «Abrechnung korrigieren» (Anwesenheit nach dem Abschluss) und das Dashboard
+  (eine Absage von dort lehnt der Server ab).
 
 ### Abrechnung korrigieren: 3 Schritte
 
@@ -147,15 +178,14 @@ Schritt 3 «Rechnung» (neben «Bezahlt von»); Schritt 2 braeuchte dann keine E
   Die Person bekommt dann keinen Anteil. Ob die Organisation bei Monatsessen den
   Ess-Typ fuer andere setzen darf (ohne Schaetzung, ohne GGL-Punkte), ist eine
   Regelfrage fuer den Verein.
-- **Organisation ist immer dabei: nur die Karte ist umgestellt, die Daten nicht.**
-  Offen ist, ob die App die Zusage der Organisation selbst setzen soll
-  (Jahresplanung, Wechsel der Organisation, bestehende Events), ob eine Absage der
-  Organisation abgelehnt wird und ob «Ich war nicht dabei» in Schritt 1 sowie
-  «Abwesend» fuer die Organisation in Schritt 2 entfallen (heute moeglich, B4).
-  Das aendert die Regel «Wechsel der Organisation bedeutet keine Zu- oder Absage»
-  (`docs/DOMAIN.md`) und braucht fuer bestehende Events eine Datenkorrektur.
-  Eventliste («Heute»-Karte) und Dashboard fragen die Organisation ohne Antwort
-  weiterhin nach Zu- oder Absage.
+- **Organisation ist immer dabei: Datenkorrektur fuer bestehende Events offen.**
+  Die Regel ist gebaut (siehe oben). Kommende Events, die vor dieser Aenderung
+  angelegt wurden, haben teils keine Zusage der Organisation. Vorschlag: einmalige
+  Datenmigration (eigener Commit), die fuer Events ab heute ohne Antwort der
+  Organisation die Zusage eintraegt; ausdrueckliche Absagen und vergangene Events
+  bleiben unberuehrt. Braucht die Freigabe des Nutzers (Migration laeuft beim
+  Release in Production). Das Dashboard zeigt der Organisation ohne Antwort bis
+  dahin weiter «Zusagen / Absagen»; die Absage lehnt der Server ab.
 - **«Organisation tauschen» ist ein Abgeben**, kein Tausch zweier Events: Das
   Formular setzt eine andere Person als Organisation dieses Events. Ein echter
   Tausch (A uebernimmt Maerz von B, B den Juni von A) waere eine neue Funktion.

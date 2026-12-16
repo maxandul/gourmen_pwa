@@ -309,17 +309,27 @@ Mitglieds (F2). Ergaenzt Vereinsfunktion/Organisation, ist kein Systemadminstatu
 Vergabe-/Entzugsverlauf bleibt erhalten. Erste Umsetzung: Reisedokumente lesen,
 weiterhin mit erneuter Identitaetsbestaetigung und begrenzter Feldmenge.
 
-Ein Wechsel der Eventorganisation bedeutet keine Zu- oder Absage. Bestehende
-Teilnahmen, Schaetzungen und Anteile beider Mitglieder bleiben erhalten.
-Ein neues Organisationsmitglied ohne Teilnahme muss diese separat angeben.
+Wer ein Event organisiert, ist dabei (Entscheid 16.12.2026). Die App traegt die
+Zusage der Organisation selbst ein: beim Erfassen des Events, in der
+Jahresplanung und beim Wechsel der Organisation. Die Organisation kann nicht
+absagen und im BillBro nicht als abwesend markiert werden. Wer nicht kommen kann,
+gibt zuerst die Organisation an ein anderes Mitglied ab («Organisation tauschen»);
+danach ist eine Absage wieder moeglich.
 
-Wer ein Event organisiert, ist dabei (Entscheid 16.12.2026). Die Eventseite fragt
-die Organisation darum nicht nach Zu- oder Absage. Ihre Aufgaben der Reihe nach:
-bis zum Event die Details erfassen (z. B. Restaurant) oder die Organisation
-tauschen, am Event BillBro starten (sobald das Restaurant erfasst ist), nach dem
-Abschluss das Event bewerten. Wer nicht kommen kann, gibt die Organisation an ein
-anderes Mitglied ab. Fehlt der Organisation die Zusage noch (Jahresplanung,
-Wechsel), bestaetigt sie einmal «Ich bin dabei».
+Wechsel der Eventorganisation: Das neue Organisationsmitglied ist damit
+angemeldet (ersetzt die fruehere Regel «ein Wechsel bedeutet keine Zu- oder
+Absage»). Die Antwort des bisherigen Mitglieds sowie bestehende Schaetzungen und
+Anteile bleiben erhalten. Ist die BillBro-Runde schon geschlossen oder
+abgerechnet, aendert der Wechsel keine Teilnahme mehr; dort gilt die Korrektur.
+
+Aufgaben der Organisation auf der Eventseite, der Reihe nach: bis zum Event die
+Details erfassen (z. B. Restaurant) oder die Organisation tauschen, am Event
+nach dem Essen BillBro starten (sobald das Restaurant erfasst ist), nach dem
+Abschluss das Event bewerten. Aeltere Events koennen noch ohne Zusage der
+Organisation sein; dort bestaetigt sie einmal «Ich bin dabei».
+
+Nach dem Abschluss kommt fuer alle zuerst «Bewerten», dann ein noch offener
+Anteil (Entscheid 16.12.2026). Der offene Anteil steht auf der Karte dabei.
 
 
 Unbezahlte BillBro-Korrektur (U2-17b1): Die Organisation kann Gesamtbetrag

@@ -725,10 +725,27 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   `organize` (Details erfassen, «Organisation tauschen» = Bearbeiten-Formular
   am Anker `#organisation`), ab dem Eventtag `restaurant_first` (kein Restaurant
   und BillBro nicht begonnen) oder `settle` (`started` False = «BillBro
-  starten»), nach dem Abschluss wie fuer alle `pay` bzw. `rate`. Fehlt der
-  Organisation die Zusage (Jahresplanung, Wechsel der Organisation), zeigt
-  `organize` einmal «Ich bin dabei». Die Karte fuehrt nur; Rechte und
-  Teilnahme-Daten sind unveraendert.
+  starten», Text «Nach dem Essen kannst du hier BillBro starten.»), nach dem
+  Abschluss wie fuer alle `rate` bzw. `pay`. `organize` zeigt «Ich bin dabei»
+  nur noch fuer aeltere Events ohne Zusage der Organisation.
+- **Wer organisiert, ist dabei (seit 16.12.2026):**
+  `EventOrganizerService` (`backend/services/event_organizer.py`).
+  `ensure_attending(event)` setzt die Zusage der Organisation (ohne Commit) beim
+  Erfassen, in der Jahresplanung und beim Wechsel der Organisation im
+  Bearbeiten-Formular; nicht mehr nach «Runde schliessen» oder mit Abrechnung,
+  weil dort Anteile und Punkte an der Anwesenheit haengen. Eine Absage der
+  Organisation lehnt `events.rsvp` ab (`ORGANIZER_DECLINE_MESSAGE`, bei
+  XMLHttpRequest Status 409), «Abwesend» lehnt `BillBroAttendanceService.mark`
+  ab (`ORGANIZER_ABSENT_MESSAGE`). Die Vorlagen bieten beides gar nicht an:
+  kein «Ich war nicht dabei» in Schritt 1, kein «Abwesend» in der Zeile der
+  Organisation (Schritt 2), keine Zu-/Absage-Knoepfe in der «Heute»-Karte der
+  Eventliste. Neue Stellen, die `organisator_id` setzen, rufen
+  `ensure_attending` auf. Nicht betroffen: Bereinigung vergangener Events und
+  «Abrechnung korrigieren» (Vergangenheit bleibt korrigierbar).
+- **«Jetzt zu tun» nach dem Abschluss: Bewerten vor Zahlen (seit 16.12.2026):**
+  `rate` kommt vor `pay`. Ist der eigene Anteil noch offen, traegt `rate` ihn
+  mit (`todo.claim`): Die Karte nennt den Anteil und zeigt «Zahlungsstand
+  ansehen» als zweiten Knopf. Nach der Bewertung folgt `pay`.
 - **«Weitere Aktionen» ohne leere Eintraege:** «Korrektur-Entwuerfe ansehen»
   erscheint nur, wenn es Entwuerfe gibt oder die einfache Korrektur gesperrt ist
   (`billbro_drafts_relevant` im Detail-Kontext).
@@ -742,7 +759,7 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   `build_event_detail_context`). Ein Schritt auf einmal; der Schritt folgt aus
   dem Zustand des Events (`billbro_phase` in `backend/routes/events.py`: Runde
   offen = 2, geschlossen ohne Rechnung = 3, mit Rechnung = 4, Gesamtbetrag
-  final = 5; Schritt 1 nur solange die Organisation anwesend ist). Nach dem
+  final = 5; Schritt 1 nur solange die Person, die abrechnet, anwesend ist). Nach dem
   Abschluss zeigt der Tab das Ergebnis wie fuer alle.
   `?schritt=` blaettert nur innerhalb desselben Zustands zurueck (1↔2, 3↔4),
   nie nach vorn. Formulare der Schritte senden `return_to=abrechnen`;

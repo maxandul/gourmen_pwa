@@ -31,14 +31,14 @@ Oben auf der Seite, direkt unter Titel und Statuszeile, steht immer genau
 
 | Zustand | Mitglied | Organisator |
 |---|---|---|
-| Antwort offen | **Zusagen** / Absagen (zwei Knöpfe) | keine Frage nach Zu- oder Absage (Entscheid 16.12.2026); fehlt die Zusage noch: **Ich bin dabei** und «Organisation tauschen» |
+| Antwort offen | **Zusagen** / Absagen (zwei Knöpfe) | keine Frage nach Zu- oder Absage (Entscheid 16.12.2026): die App trägt die Zusage selbst ein, eine Absage gibt es nicht. Nur ältere Events ohne Zusage: **Ich bin dabei** und «Organisation tauschen» |
 | Vor dem Anlass | keine Aufgabe: «Du bist dabei» und «Antwort ändern» | ohne Restaurant: **Details erfassen** und «Organisation tauschen»; mit Restaurant ruhig: «Details ändern» und «Organisation tauschen» |
-| Am Eventtag, BillBro noch nicht begonnen | – | ohne Restaurant: **Details erfassen** («Erfasse zuerst das Restaurant»); mit Restaurant: **BillBro starten** |
+| Am Eventtag, BillBro noch nicht begonnen | – | ohne Restaurant: **Details erfassen** («Erfasse zuerst das Restaurant»); mit Restaurant: «Nach dem Essen kannst du hier BillBro starten.», **BillBro starten** |
 | Am Abend, Schätz-/Ess-Typ-Runde offen | **Schätzen** bzw. **Ess-Typ wählen** | **Runde schliessen**, sobald alle erfasst sind (vorher «Warten auf 2 Schätzungen») |
 | Rechnung fehlt | «Warten auf die Abrechnung» | **Rechnung eingeben** (mit Zahlweg) |
 | Gesamtbetrag offen | «Warten auf die Abrechnung» | **Gesamtbetrag bestätigen** (Vorschlag mit 7 % Trinkgeld) |
-| Abgeschlossen, Anteil offen | «Dein Anteil CHF 84.00 an <Empfänger>», **Zahlungsstand ansehen** | wie Mitglied |
-| Abgeschlossen, bewertbar | **Bewerten** | wie Mitglied |
+| Abgeschlossen, bewertbar | **Bewerten**; ist der Anteil noch offen, steht er dabei, mit «Zahlungsstand ansehen» als zweitem Knopf (Entscheid 16.12.2026: Bewerten vor Zahlen) | wie Mitglied |
+| Abgeschlossen, bewertet oder nicht bewertbar, Anteil offen | «Dein Anteil CHF 84.00 an <Empfänger>», **Zahlungsstand ansehen** | wie Mitglied |
 | Bewertung noch nicht möglich | «Bewerten ab dem Eventtag» (F6) | wie Mitglied |
 | Alles erledigt | keine Karte | keine Karte |
 | Vor dem Beitritt | «Vor deinem Beitritt, keine Teilnahme möglich» | – |
