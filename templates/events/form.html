@@ -50,7 +50,9 @@
                         {{ field(form.audience, input_class='form-field__select') }}
                     </div>
                     <p class="form-field__help" data-audience-fixed{% if not board_only %} hidden{% endif %}>Sichtbarkeit: Nur Vorstand. Vorstandssitzungen sind immer nur für den Vorstand sichtbar.</p>
-                    {{ field(form.organisator_id, input_class='form-field__select') }}
+                    <div id="organisation">
+                        {{ field(form.organisator_id, input_class='form-field__select', help='Kannst du nicht kommen? Wähle hier, wer das Event an deiner Stelle organisiert.' if editing and event.organisator_id == current_user.id else None) }}
+                    </div>
                     <div class="form-field">
                         <label class="choice-list__option">{{ form.allow_ratings() }} {{ form.allow_ratings.label.text }}</label>
                         <small class="form-field__help">Anwesende können das Event ab dem Eventtag bewerten. Ohne Bewertungen zählt das Event in keiner Bewertungsstatistik.</small>

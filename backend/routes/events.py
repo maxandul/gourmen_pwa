@@ -599,6 +599,17 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         ).first()
     has_own_billbro_claim = own_claim is not None and own_claim.creditor_member_id is None
     billbro_form = BillBroForm() if can_access_billbro else None
+    # «Weitere Aktionen»: Korrektur-Entwuerfe nur, wenn es welche gibt oder die
+    # einfache Korrektur gesperrt ist (sonst fuehrt der Eintrag ins Leere).
+    can_read_drafts = AreaPermissionService.has_scope(current_user, 'accounting_read')
+    drafts_relevant = False
+    if has_final and event.is_paid_by_club and can_read_drafts:
+        from backend.models.billbro_correction_draft import BillBroCorrectionDraft
+        from backend.services.billbro_correction import BillBroCorrectionService
+        drafts_relevant = (
+            BillBroCorrectionDraft.query.filter_by(event_id=event.id).first() is not None
+            or BillBroCorrectionService.needs_finance_path(event)
+        )
 
     # Bewertungen (F6: ab dem Eventtag, nur Anwesende und Organisation)
     ratings = event.get_ratings()
@@ -616,17 +627,27 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     billbro_edit_mode = (request.args.get('angaben') == 'aendern' and my_billbro_done
                          and not event.billbro_closed and not has_final)
     answered = bool(participation and participation.responded_at)
+    # Wer organisiert, wird nicht nach Zu- oder Absage gefragt (Entscheid 16.12.2026):
+    # bis zum Event Details erfassen oder die Organisation tauschen, am Event BillBro
+    # starten (Restaurant zuerst), nach dem Abschluss bewerten.
+    organizes = event.organisator_id == current_user.id
+    has_restaurant = bool(event.restaurant or event.place_name)
     todo = None
     if not beitritt_ok:
         todo = {'kind': 'before_join'}
+    elif organizes and (not event_day_reached or (event_day == today and not answered)):
+        todo = {'kind': 'organize', 'confirmed': bool(answered and participation.teilnahme),
+                'has_restaurant': has_restaurant}
     elif not event_day_reached or (event_day == today and not answered):
         if not answered:
             todo = {'kind': 'rsvp', 'open_count': len(groups['open'])}
     if todo is None and beitritt_ok and event_day_reached:
         billbro_relevant = not billbro_optional or billbro_started
-        if is_organizer and billbro_relevant and not has_final:
+        if is_organizer and billbro_relevant and not has_final and not billbro_started and not has_restaurant:
+            todo = {'kind': 'restaurant_first'}
+        elif is_organizer and billbro_relevant and not has_final:
             step = 1 if (phase == 2 and is_attending and not my_billbro_done) else phase
-            todo = {'kind': 'settle', 'phase': phase, 'step': step,
+            todo = {'kind': 'settle', 'phase': phase, 'step': step, 'started': billbro_started,
                     'pending': len(pending), 'attending': len(attending)}
         elif is_attending and billbro_relevant and phase == 2 and participation in pending:
             todo = {'kind': 'billbro_input'}
@@ -688,7 +709,8 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         own_claim=own_claim,
         has_own_billbro_claim=has_own_billbro_claim,
         private_reminders=private_reminders,
-        can_read_billbro_drafts=AreaPermissionService.has_scope(current_user, 'accounting_read'),
+        can_read_billbro_drafts=can_read_drafts,
+        billbro_drafts_relevant=drafts_relevant,
         average_ratings=average_ratings,
         user_rating=user_rating,
         event_ratings=ratings_sorted,

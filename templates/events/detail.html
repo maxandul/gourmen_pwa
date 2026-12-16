@@ -49,6 +49,34 @@
         {% set k = todo.kind %}
         {% if k == 'before_join' %}
             {{ em.next_step('Das Event liegt vor deinem Beitritt, darum ist keine Teilnahme möglich.', quiet=True) }}
+        {% elif k == 'organize' %}
+            {# Wer organisiert, wird nicht nach Zu- oder Absage gefragt (Entscheid 16.12.2026). #}
+            {% set swap_url = url_for('events.edit', event_id=event.id, _anchor='organisation') %}
+            {% if not todo.confirmed %}
+                {% call em.next_step('Du organisierst dieses Event. Bestätige, dass du dabei bist.') %}
+                <form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="rsvp-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ detail_url }}">
+                    <button type="submit" name="teilnahme" value="true" class="btn btn--primary">{{ lucide_icon('check') }}<span>Ich bin dabei</span></button>
+                </form>
+                <a href="{{ swap_url }}" class="btn btn--outline">{{ lucide_icon('users') }}<span>Organisation tauschen</span></a>
+                {% endcall %}
+            {% elif not todo.has_restaurant %}
+                {% call em.next_step('Du organisierst dieses Event. Erfasse die Details, zum Beispiel das Restaurant.') %}
+                <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--primary">{{ lucide_icon('square-pen') }}<span>Details erfassen</span></a>
+                <a href="{{ swap_url }}" class="btn btn--outline">{{ lucide_icon('users') }}<span>Organisation tauschen</span></a>
+                {% endcall %}
+            {% else %}
+                {% set _text %}Du organisierst dieses Event im {{ em.restaurant_label(event) }}.{% if event.supports_ggl %} Am Eventtag startest du hier BillBro.{% endif %}{% endset %}
+                {% call em.next_step(_text, quiet=True) %}
+                <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--outline">{{ lucide_icon('square-pen') }}<span>Details ändern</span></a>
+                <a href="{{ swap_url }}" class="btn btn--outline">{{ lucide_icon('users') }}<span>Organisation tauschen</span></a>
+                {% endcall %}
+            {% endif %}
+        {% elif k == 'restaurant_first' %}
+            {% call em.next_step('Erfasse zuerst das Restaurant. Danach kannst du BillBro starten.') %}
+                <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--primary">{{ lucide_icon('square-pen') }}<span>Details erfassen</span></a>
+            {% endcall %}
         {% elif k == 'rsvp' %}
             {% set _text %}Kommst du am {{ em.date_label(event) }}?{% if is_organizer and todo.open_count > 1 %} Noch {{ todo.open_count }} Antworten offen.{% endif %}{% endset %}
             {% call em.next_step(_text) %}{{ em.rsvp_buttons(event, detail_url) }}{% endcall %}
@@ -72,7 +100,9 @@
             {% endif %}
         {% elif k == 'settle' and not wizard_active %}
             {# Im Tab BillBro stehen die Schritte selbst; die Karte waere dort doppelt. #}
-            {% if todo.step == 1 %}
+            {% if not todo.started %}
+                {% set _text = 'Das Restaurant ist erfasst. Jetzt kannst du BillBro starten.' %}
+            {% elif todo.step == 1 %}
                 {% set _text = 'BillBro abrechnen · Schritt 1 von 5: Deine Angaben.' %}
             {% elif todo.step == 2 %}
                 {% set _text %}BillBro abrechnen · Schritt 2 von 5: Anwesenheit prüfen. {{ todo.attending - todo.pending }} von {{ todo.attending }} Anwesenden sind fertig.{% endset %}
@@ -82,7 +112,7 @@
                 {% set _text = 'BillBro abrechnen · Schritt 4 von 5: Prüfen und abschliessen.' %}
             {% endif %}
             {% call em.next_step(_text) %}
-                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-schritt') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Zum Tab BillBro</span></a>
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-schritt') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>{{ 'Zum Tab BillBro' if todo.started else 'BillBro starten' }}</span></a>
             {% endcall %}
         {% elif k == 'billbro_input' %}
             {% call em.next_step('Gib deinen Ess-Typ und deine Schätzung an.' if event.supports_ggl else 'Wähle deinen Ess-Typ für BillBro.') %}
@@ -454,7 +484,8 @@
 
         {# ---------- Weitere Aktionen ---------- #}
         {% set can_correct = is_organizer and has_final %}
-        {% set can_drafts = can_read_billbro_drafts and event.is_paid_by_club and has_final %}
+        {# Entwuerfe nur zeigen, wenn es sie gibt oder die einfache Korrektur gesperrt ist. #}
+        {% set can_drafts = can_read_billbro_drafts and event.is_paid_by_club and has_final and billbro_drafts_relevant %}
         {% set can_delete = current_user.is_admin() and not (event.datum.date() < today_date) %}
         {% set more_count = [can_correct, can_drafts, can_delete]|select|list|length %}
         {% if more_count %}
@@ -465,13 +496,13 @@
                     {% if can_correct %}
                     <li class="more-actions__item">
                         <a href="{{ url_for('billbro.correction', event_id=event.id) }}" class="btn btn--outline btn--sm">Abrechnung korrigieren</a>
-                        <p class="more-actions__text">Beträge, Zahlweg, Anwesenheit oder Ess-Typen ändern. Du siehst vor dem Speichern, was sich ändert.</p>
+                        <p class="more-actions__text">Beträge, Zahlweg, Anwesenheit oder Ess-Typen ändern.</p>
                     </li>
                     {% endif %}
                     {% if can_drafts %}
                     <li class="more-actions__item">
-                        <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}" class="btn btn--outline btn--sm">Vereinskorrektur ansehen</a>
-                        <p class="more-actions__text">Entwürfe bei schon erfassten Zahlungen; die Abrechnung ändert sich erst nach der Prüfung.</p>
+                        <a href="{{ url_for('billbro.correction_drafts', event_id=event.id) }}" class="btn btn--outline btn--sm">Korrektur-Entwürfe ansehen</a>
+                        <p class="more-actions__text">Vorbereitete Korrekturen, die die Finanzen noch bestätigen müssen.</p>
                     </li>
                     {% endif %}
                     {% if can_delete %}
