@@ -23,6 +23,7 @@ from backend.services.retro_cleanup import RetroCleanupService
 from backend.services.monatsessen_stats import get_monatsessen_statistics
 from backend.forms.rating import EventRatingForm
 from backend.forms.event import EventForm, apply_event_form
+from backend.services.event_organizer import EventOrganizerService, ORGANIZER_DECLINE_MESSAGE
 
 bp = Blueprint('events', __name__)
 
@@ -352,13 +353,16 @@ def create_year_planning():
             continue
         chosen = request.form.get(f"organisator_{row['month']}", type=int)
         organizer_id = chosen if chosen in active_ids else row['organizer'].id
-        db.session.add(Event(
+        event = Event(
             datum=datetime.combine(row['day'], datetime.max.time().replace(microsecond=0)),
             event_typ=EventType.MONATSESSEN,
             organisator_id=organizer_id,
             season=year,
             published=True,
-        ))
+        )
+        db.session.add(event)
+        # Wer organisiert, ist dabei: die Zusage steht von Anfang an.
+        EventOrganizerService.ensure_attending(event)
         created += 1
     if not created:
         flash(f'Für {year} sind alle Monatsessen bereits angelegt.', 'info')
@@ -653,10 +657,11 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
             todo = {'kind': 'billbro_input'}
         elif is_attending and billbro_relevant and not has_final:
             todo = {'kind': 'billbro_wait', 'phase': phase}
+        elif can_rate and not user_rating:
+            # Bewerten geht direkt nach dem Abschluss; ein offener Anteil steht dabei.
+            todo = {'kind': 'rate', 'claim': own_claim if _claim_needs_payment(own_claim) else None}
         elif _claim_needs_payment(own_claim):
             todo = {'kind': 'pay', 'claim': own_claim}
-        elif can_rate and not user_rating:
-            todo = {'kind': 'rate'}
     if todo is None and beitritt_ok and answered and not event_day_reached:
         todo = {'kind': 'answered', 'yes': bool(participation.teilnahme)}
 
@@ -816,12 +821,8 @@ def new():
         event = Event(published=True)
         apply_event_form(event, form)
         db.session.add(event)
-        db.session.flush()
-        # Organisation nimmt automatisch teil (wie bisher)
-        db.session.add(Participation(
-            member_id=event.organisator_id, event_id=event.id,
-            teilnahme=True, responded_at=datetime.utcnow(),
-        ))
+        # Organisation nimmt automatisch teil
+        EventOrganizerService.ensure_attending(event)
         db.session.commit()
         from backend.services.security import SecurityService, AuditAction
         SecurityService.log_audit_event(AuditAction.ADMIN_CREATE_EVENT, 'event', event.id)
@@ -853,7 +854,10 @@ def edit(event_id):
             before_cal = CalendarFeedService.calendar_relevant_state(event)
             old_organizer_id = event.organisator_id
             apply_event_form(event, form, keep_time=event.datum.time())
-            # Organisation wechseln aendert keine Zu- oder Absagen.
+            # Wer neu organisiert, ist dabei (Zusage gesetzt, solange BillBro offen ist);
+            # die Antwort der bisherigen Organisation bleibt, wie sie war.
+            organizer_joined = (old_organizer_id != event.organisator_id
+                                and EventOrganizerService.ensure_attending(event))
             after_cal = CalendarFeedService.calendar_relevant_state(event)
             CalendarFeedService.bump_sequence_if_changed(event, before_cal, after_cal)
             db.session.commit()
@@ -879,8 +883,12 @@ def edit(event_id):
                     'new_organizer_name': new_name,
                 }
             )
-            flash(f'Event gespeichert. Organisation geändert: {old_name} → {new_name}. '
-                  'Bestehende Zu- und Absagen bleiben unverändert; fehlende Teilnahme bitte separat angeben.', 'success')
+            if organizer_joined:
+                note = f'{new_name} ist jetzt angemeldet. Die Antwort von {old_name} bleibt, wie sie war.'
+            else:
+                # Zusage war schon da, oder BillBro ist geschlossen bzw. abgerechnet (A-033).
+                note = 'Bestehende Zu- und Absagen bleiben unverändert.'
+            flash(f'Event gespeichert. Organisation geändert: {old_name} → {new_name}. {note}', 'success')
         else:
             flash('Event gespeichert', 'success')
         return redirect(url_for('events.detail', event_id=event_id))
@@ -925,7 +933,22 @@ def rsvp(event_id):
         member_id=current_user.id,
         event_id=event_id
     ).first()
-    
+
+    # Knoepfe «Zusagen»/«Absagen» senden den Wert; ohne Wert wie bisher umschalten
+    requested = request.form.get('teilnahme')
+    if requested in ('true', 'false'):
+        wants_to_attend = requested == 'true'
+    else:
+        wants_to_attend = not (participation and participation.teilnahme)
+
+    # Wer organisiert, ist dabei: keine Absage, zuerst die Organisation abgeben.
+    if not wants_to_attend and EventOrganizerService.is_organizer(event, current_user.id):
+        db.session.rollback()
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'success': False, 'message': ORGANIZER_DECLINE_MESSAGE}), 409
+        flash(ORGANIZER_DECLINE_MESSAGE, 'error')
+        return redirect(url_for('events.detail', event_id=event_id))
+
     if not participation:
         participation = Participation(
             member_id=current_user.id,
@@ -933,13 +956,8 @@ def rsvp(event_id):
             teilnahme=False
         )
         db.session.add(participation)
-    
-    # Knoepfe «Zusagen»/«Absagen» senden den Wert; ohne Wert wie bisher umschalten
-    requested = request.form.get('teilnahme')
-    if requested in ('true', 'false'):
-        participation.teilnahme = requested == 'true'
-    else:
-        participation.teilnahme = not participation.teilnahme
+
+    participation.teilnahme = wants_to_attend
     participation.responded_at = datetime.utcnow()
     
     db.session.commit()

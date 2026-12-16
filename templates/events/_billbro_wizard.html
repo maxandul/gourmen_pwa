@@ -33,14 +33,14 @@
 {{ url_for('events.detail', event_id=event.id, tab='billbro', schritt=number, _anchor='billbro-schritt') }}
 {%- endmacro %}
 
-{% macro esstyp_select(member, selected, form_id) -%}
+{% macro esstyp_select(member, selected, form_id, can_be_absent=True) -%}
 <label class="sr-only" for="esstyp_{{ member.id }}">Ess-Typ {{ member.display_spirit_rufname }}</label>
 <select class="form-field__select" id="esstyp_{{ member.id }}" name="esstyp_{{ member.id }}" form="{{ form_id }}">
     <option value=""{% if not selected %} selected{% endif %}>Ess-Typ …</option>
     {% for value, label in [('SPARSAM', 'Sparsam'), ('NORMAL', 'Normal'), ('ALLIN', 'All-In')] %}
     <option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label }}</option>
     {% endfor %}
-    <option value="absent">Abwesend</option>
+    {% if can_be_absent %}<option value="absent">Abwesend</option>{% endif %}
 </select>
 {%- endmacro %}
 
@@ -89,11 +89,15 @@
             </div>
             {% endif %}
         </form>
+        {# Wer organisiert, ist dabei (Entscheid 16.12.2026): «Ich war nicht dabei» nur fuer
+           Berechtigte, die das Event nicht selbst organisieren. #}
+        {% if event.organisator_id != current_user.id %}
         <form method="POST" action="{{ url_for('billbro.mark_absent', event_id=event.id, member_id=current_user.id) }}" class="form">
             {{ hidden_fields() }}
             <p class="text-secondary">Warst du nicht dabei? Dann brauchst du keine Angaben.</p>
             <button type="submit" class="btn btn--outline btn--sm">Ich war nicht dabei</button>
         </form>
+        {% endif %}
 
     {% elif step == 2 %}
         {# ---------- 2 Anwesenheit ---------- #}
@@ -115,22 +119,25 @@
         <ul class="person-list" aria-labelledby="settle-attending">
             {% for p in attending %}
             {% set missing = p.member_id in pending_ids %}
+            {# Wer organisiert, ist dabei: kein «Abwesend» in dieser Zeile. #}
+            {% set organizes_row = p.member_id == event.organisator_id %}
             <li class="person-list__item">
                 <span class="person-list__body">
                     <span class="person-list__name">{{ p.member.display_spirit_rufname }}{% if p.member_id == current_user.id %} (du){% endif %}</span>
                     <span class="person-list__meta{{ ' person-list__meta--missing' if missing else '' }}">
                         {%- if missing %}{{ 'Angaben fehlen' if ggl else 'Ess-Typ fehlt' }}{% else %}Fertig{% endif -%}
                         {%- if p.teilnahme is none %} · ohne Antwort{% elif not p.teilnahme %} · hatte abgesagt{% endif -%}
+                        {%- if organizes_row %} · organisiert{% endif -%}
                     </span>
                 </span>
                 <span class="person-list__control">
-                    {% if ggl %}
+                    {% if ggl and not organizes_row %}
                     <form method="POST" action="{{ url_for('billbro.mark_absent', event_id=event.id, member_id=p.member_id) }}" class="form">
                         {{ hidden_fields() }}
                         <button type="submit" class="btn btn--outline btn--sm" aria-label="{{ p.member.display_spirit_rufname }} als abwesend markieren">Abwesend</button>
                     </form>
-                    {% else %}
-                    {{ esstyp_select(p.member, p.esstyp.value if p.esstyp else '', 'settle-esstyp') }}
+                    {% elif not ggl %}
+                    {{ esstyp_select(p.member, p.esstyp.value if p.esstyp else '', 'settle-esstyp', can_be_absent=not organizes_row) }}
                     {% endif %}
                 </span>
             </li>

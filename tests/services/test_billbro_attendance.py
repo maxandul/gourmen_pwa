@@ -16,6 +16,12 @@ from tests.services.test_audit_failure_boundary import seed
 from tests.routes.test_billbro_finalization_boundary import snapshot
 
 
+def guest_id(app, ids):
+    """Eine anwesende Person, die das Event nicht organisiert (die Organisation ist immer dabei)."""
+    with app.app_context():
+        return Participation.query.filter(Participation.member_id != ids[0]).order_by(Participation.member_id).first().member_id
+
+
 def correction_form(**updates):
     values = dict(invoice='100', total='100', paid_by='vereinskonto', reason='Actual attendance corrected')
     values.update(updates)
@@ -24,21 +30,22 @@ def correction_form(**updates):
 
 @pytest.mark.parametrize('rsvp', [True, False, None])
 def test_organizer_attendance_preserves_original_answer_and_inputs(app, client, round_data, rsvp):
+    mid = guest_id(app, round_data)
     with app.app_context():
-        part = Participation.query.filter_by(member_id=round_data[0]).one()
+        part = Participation.query.filter_by(member_id=mid).one()
         part.teilnahme = rsvp
         part.responded_at = datetime(2026, 1, 2) if rsvp is not None else None
         part.guess_bill_amount_rappen = 9900
         db.session.commit()
         old_answer = (part.teilnahme, part.responded_at)
     for endpoint, expected in [('mark_absent', False), ('mark_present', True)]:
-        assert client.post(f'/billbro/{round_data[1]}/{endpoint}/{round_data[0]}').status_code == 302
+        assert client.post(f'/billbro/{round_data[1]}/{endpoint}/{mid}').status_code == 302
         with app.app_context():
-            part = Participation.query.filter_by(member_id=round_data[0]).one()
+            part = Participation.query.filter_by(member_id=mid).one()
             assert (part.teilnahme, part.responded_at) == old_answer
             assert part.billbro_attending is expected
             assert part.esstyp == Esstyp.NORMAL and part.guess_bill_amount_rappen == 9900
-            assert Participation.query.filter_by(billbro_attending=expected, member_id=round_data[0]).count() == 1
+            assert Participation.query.filter_by(billbro_attending=expected, member_id=mid).count() == 1
     # UX-2 Nachbesserung: Schritt «Anwesenheit» nennt die urspruengliche Antwort nur,
     # wenn sie von der Anwesenheit abweicht (ohne Antwort / hatte abgesagt).
     response = client.get(f'/events/{round_data[1]}?tab=billbro&schritt=2')
@@ -142,10 +149,11 @@ def test_invalid_attendance_retained_without_writes(app, client, final_round, va
 
 
 def test_first_finalization_uses_actual_attendance(app, client, round_data):
-    assert client.post(f'/billbro/{round_data[1]}/mark_absent/{round_data[0]}').status_code == 302
+    mid = guest_id(app, round_data)
+    assert client.post(f'/billbro/{round_data[1]}/mark_absent/{mid}').status_code == 302
     assert client.post(f'/billbro/{round_data[1]}/set_total', data={'gesamtbetrag_manual': '100'}).status_code == 302
     with app.app_context():
-        assert Participation.query.filter_by(member_id=round_data[0]).one().teilnahme is True
+        assert Participation.query.filter_by(member_id=mid).one().teilnahme is True
         assert [c.expected_rappen for c in MemberClaim.query.all()] == [5000, 5000]
 
 
@@ -233,18 +241,19 @@ def test_rating_write_eligibility_follows_actual_attendance(app, client, round_d
 
 def test_pre_final_attendance_failure_keeps_rsvp_and_all_game_values(app, client, round_data):
     seed_guesses(app, round_data)
+    mid = guest_id(app, round_data)
     before = snapshot(app, round_data[1])
     def fail(*args):
         raise OperationalError('synthetic', {}, Exception('synthetic'))
     sa_event.listen(Participation, 'before_update', fail)
     try:
-        assert client.post(f'/billbro/{round_data[1]}/mark_absent/{round_data[0]}').status_code == 302
+        assert client.post(f'/billbro/{round_data[1]}/mark_absent/{mid}').status_code == 302
     finally:
         sa_event.remove(Participation, 'before_update', fail)
     assert snapshot(app, round_data[1]) == before
-    assert client.post(f'/billbro/{round_data[1]}/mark_absent/{round_data[0]}').status_code == 302
+    assert client.post(f'/billbro/{round_data[1]}/mark_absent/{mid}').status_code == 302
     with app.app_context():
-        assert not Participation.query.filter_by(member_id=round_data[0]).one().billbro_attending
+        assert not Participation.query.filter_by(member_id=mid).one().billbro_attending
 
 
 def test_board_event_does_not_offer_or_accept_non_board_new_attendee(app, client, final_round):

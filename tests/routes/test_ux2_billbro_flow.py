@@ -86,7 +86,8 @@ def no_ggl_round(app, client, round_data):
 
 def test_wizard_walks_through_five_steps(app, client, round_data):
     page = client.get(settle_url(round_data)).text
-    assert 'Schritt 1 von 5' in page and 'Ich war nicht dabei' in page
+    # Wer organisiert, ist dabei: kein «Ich war nicht dabei» (Entscheid 16.12.2026).
+    assert 'Schritt 1 von 5' in page and 'Ich war nicht dabei' not in page
     # Alles im Tab: keine eigene Seite, kein Knopf dorthin, keine zweite Karte «Deine Angaben».
     assert 'id="tab-billbro"' in page and 'id="billbro-schritt"' in page and 'tabs--wizard' in page
     assert '/abrechnen' not in page and 'card__title">Deine Angaben' not in page
@@ -218,7 +219,7 @@ def test_person_with_inputs_can_be_marked_absent_and_back(app, client, round_dat
     give_guesses(app, round_data)
     member_id = others(app, round_data)[0]
     page = client.get(settle_url(round_data, 2)).text
-    assert page.count('Fertig</span>') == 3
+    assert page.count('Fertig</span>') == 2 and 'Fertig · organisiert</span>' in page
     assert f'/billbro/{round_data[1]}/mark_absent/{member_id}' in page
 
     response = post(client, round_data, f'mark_absent/{member_id}')
@@ -236,8 +237,10 @@ def test_person_with_inputs_can_be_marked_absent_and_back(app, client, round_dat
 
 
 def test_organizer_not_present_skips_own_details(app, client, round_data):
-    response = post(client, round_data, f'mark_absent/{round_data[0]}')
-    assert response.location.endswith('?tab=billbro&schritt=2#billbro-schritt')
+    # Aeltere Daten: die Organisation ist als abwesend erfasst (neu lehnt die App das ab).
+    with app.app_context():
+        Participation.query.filter_by(member_id=round_data[0]).one().billbro_attendance = False
+        db.session.commit()
     for step in (None, 1):
         page = client.get(settle_url(round_data, step)).text
         assert 'Schritt 2 von 5' in page and 'Du bist nicht als anwesend erfasst' in page

@@ -53,6 +53,7 @@
             {# Wer organisiert, wird nicht nach Zu- oder Absage gefragt (Entscheid 16.12.2026). #}
             {% set swap_url = url_for('events.edit', event_id=event.id, _anchor='organisation') %}
             {% if not todo.confirmed %}
+                {# Nur fuer aeltere Events ohne Zusage: neu setzt die App sie selbst. #}
                 {% call em.next_step('Du organisierst dieses Event. Bestätige, dass du dabei bist.') %}
                 <form method="POST" action="{{ url_for('events.rsvp', event_id=event.id) }}" class="rsvp-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -101,7 +102,7 @@
         {% elif k == 'settle' and not wizard_active %}
             {# Im Tab BillBro stehen die Schritte selbst; die Karte waere dort doppelt. #}
             {% if not todo.started %}
-                {% set _text = 'Das Restaurant ist erfasst. Jetzt kannst du BillBro starten.' %}
+                {% set _text = 'Nach dem Essen kannst du hier BillBro starten.' %}
             {% elif todo.step == 1 %}
                 {% set _text = 'BillBro abrechnen · Schritt 1 von 5: Deine Angaben.' %}
             {% elif todo.step == 2 %}
@@ -127,8 +128,14 @@
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-anteil') }}" class="btn btn--primary">{{ lucide_icon('receipt') }}<span>Zahlungsstand ansehen</span></a>
             {% endcall %}
         {% elif k == 'rate' %}
-            {% call em.next_step('Wie war es im ' ~ em.restaurant_label(event) ~ '?') %}
+            {# Bewerten geht direkt nach dem Abschluss; ein offener Anteil steht als zweiter Knopf dabei. #}
+            {% set claim = todo.claim %}
+            {% set _text %}Wie war es im {{ em.restaurant_label(event) }}?{% if claim %} Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an {{ claim.creditor.display_name if claim.creditor else 'den Verein' }}.{% endif %}{% endset %}
+            {% call em.next_step(_text) %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings', _anchor='event-ratings-form') }}" class="btn btn--primary">{{ lucide_icon('star') }}<span>Bewerten</span></a>
+                {% if claim %}
+                <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-anteil') }}" class="btn btn--outline">{{ lucide_icon('receipt') }}<span>Zahlungsstand ansehen</span></a>
+                {% endif %}
             {% endcall %}
         {% endif %}
         {% endif %}

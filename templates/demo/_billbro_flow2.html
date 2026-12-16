@@ -43,7 +43,7 @@
 
 {% macro settle_body(step) -%}
 {%- if step == 1 %}
-<p class="wizard__hint">Zuerst deine eigenen Angaben, wie alle anderen auch. Warst du nicht dabei, markierst du dich im nächsten Schritt als abwesend.</p>
+<p class="wizard__hint">Zuerst deine eigenen Angaben, wie alle anderen auch.</p>
 <form class="form" onsubmit="return false">
     <fieldset class="choice-list">
         <legend class="choice-list__legend">Ess-Typ</legend>
@@ -66,7 +66,8 @@
     {{ person('Dario', 'Fertig', btn_small('Abwesend')) }}
     {{ person('Marco', 'Fertig', btn_small('Abwesend')) }}
     {{ person('Nico', 'Fertig', btn_small('Abwesend')) }}
-    {{ person('Orga (du)', 'Fertig', btn_small('Abwesend')) }}
+    {# Wer organisiert, ist dabei: kein «Abwesend» in der eigenen Zeile. #}
+    {{ person('Orga (du)', 'Fertig · organisiert', '') }}
     {{ person('Pascal', 'Fertig', btn_small('Abwesend')) }}
     {{ person('Reto', 'Fertig', btn_small('Abwesend')) }}
 </ul>
