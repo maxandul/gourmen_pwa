@@ -95,6 +95,7 @@ sonst zeigt die UI die Spanne. Historische Abschluesse werden nicht neu berechne
 - Teilnehmende geben zusätzlich einen Schätzbetrag ab (`guess_bill_amount_rappen`)
 - Organisator sieht die Schätzungsrangliste
 - Beim Erfassen der Rechnung vergibt `GGLService.calculate_event_points` GGL-Punkte
+- **Schätzung gesperrt, sobald eine Rechnung gespeichert ist** (Entscheid 16.12.2026): Ist der Rechnungsbetrag erfasst, darf eine bereits abgegebene Schätzung niemand mehr ändern – auch nicht, wenn die Organisation die Runde mit «Zurück zur Anwesenheit» wieder öffnet, und auch nicht die Organisation selbst. Der Ess-Typ bleibt bei offener Runde änderbar. Wer noch keine Schätzung hat (z. B. nachträglich als anwesend markiert), darf sie einmal abgeben, sonst liesse sich die Runde nicht schliessen. «BillBro zurücksetzen» löscht die Rechnung und hebt die Sperre auf.
 
 Bei Vorstandssitzungen (und anderen Nicht-GGL-Events) wählen Teilnehmende nur den Ess-Typ; der Organisator erfasst Rechnung, bestätigt/passt den vorgeschlagenen Gesamtbetrag (inkl. Trinkgeld) an und BillBro berechnet die Anteile – ohne Rangliste und ohne GGL-Punkte.
 

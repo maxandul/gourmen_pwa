@@ -63,6 +63,7 @@ eigene Seite gezeichnet), vom Nutzer am 15.12. bestaetigt.
 | B2 Personen mit Angaben liessen sich nicht mehr abmelden | «Abwesend» und «Ist da» fuer alle, bis zum Abschluss; Angaben bleiben gespeichert |
 | B3 Kein Weg zurueck von der Rechnung | Runde wieder oeffnen, Rechnung bleibt; beim Schliessen GGL-Raenge neu |
 | B4 Events ohne GGL blieben haengen, wenn die Organisation nicht anwesend war | Assistent startet bei Schritt 2; neue Route `POST /billbro/<id>/esstypen` (nur ohne GGL, nur Organisation, nur Ess-Typ) |
+| Folge von B3 (16.12.): Mit wieder geoeffneter Runde liess sich die Schaetzung aendern, obwohl der Rechnungsbetrag bekannt war | **Schaetzung gesperrt, sobald eine Rechnung gespeichert ist** (Nutzerentscheid 16.12.). Nur GGL. Bestehende Schaetzungen bleiben stehen, auch fuer die Organisation; der Ess-Typ bleibt aenderbar; «Deine Angaben» zeigt die Schaetzung nur lesbar mit Hinweis. Wer noch keine Schaetzung hat, darf sie einmal abgeben. `reset_bill` hebt die Sperre auf. Server: `guess_locked` in `compute`, `record_guess`, `update_guess`. Tests: `tests/routes/test_billbro_guess_lock.py` |
 
 Technik (Details in `docs/CONVENTIONS.md`, «Event-Seiten (UX-2)»):
 - `billbro_phase` (2 Runde offen, 3 Rechnung, 4 Pruefen, 5 final), Schritt 1 nur
@@ -128,6 +129,14 @@ Schritt 3 «Rechnung» (neben «Bezahlt von»); Schritt 2 braeuchte dann keine E
   Die Person bekommt dann keinen Anteil. Ob die Organisation bei Monatsessen den
   Ess-Typ fuer andere setzen darf (ohne Schaetzung, ohne GGL-Punkte), ist eine
   Regelfrage fuer den Verein.
+- **Erste Schaetzung nach gespeicherter Rechnung.** Wer noch keine Schaetzung hat
+  (z. B. nachtraeglich als anwesend markiert), darf sie auch dann einmal abgeben,
+  wenn der Rechnungsbetrag schon erfasst ist – sonst schliesst die Runde nicht.
+  Bekannte Luecke, bleibt bis zum Paket «Schaetzung freiwillig».
+- Route `record_guess` (Organisation erfasst Schaetzung fuer andere) wird von
+  keiner Seite verwendet und leitet nach dem Speichern auf `/billbro/<id>/calculator`,
+  dessen Vorlage `billbro/calculator.html` nicht mehr existiert. Mit den toten
+  BillBro-Routen entfernen (A-001).
 - **Eigener Gesamtbetrag** lebt bis zum Abschluss nur in der Sitzung. Wer das
   Geraet wechselt, bevor «Verbindlich abschliessen» gedrueckt ist, sieht wieder
   den Vorschlag der App.

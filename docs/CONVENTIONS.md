@@ -743,6 +743,18 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
     Angaben schuldet (sonst zuerst «Abwesend» markieren). «Zurueck zur
     Anwesenheit» oeffnet die Runde wieder, die Rechnung bleibt gespeichert;
     beim erneuten Schliessen werden GGL-Raenge neu berechnet.
+  - **Schaetzung gesperrt mit gespeicherter Rechnung (GGL, seit 16.12.2026):**
+    `guess_locked(event, participation)` in `backend/routes/billbro.py` ist die
+    eine Stelle fuer die Regel (GGL-Event, `rechnungsbetrag_rappen` gesetzt,
+    Schaetzung vorhanden). Durchgesetzt wird sie auf dem Server in `compute`,
+    `record_guess` und `update_guess`: eine abweichende Schaetzung wird
+    abgelehnt (`compute`: Status 400, Meldung am Feld und oben auf der Seite,
+    weil das Feld dann kein Eingabeelement fuer den Fokus hat), dieselbe oder keine
+    Schaetzung mit geaendertem Ess-Typ geht durch. Die Oberflaeche zeigt die
+    Schaetzung dann ohne Eingabefeld (Makro `em.billbro_guess_locked`, Kontext
+    `billbro_guess_locked`). Wer noch keine Schaetzung hat, darf sie einmal
+    abgeben. Neue Wege, die eine Schaetzung schreiben, muessen `guess_locked`
+    pruefen.
   - Ein eigener Gesamtbetrag wird bis zum Abschluss nur in der Flask-Sitzung
     gemerkt (`billbro_own_total`, je Event) und erst in «Pruefen» ueber
     `set_total` verbindlich. Vorher steht nichts davon in der Datenbank.
