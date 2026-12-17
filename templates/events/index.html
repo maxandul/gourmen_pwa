@@ -131,9 +131,13 @@
         {% for event in today_events %}
         {% set mine = event.participations|selectattr('member_id', 'equalto', current_user.id)|first %}
         {% set joined_ok = (not current_user.beitritt) or (event.datum.date() >= current_user.beitritt) %}
-        {% set can_manage = current_user.is_admin() or event.organisator_id == current_user.id %}
-        {# Wer organisiert, ist dabei und wird nicht nach Zu- oder Absage gefragt. #}
+        {# Wer organisiert, ist dabei und wird nicht nach Zu- oder Absage gefragt.
+           BillBro abrechnen ist nur Sache der Organisation (auch nicht von Admins). #}
         {% set organizes = event.organisator_id == current_user.id %}
+        {# «BillBro läuft» nur, wenn wirklich begonnen (billbro_started in routes/events.py). #}
+        {% set billbro_running = event.id in billbro_started_ids and event.gesamtbetrag_rappen is none %}
+        {# Eigene Angaben: bei Monatsessen ab dem Eventtag, sonst erst wenn BillBro begonnen hat. #}
+        {% set own_inputs_open = mine and mine.teilnahme and not event.billbro_closed and (event.supports_ggl or event.id in billbro_started_ids) %}
         <section class="hero" aria-label="Heute: {{ type_label(event) }}">
             <p class="hero__eyebrow">{{ lucide_icon('calendar-clock') }}Heute{% if event.beginn %} ab {{ event.beginn_label }}{% endif %} · {{ type_label(event) }}{% if event.is_board_only %} · Nur Vorstand{% endif %}</p>
             <div class="hero__body">
@@ -141,16 +145,16 @@
                 <p class="hero__meta">{% if event.place_locality %}{{ event.place_locality }} · {% endif %}Organisation {{ event.organisator.display_name }}</p>
                 <p class="hero__status">
                     {%- if not joined_ok %}Vor deinem Beitritt, keine Teilnahme möglich.
-                    {%- elif organizes and not (mine and mine.responded_at and not mine.teilnahme) %}Du organisierst dieses Event.{% if not event.billbro_closed %} BillBro läuft.{% endif %}
+                    {%- elif organizes and not (mine and mine.responded_at and not mine.teilnahme) %}Du organisierst dieses Event.{% if billbro_running %} BillBro läuft.{% endif %}
                     {%- elif not (mine and mine.responded_at) %}Du hast noch nicht geantwortet.
-                    {%- elif mine.teilnahme %}Du bist dabei.{% if not event.billbro_closed %} BillBro läuft.{% endif %}
+                    {%- elif mine.teilnahme %}Du bist dabei.{% if billbro_running %} BillBro läuft.{% endif %}
                     {%- else %}Du hast abgesagt.{% endif -%}
                 </p>
             </div>
             <div class="hero__actions">
                 {%- if joined_ok and not organizes and not (mine and mine.responded_at) %}
                 {{ rsvp_buttons(event, url_for('events.index')) }}
-                {%- elif (mine and mine.teilnahme and not event.billbro_closed) or (can_manage and not event.billbro_closed) %}
+                {%- elif own_inputs_open or (organizes and not event.billbro_closed) %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro</span></a>
                 {%- else %}
                 <a href="{{ url_for('events.detail', event_id=event.id) }}" class="btn btn--primary"><span>Zum Event</span>{{ lucide_icon('chevron-right') }}</a>

@@ -103,7 +103,8 @@ class BillBroShareService:
         tip = event.trinkgeld_rappen
         try:
             event = Event.query.filter_by(id=event.id).populate_existing().with_for_update().one()
-            if not AreaPermissionService.can_manage_event(actor, event) or not event.is_visible_to(actor):
+            # Der erste Abschluss gehoert zum Abrechnen: nur die Organisation.
+            if not AreaPermissionService.can_settle_billbro(actor, event):
                 raise ShareError('Keine Berechtigung für diesen Abschluss.')
             if BillBroStateService.requires_correction(event):
                 raise ShareError('Bereits abgeschlossen. Änderungen benötigen eine nachvollziehbare Korrektur.')

@@ -271,14 +271,16 @@ def test_organizer_cannot_be_marked_absent_in_billbro(app, client, round_data):
         assert Participation.query.filter_by(member_id=round_data[0]).one().billbro_attending
     assert 'Wer organisiert, ist dabei.' in client.get(response.location).text
 
-    # Admins, die das Event nicht organisieren, koennen selbst gefehlt haben.
+    # Admins, die das Event nicht organisieren, sehen die Schritte gar nicht
+    # (Entscheid 17.12.2026, tests/routes/test_billbro_settle_permission.py).
     admin = new_member(app, 'Admin', Role.ADMIN)
     with app.app_context():
         db.session.add(Participation(event_id=round_data[1], member_id=admin, teilnahme=True,
                                      responded_at=datetime(2026, 1, 2)))
         db.session.commit()
     login(client, admin)
-    assert 'Ich war nicht dabei' in client.get(f'/events/{round_data[1]}?tab=billbro&schritt=1').text
+    page = client.get(f'/events/{round_data[1]}?tab=billbro&schritt=1').text
+    assert 'Ich war nicht dabei' not in page and 'id="billbro-schritt"' not in page
 
 
 def test_organizer_has_no_absent_choice_without_ggl(app, client, round_data):

@@ -17,7 +17,7 @@ class BillBroAttendanceService:
     def mark(event_id, member_id, actor, attending):
         try:
             event = Event.query.filter_by(id=event_id).populate_existing().with_for_update().first()
-            if not event or not event.is_visible_to(actor) or not AreaPermissionService.can_manage_event(actor, event):
+            if not event or not event.is_visible_to(actor) or not AreaPermissionService.can_settle_billbro(actor, event):
                 raise AttendanceError('Keine Berechtigung für diese Anwesenheit.')
             if BillBroStateService.requires_correction(event):
                 raise AttendanceError('Abschluss vorhanden. Anwesenheit mit Vorschau korrigieren.')

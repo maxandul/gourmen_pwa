@@ -37,9 +37,10 @@ def test_manage_matrix(app, client, travel_case, kind, monkeypatch):
         assert client.get(f'/events/{eid}/edit').status_code == (403 if hidden else 200 if allowed else 302)
         page = client.get(f'/events/{eid}?tab=billbro')
         assert (f'/events/{eid}/edit' in page.get_data(as_text=True)) == allowed
+        # BillBro abrechnen: nur wer organisiert, weder Admin noch Reisebereich (Entscheid 17.12.2026).
         client.post(f'/billbro/{eid}/toggle_status')
         with app.app_context():
-            assert bool(db.session.get(Event, eid).billbro_closed) == allowed
+            assert bool(db.session.get(Event, eid).billbro_closed) == (kind == 'organizer')
     if kind in ['grant', 'function']:
         from backend.services.push_notifications import PushNotificationService
         monkeypatch.setattr(PushNotificationService, 'send_participation_reminder_to_members', lambda *a, **k: pytest.fail('Unauthorized notification'))

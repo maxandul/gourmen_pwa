@@ -33,6 +33,15 @@ class AreaPermissionService:
                 event.event_typ == EventType.AUSFLUG and cls.has_scope(member, 'travel_manage'))))
 
     @classmethod
+    def can_settle_billbro(cls, member, event):
+        """BillBro abrechnen (alles vor dem Abschluss) ist nur Sache der Person,
+        die das Event organisiert: weder Admin noch ``travel_manage`` (Entscheid
+        17.12.2026). Wer uebernehmen will, traegt sich im Event als Organisation
+        ein. Nach dem Abschluss gilt weiter ``can_manage_event`` (Korrektur)."""
+        return bool(member and member.is_active and event.is_visible_to(member)
+                    and event.organisator_id == member.id)
+
+    @classmethod
     def replace_grants(cls, target, scopes, password):
         selected = set(scopes)
         if not selected.issubset(cls.SCOPES):

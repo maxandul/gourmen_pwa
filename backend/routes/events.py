@@ -199,6 +199,7 @@ def index():
     context = {
         'active_tab': tab,
         'today_events': today_events,
+        'billbro_started_ids': {e.id for e in today_events if billbro_started(e)},
         'can_create_event': AreaPermissionService.has_scope(current_user, 'travel_manage'),
         'event_type_choices': EVENT_TYPE_FILTER_CHOICES,
     }
@@ -520,6 +521,17 @@ def billbro_phase(event) -> int:
     return 3
 
 
+def billbro_started(event) -> bool:
+    """BillBro hat wirklich begonnen: Runde geschlossen, Rechnung erfasst oder jemand
+    Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einzige Definition, fuer die
+    Eventseite und die «Heute»-Karte der Eventliste («BillBro läuft»)."""
+    return bool(
+        event.billbro_closed or event.rechnungsbetrag_rappen is not None
+        or any(p.billbro_attending and (p.esstyp is not None or p.guess_bill_amount_rappen is not None)
+               for p in event.participations)
+    )
+
+
 def billbro_inputs_done(event, participation) -> bool:
     """Angaben einer Person vollstaendig: Ess-Typ, bei GGL auch die Schaetzung."""
     return bool(participation and participation.esstyp is not None and
@@ -584,18 +596,18 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     attending, pending = billbro_pending(event)
     has_final = event.gesamtbetrag_rappen is not None
     is_attending = bool(participation and participation.billbro_attending)
-    billbro_started = bool(
-        event.billbro_closed or event.rechnungsbetrag_rappen is not None
-        or any(p.esstyp is not None or p.guess_bill_amount_rappen is not None for p in attending)
-    )
+    started = billbro_started(event)
     billbro_optional = not event.supports_ggl
+    # BillBro abrechnen ist nur Sache der Person, die organisiert (Entscheid 17.12.2026):
+    # Admins und travel_manage sehen das Event bis zum Abschluss wie ein Mitglied.
+    can_settle = AreaPermissionService.can_settle_billbro(current_user, event)
     # F2/F4: Organisation immer; Teilnehmende bei Monatsessen bzw. sobald begonnen;
     # nach Abschluss das Ergebnis fuer alle.
     show_billbro_tab = (
-        is_organizer or has_final
-        or (is_attending and (not billbro_optional or billbro_started))
+        can_settle or has_final
+        or (is_attending and (not billbro_optional or started))
     )
-    can_access_billbro = is_attending or is_organizer
+    can_access_billbro = is_attending or can_settle
     own_claim = None
     if has_final:
         own_claim = MemberClaim.query.filter_by(
@@ -636,6 +648,10 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     # starten (Restaurant zuerst), nach dem Abschluss bewerten.
     organizes = event.organisator_id == current_user.id
     has_restaurant = bool(event.restaurant or event.place_name)
+    # Monatsessen (GGL): ohne Restaurant startet BillBro nicht. Solange es fehlt und
+    # noch niemand begonnen hat, zeigt der Tab den Hinweis statt der Schritte.
+    needs_restaurant = (can_settle and event.supports_ggl and not has_final
+                        and not started and not has_restaurant)
     todo = None
     if not beitritt_ok:
         todo = {'kind': 'before_join'}
@@ -646,12 +662,12 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         if not answered:
             todo = {'kind': 'rsvp', 'open_count': len(groups['open'])}
     if todo is None and beitritt_ok and event_day_reached:
-        billbro_relevant = not billbro_optional or billbro_started
-        if is_organizer and billbro_relevant and not has_final and not billbro_started and not has_restaurant:
+        billbro_relevant = not billbro_optional or started
+        if needs_restaurant:
             todo = {'kind': 'restaurant_first'}
-        elif is_organizer and billbro_relevant and not has_final:
+        elif can_settle and billbro_relevant and not has_final:
             step = 1 if (phase == 2 and is_attending and not my_billbro_done) else phase
-            todo = {'kind': 'settle', 'phase': phase, 'step': step, 'started': billbro_started,
+            todo = {'kind': 'settle', 'phase': phase, 'step': step, 'started': started,
                     'pending': len(pending), 'attending': len(attending)}
         elif is_attending and billbro_relevant and phase == 2 and participation in pending:
             todo = {'kind': 'billbro_input'}
@@ -672,8 +688,10 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
     # BillBro abrechnen findet im Tab BillBro statt (Entscheid 16.12.2026): die
     # Organisation bekommt dort den Kontext der fuenf Schritte. ``?schritt=``
     # blaettert nur innerhalb desselben Zustands (siehe settle_context).
+    # Nach dem Abschluss bleibt die Ansicht «Abschluss» fuer alle mit Bearbeitungsrecht
+    # (dort beginnt «Abrechnung korrigieren»); vorher nur fuer die Organisation.
     settle = None
-    if is_organizer and tab == 'billbro':
+    if tab == 'billbro' and not needs_restaurant and (can_settle or (is_organizer and has_final)):
         from backend.routes.billbro import settle_context
         settle = settle_context(event, amount_error=amount_error,
                                 step_override=request.args.get('schritt', type=int))
@@ -708,7 +726,9 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         billbro_attending_list=attending,
         billbro_pending_list=pending,
         billbro_optional=billbro_optional,
-        billbro_started=billbro_started,
+        billbro_started=started,
+        can_settle_billbro=can_settle,
+        billbro_needs_restaurant=needs_restaurant,
         show_billbro_tab=show_billbro_tab,
         can_access_billbro=can_access_billbro,
         own_claim=own_claim,
@@ -749,8 +769,12 @@ def billbro_sync(event_id):
         member_id=current_user.id,
         event_id=event_id,
     ).first()
-    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
-    can_access = (participation and participation.billbro_attending) or is_organizer
+    # Vor dem Abschluss: Anwesende und die Organisation. Danach wie bisher auch,
+    # wer das Event bearbeiten darf (Ansicht «Abschluss»).
+    can_access = ((participation and participation.billbro_attending)
+                  or AreaPermissionService.can_settle_billbro(current_user, event)
+                  or (event.gesamtbetrag_rappen is not None
+                      and AreaPermissionService.can_manage_event(current_user, event)))
     if not can_access:
         return jsonify({'error': 'forbidden'}), 403
 

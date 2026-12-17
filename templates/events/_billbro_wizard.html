@@ -89,15 +89,8 @@
             </div>
             {% endif %}
         </form>
-        {# Wer organisiert, ist dabei (Entscheid 16.12.2026): «Ich war nicht dabei» nur fuer
-           Berechtigte, die das Event nicht selbst organisieren. #}
-        {% if event.organisator_id != current_user.id %}
-        <form method="POST" action="{{ url_for('billbro.mark_absent', event_id=event.id, member_id=current_user.id) }}" class="form">
-            {{ hidden_fields() }}
-            <p class="text-secondary">Warst du nicht dabei? Dann brauchst du keine Angaben.</p>
-            <button type="submit" class="btn btn--outline btn--sm">Ich war nicht dabei</button>
-        </form>
-        {% endif %}
+        {# Kein «Ich war nicht dabei»: die Schritte sieht nur, wer organisiert, und wer
+           organisiert, ist dabei (Entscheide 16. und 17.12.2026). #}
 
     {% elif step == 2 %}
         {# ---------- 2 Anwesenheit ---------- #}

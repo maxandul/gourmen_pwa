@@ -31,7 +31,8 @@
 {% else %}
     {% set _ = status_parts.append(em.answer_label(participation)|string) %}
 {% endif %}
-{% if show_billbro_tab and (billbro_started or not billbro_optional) and event_day_reached %}
+{# BillBro-Phase erst nennen, wenn BillBro wirklich begonnen hat (wie «BillBro läuft» in der Liste). #}
+{% if show_billbro_tab and billbro_started and event_day_reached %}
     {% set _ = status_parts.append('BillBro abgeschlossen' if has_final else 'BillBro: ' ~ phase_labels[billbro_phase]) %}
 {% endif %}
 
@@ -74,7 +75,8 @@
                 <a href="{{ swap_url }}" class="btn btn--outline">{{ lucide_icon('users') }}<span>Organisation tauschen</span></a>
                 {% endcall %}
             {% endif %}
-        {% elif k == 'restaurant_first' %}
+        {% elif k == 'restaurant_first' and active_tab != 'billbro' %}
+            {# Im Tab BillBro steht derselbe Hinweis im Tab selbst (keine Karte darueber). #}
             {% call em.next_step('Erfasse zuerst das Restaurant. Danach kannst du BillBro starten.') %}
                 <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--primary">{{ lucide_icon('square-pen') }}<span>Details erfassen</span></a>
             {% endcall %}
@@ -99,7 +101,7 @@
                 </form>
                 {% endcall %}
             {% endif %}
-        {% elif k == 'settle' and not wizard_active %}
+        {% elif k == 'settle' and active_tab != 'billbro' %}
             {# Im Tab BillBro stehen die Schritte selbst; die Karte waere dort doppelt. #}
             {% if not todo.started %}
                 {% set _text = 'Nach dem Essen kannst du hier BillBro starten.' %}
@@ -233,7 +235,18 @@
                         <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--outline btn--sm">Aktualisieren</a>
                     </div>
 
-                    {% if wizard_active %}
+                    {% if billbro_needs_restaurant %}
+                    {# Monatsessen ohne Restaurant, BillBro noch nicht begonnen: Hinweis statt der Schritte. #}
+                    <section class="wizard" aria-labelledby="billbro-restaurant-title" id="billbro-schritt">
+                        <h2 class="wizard__step-title" id="billbro-restaurant-title">Restaurant fehlt</h2>
+                        <div class="wizard__body">
+                            <p class="wizard__hint">Erfasse zuerst das Restaurant. Danach kannst du BillBro starten.</p>
+                            <div class="form-actions">
+                                <a href="{{ url_for('events.edit', event_id=event.id) }}" class="btn btn--primary">{{ lucide_icon('square-pen') }}<span>Details erfassen</span></a>
+                            </div>
+                        </div>
+                    </section>
+                    {% elif wizard_active %}
                     {# Organisation: die fuenf Schritte direkt hier, ein Schritt auf einmal. #}
                     {% include 'events/_billbro_wizard.html' %}
                     {% else %}
@@ -248,7 +261,7 @@
                     {% endif %}
 
                     {# Eigene Angaben der Mitglieder (die Organisation hat sie als Schritt 1) #}
-                    {% if wizard_active %}
+                    {% if wizard_active or billbro_needs_restaurant %}
                     {% elif is_attending and not has_final %}
                         {# A2: «Angaben aendern» oeffnet dasselbe Formular mit den bisherigen Werten;
                            gespeichert wird erst mit «Angaben speichern», «Abbrechen» laesst alles stehen. #}
@@ -304,7 +317,7 @@
                             </div>
                         </div>
                         {% endif %}
-                    {% elif not has_final and not is_organizer %}
+                    {% elif not has_final and not can_settle_billbro %}
                         <p class="text-secondary">Du warst nicht als anwesend erfasst. Das Ergebnis siehst du nach dem Abschluss.</p>
                     {% endif %}
 

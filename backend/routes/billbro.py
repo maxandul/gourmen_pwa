@@ -316,7 +316,7 @@ def settle(event_id):
     Die Adresse bleibt fuer alte Links und Lesezeichen bestehen.
     """
     event = _get_visible_event_or_404(event_id)
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur die Organisation kann BillBro abrechnen.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     return redirect(_settle_url(event_id, request.args.get('schritt', type=int)))
@@ -444,7 +444,7 @@ def enter_bill(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den Rechnungsbetrag eingeben', 'error')
         return _billbro_return(event_id)
     
@@ -524,7 +524,7 @@ def set_payment(event_id):
     """Zahlweg der Rechnung festlegen: Vereinskonto oder Mitglied (Organisator)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den Zahlweg festlegen', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -558,7 +558,7 @@ def start_session(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann BillBro starten', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
@@ -600,7 +600,7 @@ def send_reminder(event_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann Erinnerungen senden', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
@@ -642,7 +642,7 @@ def set_total(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den Gesamtbetrag festlegen', 'error')
         return _billbro_return(event_id)
     
@@ -698,7 +698,7 @@ def undo_final(event_id):
     """Reopen finalization to allow adjusting totals again (organizer only)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann die Finalisierung aufheben', 'error')
         return _billbro_return(event_id)
 
@@ -737,7 +737,7 @@ def accept_suggested_total(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den Gesamtbetrag festlegen', 'error')
         return _billbro_return(event_id)
     
@@ -782,7 +782,7 @@ def reset_bill(event_id):
     """Reset bill and totals to start over (organizer only)."""
     event = _get_visible_event_or_404(event_id)
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den BillBro zurücksetzen', 'error')
         return _billbro_return(event_id)
 
@@ -931,7 +931,7 @@ def record_guess(event_id, member_id):
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann Schätzungen eingeben', 'error')
         return redirect(url_for('billbro.index', event_id=event_id))
     
@@ -1007,7 +1007,7 @@ def calculator(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann den Rechner verwenden', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
     
@@ -1071,7 +1071,7 @@ def toggle_billbro_status(event_id):
     event = _get_visible_event_or_404(event_id)
     
     # Check if user is organizer or admin
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur der Organisator kann BillBro-Status ändern', 'error')
         return redirect(url_for('billbro.index', event_id=event_id))
     
@@ -1142,7 +1142,7 @@ def organizer_esstyp(event_id):
     from backend.routes.events import billbro_pending
     event = _get_visible_event_or_404(event_id)
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
+    if not AreaPermissionService.can_settle_billbro(current_user, event):
         flash('Nur die Organisation kann Ess-Typen für andere setzen.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
     if event.supports_ggl:
