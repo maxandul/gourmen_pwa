@@ -136,13 +136,33 @@ Eine Saison entspricht einem Kalenderjahr (`Event.season` = Jahr aus `datum`). S
 
 ## Spirit Animal
 
-Optionale "Tier-Persönlichkeit" pro Mitglied (`Member.spirit_animal` = String). Wird bei Display-Namen mit angezeigt: "🐺 Wolf Max" statt nur "Max".
+Optionale "Tier-Persönlichkeit" pro Mitglied (`Member.spirit_animal` = String, meist ein Emoji). Steht in der Namensanzeige vor dem Rufnamen (siehe [Namensanzeige](#namensanzeige)).
 
 Reine Vereins-Folklore, keine technische Bedeutung.
 
 ## Rufname
 
-Spitzname, optional, in `Member.rufname`. Wird im Display bevorzugt vor Vorname verwendet, wenn gesetzt.
+Spitzname, optional, in `Member.rufname`. Steht in der Namensanzeige anstelle des Vornamens; ohne Rufname gilt der Vorname.
+
+## Namensanzeige
+
+Regel des Nutzers vom 17.12.2026: Mitglieder erscheinen grundsätzlich **immer und überall als «Spirit Animal + Rufname»**, z. B. «🐺 Max». Standard ist `Member.display_spirit_rufname`.
+
+- Ohne Rufname steht der Vorname, ohne Spirit Animal nur der Name.
+- Gilt für Listen, Karten, Seitentitel, Auswahllisten und Filter, Flash-Meldungen, Push- und WhatsApp-Texte, Kalender, BillBro, Buchhaltung, Dokumente, Merch und die Admin-Mitgliederverwaltung.
+
+Ausnahmen (Entscheid 17.12.2026):
+
+| Wo | Name | Property |
+|---|---|---|
+| E-Mail-Anrede («Hallo …») | Rufname, sonst Vorname, ohne Spirit Animal | `Member.anrede_name` |
+| Revisions-PDF der Buchhaltung («bestätigt von», gespeichert in `AccountingRevision.reviewer_name`) | bürgerlicher Name | `Member.full_name` |
+| Audit-Protokoll (Namen als Text in `extra_json`) | bürgerlicher Name | `Member.full_name` |
+| Admin-Mitgliederliste | zusätzliche Spalten Vorname/Nachname | Felder direkt |
+
+Technische Verwendungen bleiben beim bürgerlichen Namen: Sortierung, Suche, Bankabgleich (`bank_import`).
+Bereits gespeicherte Texte (Revisionsbestätigungen, Audit-Einträge, Verlauf der BillBro-Korrekturen)
+bleiben, wie sie geschrieben wurden.
 
 ## Zimmerwunsch
 
