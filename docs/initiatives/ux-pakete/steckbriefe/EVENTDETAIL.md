@@ -33,7 +33,7 @@ Oben auf der Seite, direkt unter Titel und Statuszeile, steht immer genau
 |---|---|---|
 | Antwort offen | **Zusagen** / Absagen (zwei Knöpfe) | keine Frage nach Zu- oder Absage (Entscheid 16.12.2026): die App trägt die Zusage selbst ein, eine Absage gibt es nicht. Nur ältere Events ohne Zusage: **Ich bin dabei** und «Organisation tauschen» |
 | Vor dem Anlass | keine Aufgabe: «Du bist dabei» und «Antwort ändern» | ohne Restaurant: **Details erfassen** und «Organisation tauschen»; mit Restaurant ruhig: «Details ändern» und «Organisation tauschen» |
-| Am Eventtag, BillBro noch nicht begonnen | – | ohne Restaurant: **Details erfassen** («Erfasse zuerst das Restaurant»); mit Restaurant: «Nach dem Essen kannst du hier BillBro starten.», **BillBro starten** |
+| Am Eventtag, BillBro noch nicht begonnen | – | (nicht auf dem Tab BillBro: dort steht der Hinweis bzw. stehen die Schritte im Tab selbst) ohne Restaurant: **Details erfassen** («Erfasse zuerst das Restaurant»); mit Restaurant: «Nach dem Essen kannst du hier BillBro starten.», **BillBro starten** |
 | Am Abend, Schätz-/Ess-Typ-Runde offen | **Schätzen** bzw. **Ess-Typ wählen** | **Runde schliessen**, sobald alle erfasst sind (vorher «Warten auf 2 Schätzungen») |
 | Rechnung fehlt | «Warten auf die Abrechnung» | **Rechnung eingeben** (mit Zahlweg) |
 | Gesamtbetrag offen | «Warten auf die Abrechnung» | **Gesamtbetrag bestätigen** (Vorschlag mit 7 % Trinkgeld) |
@@ -147,8 +147,9 @@ anderen Ort · **Weglassen**.
 | Rolle | Unterschied |
 |---|---|
 | Mitglied | Zu-/Absage, eigene BillBro-Eingaben als Anwesende, eigener Anteil, Bewerten als Anwesende, alle Bewertungen lesen |
-| Organisator des Events | zusätzlich Bearbeiten, Anwesenheit, Runde schliessen, Rechnung, Gesamtbetrag, Zahlweg, Korrektur; bewerten auch ohne Anwesenheit (heutige Regel) |
-| Reisekommissar / «Reisen verwalten» | bei Ausflügen wie Organisator |
+| Organisator des Events | zusätzlich Bearbeiten, Anwesenheit, Runde schliessen, Rechnung, Gesamtbetrag, Zahlweg, Korrektur; bewerten auch ohne Anwesenheit (heutige Regel). **BillBro abrechnen (alles vor dem Abschluss) nur diese Person** (Entscheid 17.12.2026) |
+| Admin, der nicht organisiert | Bearbeiten (damit auch Organisation übernehmen oder tauschen) und nach dem Abschluss «Abrechnung korrigieren»; BillBro abrechnen nicht, bis zum Abschluss sonst wie ein Mitglied |
+| Reisekommissar / «Reisen verwalten» | bei Ausflügen Bearbeiten wie Organisator; BillBro abrechnen nur, wenn selbst Organisation |
 | Finanzrollen (Schatzmeister, Revisor) | Vereinskorrektur-Entwürfe lesen; Schatzmeister bestätigt sie |
 | Admin | alles wie Organisator; zusätzlich Event löschen (nur künftige Events) |
 | Vorstand | sieht Vorstands-Events |

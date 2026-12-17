@@ -37,9 +37,9 @@ Entwurf dazu: `/demo/events-entwurf#billbro-neu` (Abschnitt 11, dort noch als
 eigene Seite gezeichnet), vom Nutzer am 15.12. bestaetigt.
 
 1. **Deine Angaben:** Ess-Typ und Schaetzung der Organisation. Ohne GGL nur der
-   Ess-Typ. «Ich war nicht dabei» gibt es nur fuer Berechtigte, die das Event
-   nicht selbst organisieren (z. B. Admin); dann entfaellt der Schritt. Wer
-   organisiert, ist dabei (Entscheid 16.12.).
+   Ess-Typ. «Ich war nicht dabei» gibt es nicht mehr: Die Schritte sieht nur,
+   wer organisiert (Entscheid 17.12.), und wer organisiert, ist dabei
+   (Entscheid 16.12.).
 2. **Anwesenheit:** Liste «Fertig» / «Angaben fehlen». Jede Person laesst sich bis
    zum Abschluss als «Abwesend» oder «Ist da» markieren (B2), ausser die
    Organisation selbst (Zeile «organisiert», ohne «Abwesend»). Die Organisation sieht
@@ -124,6 +124,26 @@ angemeldet erfasst werden, alles andere macht keinen Sinn»):
 - Nicht angefasst: Bereinigung vergangener Events («War nicht dabei»),
   «Abrechnung korrigieren» (Anwesenheit nach dem Abschluss) und das Dashboard
   (eine Absage von dort lehnt der Server ab).
+
+### Korrekturen aus dem Staging-Test (Rueckmeldung des Nutzers, 17.12.)
+
+- **«BillBro läuft» stimmte nicht:** Die «Heute»-Karte der Eventliste zeigte es,
+  solange die Runde nicht geschlossen war, also immer. Jetzt nur, wenn BillBro
+  wirklich begonnen hat (`billbro_started`, eine Definition fuer Liste und
+  Eventseite) und noch nicht abgeschlossen ist. Der Knopf «BillBro» bleibt fuer
+  Mitglieder bei Monatsessen ab dem Eventtag.
+- **Nur die Organisation rechnet ab** («das alles liegt nur in der Verantwortung
+  des Organisators»): `AreaPermissionService.can_settle_billbro`. Admins und
+  `travel_manage` sehen vor dem Abschluss weder Karte noch Schritte und werden in
+  jeder Route des Ablaufs abgelehnt. Ausweg: im Event die Organisation
+  uebernehmen. Nach dem Abschluss unveraendert («Abrechnung korrigieren»,
+  Entwuerfe, Finanzbestaetigung, Salden). Liste der Routen: `docs/CONVENTIONS.md`.
+- **Keine BillBro-Karte ueber dem Tab BillBro:** «BillBro starten» und «Erfasse
+  zuerst das Restaurant» stehen nur noch auf den anderen Tabs. Im Tab BillBro
+  zeigt ein Monatsessen ohne Restaurant, solange BillBro nicht begonnen hat, den
+  Hinweis mit «Details erfassen» statt der Schritte.
+- Tests: `tests/routes/test_billbro_settle_permission.py`. Nur Python und
+  Templates, kein neuer Cache-Buster, keine Migration.
 
 ### Abrechnung korrigieren: 3 Schritte
 

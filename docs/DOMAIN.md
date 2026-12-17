@@ -328,6 +328,18 @@ nach dem Essen BillBro starten (sobald das Restaurant erfasst ist), nach dem
 Abschluss das Event bewerten. Aeltere Events koennen noch ohne Zusage der
 Organisation sein; dort bestaetigt sie einmal «Ich bin dabei».
 
+BillBro abrechnen ist allein Sache der Person, die das Event organisiert
+(Entscheid 17.12.2026): BillBro starten, Anwesenheit, Runde schliessen, Rechnung,
+Zahlweg und Abschluss. Admins und Reiseverantwortliche koennen das fuer fremde
+Events nicht; sie sehen das Event bis zum Abschluss wie jedes Mitglied. Kann die
+Organisation nicht abrechnen, traegt ein Admin im Event eine andere Person (oder
+sich selbst) als Organisation ein; diese rechnet dann ab. Nach dem Abschluss
+bleiben «Abrechnung korrigieren» und die Finanzwege wie bisher.
+
+«BillBro laeuft» heisst: Die Runde ist geschlossen, die Rechnung ist erfasst oder
+jemand Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einen eigenen
+Start-Knopf gibt es nicht; vor diesen Angaben laeuft BillBro nicht.
+
 Nach dem Abschluss kommt fuer alle zuerst «Bewerten», dann ein noch offener
 Anteil (Entscheid 16.12.2026). Der offene Anteil steht auf der Karte dabei.
 

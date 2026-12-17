@@ -737,13 +737,49 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Organisation lehnt `events.rsvp` ab (`ORGANIZER_DECLINE_MESSAGE`, bei
   XMLHttpRequest Status 409), «Abwesend» lehnt `BillBroAttendanceService.mark`
   ab (`ORGANIZER_ABSENT_MESSAGE`). Die Vorlagen bieten beides gar nicht an:
-  kein «Ich war nicht dabei» in Schritt 1, kein «Abwesend» in der Zeile der
+  kein «Ich war nicht dabei» in Schritt 1 (die Schritte sieht nur die
+  Organisation), kein «Abwesend» in der Zeile der
   Organisation (Schritt 2), keine Zu-/Absage-Knoepfe in der «Heute»-Karte der
   Eventliste. Neue Stellen, die `organisator_id` setzen, rufen
   `ensure_attending` auf. Nicht betroffen: Bereinigung vergangener Events und
   «Abrechnung korrigieren» (Vergangenheit bleibt korrigierbar). Bestehende
   kommende Events: einmalige Datenmigration `u40320261216_organizer_attends`
   (nur offene Events ab heute ohne Antwort der Organisation).
+- **Nur die Organisation rechnet BillBro ab (seit 17.12.2026):**
+  `AreaPermissionService.can_settle_billbro(member, event)` ist die einzige
+  Definition: aktiv, Event sichtbar und `event.organisator_id == member.id`.
+  Weder Admin noch `travel_manage`. Sie gilt fuer alles vor dem Abschluss:
+  Routen `settle`, `enter_bill`, `set_payment`, `set_total`,
+  `accept_suggested_total`, `reset_bill`, `undo_final`, `toggle_billbro_status`,
+  `mark_absent`/`mark_present`, `organizer_esstyp`, `start_session`,
+  `send_reminder`, `record_guess`, `calculator`, dazu
+  `BillBroAttendanceService.mark` und `BillBroShareService.finalize`. In der
+  Oberflaeche haengen daran die Karten `settle` / `restaurant_first`, die fuenf
+  Schritte im Tab (`settle`-Kontext), der Tab BillBro vor dem Abschluss und der
+  Knopf «BillBro» der «Heute»-Karte als Verwaltungsweg. Ein Admin, der nicht
+  organisiert, sieht das Event bis zum Abschluss wie ein Mitglied (eigene
+  Angaben, falls anwesend). Ausweg: Event bearbeiten und sich als Organisation
+  eintragen (`can_manage_event`, unveraendert). **Nach dem Abschluss** bleibt
+  alles bei `can_manage_event` bzw. den Finanzrechten: «Abrechnung korrigieren»,
+  Korrektur-Entwuerfe, Finanzbestaetigung, Salden, Ansicht «Abschluss».
+  Neue Routen des Ablaufs vor dem Abschluss pruefen `can_settle_billbro`.
+  Tests: `tests/routes/test_billbro_settle_permission.py` (je Route).
+- **«BillBro hat begonnen» (eine Definition):** `billbro_started(event)` in
+  `backend/routes/events.py`: Runde geschlossen, Rechnung erfasst oder jemand
+  Anwesendes hat Ess-Typ oder Schaetzung angegeben. Die Eventseite
+  (`billbro_started` im Kontext) und die «Heute»-Karte der Eventliste
+  (`billbro_started_ids`) nutzen dieselbe Funktion. «BillBro läuft.» steht nur,
+  wenn begonnen und noch nicht abgeschlossen; vorher kein BillBro-Status im Text.
+  Auch die Statuszeile der Eventseite nennt die Phase («BillBro: Angaben») erst dann.
+  Mitglieder sehen den Knopf «BillBro» bei Monatsessen ab dem Eventtag (eigene
+  Angaben), bei Events ohne GGL erst, wenn BillBro begonnen hat.
+- **Keine BillBro-Karte ueber dem Tab BillBro (seit 17.12.2026):** Die Karten
+  `settle` und `restaurant_first` erscheinen nur ausserhalb des Tabs BillBro.
+  Im Tab steht, was die Organisation wissen muss: die Schritte, oder – bei
+  Monatsessen ohne Restaurant, solange BillBro nicht begonnen hat
+  (`billbro_needs_restaurant`) – der Hinweis «Erfasse zuerst das Restaurant.
+  Danach kannst du BillBro starten.» mit «Details erfassen» statt der Schritte.
+  Events ohne GGL warten nicht auf ein Restaurant.
 - **«Jetzt zu tun» nach dem Abschluss: Bewerten vor Zahlen (seit 16.12.2026):**
   `rate` kommt vor `pay`. Ist der eigene Anteil noch offen, traegt `rate` ihn
   mit (`todo.claim`): Die Karte nennt den Anteil und zeigt «Zahlungsstand
@@ -874,8 +910,10 @@ Belegrechte nutzen denselben Scopepruefer; Eventrecht fuer Belege bleibt zusaetz
 
 travel_manage gilt fuer native Reisekommissare und gezielte Freigaben. Event-
 Verwaltung verwendet AreaPermissionService.can_manage_event mit aktiver Identitaet,
-Audience und Admin/Organisator/Reisebereich. Auch BillBro-Controls und Polling
-verwenden diese Pruefung. Ausflug-Anlage und Typwahl sind serverseitig begrenzt;
+Audience und Admin/Organisator/Reisebereich. BillBro abrechnen (alles vor dem
+Abschluss) gehoert seit 17.12.2026 nicht mehr dazu: dort gilt
+AreaPermissionService.can_settle_billbro, nur die Organisation (siehe «Event-Seiten
+(UX-2)»). Ausflug-Anlage und Typwahl sind serverseitig begrenzt;
 Reiseberechtigte koennen Ausfluege auch nach Selbstzuweisung nicht umtypisieren.
 travel_documents bleibt ein separater Scope mit Step-Up. RSVP-Erinnerungen bleiben
 Organisator/Admin, Jahresplanung und Loeschung Admin. Keine neuen UI-Klassen.
