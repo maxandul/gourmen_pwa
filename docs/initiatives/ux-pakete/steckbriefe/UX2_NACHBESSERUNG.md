@@ -165,25 +165,32 @@ Dabei behoben: Die Korrekturvorschau stuerzte bei Events mit gesetztem Beginn ab
 (Fehler 500), weil die Uhrzeit nicht in den gespeicherten Stand passte. Der
 Fehler kam mit F5 «Beginn» und betraf nur den Branch, nicht Production.
 
-## 2. Entschieden, noch nicht ausgerollt: Gestaltungsgrundsaetze (A6–A8)
+## 2. Gestaltungsgrundsaetze (A6–A8): ausgerollt am 17.12.2026
 
 Muster: `/demo/design-system#grundsatz-cards`, Abschnitte 19–21, Macros in
-`templates/demo/_grundsaetze.html`.
+`templates/demo/_grundsaetze.html`. Entschieden am 15.12.2026: die Abschnitte
+19–21 gelten, Tabellen auf dem Handy **randlos (Variante A)**, Seitenrand auf dem
+Handy **16 px auf allen Seiten**.
 
-Der Nutzer hat entschieden:
-- die Abschnitte 19–21 gelten,
-- Tabellen auf dem Handy **randlos (Variante A)**,
-- Seitenrand auf dem Handy **16 px auf allen Seiten** (heute 32 px:
-  `.main-content` 16 plus `.container` 16).
+Eigenes Paket auf Branch `claude/reverent-lovelace-5cc535` (von master f5d9ba8),
+PWA 3.17.8, keine Migration, keine Fachlogik. Bestandsaufnahme pro Baustein,
+Nutzerentscheid am 17.12.: «wie empfohlen».
 
-Die CSS-Klassen stehen in `static/css/v2/components.css` (Abschnitt «UX-2
-NACHBESSERUNG») und in `docs/UI.md` 5.14. Der neue Ablauf und die Korrektur
-nutzen `.person-list`, `.settle-total`, `.flow` und `.disclosure-group`.
-`.tabs--flat` und `.data-table-wrap--bleed` sind erst auf der Musterseite im
-Einsatz; `.main-content` und `.container` sind unveraendert.
+| Baustein | Umgesetzt | Seiten |
+|---|---|---|
+| Seitenrand Handy 16 px | `layout.css`: bis 640 px rueckt nur `.main-content` ein, `.main-content .container` nicht mehr | alle |
+| Tab ohne Flaeche | `tabs tabs--panel tabs--flat`; der aktive Tab ordnet Bloecke wie `.flow` (24 px) | Events, Eventdetail, GGL, Buchhaltung, Konto Profil, Merch |
+| Tabellen randlos | `.data-table-wrap--bleed` bzw. `.data-table-scroll-outer--bleed` bei allen Tabellen direkt auf Seite oder Tab | Eventdetail (Schaetzrangliste, Bewertungen), Event-Statistik, Jahresplanung, BillBro Zahlungsstand und Korrektur, GGL, Buchhaltung (Journal, Belege, Import, Posten, Budget, Kontenplan, Statistik), Admin Mitglieder, Meine Belege |
+| Cards | «Teilnehmende» ohne Card; «So setzt sich der Anteil zusammen» unter statt in der Card «Dein Anteil»; Vereinskorrektur-Formular: Tabelle «Anwesenheit und Ess-Typen» mit Abschnittstitel statt Card | Eventdetail, Korrektur-Entwuerfe |
+| Aufklapper | «Teilnehmende» als `.disclosure-group` mit Personenzeilen (`.person-list`, «du» rechts); Anzahl rechts (`.disclosure__count`) bei «Weitere Aktionen», «Mehr Fakten» | Eventdetail, Event-Statistik |
 
-**Eigenes Paket nach dem Release:** Grundsaetze auf die Events-Seiten anwenden,
-danach auf die anderen Bereiche.
+**Bewusst offen (in den Bereichspaketen, weil die Seiten dort ohnehin umgebaut
+werden):** Diagramme in Cards (GGL Spielverlauf, UX-3), Filter als Aufklapper in
+`.card--filter` (GGL, Buchhaltung, Profil; Filterleiste UX-3/UX-5), Erklaerungen
+in Cards unter Konto → Technik (UX-4), Card in Card bei Merch «Meine Bestellungen»
+(UX-6), Tabellen der Vereinskorrektur-Entwuerfe (`_billbro_draft_summary.html`,
+stehen in Cards und Aufklappern). Vorher/Nachher-Bilder: Notizordner der Session
+(lokale Vorschau mit Testdaten, Handy 390 px und Computer 1280 px).
 
 ## 3. Eigenes Paket danach: BillBro mit Kostentraeger Verein (Budget)
 
