@@ -54,7 +54,7 @@ class Participation(db.Model):
 
     @property
     def rsvp_label(self):
-        return 'Keine Antwort' if self.teilnahme is None else ('Zugesagt' if self.teilnahme else 'Abgesagt')
+        return 'Offen' if self.teilnahme is None else ('Zugesagt' if self.teilnahme else 'Abgesagt')
 
     @property
     def has_guess(self):

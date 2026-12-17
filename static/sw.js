@@ -3,7 +3,7 @@
  * Verbesserte Offline-Funktionalität und Update-Management
  */
 
-const VERSION = '3.17.1';
+const VERSION = '3.17.7';
 const CACHE_NAME = `gourmen-v${VERSION}`;
 const STATIC_CACHE = `gourmen-static-v${VERSION}`;
 // Nur bekannte eigene Cache-Familien entfernen; fremde Origin-Caches erhalten.
@@ -13,9 +13,9 @@ const APP_CACHE_NAME = /^gourmen-(?:static-|dynamic-)?v\d+\.\d+\.\d+$/;
 // JavaScript-Dateien NICHT hier, damit Updates sofort ankommen
 const STATIC_ASSETS = [
     '/static/manifest.json',
-    '/static/css/main-v2.0c0244a6.css',
+    '/static/css/main-v2.fabc94f9.css',
     '/static/css/public.604da1b3.css',
-    '/static/icons/lucide-sprite.072ce5e4.svg',
+    '/static/icons/lucide-sprite.491ba593.svg',
     '/static/favicon.6d319de4.ico',
     '/static/img/brand/logo-round-256.fcebdffa.webp',
     '/static/img/brand/logo-round-512.a0d83b7d.webp',
@@ -31,7 +31,7 @@ const STATIC_ASSETS = [
     '/static/img/pwa/apple-touch-icon-180.8b095258.png',
     '/static/img/pwa/badge-72.d5fcf4dc.png',
     '/static/img/pwa/badge-96.054a5b81.png',
-    '/static/offline.7e79c27b.html'
+    '/static/offline.0cdea69b.html'
 ];
 
 const STATIC_ASSET_SET = new Set(STATIC_ASSETS);
@@ -290,7 +290,7 @@ async function networkOnly(request) {
     } catch (_) {
         // Kein Request/Token oder Netzwerkfehlertext in Logs.
         if (request.mode === 'navigate' || (request.headers.get('Accept') || '').includes('text/html')) {
-            const offline = await cachedStatic('/static/offline.7e79c27b.html');
+            const offline = await cachedStatic('/static/offline.0cdea69b.html');
             if (offline) return offline;
         }
         return offlineFailure(request);

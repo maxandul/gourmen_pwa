@@ -95,6 +95,7 @@ sonst zeigt die UI die Spanne. Historische Abschluesse werden nicht neu berechne
 - Teilnehmende geben zusätzlich einen Schätzbetrag ab (`guess_bill_amount_rappen`)
 - Organisator sieht die Schätzungsrangliste
 - Beim Erfassen der Rechnung vergibt `GGLService.calculate_event_points` GGL-Punkte
+- **Schätzung gesperrt, sobald eine Rechnung gespeichert ist** (Entscheid 16.12.2026): Ist der Rechnungsbetrag erfasst, darf eine bereits abgegebene Schätzung niemand mehr ändern – auch nicht, wenn die Organisation die Runde mit «Zurück zur Anwesenheit» wieder öffnet, und auch nicht die Organisation selbst. Der Ess-Typ bleibt bei offener Runde änderbar. Wer noch keine Schätzung hat (z. B. nachträglich als anwesend markiert), darf sie einmal abgeben, sonst liesse sich die Runde nicht schliessen. «BillBro zurücksetzen» löscht die Rechnung und hebt die Sperre auf.
 
 Bei Vorstandssitzungen (und anderen Nicht-GGL-Events) wählen Teilnehmende nur den Ess-Typ; der Organisator erfasst Rechnung, bestätigt/passt den vorgeschlagenen Gesamtbetrag (inkl. Trinkgeld) an und BillBro berechnet die Anteile – ohne Rangliste und ohne GGL-Punkte.
 
@@ -272,7 +273,8 @@ keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
 ### `Event.published`, `Event.allow_ratings`, `Event.billbro_closed`
 
 - `published` = Event sichtbar für alle Members
-- `allow_ratings` = Bewertungen aktiviert (default true)
+- `allow_ratings` = Bewertungen aktiviert (default true); im Event-Formular «Bewertungen zulassen». Aus: keine Bewertung, keine Bewertungs-Erinnerung, das Event zaehlt in keiner Bewertungsstatistik (UX-2 F8, A-045)
+- `beginn` = optionale Uhrzeit des Starts («ab 19:00», UX-2 F5); `datum` bleibt der Tag
 - `billbro_closed` = BillBro-Eingabe gesperrt (nach Abschluss/Auswertung)
 
 ## Saisonbegriff
@@ -285,6 +287,13 @@ keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
 - **Keine automatische Beitrags-Einforderung**: Mitgliederbeiträge entstehen als offene Posten (`MemberClaim`) und werden über den ZKB-Import abgeglichen; es gibt aber kein aktives Mahnwesen und keine Payment-Integration (TWINT kommt erst in Phase 6)
 - **Keine externen Auth-Provider**: Login ist Eigenbau (Email + Passwort + 2FA)
 - **Keine native App**: nur PWA (installierbar, aber HTML/JS unter der Haube)
+
+## Bewertungskategorien (UX-2 F7, 13.12.2026)
+
+Essen ist Pflicht, Getraenke und Service sind optional («Keine Angabe»).
+Der Gesamtwert einer Bewertung ist das Mittel der angegebenen Kategorien;
+fehlende Angaben zaehlen weder als 0 noch in Durchschnitten.
+Bewertet wird ab dem Eventtag, nur von Anwesenden und der Organisation (F6).
 
 ## Bewertungs-Leserecht (U1-R02, 18.10.2026)
 
@@ -300,9 +309,40 @@ Mitglieds (F2). Ergaenzt Vereinsfunktion/Organisation, ist kein Systemadminstatu
 Vergabe-/Entzugsverlauf bleibt erhalten. Erste Umsetzung: Reisedokumente lesen,
 weiterhin mit erneuter Identitaetsbestaetigung und begrenzter Feldmenge.
 
-Ein Wechsel der Eventorganisation bedeutet keine Zu- oder Absage. Bestehende
-Teilnahmen, Schaetzungen und Anteile beider Mitglieder bleiben erhalten.
-Ein neues Organisationsmitglied ohne Teilnahme muss diese separat angeben.
+Wer ein Event organisiert, ist dabei (Entscheid 16.12.2026). Die App traegt die
+Zusage der Organisation selbst ein: beim Erfassen des Events, in der
+Jahresplanung und beim Wechsel der Organisation. Die Organisation kann nicht
+absagen und im BillBro nicht als abwesend markiert werden. Wer nicht kommen kann,
+gibt zuerst die Organisation an ein anderes Mitglied ab («Organisation tauschen»);
+danach ist eine Absage wieder moeglich.
+
+Wechsel der Eventorganisation: Das neue Organisationsmitglied ist damit
+angemeldet (ersetzt die fruehere Regel «ein Wechsel bedeutet keine Zu- oder
+Absage»). Die Antwort des bisherigen Mitglieds sowie bestehende Schaetzungen und
+Anteile bleiben erhalten. Ist die BillBro-Runde schon geschlossen oder
+abgerechnet, aendert der Wechsel keine Teilnahme mehr; dort gilt die Korrektur.
+
+Aufgaben der Organisation auf der Eventseite, der Reihe nach: bis zum Event die
+Details erfassen (z. B. Restaurant) oder die Organisation tauschen, am Event
+nach dem Essen BillBro starten (sobald das Restaurant erfasst ist), nach dem
+Abschluss das Event bewerten. Aeltere Events koennen noch ohne Zusage der
+Organisation sein; dort bestaetigt sie einmal «Ich bin dabei».
+
+BillBro abrechnen ist allein Sache der Person, die das Event organisiert
+(Entscheid 17.12.2026): BillBro starten, Anwesenheit, Runde schliessen, Rechnung,
+Zahlweg und Abschluss. Admins und Reiseverantwortliche koennen das fuer fremde
+Events nicht; sie sehen das Event bis zum Abschluss wie jedes Mitglied. Kann die
+Organisation nicht abrechnen, traegt ein Admin im Event eine andere Person (oder
+sich selbst) als Organisation ein; diese rechnet dann ab. Nach dem Abschluss
+bleiben «Abrechnung korrigieren» und die Finanzwege wie bisher.
+
+BillBro hat keinen offiziellen Start (kein Start-Knopf). Als «begonnen» gilt es,
+sobald die Runde geschlossen ist, die Rechnung erfasst ist oder jemand Anwesendes
+Ess-Typ oder Schaetzung angegeben hat. Die App schreibt darum nirgends «BillBro
+laeuft» (Entscheid 17.12.2026); sie nennt nur die Phase, sobald begonnen ist.
+
+Nach dem Abschluss kommt fuer alle zuerst «Bewerten», dann ein noch offener
+Anteil (Entscheid 16.12.2026). Der offene Anteil steht auf der Karte dabei.
 
 
 Unbezahlte BillBro-Korrektur (U2-17b1): Die Organisation kann Gesamtbetrag
@@ -340,6 +380,10 @@ Unbezahlte Korrektur verlangt deshalb eine ausdrueckliche Erklaerung nach
 Klaerung plus Vermerk. Die Historie benennt dies als Erklaerung der Organisation,
 nicht als Banknachweis. Bekannte Zahlungen bleiben gesperrt; keine laufende
 private Zahlungskontrolle und keine automatische Zahlung werden eingefuehrt.
+**Seit 15.12.2026 (Nutzerentscheid):** Die Erklaerung mit Vermerk ist keine
+Pflicht mehr. Die Korrektur zeigt den Hinweis «Private Zahlungen kennt die
+App nicht. Wer … schon bezahlt hat, gleicht eine Differenz direkt mit … aus.»
+Bekannte Zahlungen bleiben gesperrt.
 
 
 Vereinskorrekturentwurf (U2-17c1a): gespeicherter Vorschlag der Organisation

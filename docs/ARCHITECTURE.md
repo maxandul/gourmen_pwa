@@ -143,6 +143,7 @@ Aktuelle Services:
 | `AccountingPdfService` | **Phase 04:** Revisorenbericht und Jahresabschluss als PDF (`reportlab`, pure Python). Saemtlicher PDF-Code isoliert in `backend/services/accounting_pdf.py`. |
 | `BankImportService` | **Phase 04b:** ZKB-CSV-Import – Parsing (UTF-8/CP1252, Sammelbuchungs-Splitting, EUR→CHF-Verteilung), Dedup (ZKB-Referenz/Content-Hash), Auto-Vorschläge (Konto/Mitglied/Posten/Event), Verbuchen inkl. Claim-Abgleich und Aufrundungs-Split, Alias-Lernen. Code: `backend/services/bank_import.py`. Spec: `docs/capabilities/accounting.md` Sektion 11. |
 | `navigation.nav_area_for` | **UX-1a:** ordnet jeden Endpunkt einem Bereich der Hauptnavigation zu (`dashboard`, `events`, `ggl`, `verein` oder keiner). Reine Funktion ohne DB; per Context-Processor `inject_nav_area` als `nav_area` in allen Templates. Code: `backend/services/navigation.py`. |
+| `EventOrganizerService` | **UX-2:** Wer ein Event organisiert, ist dabei. `ensure_attending(event)` setzt die Zusage der Organisation (Erfassen, Jahresplanung, Wechsel), solange BillBro offen ist; die Meldungen fuer abgelehnte Absage / «Abwesend» liegen daneben. Code: `backend/services/event_organizer.py`. Regel: `docs/DOMAIN.md`. |
 
 ## Auth-Flow
 

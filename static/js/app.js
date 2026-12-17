@@ -29,7 +29,7 @@ function getLucideSpriteBaseHref() {
             return href.slice(0, hash);
         }
     }
-    return '/static/icons/lucide-sprite.072ce5e4.svg';
+    return '/static/icons/lucide-sprite.491ba593.svg';
 }
 
 function lucideInlineIcon(symbolId, extraIconClasses) {
@@ -631,121 +631,14 @@ document.addEventListener('DOMContentLoaded', function() {
     
     if (isAuthenticated) {
         initializePushNotifications();
-        // setupEventPushNotifications(); // optional
     }
 });
-
-// Event Push Notification Functions
-async function setupEventPushNotifications() {
-    console.log('🔔 Setting up event push notifications...');
-    
-    // Füge Event-spezifische Buttons hinzu
-    addEventPushButtons();
-}
-
-function addEventPushButtons() {
-    // Suche nach Event-Detail-Seiten und füge Push-Buttons hinzu
-    const eventId = getEventIdFromUrl();
-    if (eventId) {
-        addReminderButtons(eventId);
-    }
-}
-
-function getEventIdFromUrl() {
-    // Extrahiere Event-ID aus der URL
-    const path = window.location.pathname;
-    const match = path.match(/\/events\/(\d+)/);
-    return match ? parseInt(match[1]) : null;
-}
-
-
-function addReminderButtons(eventId) {
-    // Prüfe ob Buttons bereits existieren
-    if (document.getElementById('send-reminders-btn')) return;
-    
-    // Erstelle Button für Push-Erinnerungen senden
-    const reminderBtn = document.createElement('button');
-    reminderBtn.id = 'send-reminders-btn';
-    reminderBtn.className = 'btn btn-warning';
-    reminderBtn.innerHTML = '<span class="btn-icon">📢</span><span class="btn-text">Push-Erinnerungen senden</span>';
-    reminderBtn.onclick = () => sendParticipationReminders(eventId);
-    
-    // Füge Button zur Event-Actions hinzu
-    const actionsContainer = document.querySelector('.event-actions') || 
-                            document.querySelector('.card-actions') || 
-                            document.querySelector('.card-header') ||
-                            document.querySelector('.page-actions');
-    
-    if (actionsContainer) {
-        // Erstelle Container für Event-Push-Actions falls nicht vorhanden
-        let pushActionsContainer = document.getElementById('event-push-actions');
-        if (!pushActionsContainer) {
-            pushActionsContainer = document.createElement('div');
-            pushActionsContainer.id = 'event-push-actions';
-            pushActionsContainer.className = 'event-push-actions';
-            pushActionsContainer.style.cssText = 'margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #71c6a6;';
-            
-            const title = document.createElement('h4');
-            title.textContent = '📱 Push-Benachrichtigungen';
-            title.style.cssText = 'margin: 0 0 8px 0; color: #354e5e; font-size: 14px; font-weight: 600;';
-            pushActionsContainer.appendChild(title);
-            
-            actionsContainer.appendChild(pushActionsContainer);
-        }
-        
-        pushActionsContainer.appendChild(reminderBtn);
-    }
-}
-
-
-async function sendParticipationReminders(eventId) {
-    try {
-        // Bestätigung vor dem Senden
-        if (!confirm('Möchtest du wirklich Push-Erinnerungen an alle Mitglieder senden, die noch nicht geantwortet haben?')) {
-            return;
-        }
-        
-        const reminderBtn = document.getElementById('send-reminders-btn');
-        setLoadingState(reminderBtn, true);
-        
-        const csrf = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') || '';
-        const response = await fetch(`/api/events/${eventId}/send-reminders`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(csrf ? { 'X-CSRFToken': csrf } : {})
-            },
-            credentials: 'same-origin'
-        });
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        
-        const result = await response.json();
-        
-        if (result.success) {
-            showToast(result.message, 'success');
-        } else {
-            throw new Error(result.message || 'Unbekannter Fehler');
-        }
-        
-    } catch (error) {
-        console.error('Error sending reminders:', error);
-        showToast(`Fehler beim Senden der Push-Erinnerungen: ${error.message}`, 'error');
-    } finally {
-        const reminderBtn = document.getElementById('send-reminders-btn');
-        setLoadingState(reminderBtn, false);
-    }
-}
-
 
 // Export functions for global use
 window.showToast = showToast;
 window.removeTopNotification = removeTopNotification;
 window.updateFlashMessagesPosition = updateFlashMessagesPosition;
 window.setLoadingState = setLoadingState;
-window.sendParticipationReminders = sendParticipationReminders;
 window.testPushNotification = testPushNotification;
 
 

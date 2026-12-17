@@ -14,7 +14,7 @@ from werkzeug.exceptions import HTTPException
 from backend.extensions import db
 from backend.models.event import Event, EventType, EventAudience
 from backend.models.participation import Participation, Esstyp
-from backend.routes.billbro import BillBroForm
+from backend.routes.billbro import BillBroForm, guess_locked
 from backend.models.member import Member, Role
 from backend.services.places import PlacesService
 from backend.services.notifier import NotifierService
@@ -22,20 +22,13 @@ from backend.services.push_notifications import PushNotificationService
 from backend.services.retro_cleanup import RetroCleanupService
 from backend.services.monatsessen_stats import get_monatsessen_statistics
 from backend.forms.rating import EventRatingForm
+from backend.forms.event import EventForm, apply_event_form
+from backend.services.event_organizer import EventOrganizerService, ORGANIZER_DECLINE_MESSAGE
 
 bp = Blueprint('events', __name__)
 
 CLEANUP_RSVP_UNDO_SESSION_KEY = 'cleanup_rsvp_undo'
 
-# Hamburg-Jubilaeumsreise (5 Jahre Verein, 29.-31.05.2026):
-# Dashboard-Hero und Reise-Tool sind sichtbar bis zur Heimreise + Buffer.
-# Nach diesem Zeitpunkt verschwindet der Eintrag automatisch und das Tool
-# liefert 404, bis es entweder gepflegt oder entfernt wird.
-HAMBURG2026_VISIBLE_UNTIL = datetime(2026, 6, 1, 6, 0)
-
-
-def hamburg2026_is_visible(now: datetime | None = None) -> bool:
-    return (now or datetime.now()) < HAMBURG2026_VISIBLE_UNTIL
 
 
 def _archive_search_like_needle(term: str) -> str:
@@ -67,11 +60,6 @@ def _get_visible_event_or_404(event_id: int) -> Event:
     return event
 
 
-def _can_send_participation_reminders(event: Event) -> bool:
-    """Shared sender permission after the event visibility check."""
-    return current_user.is_admin() or event.organisator_id == current_user.id
-
-
 # Push Notification API Routes
 @bp.route('/api/events/<int:event_id>/participation-stats', methods=['GET'])
 @login_required
@@ -87,29 +75,6 @@ def get_participation_stats(event_id):
         stats = PushNotificationService.get_event_participation_stats(event_id)
         return jsonify(stats)
         
-    except HTTPException:
-        raise
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@bp.route('/api/events/<int:event_id>/send-reminders', methods=['POST'])
-@login_required
-def send_participation_reminders(event_id):
-    """Send participation reminders to members who haven't responded"""
-    try:
-        event = _get_visible_event_or_404(event_id)
-        
-        # Nur Organisator oder Admin kann Erinnerungen senden
-        if not _can_send_participation_reminders(event):
-            return jsonify({'error': 'Keine Berechtigung'}), 403
-        
-        result = PushNotificationService.send_participation_reminder_to_members(event_id)
-        
-        if result['success']:
-            return jsonify(result), 200
-        else:
-            return jsonify(result), 400
-            
     except HTTPException:
         raise
     except Exception as e:
@@ -138,49 +103,6 @@ def send_organizer_reminder(event_id):
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-class EventForm(FlaskForm):
-    datum = DateField('Datum', validators=[DataRequired()])
-    event_typ = SelectField('Event-Typ', choices=[
-        (EventType.MONATSESSEN.value, 'Monatsessen'),
-        (EventType.AUSFLUG.value, 'Ausflug'),
-        (EventType.GENERALVERSAMMLUNG.value, 'Generalversammlung'),
-        (EventType.VORSTANDSSITZUNG.value, 'Vorstandssitzung'),
-        (EventType.ESSEN_BUCHHALTUNG.value, 'Essen (Buchhaltung)'),
-    ], validators=[DataRequired()])
-    audience = SelectField('Sichtbarkeit', choices=[
-        (EventAudience.ALL.value, 'Alle Mitglieder'),
-        (EventAudience.BOARD.value, 'Nur Vorstand'),
-    ], validators=[DataRequired()], default=EventAudience.ALL.value)
-    organisator_id = SelectField('Organisator', coerce=int, validators=[DataRequired()])
-    
-    # Restaurant fields
-    restaurant = StringField('Restaurant/Location')
-    kueche = StringField('Küche/Beschreibung')
-    website = StringField('Website')
-    
-    # Google Places fields (hidden, populated by JavaScript)
-    place_id = StringField('Place ID')
-    place_name = StringField('Place Name')
-    place_address = StringField('Place Address')
-    place_lat = StringField('Place Latitude')
-    place_lng = StringField('Place Longitude')
-    place_types = StringField('Place Types')
-    place_website = StringField('Place Website')
-    place_maps_url = StringField('Place Maps URL')
-    place_price_level = StringField('Place Price Level')
-    place_street_number = StringField('Place Street Number')
-    place_route = StringField('Place Route')
-    place_postal_code = StringField('Place Postal Code')
-    place_locality = StringField('Place Locality')
-    place_country = StringField('Place Country')
-    
-    notizen = StringField('Notizen/Reservationsdetails')
-    submit = SubmitField('Speichern')
-
-class YearPlanningForm(FlaskForm):
-    year = IntegerField('Jahr', validators=[DataRequired(), NumberRange(min=2024, max=2030)])
-    submit = SubmitField('Jahresplanung erstellen')
-
 def get_second_friday_of_month(year, month):
     """Calculate second Friday of the month"""
     # Find first day of month
@@ -195,64 +117,75 @@ def get_second_friday_of_month(year, month):
     
     return second_friday
 
-def create_monthly_events(year):
-    """Create monthly dinner events for the year"""
-    # Get all active members for organizer assignment
-    active_members = Member.query.filter_by(is_active=True).all()
-    if not active_members:
-        return []
-    
-    events = []
+MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli',
+               'August', 'September', 'Oktober', 'November', 'Dezember']
+
+
+def plan_monthly_events(year):
+    """Vorschau Jahresplanung (UX-2, F12): je Monat der zweite Freitag.
+
+    Bestehende Monatsessen werden nach Tag erkannt, nicht nach Zeitpunkt (A-034).
+    Organisation rotiert wie bisher durch die aktiven Mitglieder.
+    """
+    active_members = Member.query.filter_by(is_active=True).order_by(Member.id).all()
+    rows = []
     organizer_index = 0
-    
     for month in range(1, 13):
-        event_date = get_second_friday_of_month(year, month)
-        
-        # Skip if event already exists
+        day = get_second_friday_of_month(year, month)
+        start = datetime.combine(day, datetime.min.time())
         existing = Event.query.filter(
-            Event.datum == event_date,
-            Event.event_typ == EventType.MONATSESSEN
+            Event.event_typ == EventType.MONATSESSEN,
+            Event.datum >= start,
+            Event.datum < start + timedelta(days=1),
         ).first()
-        
-        if not existing:
-            # Assign organizer in round-robin fashion
+        organizer = None
+        if not existing and active_members:
             organizer = active_members[organizer_index % len(active_members)]
             organizer_index += 1
-            
-            event = Event(
-                datum=event_date,
-                event_typ=EventType.MONATSESSEN,
-                organisator_id=organizer.id,
-                season=year,
-                published=True
-            )
-            events.append(event)
-    
-    return events
+        rows.append(dict(month=month, month_name=MONTH_NAMES[month - 1], day=day,
+                         existing=existing, organizer=organizer))
+    return rows, active_members
+
+
+def _planning_years():
+    current = datetime.utcnow().year
+    return list(range(current, current + 3))
+
+
+EVENT_TYPE_FILTER_CHOICES = [
+    (EventType.MONATSESSEN.value, 'Monatsessen'),
+    (EventType.AUSFLUG.value, 'Ausflug'),
+    (EventType.GENERALVERSAMMLUNG.value, 'Generalversammlung'),
+    (EventType.VORSTANDSSITZUNG.value, 'Vorstandssitzung'),
+    (EventType.ESSEN_BUCHHALTUNG.value, 'Essen (Buchhaltung)'),
+]
+EVENTS_TABS = ('kommend', 'archiv', 'stats')
+
+
+def _today_bounds(now: datetime) -> tuple[datetime, datetime]:
+    """Ein Termin gilt als Tag (UX-2 F5): heute = ganzer Kalendertag."""
+    start = datetime.combine(now.date(), datetime.min.time())
+    return start, start + timedelta(days=1)
+
 
 @bp.route('/')
 @login_required
 def index():
-    """Events main page with tabs"""
-    tab_explicit = request.args.get('tab')
-    if tab_explicit == 'overview':
-        # Alter Tab entfernt — gleiche Infos wie Dashboard; Bookmarks weiterleiten
+    """Events: Hero am Eventtag, Tabs Kommend / Archiv / Statistik (UX-2)."""
+    tab = request.args.get('tab') or 'kommend'
+    if tab not in EVENTS_TABS:
+        # Alte Tabs «heute» und «overview»: Bookmarks auf Kommend umleiten
         params = request.args.to_dict(flat=True)
         params['tab'] = 'kommend'
         return redirect(url_for('events.index', **params))
 
     now = datetime.utcnow()
-    archiv_search_q = ''
+    today_start, today_end = _today_bounds(now)
 
-    # Heute-Snapshot: alle veroeffentlichten Events, die am heutigen Kalendertag stattfinden.
-    # Bewusst ohne Filter (Jahr/Organisator), weil "Heute" der tagesaktuelle Eventslot ist
-    # und nicht von der Filterleiste abhaengen soll.
-    today_start = datetime.combine(now.date(), datetime.min.time())
-    today_end = today_start + timedelta(days=1)
+    # Hero: alle sichtbaren Events von heute, unabhaengig von Tab und Filtern
     today_events = (
         Event.apply_audience_filter(
-            Event.query
-            .filter(
+            Event.query.filter(
                 Event.published == True,
                 Event.datum >= today_start,
                 Event.datum < today_end,
@@ -263,105 +196,51 @@ def index():
         .all()
     )
 
-    # Default-Tab: am Event-Tag automatisch auf "heute" springen, sonst "kommend".
-    # Expliziter ?tab=... in der URL hat immer Vorrang.
-    if tab_explicit:
-        tab = tab_explicit
-    else:
-        tab = 'heute' if today_events else 'kommend'
-
     context = {
         'active_tab': tab,
-        'archiv_events': None,
         'today_events': today_events,
+        'billbro_started_ids': {e.id for e in today_events if billbro_started(e)},
+        'can_create_event': AreaPermissionService.has_scope(current_user, 'travel_manage'),
+        'event_type_choices': EVENT_TYPE_FILTER_CHOICES,
     }
 
-    # Globale Filter (Jahr / Organisator) — alle Tabs, URL-Parameter identisch wie bisher
-    filter_year = request.args.get('year', type=int)
-    filter_organizer_id = request.args.get('organisator_id', type=int)
-
-    years_query = (
-        db.session.query(Event.season)
-        .filter(Event.published == True)
+    years_query = Event.apply_audience_filter(
+        db.session.query(Event.season).filter(Event.published == True), current_user
     )
-    years_query = Event.apply_audience_filter(years_query, current_user)
-    years_query = years_query.distinct().order_by(Event.season.desc()).all()
-    filter_years = [row[0] for row in years_query] if years_query else []
-    filter_organizers = (
-        Member.query.filter_by(is_active=True)
-        .order_by(Member.nachname, Member.vorname)
-        .all()
-    )
-    events_filter_args = {}
-    if filter_year:
-        events_filter_args['year'] = filter_year
-    if filter_organizer_id:
-        events_filter_args['organisator_id'] = filter_organizer_id
-    events_filters_active = bool(filter_year or filter_organizer_id)
-    selected_organizer_label = None
-    if filter_organizer_id:
-        org_member = db.session.get(Member, filter_organizer_id)
-        if org_member:
-            selected_organizer_label = org_member.display_name_with_spirit
-
-    context.update(
-        {
-            'years': filter_years,
-            'organizers': filter_organizers,
-            'selected_year': filter_year,
-            'selected_organizer_id': filter_organizer_id,
-            'events_filter_args': events_filter_args,
-            'events_filters_active': events_filters_active,
-            'selected_organizer_label': selected_organizer_label,
-            'events_tab_urls': {
-                'heute': url_for(
-                    'events.index', tab='heute', **events_filter_args, _anchor='gourmen-tabs'
-                ),
-                'kommend': url_for(
-                    'events.index', tab='kommend', **events_filter_args, _anchor='gourmen-tabs'
-                ),
-                'archiv': url_for(
-                    'events.index', tab='archiv', **events_filter_args, _anchor='gourmen-tabs'
-                ),
-                'stats': url_for(
-                    'events.index', tab='stats', **events_filter_args, _anchor='gourmen-tabs'
-                ),
-            },
-            'events_filter_reset_url': url_for('events.index', tab=tab, _anchor='gourmen-tabs'),
-        }
+    context['years'] = [row[0] for row in years_query.distinct().order_by(Event.season.desc()).all()]
+    context['organizers'] = (
+        Member.query.filter_by(is_active=True).order_by(Member.vorname, Member.nachname).all()
     )
 
-    def _apply_event_filters(query):
+    if tab == 'kommend':
+        upcoming_query = Event.apply_audience_filter(
+            Event.query.filter(Event.published == True, Event.datum >= today_start),
+            current_user,
+        )
+        context['events'] = upcoming_query.order_by(Event.datum.asc()).all()
+
+    elif tab == 'archiv':
+        page = request.args.get('page', 1, type=int)
+        search_q = request.args.get('q', '').strip()
+        filter_year = request.args.get('year', type=int)
+        filter_organizer_id = request.args.get('organisator_id', type=int)
+        filter_type = request.args.get('typ', '').strip()
+        valid_types = {value for value, _ in EVENT_TYPE_FILTER_CHOICES}
+        if filter_type not in valid_types:
+            filter_type = ''
+
+        query = Event.apply_audience_filter(
+            Event.query.filter(Event.published == True, Event.datum < today_start),
+            current_user,
+        )
         if filter_year:
             query = query.filter(Event.season == filter_year)
         if filter_organizer_id:
             query = query.filter(Event.organisator_id == filter_organizer_id)
-        return query
-
-    # Tab-specific data
-    if tab == 'kommend':
-        upcoming_query = Event.query.filter(
-            Event.published == True,
-            Event.datum > now,
-        )
-        upcoming_query = Event.apply_audience_filter(upcoming_query, current_user)
-        upcoming_query = _apply_event_filters(upcoming_query)
-        context['events'] = upcoming_query.order_by(Event.datum.asc()).all()
-
-    elif tab == 'archiv':
-        # Past events with pagination (optional Volltext q über alle Seiten)
-        page = request.args.get('page', 1, type=int)
-        archiv_search_q = request.args.get('q', '').strip()
-
-        query = Event.query.filter(
-            Event.published == True,
-            Event.datum < now,
-        )
-        query = Event.apply_audience_filter(query, current_user)
-        query = _apply_event_filters(query)
-
-        if archiv_search_q:
-            needle = _archive_search_like_needle(archiv_search_q)
+        if filter_type:
+            query = query.filter(Event.event_typ == EventType(filter_type))
+        if search_q:
+            needle = _archive_search_like_needle(search_q)
             query = query.join(Member, Event.organisator_id == Member.id).filter(
                 or_(
                     func.lower(func.coalesce(Event.restaurant, '')).like(needle, escape='\\'),
@@ -378,73 +257,121 @@ def index():
                 )
             )
 
-        archiv_page = query.order_by(Event.datum.desc()).paginate(
+        archive_page = query.order_by(Event.datum.desc()).paginate(
             page=page, per_page=10, error_out=False
         )
+        filter_args = {}
+        if search_q:
+            filter_args['q'] = search_q
+        if filter_year:
+            filter_args['year'] = filter_year
+        if filter_organizer_id:
+            filter_args['organisator_id'] = filter_organizer_id
+        if filter_type:
+            filter_args['typ'] = filter_type
 
-        context['events'] = archiv_page
-        context['archiv_events'] = archiv_page
+        active_chips = []
+        if search_q:
+            active_chips.append((f'Suche: {search_q}', 'q'))
+        if filter_year:
+            active_chips.append((str(filter_year), 'year'))
+        if filter_organizer_id:
+            org = db.session.get(Member, filter_organizer_id)
+            if org:
+                active_chips.append((org.display_name, 'organisator_id'))
+        if filter_type:
+            active_chips.append((dict(EVENT_TYPE_FILTER_CHOICES)[filter_type], 'typ'))
+        context.update(
+            archive_page=archive_page,
+            search_q=search_q,
+            selected_year=filter_year,
+            selected_organizer_id=filter_organizer_id,
+            selected_type=filter_type,
+            filter_args=filter_args,
+            active_filter_chips=[
+                (label, url_for('events.index', tab='archiv',
+                                **{k: v for k, v in filter_args.items() if k != key}))
+                for label, key in active_chips
+            ],
+            panel_filter_count=len([c for c in active_chips if c[1] != 'q']),
+        )
 
     elif tab == 'stats':
-        monatsessen_stats = get_monatsessen_statistics(
-            now=now,
-            season_year=filter_year,
-            organizer_id=filter_organizer_id,
-            current_member_id=current_user.id,
+        year_raw = request.args.get('year', '')
+        if year_raw == 'alle':
+            stats_year = None
+        else:
+            try:
+                stats_year = int(year_raw) if year_raw else now.year
+            except ValueError:
+                stats_year = now.year
+        stats_organizer_id = request.args.get('organisator_id', type=int)
+        context.update(
+            stats_year=stats_year,
+            stats_organizer_id=stats_organizer_id,
+            monatsessen_stats=get_monatsessen_statistics(
+                now=now,
+                season_year=stats_year,
+                organizer_id=stats_organizer_id,
+                current_member_id=current_user.id,
+            ),
         )
-        context['monatsessen_stats'] = monatsessen_stats
 
-    archiv_filter_args = dict(events_filter_args)
-    if archiv_search_q:
-        archiv_filter_args['q'] = archiv_search_q
-    context['archiv_search_q'] = archiv_search_q
-    context['archiv_filter_args'] = archiv_filter_args
-
-    context['can_create_event'] = AreaPermissionService.has_scope(current_user, 'travel_manage')
     return render_template('events/index.html', **context)
 
 @bp.route('/year-planning')
 @login_required
 def year_planning():
-    """Year planning interface"""
+    """Jahresplanung: Jahr waehlen, dann Vorschau mit aenderbarer Organisation."""
     if not current_user.is_admin():
-        flash('Nur Admins können die Jahresplanung erstellen', 'error')
-        return redirect(url_for('events.index'))
-    
-    form = YearPlanningForm()
-    current_year = datetime.utcnow().year
-    form.year.data = current_year + 1  # Default to next year
-    
-    return render_template('events/year_planning.html', form=form)
+        abort(403)
+    years = _planning_years()
+    year = request.args.get('year', type=int)
+    if year is None:
+        return render_template('events/year_planning.html', years=years, year=years[0] + 1, rows=None)
+    if year not in years:
+        flash(f'Bitte ein Jahr zwischen {years[0]} und {years[-1]} wählen.', 'error')
+        return redirect(url_for('events.year_planning'))
+    rows, members = plan_monthly_events(year)
+    return render_template('events/year_planning.html', years=years, year=year, rows=rows, members=members)
+
 
 @bp.route('/year-planning', methods=['POST'])
 @login_required
 def create_year_planning():
-    """Create events for the year"""
+    """Neue Monatsessen aus der Vorschau anlegen; bestehende Tage bleiben unberuehrt."""
     if not current_user.is_admin():
-        flash('Nur Admins können die Jahresplanung erstellen', 'error')
-        return redirect(url_for('events.index'))
-    
-    form = YearPlanningForm()
-    if form.validate_on_submit():
-        year = form.year.data
-        
-        # Create monthly events
-        monthly_events = create_monthly_events(year)
-        
-        if monthly_events:
-            for event in monthly_events:
-                db.session.add(event)
-            
-            db.session.commit()
-            
-            flash(f'Jahresplanung {year} erfolgreich erstellt: {len(monthly_events)} Monatsessen geplant', 'success')
-        else:
-            flash(f'Keine neuen Events erstellt - Jahresplanung {year} bereits vorhanden', 'info')
-        
-        return redirect(url_for('events.index'))
-    
-    return render_template('events/year_planning.html', form=form)
+        abort(403)
+    year = request.form.get('year', type=int)
+    if year not in _planning_years():
+        flash('Ungültiges Jahr.', 'error')
+        return redirect(url_for('events.year_planning'))
+    rows, members = plan_monthly_events(year)
+    active_ids = {m.id for m in members}
+    created = 0
+    for row in rows:
+        if row['existing'] or row['organizer'] is None:
+            continue
+        chosen = request.form.get(f"organisator_{row['month']}", type=int)
+        organizer_id = chosen if chosen in active_ids else row['organizer'].id
+        event = Event(
+            datum=datetime.combine(row['day'], datetime.max.time().replace(microsecond=0)),
+            event_typ=EventType.MONATSESSEN,
+            organisator_id=organizer_id,
+            season=year,
+            published=True,
+        )
+        db.session.add(event)
+        # Wer organisiert, ist dabei: die Zusage steht von Anfang an.
+        EventOrganizerService.ensure_attending(event)
+        created += 1
+    if not created:
+        flash(f'Für {year} sind alle Monatsessen bereits angelegt.', 'info')
+        return redirect(url_for('events.index', tab='kommend'))
+    db.session.commit()
+    flash(f'{created} Monatsessen für {year} angelegt.', 'success')
+    return redirect(url_for('events.index', tab='kommend'))
+
 
 @bp.route('/archive')
 @login_required
@@ -453,68 +380,74 @@ def archive():
     return redirect(url_for('events.index', tab='archiv', **request.args))
 
 
-# ============================================================
-# Hamburg 2026 Jubilaeumsreise (zeitlich begrenzt, siehe HAMBURG2026_VISIBLE_UNTIL)
-# ============================================================
 
-@bp.route('/hamburg2026')
-@login_required
-def hamburg2026():
-    """Standalone Reise-Tool fuer das Jubilaeumswochenende Hamburg 29.-31.05.2026.
+CLEANUP_SKIPPED_SESSION_KEY = 'cleanup_skipped'
 
-    Single-File-Template, das ohne base.html-Wrapper rendert (eigener Theme-Toggle
-    und eigenes Layout). Sichtbar bis HAMBURG2026_VISIBLE_UNTIL, danach 404.
-    """
-    if not hamburg2026_is_visible():
-        abort(404)
-    return render_template('events/hamburg2026.html')
 
 @bp.route('/cleanup')
 @login_required
 def cleanup():
-    """Nur vergangene Events: fehlende Zu-/Absage und/oder Bewertung; Reihenfolge jüngstes zuerst; Navigation per ?i=."""
-    progress = RetroCleanupService.get_progress(current_user.id)
+    """Bereinigung als Warteschlange (UX-2): nur vergangene Events mit fehlender
+    Teilnahme oder Bewertung, juengstes zuerst. Navigation ueber die Event-ID
+    (?event=), Ueberspringen merkt sich die Sitzung (?skip=), nicht die Datenbank."""
     open_events = RetroCleanupService.list_open_cleanup_events(current_user.id)
-    focus = request.args.get('focus')
+    open_ids = [e.id for e in open_events]
+    skipped = [i for i in session.get(CLEANUP_SKIPPED_SESSION_KEY, []) if i in open_ids]
 
+    skip_id = request.args.get('skip', type=int)
+    if skip_id in open_ids:
+        if skip_id not in skipped:
+            skipped.append(skip_id)
+        session[CLEANUP_SKIPPED_SESSION_KEY] = skipped
+        remaining = [i for i in open_ids if i not in skipped]
+        position = open_ids.index(skip_id)
+        following = [i for i in open_ids[position + 1:] if i not in skipped] or remaining
+        if following:
+            return redirect(url_for('events.cleanup', event=following[0]))
+        return redirect(url_for('events.cleanup'))
+    if request.args.get('nochmals') == '1':
+        skipped = []
+    session[CLEANUP_SKIPPED_SESSION_KEY] = skipped
+
+    progress = RetroCleanupService.get_progress(current_user.id)
+    common = dict(
+        progress=progress,
+        skipped_count=len(skipped),
+        cleanup_rsvp_undo_available=_cleanup_rsvp_undo_available(),
+    )
     if not open_events:
-        return render_template(
-            'events/cleanup.html',
-            no_events=True,
-            progress=progress,
-            cleanup_rsvp_undo_available=_cleanup_rsvp_undo_available()
-        )
+        return render_template('events/cleanup.html', no_events=True, **common)
 
-    raw_i = request.args.get('i', default=0, type=int)
-    if raw_i is None:
-        raw_i = 0
-    idx = max(0, min(raw_i, len(open_events) - 1))
+    requested = request.args.get('event', type=int)
+    if requested in open_ids:
+        event_id = requested
+    else:
+        remaining = [i for i in open_ids if i not in skipped]
+        if not remaining:
+            # Durchgang beendet, nur noch uebersprungene offen
+            return render_template('events/cleanup.html', no_events=False, pass_done=True,
+                                   open_count=len(open_ids), **common)
+        event_id = remaining[0]
+    idx = open_ids.index(event_id)
     event = open_events[idx]
-    participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event.id,
-    ).first()
+    participation = Participation.query.filter_by(member_id=current_user.id, event_id=event.id).first()
     has_rating = RetroCleanupService._has_rating(event.id, current_user.id)
-
     can_rate = (
         event.allow_ratings
         and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id)
         and not has_rating
     )
-    rating_form = EventRatingForm()
-
     return render_template(
         'events/cleanup.html',
         event=event,
         participation=participation,
         has_rating=has_rating,
         can_rate=can_rate,
-        form=rating_form,
-        progress=progress,
-        focus=focus,
         cleanup_idx=idx,
-        cleanup_open_count=len(open_events),
-        cleanup_rsvp_undo_available=_cleanup_rsvp_undo_available()
+        cleanup_open_count=len(open_ids),
+        prev_event_id=open_ids[idx - 1] if idx > 0 else None,
+        is_skipped=event.id in skipped,
+        **common,
     )
 
 
@@ -538,8 +471,7 @@ def cleanup_undo_rsvp():
     flash('Die letzte Zu-/Absage wurde rückgängig gemacht.', 'success')
     open_events = RetroCleanupService.list_open_cleanup_events(current_user.id)
     ids = [e.id for e in open_events]
-    i = ids.index(event_id) if event_id in ids else 0
-    return redirect(url_for('events.cleanup', i=i))
+    return redirect(url_for('events.cleanup', event=event_id) if event_id in ids else url_for('events.cleanup'))
 
 
 @bp.route('/<int:event_id>/cleanup/rsvp', methods=['POST'])
@@ -566,133 +498,268 @@ def cleanup_rsvp(event_id):
     session[CLEANUP_RSVP_UNDO_SESSION_KEY] = payload
     session.modified = True
 
-    focus = (
-        'rating'
-        if (status == 'yes' and event.allow_ratings)
-        else None
+    # A-028: nach «War dabei» auf demselben Event bleiben (Bewertung folgt dort).
+    return redirect(url_for('events.cleanup', event=event_id))
+
+DETAIL_TABS = ('info', 'billbro', 'ratings')
+
+
+def billbro_phase(event) -> int:
+    """BillBro-Schritt aus dem Zustand des Events (Assistent mit 5 Schritten).
+
+    2 Anwesenheit (Runde offen), 3 Rechnung, 4 Pruefen, 5 Abschluss. Schritt 1
+    («Deine Angaben») ist persoenlich und haengt nicht am Event, siehe
+    ``billbro_inputs_done``. Eine gespeicherte Rechnung bleibt erhalten, wenn die
+    Runde wieder geoeffnet wird (B3); dann gilt wieder Schritt 2.
+    """
+    if event.gesamtbetrag_rappen is not None:
+        return 5
+    if not event.billbro_closed:
+        return 2
+    if event.rechnungsbetrag_rappen is not None:
+        return 4
+    return 3
+
+
+def billbro_started(event) -> bool:
+    """BillBro hat wirklich begonnen: Runde geschlossen, Rechnung erfasst oder jemand
+    Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einzige Definition, fuer die
+    Eventseite (Karte, Tab, Phase in der Statuszeile) und den Knopf «BillBro» der
+    «Heute»-Karte. Einen offiziellen Start gibt es nicht; darum steht nirgends
+    «BillBro läuft»."""
+    return bool(
+        event.billbro_closed or event.rechnungsbetrag_rappen is not None
+        or any(p.billbro_attending and (p.esstyp is not None or p.guess_bill_amount_rappen is not None)
+               for p in event.participations)
     )
-    return redirect(url_for('events.cleanup', focus=focus))
 
-@bp.route('/<int:event_id>/ratings/enable', methods=['POST'])
-@login_required
-def enable_event_ratings(event_id):
-    """Erlaubt Bewertungen für ein Event."""
-    event = _get_visible_event_or_404(event_id)
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
-        flash('Keine Berechtigung.', 'error')
-        return redirect(url_for('events.detail', event_id=event_id))
+def billbro_inputs_done(event, participation) -> bool:
+    """Angaben einer Person vollstaendig: Ess-Typ, bei GGL auch die Schaetzung."""
+    return bool(participation and participation.esstyp is not None and
+                (not event.supports_ggl or participation.guess_bill_amount_rappen is not None))
 
-    event.allow_ratings = True
-    db.session.commit()
-    flash('Bewertungen für dieses Event wurden zugelassen.', 'success')
-    return redirect(url_for('events.detail', event_id=event_id))
 
-@bp.route('/<int:event_id>/ratings/disable', methods=['POST'])
-@login_required
-def disable_event_ratings(event_id):
-    """Verhindert Bewertungen für ein Event."""
-    event = _get_visible_event_or_404(event_id)
+def billbro_pending(event):
+    """Anwesende, bei denen Angaben fehlen (Ess-Typ, bei GGL auch die Schaetzung)."""
+    attending = [p for p in event.participations if p.billbro_attending]
+    return attending, [p for p in attending if not billbro_inputs_done(event, p)]
 
-    if not AreaPermissionService.can_manage_event(current_user, event):
-        flash('Keine Berechtigung.', 'error')
-        return redirect(url_for('events.detail', event_id=event_id))
 
-    event.allow_ratings = False
-    db.session.commit()
-    flash('Bewertungen für dieses Event wurden deaktiviert.', 'success')
-    return redirect(url_for('events.detail', event_id=event_id))
+def _claim_needs_payment(claim) -> bool:
+    """«Jetzt zu tun: zahlen» nur fuer wirklich offene Anteile (B8).
+
+    Vereinsanteil: offen und Restbetrag > 0 (erlassen/beglichen zaehlt nicht).
+    Privater Anteil: wird nie als bezahlt markiert; zeigen, bis das Mitglied die
+    private Erinnerung ausblendet (wie im Bereich «Private Erinnerungen»).
+    """
+    from backend.models.accounting import ClaimStatus
+
+    if claim is None or claim.status == ClaimStatus.ERLASSEN:
+        return False
+    if claim.creditor_member_id is None:
+        return claim.is_open and claim.open_rappen > 0
+    if claim.creditor_member_id == claim.member_id:
+        return False
+    return claim.expected_rappen > 0 and not claim.private_reminder_hidden
+
+
+def build_event_detail_context(event, active_tab=None, amount_error=None):
+    """Kontext der Event-Detailseite (UX-2). Auch fuer Feldfehler aus BillBro genutzt."""
+    from backend.models.accounting import ClaimType, MemberClaim
+    from backend.services.private_reminders import PrivateReminderService
+
+    now = datetime.utcnow()
+    today = now.date()
+    event_day = event.datum.date()
+    event_day_reached = event_day <= today
+
+    participation = Participation.query.filter_by(member_id=current_user.id, event_id=event.id).first()
+    participations = Participation.query.filter_by(event_id=event.id).all()
+    all_members = event.eligible_members_query().order_by(Member.vorname, Member.nachname).all()
+    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
+    beitritt_ok = (not current_user.beitritt) or (event_day >= current_user.beitritt)
+
+    # Teilnehmende gruppiert (Zugesagt / Offen / Abgesagt), nur ab Beitritt
+    by_member = {p.member_id: p for p in participations}
+    groups = {'yes': [], 'open': [], 'no': []}
+    for member in all_members:
+        if member.beitritt and member.beitritt > event_day:
+            continue
+        part = by_member.get(member.id)
+        if part and part.responded_at and part.teilnahme:
+            groups['yes'].append(member)
+        elif part and part.responded_at:
+            groups['no'].append(member)
+        else:
+            groups['open'].append(member)
+
+    # BillBro
+    attending, pending = billbro_pending(event)
+    has_final = event.gesamtbetrag_rappen is not None
+    is_attending = bool(participation and participation.billbro_attending)
+    started = billbro_started(event)
+    billbro_optional = not event.supports_ggl
+    # BillBro abrechnen ist nur Sache der Person, die organisiert (Entscheid 17.12.2026):
+    # Admins und travel_manage sehen das Event bis zum Abschluss wie ein Mitglied.
+    can_settle = AreaPermissionService.can_settle_billbro(current_user, event)
+    # F2/F4: Organisation immer; Teilnehmende bei Monatsessen bzw. sobald begonnen;
+    # nach Abschluss das Ergebnis fuer alle.
+    show_billbro_tab = (
+        can_settle or has_final
+        or (is_attending and (not billbro_optional or started))
+    )
+    can_access_billbro = is_attending or can_settle
+    own_claim = None
+    if has_final:
+        own_claim = MemberClaim.query.filter_by(
+            event_id=event.id, member_id=current_user.id, claim_type=ClaimType.ESSENSANTEIL,
+        ).first()
+    has_own_billbro_claim = own_claim is not None and own_claim.creditor_member_id is None
+    billbro_form = BillBroForm() if can_access_billbro else None
+    # «Weitere Aktionen»: Korrektur-Entwuerfe nur, wenn es welche gibt oder die
+    # einfache Korrektur gesperrt ist (sonst fuehrt der Eintrag ins Leere).
+    can_read_drafts = AreaPermissionService.has_scope(current_user, 'accounting_read')
+    drafts_relevant = False
+    if has_final and event.is_paid_by_club and can_read_drafts:
+        from backend.models.billbro_correction_draft import BillBroCorrectionDraft
+        from backend.services.billbro_correction import BillBroCorrectionService
+        drafts_relevant = (
+            BillBroCorrectionDraft.query.filter_by(event_id=event.id).first() is not None
+            or BillBroCorrectionService.needs_finance_path(event)
+        )
+
+    # Bewertungen (F6: ab dem Eventtag, nur Anwesende und Organisation)
+    ratings = event.get_ratings()
+    ratings_sorted = sorted(ratings, key=lambda r: r.created_at or datetime.min, reverse=True)
+    user_rating = next((r for r in ratings_sorted if r.participant_id == current_user.id), None)
+    average_ratings = event.get_average_ratings()
+    may_rate = event.allow_ratings and (is_attending or event.organisator_id == current_user.id)
+    can_rate = may_rate and event_day_reached
+    rating_edit_mode = request.args.get('edit_rating') == '1' if (user_rating and can_rate) else False
+
+    # Jetzt zu tun: genau eine Aufgabe (EVENTDETAIL Abschnitt 2)
+    phase = billbro_phase(event)
+    my_billbro_done = is_attending and billbro_inputs_done(event, participation)
+    # A2: «Angaben aendern» zeigt das Formular mit den bisherigen Werten.
+    billbro_edit_mode = (request.args.get('angaben') == 'aendern' and my_billbro_done
+                         and not event.billbro_closed and not has_final)
+    answered = bool(participation and participation.responded_at)
+    # Wer organisiert, wird nicht nach Zu- oder Absage gefragt (Entscheid 16.12.2026):
+    # bis zum Event Details erfassen oder die Organisation tauschen, am Event BillBro
+    # starten (Restaurant zuerst), nach dem Abschluss bewerten.
+    organizes = event.organisator_id == current_user.id
+    has_restaurant = bool(event.restaurant or event.place_name)
+    # Monatsessen (GGL): ohne Restaurant startet BillBro nicht. Solange es fehlt und
+    # noch niemand begonnen hat, zeigt der Tab den Hinweis statt der Schritte.
+    needs_restaurant = (can_settle and event.supports_ggl and not has_final
+                        and not started and not has_restaurant)
+    todo = None
+    if not beitritt_ok:
+        todo = {'kind': 'before_join'}
+    elif organizes and (not event_day_reached or (event_day == today and not answered)):
+        todo = {'kind': 'organize', 'confirmed': bool(answered and participation.teilnahme),
+                'has_restaurant': has_restaurant}
+    elif not event_day_reached or (event_day == today and not answered):
+        if not answered:
+            todo = {'kind': 'rsvp', 'open_count': len(groups['open'])}
+    if todo is None and beitritt_ok and event_day_reached:
+        billbro_relevant = not billbro_optional or started
+        if needs_restaurant:
+            todo = {'kind': 'restaurant_first'}
+        elif can_settle and billbro_relevant and not has_final:
+            step = 1 if (phase == 2 and is_attending and not my_billbro_done) else phase
+            todo = {'kind': 'settle', 'phase': phase, 'step': step, 'started': started,
+                    'pending': len(pending), 'attending': len(attending)}
+        elif is_attending and billbro_relevant and phase == 2 and participation in pending:
+            todo = {'kind': 'billbro_input'}
+        elif is_attending and billbro_relevant and not has_final:
+            todo = {'kind': 'billbro_wait', 'phase': phase}
+        elif can_rate and not user_rating:
+            # Bewerten geht direkt nach dem Abschluss; ein offener Anteil steht dabei.
+            todo = {'kind': 'rate', 'claim': own_claim if _claim_needs_payment(own_claim) else None}
+        elif _claim_needs_payment(own_claim):
+            todo = {'kind': 'pay', 'claim': own_claim}
+    if todo is None and beitritt_ok and answered and not event_day_reached:
+        todo = {'kind': 'answered', 'yes': bool(participation.teilnahme)}
+
+    tab = active_tab or request.args.get('tab', 'info')
+    if tab not in DETAIL_TABS or (tab == 'ratings' and not event.allow_ratings) or (tab == 'billbro' and not show_billbro_tab):
+        tab = 'info'
+
+    # BillBro abrechnen findet im Tab BillBro statt (Entscheid 16.12.2026): die
+    # Organisation bekommt dort den Kontext der fuenf Schritte. ``?schritt=``
+    # blaettert nur innerhalb desselben Zustands (siehe settle_context).
+    # Nach dem Abschluss bleibt die Ansicht «Abschluss» fuer alle mit Bearbeitungsrecht
+    # (dort beginnt «Abrechnung korrigieren»); vorher nur fuer die Organisation.
+    settle = None
+    if tab == 'billbro' and not needs_restaurant and (can_settle or (is_organizer and has_final)):
+        from backend.routes.billbro import settle_context
+        settle = settle_context(event, amount_error=amount_error,
+                                step_override=request.args.get('schritt', type=int))
+
+    # Navigation: vorheriges/naechstes Event (stabile Sortierung: datum, id)
+    def neighbour(direction):
+        if direction < 0:
+            cond = db.or_(Event.datum < event.datum, db.and_(Event.datum == event.datum, Event.id < event.id))
+            order = (Event.datum.desc(), Event.id.desc())
+        else:
+            cond = db.or_(Event.datum > event.datum, db.and_(Event.datum == event.datum, Event.id > event.id))
+            order = (Event.datum.asc(), Event.id.asc())
+        query = Event.apply_audience_filter(Event.query.filter(Event.published == True, cond), current_user)
+        return query.order_by(*order).first()
+
+    private_reminders = PrivateReminderService.rows(current_user, include_hidden=True, event_id=event.id)
+    return dict(
+        event=event,
+        participation=participation,
+        participations=participations,
+        all_members=all_members,
+        participant_groups=groups,
+        beitritt_ok=beitritt_ok,
+        event_day_reached=event_day_reached,
+        today_date=today,
+        is_organizer=is_organizer,
+        active_tab=tab,
+        form=billbro_form,
+        billbro_phase=phase,
+        my_billbro_done=my_billbro_done,
+        billbro_edit_mode=billbro_edit_mode,
+        billbro_attending_list=attending,
+        billbro_pending_list=pending,
+        billbro_optional=billbro_optional,
+        billbro_started=started,
+        can_settle_billbro=can_settle,
+        billbro_needs_restaurant=needs_restaurant,
+        show_billbro_tab=show_billbro_tab,
+        can_access_billbro=can_access_billbro,
+        own_claim=own_claim,
+        has_own_billbro_claim=has_own_billbro_claim,
+        private_reminders=private_reminders,
+        can_read_billbro_drafts=can_read_drafts,
+        billbro_drafts_relevant=drafts_relevant,
+        average_ratings=average_ratings,
+        user_rating=user_rating,
+        event_ratings=ratings_sorted,
+        may_rate=may_rate,
+        can_rate=can_rate,
+        rating_edit_mode=rating_edit_mode,
+        # GGL: Mit gespeicherter Rechnung bleibt die eigene Schaetzung stehen (nur lesbar).
+        billbro_guess_locked=guess_locked(event, participation),
+        todo=todo,
+        prev_event=neighbour(-1),
+        next_event=neighbour(1),
+        amount_error=amount_error,
+        settle=settle,
+    )
+
 
 @bp.route('/<int:event_id>')
 @login_required
 def detail(event_id):
     """Event detail"""
     event = _get_visible_event_or_404(event_id)
-    active_tab = request.args.get('tab', 'info')
-    if not event.allow_ratings and active_tab == 'ratings':
-        active_tab = 'info'
-    
-    # Get user's participation
-    participation = Participation.query.filter_by(
-        member_id=current_user.id,
-        event_id=event_id
-    ).first()
-    
-    # Get all participations for this event
-    participations = Participation.query.filter_by(event_id=event_id).all()
-    
-    # RSVP-Übersicht: bei board-only nur Vorstandsmitglieder
-    all_members = (
-        event.eligible_members_query()
-        .order_by(Member.nachname, Member.vorname)
-        .all()
-    )
-
-    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
-    billbro_form = None
-    if (participation and participation.billbro_attending) or is_organizer:
-        billbro_form = BillBroForm()
-
-    ratings = event.get_ratings()
-    ratings_sorted = sorted(ratings, key=lambda r: r.created_at or datetime.min, reverse=True)
-    user_rating = next((r for r in ratings_sorted if r.participant_id == current_user.id), None)
-    average_ratings = event.get_average_ratings()
-    # Bewertungen nur wenn erlaubt und für bestätigte Teilnehmende oder den tatsächlichen Organisator
-    can_rate = (event.allow_ratings and ((participation and participation.billbro_attending) or event.organisator_id == current_user.id))
-    rating_edit_mode = request.args.get('edit_rating') == '1' if (user_rating and can_rate) else False
-
-    # Navigation: vorheriges/nächstes Event (stabile Sortierung: datum, id)
-    prev_event = (
-        Event.apply_audience_filter(
-            Event.query.filter(
-                Event.published == True,
-                db.or_(
-                    Event.datum < event.datum,
-                    db.and_(Event.datum == event.datum, Event.id < event.id),
-                ),
-            ),
-            current_user,
-        )
-        .order_by(Event.datum.desc(), Event.id.desc())
-        .first()
-    )
-    next_event = (
-        Event.apply_audience_filter(
-            Event.query.filter(
-                Event.published == True,
-                db.or_(
-                    Event.datum > event.datum,
-                    db.and_(Event.datum == event.datum, Event.id > event.id),
-                ),
-            ),
-            current_user,
-        )
-        .order_by(Event.datum.asc(), Event.id.asc())
-        .first()
-    )
-    
-    from backend.models.accounting import MemberClaim
-    from backend.services.private_reminders import PrivateReminderService
-    private_reminders = PrivateReminderService.rows(current_user,include_hidden=True,event_id=event_id)
-    has_own_billbro_claim = MemberClaim.query.filter_by(event_id=event_id,member_id=current_user.id,creditor_member_id=None).first() is not None
-    return render_template('events/detail.html', 
-                         has_own_billbro_claim=has_own_billbro_claim,
-                         private_reminders=private_reminders,
-                         can_read_billbro_drafts=AreaPermissionService.has_scope(current_user, 'accounting_read'),
-                         is_organizer=is_organizer,
-                         event=event, 
-                         participation=participation,
-                         participations=participations,
-                         all_members=all_members,
-                         active_tab=active_tab,
-                         form=billbro_form,
-                         average_ratings=average_ratings,
-                         user_rating=user_rating,
-                         event_ratings=ratings_sorted,
-                         can_rate=can_rate,
-                         rating_edit_mode=rating_edit_mode,
-                         prev_event=prev_event,
-                         next_event=next_event)
+    return render_template('events/detail.html', **build_event_detail_context(event))
 
 
 @bp.route('/<int:event_id>/billbro-sync', methods=['GET'])
@@ -704,8 +771,12 @@ def billbro_sync(event_id):
         member_id=current_user.id,
         event_id=event_id,
     ).first()
-    is_organizer = AreaPermissionService.can_manage_event(current_user, event)
-    can_access = (participation and participation.billbro_attending) or is_organizer
+    # Vor dem Abschluss: Anwesende und die Organisation. Danach wie bisher auch,
+    # wer das Event bearbeiten darf (Ansicht «Abschluss»).
+    can_access = ((participation and participation.billbro_attending)
+                  or AreaPermissionService.can_settle_billbro(current_user, event)
+                  or (event.gesamtbetrag_rappen is not None
+                      and AreaPermissionService.can_manage_event(current_user, event)))
     if not can_access:
         return jsonify({'error': 'forbidden'}), 403
 
@@ -742,141 +813,113 @@ def billbro_sync(event_id):
     return resp
 
 
+def _event_form_choices(form, *, restrict_to_travel):
+    """Auswahl fuer Organisation (aktive Mitglieder) und Typ (Reisen: nur Ausflug)."""
+    active = Member.query.filter_by(is_active=True).order_by(Member.vorname, Member.nachname).all()
+    form.organisator_id.choices = [(m.id, m.display_name) for m in active]
+    if restrict_to_travel:
+        form.event_typ.choices = [(EventType.AUSFLUG.value, 'Ausflug')]
+        if request.method == 'GET':
+            form.event_typ.data = EventType.AUSFLUG.value
+
+
+def _render_event_form(form, event=None):
+    return render_template(
+        'events/form.html',
+        form=form,
+        event=event,
+        kuechen_suggestions=Event.suggested_kueche_labels(),
+    )
+
+
+@bp.route('/new', methods=['GET', 'POST'])
+@login_required
+def new():
+    """Event erfassen (UX-2 F15: frueher /admin/events/new)."""
+    if not AreaPermissionService.has_scope(current_user, 'travel_manage'):
+        abort(403)
+    form = EventForm()
+    _event_form_choices(form, restrict_to_travel=not current_user.is_admin())
+    if request.method == 'GET':
+        form.organisator_id.data = current_user.id
+
+    if form.validate_on_submit():
+        event = Event(published=True)
+        apply_event_form(event, form)
+        db.session.add(event)
+        # Organisation nimmt automatisch teil
+        EventOrganizerService.ensure_attending(event)
+        db.session.commit()
+        from backend.services.security import SecurityService, AuditAction
+        SecurityService.log_audit_event(AuditAction.ADMIN_CREATE_EVENT, 'event', event.id)
+        flash('Event erstellt. Wer organisiert, ist bereits angemeldet.', 'success')
+        return redirect(url_for('events.detail', event_id=event.id))
+    return _render_event_form(form)
+
+
 @bp.route('/<int:event_id>/edit', methods=['GET', 'POST'])
 @login_required
 def edit(event_id):
-    """Edit event"""
+    """Event bearbeiten (gleiches Formular wie Erfassen)."""
     event = _get_visible_event_or_404(event_id)
-    
-    # Check permissions
     if not AreaPermissionService.can_manage_event(current_user, event):
         flash('Keine Berechtigung zum Bearbeiten dieses Events', 'error')
         return redirect(url_for('events.detail', event_id=event_id))
-    
+
     form = EventForm(obj=event)
-    if not current_user.is_admin() and event.event_typ == EventType.AUSFLUG and AreaPermissionService.has_scope(current_user, 'travel_manage'):
-        form.event_typ.choices = [('AUSFLUG', 'Ausflug')]
-        if request.method == 'GET':
-            form.event_typ.data = 'AUSFLUG'
-
-    kuechen_suggestions = Event.suggested_kueche_labels()
-    
-    # Load organizer choices
-    active_members = Member.query.filter_by(is_active=True).order_by(Member.nachname, Member.vorname).all()
-    form.organisator_id.choices = [(m.id, m.display_name) for m in active_members]
-    if request.method == 'GET' and event.audience:
+    restrict = (not current_user.is_admin() and event.event_typ == EventType.AUSFLUG
+                and AreaPermissionService.has_scope(current_user, 'travel_manage'))
+    _event_form_choices(form, restrict_to_travel=restrict)
+    if request.method == 'GET':
         form.audience.data = event.audience_value
-    
+        form.event_typ.data = event.event_typ.value
+
     if form.validate_on_submit():
+        from backend.services.calendar_feed import CalendarFeedService
         try:
-            from backend.services.calendar_feed import CalendarFeedService
-
             before_cal = CalendarFeedService.calendar_relevant_state(event)
-
             old_organizer_id = event.organisator_id
-            new_organizer_id = form.organisator_id.data
-            
-            event.datum = form.datum.data
-            event.event_typ = EventType(form.event_typ.data)
-            event.audience = Event.resolve_audience_for_type(
-                event.event_typ, form.audience.data
-            )
-            event.organisator_id = new_organizer_id
-            event.season = event.datum.year
-            
-            # Set restaurant details
-            if form.restaurant.data:
-                event.restaurant = form.restaurant.data
-            if form.kueche.data:
-                event.kueche = form.kueche.data
-            if form.website.data:
-                event.website = form.website.data
-            _notizen = (form.notizen.data or '').strip()
-            event.notizen = _notizen if _notizen else None
-            
-            # Set Google Places data if available
-            if form.place_id.data or form.place_name.data or form.place_address.data:
-                event.place_id = form.place_id.data
-                event.place_name = form.place_name.data
-                event.place_address = form.place_address.data
-                
-                # Safe conversion for latitude
-                try:
-                    event.place_lat = float(form.place_lat.data) if form.place_lat.data else None
-                except (ValueError, TypeError):
-                    event.place_lat = None
-                
-                # Safe conversion for longitude
-                try:
-                    event.place_lng = float(form.place_lng.data) if form.place_lng.data else None
-                except (ValueError, TypeError):
-                    event.place_lng = None
-                
-                # Safe JSON parsing for place types
-                try:
-                    event.place_types = json.loads(form.place_types.data) if form.place_types.data else None
-                except (json.JSONDecodeError, TypeError):
-                    event.place_types = None
-                
-                event.place_website = form.place_website.data
-                event.place_maps_url = form.place_maps_url.data
-                
-                # Safe conversion for price level
-                try:
-                    event.place_price_level = int(form.place_price_level.data) if form.place_price_level.data else None
-                except (ValueError, TypeError):
-                    event.place_price_level = None
-                
-                event.place_street_number = form.place_street_number.data
-                event.place_route = form.place_route.data
-                event.place_postal_code = form.place_postal_code.data
-                event.place_locality = form.place_locality.data
-                event.place_country = form.place_country.data
-            
-            # Organizational responsibility does not imply an attendance change.
-            # Preserve both members' participation, guesses and financial history.
-
+            apply_event_form(event, form, keep_time=event.datum.time())
+            # Wer neu organisiert, ist dabei (Zusage gesetzt, solange BillBro offen ist);
+            # die Antwort der bisherigen Organisation bleibt, wie sie war.
+            organizer_joined = (old_organizer_id != event.organisator_id
+                                and EventOrganizerService.ensure_attending(event))
             after_cal = CalendarFeedService.calendar_relevant_state(event)
             CalendarFeedService.bump_sequence_if_changed(event, before_cal, after_cal)
             db.session.commit()
-            
-            # Log organizer change if it happened
-            if old_organizer_id != new_organizer_id:
-                from backend.services.security import SecurityService, AuditAction
-                old_organizer = Member.query.get(old_organizer_id)
-                new_organizer = Member.query.get(new_organizer_id)
-                SecurityService.log_audit_event(
-                    AuditAction.EVENT_ORGANIZER_CHANGED, 'event', event.id,
-                    extra_data={
-                        'old_organizer_id': old_organizer_id,
-                        'new_organizer_id': new_organizer_id,
-                        'old_organizer_name': old_organizer.display_name if old_organizer else 'Unbekannt',
-                        'new_organizer_name': new_organizer.display_name if new_organizer else 'Unbekannt'
-                    }
-                )
-                flash(f'Event erfolgreich bearbeitet. Organisator geändert: {old_organizer.display_name if old_organizer else "Unbekannt"} → {new_organizer.display_name if new_organizer else "Unbekannt"}. Bestehende Zu- und Absagen bleiben unverändert; fehlende Teilnahme bitte separat angeben.', 'success')
-            else:
-                flash('Event erfolgreich bearbeitet', 'success')
-            
-            return redirect(url_for('events.detail', event_id=event_id))
-            
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            current_app.logger.error(f'Error updating event {event_id}: {str(e)}')
-            flash(f'Fehler beim Speichern des Events: {str(e)}', 'error')
-            return render_template(
-                'events/edit.html',
-                form=form,
-                event=event,
-                kuechen_suggestions=kuechen_suggestions,
+            current_app.logger.exception('Event %s konnte nicht gespeichert werden', event_id)
+            flash('Das Event konnte nicht gespeichert werden. Deine Eingaben sind erhalten, bitte erneut versuchen.', 'error')
+            return _render_event_form(form, event)
+
+        new_organizer_id = event.organisator_id
+        if old_organizer_id != new_organizer_id:
+            from backend.services.security import SecurityService, AuditAction
+            old_organizer = db.session.get(Member, old_organizer_id)
+            new_organizer = db.session.get(Member, new_organizer_id)
+            old_name = old_organizer.display_name if old_organizer else 'Unbekannt'
+            new_name = new_organizer.display_name if new_organizer else 'Unbekannt'
+            SecurityService.log_audit_event(
+                AuditAction.EVENT_ORGANIZER_CHANGED, 'event', event.id,
+                extra_data={
+                    'old_organizer_id': old_organizer_id,
+                    'new_organizer_id': new_organizer_id,
+                    'old_organizer_name': old_name,
+                    'new_organizer_name': new_name,
+                }
             )
-    
-    return render_template(
-        'events/edit.html',
-        form=form,
-        event=event,
-        kuechen_suggestions=kuechen_suggestions,
-    )
+            if organizer_joined:
+                note = f'{new_name} ist jetzt angemeldet. Die Antwort von {old_name} bleibt, wie sie war.'
+            else:
+                # Zusage war schon da, oder BillBro ist geschlossen bzw. abgerechnet (A-033).
+                note = 'Bestehende Zu- und Absagen bleiben unverändert.'
+            flash(f'Event gespeichert. Organisation geändert: {old_name} → {new_name}. {note}', 'success')
+        else:
+            flash('Event gespeichert', 'success')
+        return redirect(url_for('events.detail', event_id=event_id))
+    return _render_event_form(form, event)
+
 
 @bp.route('/<int:event_id>/delete', methods=['POST'])
 @login_required
@@ -916,7 +959,22 @@ def rsvp(event_id):
         member_id=current_user.id,
         event_id=event_id
     ).first()
-    
+
+    # Knoepfe «Zusagen»/«Absagen» senden den Wert; ohne Wert wie bisher umschalten
+    requested = request.form.get('teilnahme')
+    if requested in ('true', 'false'):
+        wants_to_attend = requested == 'true'
+    else:
+        wants_to_attend = not (participation and participation.teilnahme)
+
+    # Wer organisiert, ist dabei: keine Absage, zuerst die Organisation abgeben.
+    if not wants_to_attend and EventOrganizerService.is_organizer(event, current_user.id):
+        db.session.rollback()
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'success': False, 'message': ORGANIZER_DECLINE_MESSAGE}), 409
+        flash(ORGANIZER_DECLINE_MESSAGE, 'error')
+        return redirect(url_for('events.detail', event_id=event_id))
+
     if not participation:
         participation = Participation(
             member_id=current_user.id,
@@ -924,9 +982,8 @@ def rsvp(event_id):
             teilnahme=False
         )
         db.session.add(participation)
-    
-    # Simple toggle
-    participation.teilnahme = not participation.teilnahme
+
+    participation.teilnahme = wants_to_attend
     participation.responded_at = datetime.utcnow()
     
     db.session.commit()
@@ -951,50 +1008,18 @@ def rsvp(event_id):
         })
     
     flash(message, 'success')
-    
+
+    from backend.services.security import SecurityService
+    next_url = SecurityService.local_return_target(request.form.get('next'))
+    if next_url:
+        return redirect(next_url)
+
     # Prüfe, ob der Request vom Dashboard kommt (Referer-Header)
     referer = request.headers.get('Referer', '')
     if 'dashboard' in referer:
         return redirect(url_for('dashboard.index'))
     else:
         return redirect(url_for('events.detail', event_id=event_id))
-
-@bp.route('/<int:event_id>/send_rsvp_reminder', methods=['POST'])
-@login_required
-def send_rsvp_reminder(event_id):
-    """Send RSVP reminder via Push Notifications to members who haven't responded yet"""
-    event = _get_visible_event_or_404(event_id)
-    
-    # Check if user is organizer or admin
-    if not _can_send_participation_reminders(event):
-        flash('Nur der Organisator oder ein Admin kann Erinnerungen senden', 'error')
-        return redirect(url_for('events.detail', event_id=event_id))
-    
-    # Use PushNotificationService to send reminders
-    from backend.services.push_notifications import PushNotificationService
-    result = PushNotificationService.send_participation_reminder_to_members(event_id)
-    
-    # Log audit event
-    from backend.services.security import SecurityService, AuditAction
-    SecurityService.log_audit_event(
-        AuditAction.EVENT_SEND_REMINDER, 'event', event.id,
-        extra_data={
-            'event_id': event_id,
-            'result': result
-        }
-    )
-    
-    if result.get('success'):
-        sent_count = result.get('sent_count', 0)
-        members_count = result.get('members_count', 0)
-        if sent_count > 0:
-            flash(f'Push-Benachrichtigung an {sent_count} Geräte von {members_count} Mitgliedern gesendet.', 'success')
-        else:
-            flash(f'{members_count} Mitglied(er) haben noch nicht geantwortet, aber keine Push-Subscriptions.', 'info')
-    else:
-        flash(f'Fehler: {result.get("message", "Unbekannter Fehler")}', 'warning')
-    
-    return redirect(url_for('events.detail', event_id=event_id))
 
 @bp.route('/places/autocomplete')
 @login_required

@@ -297,14 +297,21 @@ def get_monatsessen_statistics(
     restaurant_rating_vals: dict[str, dict[str, list[float]]] = defaultdict(
         lambda: {'food': [], 'drinks': [], 'service': [], 'overall': []}
     )
+    # F8 (UX-2): Events mit «Bewertungen aus» zaehlen in keiner Bewertungsauswertung
+    rating_event_ids = {ev.id for ev in past_ms if ev.allow_ratings}
     for row in ratings_rows:
         eid = row.event_id
+        if eid not in rating_event_ids:
+            continue
         ratings_by_event[eid].append(float(row.average_rating))
         label = event_to_restaurant_label.get(eid, '—')
         b = restaurant_rating_vals[label]
         b['food'].append(float(row.food_rating))
-        b['drinks'].append(float(row.drinks_rating))
-        b['service'].append(float(row.service_rating))
+        # UX-2 F7: «Keine Angabe» zaehlt nicht
+        if row.drinks_rating is not None:
+            b['drinks'].append(float(row.drinks_rating))
+        if row.service_rating is not None:
+            b['service'].append(float(row.service_rating))
         b['overall'].append(float(row.average_rating))
 
     active_members: list[Member] = Member.query.filter_by(is_active=True).all()
@@ -511,8 +518,8 @@ def get_monatsessen_statistics(
                 'restaurant': label,
                 'overall_avg': round(mean(b['overall']), 2),
                 'food_avg': round(mean(b['food']), 2),
-                'drinks_avg': round(mean(b['drinks']), 2),
-                'service_avg': round(mean(b['service']), 2),
+                'drinks_avg': round(mean(b['drinks']), 2) if b['drinks'] else None,
+                'service_avg': round(mean(b['service']), 2) if b['service'] else None,
                 'count': len(b['overall']),
             }
         )
@@ -619,4 +626,21 @@ def get_monatsessen_statistics(
         'record_best_rated': record_best_rated,
         'record_worst_rated': record_worst_rated,
         'charts_json': charts_payload,
+        # Rohlisten fuer die HTML-Balken (UX-2, Musterseite Abschnitt 11)
+        'member_rates': member_chart,
+        'organizer_costs': organizer_chart,
+        'organizer_ratings': organizer_rating_chart,
+        'restaurant_ratings': restaurant_ratings_rows,
+        'kitchen_counts': [
+            {'label': name, 'count': cnt} for name, cnt in zip(kitchen_labels, kitchen_values)
+        ],
+        'user_participation_rank': next(
+            (
+                1 + sum(1 for x in member_chart if x['rate'] > row['rate'])
+                for row in member_chart
+                if row['id'] == current_member_id
+            ),
+            None,
+        ),
+        'member_rates_count': len(member_chart),
     }

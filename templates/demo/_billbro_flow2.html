@@ -1,0 +1,303 @@
+{# Entwurf Nachbesserung UX-2 (entschieden 15.12.2026, umgesetzt in events/_billbro_wizard.html
+   - seit 16.12.2026 im Tab BillBro statt als eigene Seite - und billbro_correction.html): BillBro abrechnen und Abrechnung korrigieren
+   nach dem Staging-Test. Nur Ansicht; Weiter/Zurueck wechseln den Schritt im Browser
+   (wizard_script aus _billbro_wizard.html). Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% macro stepper(labels, current) -%}
+<nav class="stepper" aria-label="Schritte">
+    <ol class="stepper__list">
+        {%- for label in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{% macro person(name, meta, control, missing=False) -%}
+<li class="person-list__item">
+    <span class="person-list__body">
+        <span class="person-list__name">{{ name }}</span>
+        <span class="person-list__meta{{ ' person-list__meta--missing' if missing else '' }}">{{ meta }}</span>
+    </span>
+    <span class="person-list__control">{{ control }}</span>
+</li>
+{%- endmacro %}
+
+{% macro btn_small(label) -%}<button type="button" class="btn btn--outline btn--sm">{{ label }}</button>{%- endmacro %}
+
+{% macro esstyp_select(id, selected='') -%}
+<label class="sr-only" for="{{ id }}">Ess-Typ</label>
+<select class="form-field__select" id="{{ id }}">
+    <option value=""{% if not selected %} selected{% endif %}>Ess-Typ …</option>
+    {% for v in ['Sparsam', 'Normal', 'All-In'] %}<option{% if v == selected %} selected{% endif %}>{{ v }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{# ---------------- BillBro abrechnen ---------------- #}
+
+{% macro settle_body(step) -%}
+{%- if step == 1 %}
+<p class="wizard__hint">Zuerst deine eigenen Angaben, wie alle anderen auch.</p>
+<form class="form" onsubmit="return false">
+    <fieldset class="choice-list">
+        <legend class="choice-list__legend">Ess-Typ</legend>
+        <label class="choice-list__option"><input type="radio" name="f2-esstyp"> All-In</label>
+        <label class="choice-list__option"><input type="radio" name="f2-esstyp" checked> Normal</label>
+        <label class="choice-list__option"><input type="radio" name="f2-esstyp"> Sparsam</label>
+    </fieldset>
+    <div class="form-field">
+        <label class="form-field__label" for="f2-guess">Deine Schätzung der Rechnung ohne Trinkgeld (CHF)</label>
+        <input type="text" id="f2-guess" class="form-field__input" inputmode="decimal" placeholder="z.B. 950.00">
+    </div>
+</form>
+{%- elif step == 2 %}
+<p class="wizard__hint">Alle Anwesenden geben Ess-Typ und Schätzung selbst ein. Wer nicht gekommen ist, markierst du als abwesend.</p>
+<ul class="wizard__done"><li>{{ lucide_icon('check') }}Deine Angaben: Normal, Schätzung gespeichert</li></ul>
+<h3 class="flow__title">Anwesend (8) · 6 fertig</h3>
+<ul class="person-list">
+    {{ person('Luca', 'Angaben fehlen', btn_small('Abwesend'), missing=True) }}
+    {{ person('Sandro', 'Angaben fehlen', btn_small('Abwesend'), missing=True) }}
+    {{ person('Dario', 'Fertig', btn_small('Abwesend')) }}
+    {{ person('Marco', 'Fertig', btn_small('Abwesend')) }}
+    {{ person('Nico', 'Fertig', btn_small('Abwesend')) }}
+    {# Wer organisiert, ist dabei: kein «Abwesend» in der eigenen Zeile. #}
+    {{ person('Orga (du)', 'Fertig · organisiert', '') }}
+    {{ person('Pascal', 'Fertig', btn_small('Abwesend')) }}
+    {{ person('Reto', 'Fertig', btn_small('Abwesend')) }}
+</ul>
+<div class="disclosure-group">
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Nicht anwesend<span class="disclosure__count">2</span></summary>
+        <div class="disclosure__content">
+            <ul class="person-list">
+                {{ person('Fabio', 'Abgesagt', btn_small('Ist da')) }}
+                {{ person('Jonas', 'Keine Antwort', btn_small('Ist da')) }}
+            </ul>
+        </div>
+    </details>
+</div>
+<div class="alert alert--info" role="note">
+    {{ lucide_icon('info', 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message"><strong>So geht es weiter:</strong> Schliess die Runde und verlange die Rechnung. Gib den Rechnungsbetrag ein. Die App rechnet 7 % Trinkgeld dazu und rundet auf 10 Franken auf. Bezahl den vorgeschlagenen Betrag, oder nenne einen eigenen und korrigiere den Gesamtbetrag.</p></div>
+</div>
+{%- elif step == 3 %}
+<p class="wizard__hint">Tippe den Betrag der Restaurantrechnung ein. Darunter siehst du sofort, was du mit Trinkgeld bezahlst.</p>
+<ul class="wizard__done"><li>{{ lucide_icon('check') }}Anwesenheit: 8 anwesend, Runde geschlossen</li></ul>
+<div class="wizard__body" data-settle-live>
+    <div class="form-field">
+        <label class="form-field__label" for="f2-bill">Rechnungsbetrag ohne Trinkgeld (CHF)</label>
+        <input type="text" id="f2-bill" class="form-field__input" inputmode="decimal" value="960.00" data-settle-bill>
+    </div>
+    <div class="settle-total" aria-live="polite">
+        <p class="settle-total__label">Zu bezahlen (Vorschlag)</p>
+        <p class="settle-total__amount" data-settle-suggested>CHF 1’030.00</p>
+        <p class="settle-total__detail">Rechnung plus 7 % Trinkgeld (<span data-settle-tip>CHF 67.20</span>), aufgerundet auf 10 Franken.</p>
+    </div>
+    <fieldset class="choice-list">
+        <legend class="choice-list__legend">Gesamtbetrag mit Trinkgeld</legend>
+        <label class="choice-list__option"><input type="radio" name="f2-total" checked> Vorschlag übernehmen</label>
+        <label class="choice-list__option"><input type="radio" name="f2-total" data-settle-own> Eigenen Betrag eingeben</label>
+    </fieldset>
+    <div class="form-field" data-settle-own-field hidden>
+        <label class="form-field__label" for="f2-own">Bezahlter Gesamtbetrag (CHF)</label>
+        <input type="text" id="f2-own" class="form-field__input" inputmode="decimal" placeholder="z.B. 1020.00">
+        <small class="form-field__help">Mindestens die Rechnung. Das Trinkgeld ist die Differenz.</small>
+    </div>
+    <fieldset class="choice-list">
+        <legend class="choice-list__legend">Bezahlt von</legend>
+        <label class="choice-list__option"><input type="radio" name="f2-pay" checked> Verein (Vereinskarte)</label>
+        <label class="choice-list__option"><input type="radio" name="f2-pay"> Ein anwesendes Mitglied legt aus</label>
+    </fieldset>
+</div>
+{%- elif step == 4 %}
+<p class="wizard__hint">Prüfe alles ein letztes Mal. Mit dem Abschluss erhalten alle Anwesenden ihren Anteil.</p>
+<dl class="summary-list">
+    <dt>Anwesend</dt><dd>8 Personen · <a href="#" data-wizard-go="2">ändern</a></dd>
+    <dt>Restaurantrechnung</dt><dd>CHF 960.00</dd>
+    <dt>Trinkgeld</dt><dd>CHF 70.00 · 7.3 %</dd>
+    <dt class="summary-list__total">Gesamtbetrag</dt><dd class="summary-list__total">CHF 1’030.00</dd>
+    <dt>Bezahlt von</dt><dd>Verein · <a href="#" data-wizard-go="3">ändern</a></dd>
+</dl>
+<p class="wizard__hint">Danach: 8 Anteile als Forderung des Vereins. Ändern geht dann nur noch über «Abrechnung korrigieren».</p>
+{%- else %}
+<div class="alert alert--success" role="status">
+    {{ lucide_icon('circle-check', 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message">BillBro ist abgeschlossen. 8 Anteile sind als Forderungen erfasst.</p></div>
+</div>
+<dl class="summary-list">
+    <dt class="summary-list__total">Gesamtbetrag</dt><dd class="summary-list__total">CHF 1’030.00</dd>
+    <dt>Bester Tipp</dt><dd>Reto · CHF 2.00 daneben</dd>
+</dl>
+<div class="disclosure-group">
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen<span class="disclosure__count">1</span></summary>
+        <div class="disclosure__content">
+            <ul class="more-actions">
+                <li class="more-actions__item">
+                    <a href="#billbro-korrektur-neu" class="btn btn--outline btn--sm">Abrechnung korrigieren</a>
+                    <p class="more-actions__text">Beträge, Zahlweg, Anwesenheit oder Ess-Typen ändern.</p>
+                </li>
+            </ul>
+        </div>
+    </details>
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{% macro settle_actions(step) -%}
+<div class="wizard__actions">
+    <div class="wizard__back">
+        {%- if step == 1 %}
+        <p class="wizard__pause">Du kannst jederzeit aufhören. Beim nächsten Mal geht es hier weiter.</p>
+        {%- elif step == 2 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="1">{{ lucide_icon('chevron-left') }}<span>Zurück zu deinen Angaben</span></button>
+        {%- elif step == 3 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="2">{{ lucide_icon('chevron-left') }}<span>Zurück zur Anwesenheit</span></button>
+        <p class="wizard__back-note">Öffnet die Runde wieder. Die Rechnung bleibt gespeichert.</p>
+        {%- elif step == 4 %}
+        <button type="button" class="btn btn--outline" data-wizard-go="3">{{ lucide_icon('chevron-left') }}<span>Zurück zur Rechnung</span></button>
+        {%- endif %}
+    </div>
+    {%- if step == 1 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="2"><span>Angaben speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 2 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="3"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 3 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="4"><span>Rechnung speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+    {%- elif step == 4 %}
+    <button type="button" class="btn btn--primary" data-wizard-go="5">{{ lucide_icon('check') }}<span>Verbindlich abschliessen</span></button>
+    {%- else %}
+    <a href="#billbro-neu" class="btn btn--primary">{{ lucide_icon('arrow-left') }}<span>Zum Event</span></a>
+    {%- endif %}
+</div>
+{%- endmacro %}
+
+{% set SETTLE_LABELS = ['Deine Angaben', 'Anwesenheit', 'Rechnung', 'Prüfen', 'Abschluss'] %}
+
+{% macro settle_page() -%}
+{% set titles = ['Deine Angaben', 'Anwesenheit', 'Rechnung und Bezahlen', 'Prüfen und abschliessen', 'Abgeschlossen'] %}
+<div data-wizard>
+    {{ page_header('BillBro abrechnen', icon='receipt', back_url='#billbro-neu', back_label='Zurück zum Event', status='Monatsessen · Mi 14.01.2027 · Trattoria Sempre', heading_tag='p') }}
+    {%- for step in [1, 2, 3, 4, 5] %}
+    <section data-step="{{ step }}" aria-labelledby="f2-title-{{ step }}"{% if step != 1 %} hidden{% endif %}>
+        <div class="wizard">
+            <div class="wizard__head">
+                {{ stepper(SETTLE_LABELS, step) }}
+                <h3 class="wizard__step-title" id="f2-title-{{ step }}" tabindex="-1">
+                    <span class="wizard__step-count">Schritt {{ step }} von 5</span>{{ titles[step - 1] }}
+                </h3>
+            </div>
+            <div class="wizard__body">{{ settle_body(step) }}</div>
+            {{ settle_actions(step) }}
+        </div>
+    </section>
+    {%- endfor %}
+</div>
+{%- endmacro %}
+
+{# Schritt 2 bei einem Event ohne GGL (Ausflug, GV, Essen Buchhaltung): nur Ess-Typen, keine Schaetzung #}
+{% macro settle_step1_without_ggl() -%}
+<div class="wizard">
+    <div class="wizard__head">
+        {{ stepper(SETTLE_LABELS, 2) }}
+        <h3 class="wizard__step-title"><span class="wizard__step-count">Schritt 2 von 5</span>Anwesenheit und Ess-Typen</h3>
+    </div>
+    <div class="wizard__body">
+        <p class="wizard__hint">Ohne GGL gibt es keine Schätzung. Die Anwesenden wählen ihren Ess-Typ selbst, oder du setzt ihn hier für sie.</p>
+        <h3 class="flow__title">Anwesend (5) · 2 fertig</h3>
+        <ul class="person-list">
+            {{ person('Luca', 'Ess-Typ fehlt', esstyp_select('f2-et-1'), missing=True) }}
+            {{ person('Marco', 'Ess-Typ fehlt', esstyp_select('f2-et-2'), missing=True) }}
+            {{ person('Nico', 'Ess-Typ fehlt', esstyp_select('f2-et-3'), missing=True) }}
+            {{ person('Reto', 'Selbst gewählt', esstyp_select('f2-et-4', 'Normal')) }}
+            {{ person('Sandro', 'Selbst gewählt', esstyp_select('f2-et-5', 'All-In')) }}
+        </ul>
+        <p class="text-secondary">Abwesend markieren geht wie bei Monatsessen über «Abwesend» in der Zeile (hier ausgelassen). Schritt 1 enthält nur deinen Ess-Typ.</p>
+    </div>
+</div>
+{%- endmacro %}
+
+{# ---------------- Abrechnung korrigieren ---------------- #}
+
+{% macro correction_page() -%}
+{% set labels = ['Ändern', 'Prüfen', 'Gespeichert'] %}
+<div data-wizard>
+    {{ page_header('Abrechnung korrigieren', icon='square-pen', back_url='#billbro-neu', back_label='Zurück zur Abrechnung', status='Monatsessen · Mi 14.01.2027 · abgeschlossen', heading_tag='p') }}
+    <section data-step="1" aria-labelledby="wz-title-k1">
+        <div class="wizard">
+            <div class="wizard__head">
+                {{ stepper(labels, 1) }}
+                <h3 class="wizard__step-title" id="wz-title-k1" tabindex="-1"><span class="wizard__step-count">Schritt 1 von 3</span>Ändern</h3>
+            </div>
+            <div class="wizard__body">
+                <p class="wizard__hint">Alle bisherigen Angaben sind eingetragen. Ändere nur, was falsch ist, und nenne den Grund. Gespeichert wird erst nach dem Prüfen.</p>
+                <div class="card"><div class="card__header"><h3 class="card__title">Beträge und Zahlweg</h3></div><div class="card__body">
+                    <div class="form-field"><label class="form-field__label" for="k-inv">Restaurantrechnung ohne Trinkgeld (CHF)</label><input class="form-field__input" id="k-inv" value="960.00" inputmode="decimal"></div>
+                    <div class="form-field"><label class="form-field__label" for="k-tot">Gesamtbetrag mit Trinkgeld (CHF)</label><input class="form-field__input" id="k-tot" value="1030.00" inputmode="decimal"></div>
+                    <fieldset class="choice-list"><legend class="choice-list__legend">Bezahlt von</legend>
+                        <label class="choice-list__option"><input type="radio" name="k-pay"> Verein (Vereinskarte)</label>
+                        <label class="choice-list__option"><input type="radio" name="k-pay" checked> Reto legt aus</label>
+                    </fieldset>
+                    <p class="text-secondary">Private Zahlungen kennt die App nicht. Wer Reto schon bezahlt hat, gleicht eine Differenz direkt mit Reto aus.</p>
+                </div></div>
+                <h3 class="flow__title">Anwesenheit und Ess-Typ</h3>
+                <ul class="person-list">
+                    {{ person('Dario', 'Anwesend', esstyp_select('k-1', 'Normal')) }}
+                    {{ person('Luca', 'Anwesend', esstyp_select('k-2', 'All-In')) }}
+                    {{ person('Marco', 'Anwesend', esstyp_select('k-3', 'Sparsam')) }}
+                    {{ person('Fabio', 'Abwesend', btn_small('Ist da')) }}
+                </ul>
+                <div class="form-field"><label class="form-field__label" for="k-reason">Grund der Korrektur</label><textarea class="form-field__textarea" id="k-reason" rows="2">Marco war Sparsam, nicht Normal.</textarea></div>
+            </div>
+            <div class="wizard__actions">
+                <div class="wizard__back"><a class="btn btn--outline" href="#billbro-neu">{{ lucide_icon('chevron-left') }}<span>Zurück zur Abrechnung</span></a><p class="wizard__back-note">Nichts wird geändert.</p></div>
+                <button type="button" class="btn btn--primary" data-wizard-go="2"><span>Weiter: Änderungen prüfen</span>{{ lucide_icon('chevron-right') }}</button>
+            </div>
+        </div>
+    </section>
+    <section data-step="2" aria-labelledby="wz-title-k2" hidden>
+        <div class="wizard">
+            <div class="wizard__head">
+                {{ stepper(labels, 2) }}
+                <h3 class="wizard__step-title" id="wz-title-k2" tabindex="-1"><span class="wizard__step-count">Schritt 2 von 3</span>Prüfen</h3>
+            </div>
+            <div class="wizard__body">
+                <p class="wizard__hint">Noch ist nichts gespeichert. So ändern sich die Anteile:</p>
+                <div class="data-table-wrap data-table-wrap--bleed">
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Person</th><th scope="col">Ess-Typ</th><th scope="col">Anteil</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">Dario</th><td>Normal</td><td>128.75 → <strong>131.90</strong></td></tr>
+                            <tr><th scope="row">Luca</th><td>All-In</td><td>154.50 → <strong>158.30</strong></td></tr>
+                            <tr><th scope="row">Marco</th><td>Normal → <strong>Sparsam</strong></td><td>128.75 → <strong>103.00</strong></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <dl class="summary-list"><dt>Grund</dt><dd>Marco war Sparsam, nicht Normal.</dd></dl>
+            </div>
+            <div class="wizard__actions">
+                <div class="wizard__back"><button type="button" class="btn btn--outline" data-wizard-go="1">{{ lucide_icon('chevron-left') }}<span>Zurück zum Ändern</span></button><p class="wizard__back-note">Deine Eingaben bleiben.</p></div>
+                <button type="button" class="btn btn--primary" data-wizard-go="3">{{ lucide_icon('check') }}<span>Korrektur speichern</span></button>
+            </div>
+        </div>
+    </section>
+    <section data-step="3" aria-labelledby="wz-title-k3" hidden>
+        <div class="wizard">
+            <div class="wizard__head">
+                {{ stepper(labels, 3) }}
+                <h3 class="wizard__step-title" id="wz-title-k3" tabindex="-1"><span class="wizard__step-count">Schritt 3 von 3</span>Gespeichert</h3>
+            </div>
+            <div class="wizard__body">
+                <div class="alert alert--success" role="status">{{ lucide_icon('circle-check', 'alert__icon') }}<div class="alert__content"><p class="alert__message">Korrektur gespeichert. Die Anteile sind angepasst, der Verlauf bleibt sichtbar.</p></div></div>
+            </div>
+            <div class="wizard__actions"><div class="wizard__back"></div><a class="btn btn--primary" href="#billbro-neu">{{ lucide_icon('arrow-left') }}<span>Zur Abrechnung</span></a></div>
+        </div>
+    </section>
+</div>
+{%- endmacro %}

@@ -595,7 +595,10 @@ class PushNotificationService:
             event = Event.query.get(event_id)
             if not event or event.is_upcoming:
                 return {"success": False, "message": "Event nicht gefunden oder noch nicht vorbei"}
-            
+            if not event.allow_ratings:
+                # A-045: Bewertungen aus -> keine Erinnerung
+                return {"success": True, "message": "Bewertungen sind für dieses Event ausgeschaltet", "sent_count": 0}
+
             # Finde Teilnehmer die noch nicht bewertet haben
             from backend.models.rating import EventRating
             
@@ -631,7 +634,7 @@ class PushNotificationService:
                 'badge': BADGE_PATH,
                 'tag': f'event-rating-reminder-{event_id}',
                 'data': {
-                    'url': f'/ratings/{event_id}/submit',
+                    'url': f'/events/{event_id}?tab=ratings',  # A-045: Bewertungs-Tab im Event
                     'event_id': event_id,
                     'type': 'event_rating_reminder'
                 },

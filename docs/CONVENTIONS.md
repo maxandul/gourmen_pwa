@@ -281,7 +281,7 @@ class MyForm(FlaskForm):
 - **Choices als Tuple** `(value, label)`, value matcht Enum-Werten
 - **Submit-Button am Ende** als `SubmitField`
 - **Mitgliedsdaten Admin/Profil**: `nationalitaet` und `zimmerwunsch` nutzen dieselben Listen `NATIONALITAET_CHOICES` und `ZIMMERWUNSCH_CHOICES` aus `backend.models.member`. In `admin.edit_member` werden von der Liste abweichende gespeicherte Werte (Legacy-Freitext) temporär als Zusatz-Choice ergänzt (`_select_choices_with_legacy`), damit Speichern ohne Datenverlust möglich ist.
-- **Komplexe Module**: alle Forms eines Moduls in einer eigenen Datei `backend/forms/<modul>.py` (Beispiel: `backend/forms/accounting.py`), kein Inline-Definieren im Route-File. Reine State-Mutations via POST-Button (z.B. Jahresfreigabe) laufen als einfache HTML-Forms mit manuellem `csrf_token()` (Validierung via `flask_wtf.csrf.validate_csrf`).
+- **Komplexe Module**: alle Forms eines Moduls in einer eigenen Datei `backend/forms/<modul>.py` (Beispiele: `backend/forms/accounting.py`, `backend/forms/event.py`), kein Inline-Definieren im Route-File. Reine State-Mutations via POST-Button (z.B. Jahresfreigabe) laufen als einfache HTML-Forms mit manuellem `csrf_token()` (Validierung via `flask_wtf.csrf.validate_csrf`).
 
 ### Optionale Zahlen in Mitgliedsdaten
 
@@ -709,6 +709,157 @@ der Sichtbarkeit des jeweiligen Mitglieds. Event-Edit setzt Formularinitialwerte
 nur bei GET. Eigene Forderungen bleiben bei Sichtbarkeitsverlust erhalten;
 Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
 
+## Event-Seiten (UX-2)
+
+- **Eventdetail-Kontext an einer Stelle:** `build_event_detail_context(event,
+  active_tab, amount_error)` in `backend/routes/events.py` liefert alles fuer
+  `events/detail.html` (Teilnehmende, «Jetzt zu tun», BillBro-Phase,
+  Bewertungen, Vorheriges/Naechstes). Wer die Detailseite mit einem
+  Feldfehler neu zeigt (z. B. BillBro-Schaetzung ungueltig), ruft diese
+  Funktion auf statt eine eigene Fehlerseite zu rendern (Status 400, Eingabe
+  erhalten). Tabs sind Links (`?tab=info|billbro|ratings`), nur der aktive
+  Tab wird gerendert.
+- **«Jetzt zu tun» fuer die Organisation (seit 16.12.2026):** Wer das Event
+  organisiert (`event.organisator_id`, nicht jede Person mit Bearbeitungsrecht),
+  wird nicht nach Zu- oder Absage gefragt. `todo.kind` ist bis zum Event
+  `organize` (Details erfassen, «Organisation tauschen» = Bearbeiten-Formular
+  am Anker `#organisation`), ab dem Eventtag `restaurant_first` (kein Restaurant
+  und BillBro nicht begonnen) oder `settle` (`started` False = «BillBro
+  starten», Text «Nach dem Essen kannst du hier BillBro starten.»), nach dem
+  Abschluss wie fuer alle `rate` bzw. `pay`. `organize` zeigt «Ich bin dabei»
+  nur noch fuer aeltere Events ohne Zusage der Organisation.
+- **Wer organisiert, ist dabei (seit 16.12.2026):**
+  `EventOrganizerService` (`backend/services/event_organizer.py`).
+  `ensure_attending(event)` setzt die Zusage der Organisation (ohne Commit) beim
+  Erfassen, in der Jahresplanung und beim Wechsel der Organisation im
+  Bearbeiten-Formular; nicht mehr nach «Runde schliessen» oder mit Abrechnung,
+  weil dort Anteile und Punkte an der Anwesenheit haengen. Eine Absage der
+  Organisation lehnt `events.rsvp` ab (`ORGANIZER_DECLINE_MESSAGE`, bei
+  XMLHttpRequest Status 409), «Abwesend» lehnt `BillBroAttendanceService.mark`
+  ab (`ORGANIZER_ABSENT_MESSAGE`). Die Vorlagen bieten beides gar nicht an:
+  kein «Ich war nicht dabei» in Schritt 1 (die Schritte sieht nur die
+  Organisation), kein «Abwesend» in der Zeile der
+  Organisation (Schritt 2), keine Zu-/Absage-Knoepfe in der «Heute»-Karte der
+  Eventliste. Neue Stellen, die `organisator_id` setzen, rufen
+  `ensure_attending` auf. Nicht betroffen: Bereinigung vergangener Events und
+  «Abrechnung korrigieren» (Vergangenheit bleibt korrigierbar). Bestehende
+  kommende Events: einmalige Datenmigration `u40320261216_organizer_attends`
+  (nur offene Events ab heute ohne Antwort der Organisation).
+- **Nur die Organisation rechnet BillBro ab (seit 17.12.2026):**
+  `AreaPermissionService.can_settle_billbro(member, event)` ist die einzige
+  Definition: aktiv, Event sichtbar und `event.organisator_id == member.id`.
+  Weder Admin noch `travel_manage`. Sie gilt fuer alles vor dem Abschluss:
+  Routen `settle`, `enter_bill`, `set_payment`, `set_total`,
+  `accept_suggested_total`, `reset_bill`, `undo_final`, `toggle_billbro_status`,
+  `mark_absent`/`mark_present`, `organizer_esstyp`, `start_session`,
+  `send_reminder`, `record_guess`, `calculator`, dazu
+  `BillBroAttendanceService.mark` und `BillBroShareService.finalize`. In der
+  Oberflaeche haengen daran die Karten `settle` / `restaurant_first`, die fuenf
+  Schritte im Tab (`settle`-Kontext), der Tab BillBro vor dem Abschluss und der
+  Knopf «BillBro» der «Heute»-Karte als Verwaltungsweg. Ein Admin, der nicht
+  organisiert, sieht das Event bis zum Abschluss wie ein Mitglied (eigene
+  Angaben, falls anwesend). Ausweg: Event bearbeiten und sich als Organisation
+  eintragen (`can_manage_event`, unveraendert). **Nach dem Abschluss** bleibt
+  alles bei `can_manage_event` bzw. den Finanzrechten: «Abrechnung korrigieren»,
+  Korrektur-Entwuerfe, Finanzbestaetigung, Salden, Ansicht «Abschluss».
+  Neue Routen des Ablaufs vor dem Abschluss pruefen `can_settle_billbro`.
+  Tests: `tests/routes/test_billbro_settle_permission.py` (je Route).
+- **«BillBro hat begonnen» (eine Definition):** `billbro_started(event)` in
+  `backend/routes/events.py`: Runde geschlossen, Rechnung erfasst oder jemand
+  Anwesendes hat Ess-Typ oder Schaetzung angegeben. Die Eventseite
+  (`billbro_started` im Kontext) und die «Heute»-Karte der Eventliste
+  (`billbro_started_ids`) nutzen dieselbe Funktion. Einen offiziellen Start gibt
+  es nicht; darum steht nirgends «BillBro läuft» (Entscheid 17.12.2026, kein
+  Ersatztext). Die Statuszeile der Eventseite nennt die Phase («BillBro:
+  Angaben») erst, wenn BillBro begonnen hat. Mitglieder sehen den Knopf
+  «BillBro» der «Heute»-Karte bei Monatsessen ab dem Eventtag (eigene Angaben),
+  bei Events ohne GGL erst, wenn BillBro begonnen hat.
+- **Keine BillBro-Karte ueber dem Tab BillBro (seit 17.12.2026):** Die Karten
+  `settle`, `restaurant_first`, `billbro_input` und `billbro_wait` erscheinen nur
+  ausserhalb des Tabs BillBro (Formular und Stand stehen im Tab). Karten ohne
+  BillBro-Doppelung (`rsvp`, `answered`, `organize`, `rate`, `pay`) bleiben ueberall.
+  Im Tab steht, was die Organisation wissen muss: die Schritte, oder – bei
+  Monatsessen ohne Restaurant, solange BillBro nicht begonnen hat
+  (`billbro_needs_restaurant`) – der Hinweis «Erfasse zuerst das Restaurant.
+  Danach kannst du BillBro starten.» mit «Details erfassen» statt der Schritte.
+  Events ohne GGL warten nicht auf ein Restaurant.
+- **«Jetzt zu tun» nach dem Abschluss: Bewerten vor Zahlen (seit 16.12.2026):**
+  `rate` kommt vor `pay`. Ist der eigene Anteil noch offen, traegt `rate` ihn
+  mit (`todo.claim`): Die Karte nennt den Anteil und zeigt «Zahlungsstand
+  ansehen» als zweiten Knopf. Nach der Bewertung folgt `pay`.
+- **«Weitere Aktionen» ohne leere Eintraege:** «Korrektur-Entwuerfe ansehen»
+  erscheint nur, wenn es Entwuerfe gibt oder die einfache Korrektur gesperrt ist
+  (`billbro_drafts_relevant` im Detail-Kontext).
+- **BillBro abrechnen im Tab (5 Schritte, seit 15.12.2026; im Tab seit
+  16.12.2026):** Alles zu BillBro steht im Tab BillBro des Events
+  (`/events/<id>?tab=billbro`), es gibt keine eigene Seite. Mitglieder sehen
+  dort «Deine Angaben», die Organisation die Schritte Deine Angaben →
+  Anwesenheit → Rechnung → Pruefen → Abschluss
+  (`templates/events/_billbro_wizard.html`, Kontext `settle` aus
+  `settle_context` in `backend/routes/billbro.py`, eingebunden von
+  `build_event_detail_context`). Ein Schritt auf einmal; der Schritt folgt aus
+  dem Zustand des Events (`billbro_phase` in `backend/routes/events.py`: Runde
+  offen = 2, geschlossen ohne Rechnung = 3, mit Rechnung = 4, Gesamtbetrag
+  final = 5; Schritt 1 nur solange die Person, die abrechnet, anwesend ist). Nach dem
+  Abschluss zeigt der Tab das Ergebnis wie fuer alle.
+  `?schritt=` blaettert nur innerhalb desselben Zustands zurueck (1↔2, 3↔4),
+  nie nach vorn. Formulare der Schritte senden `return_to=abrechnen`;
+  `_billbro_return(event_id, anchor, step)` leitet dann auf
+  `?tab=billbro&schritt=<n>#billbro-schritt`. Feldfehler rendern dieselbe
+  Detailseite mit Status 400 (`_amount_error`), der Schritt folgt aus dem
+  Feld. Die fruehere Adresse `/billbro/<id>/abrechnen` leitet nur noch in den
+  Tab weiter. Rechenlogik bleibt in den bestehenden Routen/Services
+  (`MoneyService`, `BillBroShareService.finalize`).
+  - Die Runde schliesst in den Schritten nur, wenn keine anwesende Person mehr
+    Angaben schuldet (sonst zuerst «Abwesend» markieren). «Zurueck zur
+    Anwesenheit» oeffnet die Runde wieder, die Rechnung bleibt gespeichert;
+    beim erneuten Schliessen werden GGL-Raenge neu berechnet.
+  - **Schaetzung gesperrt mit gespeicherter Rechnung (GGL, seit 16.12.2026):**
+    `guess_locked(event, participation)` in `backend/routes/billbro.py` ist die
+    eine Stelle fuer die Regel (GGL-Event, `rechnungsbetrag_rappen` gesetzt,
+    Schaetzung vorhanden). Durchgesetzt wird sie auf dem Server in `compute`,
+    `record_guess` und `update_guess`: eine abweichende Schaetzung wird
+    abgelehnt (`compute`: Status 400, Meldung am Feld und oben auf der Seite,
+    weil das Feld dann kein Eingabeelement fuer den Fokus hat), dieselbe oder keine
+    Schaetzung mit geaendertem Ess-Typ geht durch. Die Oberflaeche zeigt die
+    Schaetzung dann ohne Eingabefeld (Makro `em.billbro_guess_locked`, Kontext
+    `billbro_guess_locked`). Wer noch keine Schaetzung hat, darf sie einmal
+    abgeben. Neue Wege, die eine Schaetzung schreiben, muessen `guess_locked`
+    pruefen.
+  - Ein eigener Gesamtbetrag wird bis zum Abschluss nur in der Flask-Sitzung
+    gemerkt (`billbro_own_total`, je Event) und erst in «Pruefen» ueber
+    `set_total` verbindlich. Vorher steht nichts davon in der Datenbank.
+  - Ess-Typen fuer andere setzt die Organisation ueber
+    `POST /billbro/<id>/esstypen` – nur bei Events ohne GGL, nur bei offener
+    Runde, nur Ess-Typ (nie Schaetzung), mit Audit `set_by_organizer`. Bei
+    Monatsessen gibt jede Person ihre Angaben selbst ein.
+  - «Angaben aendern» im Eventdetail ist ein Link (`?angaben=aendern`), der
+    das Formular mit den gespeicherten Werten zeigt. Nichts wird vorab
+    geloescht.
+- **Korrektur-Assistent (3 Schritte):** `/billbro/<id>/correction` fuehrt
+  Aendern → Pruefen → Gespeichert. Je Person ein Feld `person_<id>`
+  (`absent` oder Ess-Typ); `_correction_values` uebersetzt es in die Felder
+  des Service (`attendance_<id>`, `esstyp_<id>`), die Vorschau traegt diese
+  als versteckte Felder weiter. `action=edit` fuehrt mit allen Eingaben zu
+  Schritt 1 zurueck, `action=confirm` speichert und leitet auf
+  `?gespeichert=1` (Schritt 3). Vorschauvertrag v5 bleibt.
+- **Ein Event-Formular:** `backend/forms/event.py` (`EventForm`,
+  `apply_event_form`) fuer Erfassen (`/events/new`) und Bearbeiten. Leere
+  Felder leeren den gespeicherten Wert (A-027); Places-Werte werden
+  serverseitig geprueft (A-039). Bearbeiten behaelt die Uhrzeit des Termins,
+  neue Events bekommen 23:59:59. `/admin/events/new` leitet mit 308 weiter.
+- **Bereinigung:** Navigation ueber `?event=<id>`, Ueberspringen nur in der
+  Sitzung (`cleanup_skipped`), nach «War dabei» bleibt man auf dem Event.
+- **Jahresplanung:** erst Vorschau (`GET ?year=`), dann anlegen; bestehende
+  Monatsessen werden nach Tag erkannt (A-034).
+- **Beginn (F5):** `Event.datum` bleibt der Tag (Uhrzeit 23:59:59 bei neuen
+  Events), die Uhrzeit steht separat in `Event.beginn` (optional). Anzeige
+  ueber `beginn_label` («19:00»); ohne Beginn keine Uhrzeit zeigen.
+- **Bewertungen (F7):** Essen ist Pflicht, Getraenke und Service optional
+  (`None` = «Keine Angabe»). `EventRating.average_rating` und alle
+  Mittelwerte zaehlen nur angegebene Kategorien; fehlt jede Angabe einer
+  Kategorie, ist der Mittelwert `None` und wird als «–» gezeigt.
+
 ## Beleg-/Dokumentzuordnung (U1-R03)
 
 Eventoptionen in Dokument- und Belegformularen werden vor Limitierung ueber
@@ -762,8 +913,10 @@ Belegrechte nutzen denselben Scopepruefer; Eventrecht fuer Belege bleibt zusaetz
 
 travel_manage gilt fuer native Reisekommissare und gezielte Freigaben. Event-
 Verwaltung verwendet AreaPermissionService.can_manage_event mit aktiver Identitaet,
-Audience und Admin/Organisator/Reisebereich. Auch BillBro-Controls und Polling
-verwenden diese Pruefung. Ausflug-Anlage und Typwahl sind serverseitig begrenzt;
+Audience und Admin/Organisator/Reisebereich. BillBro abrechnen (alles vor dem
+Abschluss) gehoert seit 17.12.2026 nicht mehr dazu: dort gilt
+AreaPermissionService.can_settle_billbro, nur die Organisation (siehe «Event-Seiten
+(UX-2)»). Ausflug-Anlage und Typwahl sind serverseitig begrenzt;
 Reiseberechtigte koennen Ausfluege auch nach Selbstzuweisung nicht umtypisieren.
 travel_documents bleibt ein separater Scope mit Step-Up. RSVP-Erinnerungen bleiben
 Organisator/Admin, Jahresplanung und Loeschung Admin. Keine neuen UI-Klassen.
@@ -1150,6 +1303,13 @@ Signiertes Payload ist allein massgeblich beim Bestaetigen; nachtraegliche
 unsignierte Formularwerte ersetzen die Erklaerung nicht. History.after_json
 haelt private_unpaid_clarification fest. Bestehende Zahlungs-/Buchungs-/Jahres-
 grenzen gelten unveraendert; Erklaerung ist kein Zahlungsnachweis.
+**Abgeloest 15.12.2026 (UX-2 Nachbesserung, Nutzerentscheid):** Die
+Pflichterklaerung entfaellt. `BillBroCorrectionService.validate` verlangt
+weder `private_unpaid_confirmed` noch Vermerk; gesendete Altfelder werden
+ignoriert, neue Historien speichern kein `private_unpaid_clarification`.
+Die Korrekturseite zeigt stattdessen einen Hinweissatz zum privaten Ausgleich.
+Vorschauvertrag bleibt v5; alte Historien mit Vermerk bleiben lesbar.
+Erfasste Zahlungen, Zuordnungen und Buchungen sperren weiterhin.
 
 
 U2-17c1a: BillBroDraftService trennt bezahlte Vereinsentwuerfe vom wirksamen

@@ -1,59 +1,85 @@
 {% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.072ce5e4.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+
+{# Jahresplanung (UX-2, Steckbrief JAHRESPLANUNG.md): erst Vorschau, dann anlegen.
+   Bestehende Monatsessen werden nach Tag erkannt und nicht doppelt angelegt (A-034). #}
 
 {% block title %}Jahresplanung - Gourmen{% endblock %}
 
 {% block content %}
+{% set WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] %}
 <div class="container">
-    {{ page_header('Jahresplanung erstellen', icon='calendar', back_url=url_for('events.index'), back_label='Zurück zu Events') }}
-    
+    {{ page_header('Jahresplanung', icon='calendar', back_url=url_for('events.index'), back_label='Zurück zu Events', status=(('Vorschau ' ~ year) if rows is not none else none)) }}
+
     <div class="page-content">
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('pencil') }}
-                    Automatische Event-Erstellung
-                </h2>
+        <p>Legt für jeden Monat ein Monatsessen am zweiten Freitag an. Details ergänzen die Organisatoren später.</p>
+
+        <form method="GET" action="{{ url_for('events.year_planning') }}" class="form form-row">
+            <div class="form-field">
+                <label class="form-field__label" for="planning-year">Jahr</label>
+                <select id="planning-year" name="year" class="form-field__select">
+                    {% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}
+                </select>
             </div>
-            <div class="card__body">
-                <p>Das System erstellt automatisch:</p>
-                <ul class="events-year-planning-list">
-                    <li>
-                        <strong>12 Monatsessen</strong> — jeden 2. Freitag im Monat
-                    </li>
-                    <li>
-                        <strong>Organisatoren</strong> werden automatisch rotierend zugewiesen
-                    </li>
-                    <li>
-                        <strong>Details</strong> können später von den Organisatoren ergänzt werden
-                    </li>
-                </ul>
-                
-                <form method="POST" class="form max-400 mt-6">
-                    {{ form.hidden_tag() }}
-                    
-                    <div class="form-field">
-                        {{ form.year.label(class="form-field__label") }}
-                        {{ form.year(class="form-field__input") }}
-                        {% if form.year.errors %}
-                        <span class="form-field__error">{{ form.year.errors[0] }}</span>
-                        {% endif %}
-                        <small class="form-field__help">Normalerweise wird die Jahresplanung Ende des Vorjahres für das kommende Jahr erstellt.</small>
-                    </div>
-                    
-                    <div class="form-actions">
-                        {{ form.submit(class="btn btn--primary") }}
-                        <a href="{{ url_for('events.index') }}" class="btn btn--outline">Abbrechen</a>
-                    </div>
-                </form>
+            {% if rows is none %}
+            <div class="form-actions">
+                <a href="{{ url_for('events.index') }}" class="btn btn--outline">Abbrechen</a>
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('eye') }}<span>Vorschau anzeigen</span></button>
             </div>
-        </div>
-        
+            {% else %}
+            <div class="form-actions form-actions--start">
+                <button type="submit" class="btn btn--outline btn--sm">Anderes Jahr anzeigen</button>
+            </div>
+            {% endif %}
+        </form>
+
+        {% if rows is not none %}
+        {% set new_rows = rows|rejectattr('existing')|selectattr('organizer')|list %}
+        {% if not new_rows %}
+            <section class="next-step next-step--quiet" aria-label="Jahresplanung">
+                <p class="next-step__label">Nichts anzulegen</p>
+                <p class="next-step__text">Für {{ year }} sind alle Monatsessen bereits angelegt.</p>
+                <div class="next-step__actions"><a href="{{ url_for('events.index') }}" class="btn btn--primary">Zu Events</a></div>
+            </section>
+        {% endif %}
+        <form method="POST" action="{{ url_for('events.create_year_planning') }}" class="form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="year" value="{{ year }}">
+            <div class="data-table-wrap">
+                <table class="data-table year-planning-table">
+                    <caption class="sr-only">Monatsessen {{ year }}: Datum, Organisation und Status</caption>
+                    <thead><tr><th scope="col">Datum</th><th scope="col">Organisation</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td>{{ WEEKDAYS[row.day.weekday()] }} {{ row.day.strftime('%d.%m.%Y') }}</td>
+                            <td>
+                                {% if row.existing %}
+                                {{ row.existing.organisator.display_spirit_rufname }}
+                                {% elif row.organizer %}
+                                <label class="sr-only" for="org-{{ row.month }}">Organisation {{ row.month_name }}</label>
+                                <select id="org-{{ row.month }}" name="organisator_{{ row.month }}" class="form-field__select">
+                                    {% for m in members %}<option value="{{ m.id }}"{% if m.id == row.organizer.id %} selected{% endif %}>{{ m.display_name }}</option>{% endfor %}
+                                </select>
+                                {% else %}
+                                –
+                                {% endif %}
+                            </td>
+                            <td>{% if row.existing %}besteht schon{% else %}<strong>neu</strong>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if new_rows %}
+            <div class="form-actions">
+                <a href="{{ url_for('events.index') }}" class="btn btn--outline">Abbrechen</a>
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('plus') }}<span>{{ new_rows|length }} Monatsessen anlegen</span></button>
+            </div>
+            {% endif %}
+        </form>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

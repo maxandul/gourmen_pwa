@@ -23,12 +23,12 @@ class BillBroDraftService(BillBroCorrectionService):
         if not event or not event.is_visible_to(actor) or not (
                 AreaPermissionService.can_manage_event(actor, event) or
                 AreaPermissionService.has_scope(actor, 'accounting_read')):
-            raise CorrectionError('Keine Berechtigung fÃ¼r diesen Korrekturentwurf.')
+            raise CorrectionError('Keine Berechtigung für diesen Korrekturentwurf.')
 
     @staticmethod
     def require_preparer(event, actor):
         if not event or not AreaPermissionService.can_manage_event(actor, event):
-            raise CorrectionError('Nur die zustÃ¤ndige Organisation kann diesen Entwurf vorbereiten oder zurÃ¼ckziehen.')
+            raise CorrectionError('Nur die zuständige Organisation kann diesen Entwurf vorbereiten oder zurückziehen.')
 
     @classmethod
     def load(cls, event_id, actor, lock=False):
@@ -95,9 +95,9 @@ class BillBroDraftService(BillBroCorrectionService):
             try:
                 payload = cls.serializer().loads(token, max_age=1800)
             except (BadData, TypeError):
-                raise CorrectionError('Entwurfsvorschau ist ungÃ¼ltig oder abgelaufen. Neu vorbereiten.') from None
+                raise CorrectionError('Entwurfsvorschau ist ungültig oder abgelaufen. Neu vorbereiten.') from None
             if payload.get('actor') != actor.id or payload.get('generation') != actor.auth_generation or payload.get('event') != event_id:
-                raise CorrectionError('Entwurfsvorschau gehÃ¶rt nicht zu diesem Zugang oder Event.')
+                raise CorrectionError('Entwurfsvorschau gehört nicht zu diesem Zugang oder Event.')
             event, parts, claims, years, before = cls.load(event_id, actor, lock=True)
             cls.require_preparer(event, actor)
             request_hash = digest(token)
@@ -107,7 +107,7 @@ class BillBroDraftService(BillBroCorrectionService):
                 db.session.rollback()
                 return result, False
             if payload['before'] != digest(before) or payload['pending'] != cls.pending_state(event_id):
-                raise CorrectionError('Ausgangs- oder Entwurfsstand wurde geÃ¤ndert. Neu vorbereiten; nichts Ã¼berschrieben.')
+                raise CorrectionError('Ausgangs- oder Entwurfsstand wurde geändert. Neu vorbereiten; nichts überschrieben.')
             proposed = payload['proposed']
             # Derive the stored preview from the exact locked business snapshot.
             display = cls.display(event, parts, claims, years, proposed, before)
@@ -128,7 +128,7 @@ class BillBroDraftService(BillBroCorrectionService):
             raise
         except Exception:
             db.session.rollback()
-            raise CorrectionError('Entwurf nicht gespeichert. Die bisherige Abrechnung bleibt unverÃ¤ndert.') from None
+            raise CorrectionError('Entwurf nicht gespeichert. Die bisherige Abrechnung bleibt unverändert.') from None
 
     @classmethod
     def withdraw(cls, event_id, draft_id, actor, reason):
@@ -142,7 +142,7 @@ class BillBroDraftService(BillBroCorrectionService):
                 db.session.rollback()
                 return False
             if draft.status != 'pending':
-                raise CorrectionError('Nur ein offener Entwurf kann zurÃ¼ckgezogen werden.')
+                raise CorrectionError('Nur ein offener Entwurf kann zurückgezogen werden.')
             reason = (reason or '').strip()
             if not 1 <= len(reason) <= 1000:
                 raise CorrectionError('Grund mit 1 bis 1000 Zeichen erforderlich.')
@@ -157,4 +157,4 @@ class BillBroDraftService(BillBroCorrectionService):
             raise
         except Exception:
             db.session.rollback()
-            raise CorrectionError('Entwurf nicht zurÃ¼ckgezogen. Aktuellen Stand prÃ¼fen.') from None
+            raise CorrectionError('Entwurf nicht zurückgezogen. Aktuellen Stand prüfen.') from None

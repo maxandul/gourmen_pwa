@@ -10,13 +10,14 @@ class EventRatingForm(FlaskForm):
         NumberRange(min=1, max=5, message='Bewertung muss zwischen 1 und 5 liegen')
     ])
     
+    # UX-2 F7: optional, leer = «Keine Angabe»
     drinks_rating = IntegerField('Getränke', validators=[
-        DataRequired(message='Bitte bewerte die Getränke'),
+        Optional(),
         NumberRange(min=1, max=5, message='Bewertung muss zwischen 1 und 5 liegen')
     ])
     
-    service_rating = IntegerField('Bedienung', validators=[
-        DataRequired(message='Bitte bewerte die Bedienung'),
+    service_rating = IntegerField('Service', validators=[
+        Optional(),
         NumberRange(min=1, max=5, message='Bewertung muss zwischen 1 und 5 liegen')
     ])
     

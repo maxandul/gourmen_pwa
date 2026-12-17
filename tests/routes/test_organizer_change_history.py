@@ -1,4 +1,9 @@
-"""A-033: changing responsibility never changes attendance or paid claims."""
+"""A-033: changing responsibility never changes attendance or paid claims.
+
+Gilt, sobald Forderungen oder eine Abrechnung bestehen (hier immer: ein Anteil ist
+teilweise bezahlt). Solange BillBro offen ist, meldet der Wechsel die neue
+Organisation an (Entscheid 16.12.2026, tests/routes/test_event_organizer_todo.py).
+"""
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 import pytest

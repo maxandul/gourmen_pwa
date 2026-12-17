@@ -158,8 +158,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.landing-restaurants-table__col-kueche` | – | Kuechen-Spalte in der Hitlist-Tabelle (≤768px ausgeblendet). |
 | `.data-table-scroll-outer` | `--fade-right` | Huellte um scrollbare `data-table-wrap` (Hitlist, `events.index` Kommend/Archiv, `ggl.index` Tabelle). Edge-Fade in `public.css` + `components.css`. |
 | `.data-table-scroll-inner` | – | Scrollport (`table-responsive data-table-wrap`). |
-| `.events-index-table` | – | Events-Index Tabellen: erste Spalte ("Event": Typ-Icon + Datum + Chevron) sticky und klickbar zum Event-Detail (`__event-link`); Restaurant-Spalte verlinkt auf `event.place_website` falls vorhanden (`__restaurant-link`); Spalten-Constraints `__col-restaurant`/`__col-status`/`__col-organisator`; `components.css`. |
-| `.events-today-hero` | `--stacked` (zweiter+ Hero, falls mehrere Events am selben Tag); `__title`, `__title-icon`, `__title-date`, `__actions` | Hero im Tab "Heutiges Event" (`events.index?tab=heute`): nutzt `.dashboard-intent` als Container + `.dashboard-info-grid` mit den Kacheln Teilnahme/Restaurant/(optional) Notizen + Schnellzugriff-Buttons (BillBro / Bewerten) ueber `.page-actions` (Mobile column, Desktop row). Tab + Default-Auswahl wird in `events.index` serverseitig gesetzt, wenn `today_events` existieren. |
 | `.landing-hitlist-cta` | – | Zentrierter CTA unter der Top-5-Tabelle auf der Landing (`public.landing`) und auf `public.about` (Link zur Hitlist). |
 | `.landing-section-title--page` | – | Pagetitle (`h1.landing-section-title`) auf `public.restaurants` und `public.about`. |
 | `.landing-stat-strip` | – | KPI-Card auf `public.landing`: Kennzahl-Kacheln (`metrics-spotlight__hero`). Mobile/Tablet: Mitglieder + Restaurant-Count oben (2 Spalten), «nächstes Essen» darunter volle Breite; ab 769px drei Spalten in einer Zeile. |
@@ -202,9 +200,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.merch-hub-entity-row` | – | Zeilen-Wrapper Lieferanten/Sortiment im Hub: unterdrückt `border-top` auf verschachtelten `.form-actions` (keine Strich-Trennung vor Bearbeiten/Archiv) |
 | `.page-content--merch-shop-round` / `.merch-round-shop-variant-stack` / `.merch-round-shop-config` | – | Rundenshop (`round_shop`): **Konfigurator** pro Artikel (Dropdown «Ausführung» wenn mehrere `MerchRoundItem`, sonst verborgenes `round_item_id`); Styling für Warenkorb-Zeilenformular und Read-only-Liste |
 | `.merch-round-shop-cart-form`, `.merch-round-shop-cart-form__actions`, `.merch-round-shop-readonly-list`, `.merch-round-shop-readonly-list__*` | – | Rundenshop: keine Standard-`.form-actions`-Trennlinie an «Übernehmen»; Read-only Liste für geschlossene Runden |
-| `.events-index-table__event-link` | mit `__event-icon`, `__event-date`, `__event-chev` | Erste Spalte ("Event") in `events.index` Kommend/Archiv: Typ-Icon + Datum + Chevron als ein klickbares Element zum Event-Detail; nowrap, sticky-Spalte schrumpft auf Inhalt |
-| `.events-index-table__restaurant-link` | mit `__restaurant-name`, `__restaurant-icon` | Restaurant-Spalte in `events.index`: optionaler externer Link auf `event.place_website` (`target="_blank"` + Lucide `external-link`); Name mit Ellipsis bei `--col-restaurant` Max-Width |
-| `.events-index-table__col-restaurant` / `__col-status` / `__col-organisator` | – | Spalten-Constraints fuer `events-index-table`: Restaurant/Organisator gedeckelt mit Ellipsis (sinnvolles Maximum), Status (Teilnahme/Bewertung) `width: 1%` + `nowrap` |
 | `.metrics-spotlight` | – | Hero-Kennzahlen mit `__context`, `__hero`, `__metric*` |
 | `.metrics-insight-panel` | – | Panel mit `__section`, `__heading`, `__list`, `__item`, `__value` |
 
@@ -302,21 +297,10 @@ Verhalten:
 | `.dashboard-intent-tile` | Kachel mit `__icon`, `__body`, `__title`, `__meta`, `__chev`, `--static` |
 | `.dashboard-info-grid` | 2-Spalten-Raster fuer Event-Uebersichts-Kacheln (`--full` = eine Zeile volle Breite) |
 | `.dashboard-info-tile` | Kachel mit `__content`, `__label`, `__value`, `__line`, `__line--multiline`; Modifier `--static`, `--full` (volle Rasterbreite unter `dashboard-info-grid`) |
-| `.dashboard-trip-hero` | Hero-Card fuer zeitlich begrenzte Sondereinsaetze (z.B. Vereinsreisen). Markup: `__link`, `__logo`, `__body`, `__eyebrow`, `__title`, `__meta`, `__countdown`, `__dot`, `__cta`, `__cta-label`, `__chev`. **Server-side abgeschaltet** nach Cutoff – nicht via CSS verstecken. |
 
 #### Events / Ratings
 
-| Klasse | Zweck |
-|---|---|
-| `.events-participants-table` | Teilnehmer-Tabelle mit `__col-member`, `__col-status`, `__row--current` |
-| `.events-ratings-others-table` | Andere-User-Ratings mit `__col-member`, `__col-score`, `__col-highlight`, `__highlight-text`, `__dash`, `__row--current` |
-| `.event-ratings-all` | Container für alle Ratings + `__heading` |
-| `.event-ratings-toolbar` | mit `__hint`, `__actions` |
-| `.events-stats-restaurant-block` | Stats-Block mit `__heading`, `__caption` |
-| `.events-stats-restaurant-ratings-table` | Restaurant-Ratings-Tabelle |
-| `.events-stats-sort-btn` | Sort-Button mit `--active` |
-| `.events-stats-inline-rating` | Inline-Rating-Anzeige |
-| `.events-cleanup-hint` | Cleanup-Hinweis |
+Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschnitt «UX-2 Events» unten); die alten `events-*`-Klassen sind entfernt.
 
 #### GGL
 
@@ -338,7 +322,6 @@ Verhalten:
 | Klasse | Zweck |
 |---|---|
 | `.cleanup-step-nav` | Schritt-Navigation mit `__counter`, `__actions` |
-| `.cleanup-undo-form` | Undo-Form |
 
 #### Errors / PWA
 
@@ -400,13 +383,83 @@ Verhalten:
 | `.tabs__nav` (Handy) | – | Bis 4 Tabs teilen sich unter 641 px die Breite, Icon über Text, nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
 | `.filter-bar` | `__search`, `__query`, `__submit`, `__panel`, `__fields`, `__active`, `__chip`, `__reset` | Kompakte Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019): Suche sichtbar, Status/Sortierung/seltene Filter in der Klappe `__panel` («Filter (N aktiv)»), aktive Filter als Chips mit «Filter zurücksetzen». Zusammen mit `.tool-surface`. **Seiten stellen erst UX-2 ff. um**; bis dahin nur auf der Musterseite. |
 | `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; bekommt den Fokus. Links springen zum Feld (öffnen Klappe/Tab). Templates brauchen nichts weiter als `.form-field__error`. |
-| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame` | Nur Musterseite: Rahmen um Beispiele. |
+| `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame`, `__frame--page`, `__toc` | Nur Musterseite und Entwurfsseiten: Rahmen um Beispiele; `__frame--page` stapelt eine ganze Seite im Rahmen, `__toc` ist die Sprungliste. |
 
 Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `.docs-browser__upload-slot`/`__upload-btn` (Pfad steht in der Statuszeile, «Hochladen» im Seitenkopf), `.events-index-capture*` («Event erfassen» steht im Seitenkopf).
+
+### 5.12 Bausteine UX-2 (Musterseite `/demo/design-system` Abschnitte 5–9)
+
+**Entschieden 13.12.2026:** Hero als Karte mit Knöpfen darunter, Listenzeile als eine Fläche mit Trennlinien, Kennzahlen als Kacheln, Bestätigungsdialog auf dem Handy unten angedockt (Computer: Mitte), Seitenwechsel «Zurück · Seite x von y · Weiter». Erster Einsatz in UX-2 Events; CSS in `components.css` Abschnitt «UX-2 BAUSTEINE».
+
+| Klasse | Modifikatoren / Teile | Zweck |
+|---|---|---|
+| `.hero` | `__eyebrow`, `__body`, `__title`, `__meta`, `__status`, `__actions` | Hero nach Konzept 2.3: nur heute/jetzt, oben auf Ebene-1-Seiten, höchstens einer (zwei Events am selben Tag untereinander, `.hero + .hero`). Serverseitig ein-/ausgeblendet. Knöpfe auf dem Handy volle Breite, ab 641 px nebeneinander. Löst `.events-today-hero` und `.dashboard-trip-hero` ab. |
+| `.item-list` | `__item`, `__link`, `__icon`, `__body`, `__head`, `__title`, `__status`, `__status--open`, `__meta`, `__chev` | Listenzeile für das Muster «Finden und öffnen» unter 650 px (Konzept 5): eine Fläche mit Trennlinien, Titel und Status oben, zweite Zeile darunter, ganze Zeile öffnet das Detail. Nur «Antwort offen» farbig (`__status--open`, Hover-Linkfarbe wegen Kontrast), sonst ruhig. |
+| `.metric-tiles` / `.metric-tile` | `__label`, `__value`, `__unit` | 2–4 Kennzahlen auf Auswertungen als `<dl>`: Handy 2 × 2, ab 768 px vier nebeneinander. Einheit («von 11») bricht nur als Ganzes um. Löst `.metrics-spotlight` auf Auswertungen ab. |
+| `.confirm-dialog` | `__panel`, `__title`, `__text`, `__actions` | Bestätigung nach Konzept 3 (`<dialog>` + `form method="dialog"`, `showModal()`): ein Satz zur Folge, zwei benannte Knöpfe, sicherer Knopf mit `autofocus`, Escape schliesst. Unter 641 px unten angedockt (Safe Area), sonst Mitte. Ersetzt `confirm()` je Bereichspaket. Events: Makro `confirm_dialog` in `events/_event_macros.html`, Öffner `[data-dialog-open="<id>"]` (in `event-detail.js`). |
+| `.pager` | `__prev`, `__next`, `__status` | Seitenwechsel unter Listen (A-122): «Zurück · Seite x von y · Weiter»; nicht mögliche Richtung als `aria-disabled` stehen lassen (Layout bleibt ruhig). Unter 400 px steht der Status über den Knöpfen. Löst `landing-pagination` und die Archiv-Knöpfe ab. |
+| `.design-demo__dialog-preview` | – | Nur Musterseite: Dialog-Inhalt ohne Überlagerung zeigen. |
+
+### 5.13 Bausteine UX-2 Runde 2 (Musterseite Abschnitte 10–18)
+
+**Entschieden am 13.12.2026** (Assistent als eigene Seite, Diagramme als HTML-Balken bzw. Linie, Bewertung mit Zahlen 1–5, «Weitere Aktionen» zugeklappt, breite Tabellen seitlich wischbar und sortierbar, Geschichte aus den Zahlen). CSS in `components.css` Abschnitt «UX-2 BAUSTEINE RUNDE 2». Token neu: `--layout-bottom-nav-height` (Bottom-Nav, Bezug für fixierte Aktionsleisten).
+
+| Klasse | Modifikatoren / Teile | Zweck |
+|---|---|---|
+| `.stepper` | `__list`, `__step`, `__step--done`, `__step--current`, `__marker`, `__label` | Schrittleiste (Konzept 2.8): erledigt mit Haken, aktuell markiert und `aria-current="step"`, Zustand zusätzlich als Text für Screenreader. Nicht anklickbar (BILLBRO_INTERAKTION). Soll `.billbro-workflow` und `.merch-round-workflow` ablösen. |
+| `.wizard` | `__head`, `__step-title`, `__step-count`, `__hint`, `__body`, `__done`, `__actions`, `__back`, `__back-note`, `__pause`, `__panel` | Assistent als eigene Seite, ein Schritt auf einmal (jeder Schritt lädt neu): Schrittleiste, «Schritt x von y» mit Titel, ein Satz was zu tun ist, nur die Aufgabe des Schritts, erledigte Schritte als Einzeiler. `__actions`: Weiter benennt das Ergebnis, Zurück die Folge; unter 1024 px über der Bottom-Nav fixiert. |
+| `.summary-list` | `__total` | Zweispaltige Übersicht «Bezeichnung … Wert» (Prüfschritt, Abschluss, Restaurant). Die Bezeichnung bricht nie um, lange Werte (Adresse) brechen rechtsbündig. |
+| `.choice-list` | `__legend`, `__option` | Radio-Auswahl mit 44-px-Zeilen (Zahlweg, «Warst du dabei?»). |
+| `.chart-panel` | `__head`, `__title`, `__meta`, `__canvas`, `__empty`, `__table` | Gemeinsamer Diagrammrahmen: Titel, Einheit/Zeitraum, Diagramm, «Werte als Tabelle», ohne Daten ein Satz. Eigener Wert Orange, andere Grau. Kein Vollbild. |
+| `.chart-legend` | `__item`, `__swatch`, `__swatch--self`, `--strong`, `--dashed` | Legende nur bei mehreren Linien (Verlauf; Durchschnitt gestrichelt). |
+| `.bar-list` | `--share`; `__row`, `__row--self`, `__label`, `__track`, `__bar`, `__value` | Waagrechte Balken in HTML, sortiert: Vergleiche (je Mitglied, Organisator, Restaurant) und mit `--share` Anteile «Anzahl · %» (ersetzt Kuchen- und Ringdiagramme). |
+| `.ranking` | `__rank`, `__rank-icon`, `__value`, `__row--self` | Rangliste auf `.data-table`: Pokal statt «Rang», Zahl ohne Punkt, Name, Wert; eigene Zeile nur mit Fläche (für Screenreader «(du)»); Gleichstand teilt den Rang. Schmale Zellabstände, damit kurze Ranglisten auf 320 px ohne Wischen passen; nicht zusätzlich in eine Karte stecken. |
+| `.next-step` | `--quiet`; `__label`, `__text`, `__actions` | Karte «Jetzt zu tun» oben auf Detailseiten: ein Satz, eine Hauptaktion; ruhige Form, wenn man nur wartet. |
+| `.rating-input` | `__legend`, `__optional`, `__options`, `__option`, `__scale`, `__none` | Bewertung 1–5 ohne Vorauswahl als Radio-Gruppe; optionale Kategorien (Getränke, Service) mit «Keine Angabe». |
+| `.queue-head` | `__status`, `__bar`, `__fill` | Fortschritt der Warteschlange (Konzept 2.9). |
+| `.queue-actions` | – | «Speichern und weiter», «Überspringen», «Vorheriges». |
+| `.undo-note` | – | Kurzer Hinweis nach dem Speichern mit «Rückgängig». |
+| `.more-actions` | `__item`, `__text` | «Weitere Aktionen» am Seitenende in einer zugeklappten `.disclosure` «Weitere Aktionen (n)», jede Aktion mit Folgensatz. |
+| `.btn--danger-text` | – | Textknopf in Gefahrfarbe (Löschen), keine alleinstehende Papierkorb-Schaltfläche. |
+| `.data-table--sticky-start` | Hülle `.data-table-scroll-outer` > `.data-table-wrap.data-table-scroll-inner.data-table-wrap--scroll`; `.data-table__truncate`, `.data-table-legend`, `__swipe` | Tabelle mit vielen Spalten: seitlich wischen, Rang (2.25 rem) und Name (gekürzt auf 6.5 rem) bleiben stehen; kurze Spaltenköpfe, Abkürzungen einmal unter der Tabelle erklärt. Fade rechts über `restaurants-table-scroll.js`. |
+| `.sort-button` | in `th` mit `aria-sort` | Sortierbarer Spaltenkopf: erster Klick sortiert in die «beste» Richtung der Spalte, zweiter dreht; der Rang bleibt der offizielle. Löst `.events-stats-sort-btn` ab. |
+| `.number-story` | `__section`, `__heading`, `__fact`, `__value` | Geschichte aus den Zahlen unter den Kennzahlen (Event-Statistik, GGL): zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt, Rest in «Mehr Fakten»; fehlende Daten lassen den Satz weg. Löst `.metrics-insight-panel` ab. |
+| `.list-switch` | `__narrow`, `__wide` | Dieselbe Liste als Karten auf dem Handy und als Tabelle ab 650 px (Events Kommend/Archiv). Nur eine Variante ist sichtbar. |
+| `.rsvp-form` | – | Formular um einen Zusagen/Absagen-Knopf; `display: contents`, damit beide Knöpfe in der umgebenden Aktionszeile stehen (Eventliste, «Jetzt zu tun», Bereinigung). |
+| `.stats-filter` | – | Filterzeile Jahr/Organisator über den Kennzahlen der Event-Statistik. |
+| `.event-links` | – | Links unter dem Restaurant im Eventdetail («Karte öffnen», «Website»), mit Icon, umbrechend. |
+| `.event-notes` | – | Notizen des Events: Zeilenumbrüche wie eingegeben (`pre-line`), lange Wörter brechen. |
+| `.event-highlights` | – | Abstand der Highlight-Liste unter der Bewertungstabelle. |
+| `.billbro-refresh` | – | Hinweis «Neue Werte da · Aktualisieren» im Tab BillBro (`.alert`); `event-detail.js` blendet ihn ein, statt während einer Eingabe neu zu laden (#43). |
+| `.event-form` | – | Formular «Event erfassen/bearbeiten»: Abstand der übernommenen Adresse (`.summary-list`) unter dem Restaurant. Places-Vorschläge über `event-form.js` (ersetzt das Inline-Skript). |
+
+**Diagrammregeln (Abschnitt 11):** Vergleich → `.bar-list`; Anteile → `.bar-list--share`; Verlauf über die Zeit → Linie mit Chart.js im `.chart-panel__canvas`, Durchschnitt gestrichelt; Verlauf mit vielen Personen → nur «Du» (Orange) und Erster (Textfarbe) hervorgehoben, alle anderen dünn in Grau. Umsetzung je Bereich: Events in UX-2, GGL und Buchhaltung in ihren Paketen.
+
+### 5.14 Bausteine UX-2 Nachbesserung (Entwürfe 11–12, Musterseite Abschnitte 19–21)
+
+**Entschieden am 15.12.2026** nach dem Staging-Test (BillBro abrechnen in 5 Schritten, Abrechnung korrigieren in 3 Schritten, Grundsätze für Cards, Tabellen und Aufklapper). CSS in `components.css` Abschnitt «UX-2 NACHBESSERUNG». **Im Einsatz** sind die Klassen des Ablaufs und der Korrektur (`events/_billbro_wizard.html` im Tab BillBro, `billbro_correction.html`). Die Grundsätze (Tab ohne Fläche, randlose Tabellen, Seitenrand 16 px) sind entschieden, aber erst auf der Musterseite zu sehen; das Ausrollen auf die Seiten ist ein eigenes Paket. `.main-content` und `.container` bleiben bis dahin unverändert.
+
+| Klasse | Modifikatoren / Teile | Zweck | Stand |
+|---|---|---|---|
+| `.person-list` | `__item`, `__body`, `__name`, `__meta`, `__meta--missing`, `__control` | Personenliste als eine Fläche mit Trennlinien, Bedienelement rechts (Knopf «Abwesend»/«Ist da» oder Auswahl Ess-Typ). Die Zeile ist kein Link (sonst `.item-list`). Fehlende Angabe mit `__meta--missing`. | im Einsatz (BillBro Schritt 2, Korrektur Schritt 1) |
+| `.settle-total` | `__label`, `__amount`, `__detail` | Betrag zum Bezahlen, rechnet beim Eintippen mit (`billbro-settle.js`, rechnet wie `MoneyService`; ohne JavaScript steht der Platzhalter «–» und der Server rechnet). | im Einsatz (BillBro Schritt 3) |
+| `.flow` | `__title` | Ein Abstand zwischen Blöcken (`--space-5`), Abschnittstitel über Tabelle oder Liste statt Card-Kopf. `__title` braucht `.flow` (oder `.wizard__body`) als Eltern, sonst fehlt der Abstand nach unten. | im Einsatz (Assistent, Korrekturverlauf) |
+| `.disclosure-group` | `.disclosure__count` | Mehrere Aufklapper als Gruppe mit Trennlinien, Anzahl rechts im Titel, Inhalt eingerückt. | im Einsatz («Nicht anwesend», «Weitere Aktionen», Korrekturverlauf) |
+| `.wizard__actions .form` | – | Ein Knopf, der in der Aktionsleiste in einem eigenen Formular steckt (z. B. «Runde schliessen und weiter»), füllt die Leiste wie ein direkter Knopf. | im Einsatz |
+| `.tabs--wizard` | auf `.tabs.tabs--panel` | Assistent in einem Tab (Eventdetail, Tab BillBro): Der Tab-Rahmen schneidet mit `overflow: clip` statt `hidden` ab, damit die Aktionsleiste auf dem Handy über der Bottom-Nav haften kann; die Leiste bekommt die Fläche des Tabs. Ältere Browser ohne `clip` zeigen die Leiste am Ende des Schritts. | im Einsatz (seit 16.12.2026) |
+| `.tabs--flat` | – | Tab-Inhalt ohne eigene Fläche. | entschieden, nur Musterseite |
+| `.data-table-wrap--bleed`, `.data-table-scroll-outer--bleed` | – | Tabelle auf dem Handy randlos bis an den Bildschirmrand (Variante A). | entschieden, nur Musterseite |
+| `.design-demo__frame--edge` | – | Nur Musterseite: zeigt den Seitenrand 16 px im Beispiel. | Musterseite |
+
+**Regeln des Assistenten (gelten für BillBro und Korrektur):** Jeder Schritt hat ein benanntes «Zurück» um genau einen Schritt. «Weiter» benennt das Ergebnis. Bisherige Angaben sind immer eingetragen; nach einem Fehler bleiben die Eingaben stehen. Vor dem verbindlichen Speichern steht ein Schritt «Prüfen» ohne Personenliste, mit «ändern» je Zeile. Unter 1024 px haftet die Aktionsleiste unten; Fehlerzusammenfassung und Felder halten beim Hinscrollen Platz dafür frei (`scroll-margin-bottom`), damit die Leiste keinen Fehler verdeckt.
+
+**Wo der Assistent steht (Entscheid 16.12.2026):** BillBro abrechnen steht im Tab BillBro des Events, nicht auf einer eigenen Seite (`events/_billbro_wizard.html`, Rahmen `.tabs--wizard`). Was zu einem Tab gehört, findet in diesem Tab statt; eine eigene Seite bekommt nur, was selten ist und unter «Weitere Aktionen» hängt (Abrechnung korrigieren). In der Schrittleiste trennt «Anwesen&shy;heit» auf schmalen Bildschirmen sauber (weiches Trennzeichen im Makro `billbro_stepper`).
 
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
+
+Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` bleibt, solange die Buchhaltung ihn nutzt.
 
 Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** prüfen: Klasse wörtlich in `templates/`, `static/js/`, `backend/` suchen **und** dynamisch zusammengesetzte Namen (`flash-{{ … }}`, `toast--${…}`, `chip-select--{{ … }}`, `alert--' + …`) berücksichtigen. Ein Wort, das nur als Variablenname vorkommt (z. B. `breadcrumbs`), zählt nicht als Verwendung.
 
@@ -520,6 +573,10 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-04-03 | BEM + Tokens, kein Tailwind | Maximale Kontrolle, kein Build-Step für CSS | gesamte UI (Phase 0a Redesign) |
 | 2026-12-12 | Markierter Bereich zentral über `nav_area` (UX-1a) | Eine Zuordnung für Sidebar und Bottom-Nav, nach Nutzeraufgabe statt Blueprint (A-002) | `_sidebar.html`, `_bottom_nav.html`, `backend/services/navigation.py` |
 | 2026-12-12 | Theme-Standard bleibt Hell, kein Systemmodus (bestehender Entscheid 05/2026 festgehalten) | Systemwechsel-Listener entfernt, weil Schalter und Darstellung auseinanderliefen (A-098) | `static/js/v2/theme.js` |
+| 2026-12-16 | BillBro abrechnen steht im Tab BillBro des Events, die eigene Seite `/billbro/<id>/abrechnen` entfällt (leitet weiter). Abweichung vom Entscheid 13.12. «Assistent als eigene Seite» für BillBro; «Abrechnung korrigieren» bleibt eine eigene Seite | Nutzerentscheid nach dem Staging-Test: Tab und eigene Seite zeigten «Deine Angaben» und die Schritte doppelt; BillBro soll an einem Ort stattfinden | `events/detail.html`, `events/_billbro_wizard.html` (ersetzt `billbro_settle.html`), `backend/routes/billbro.py`, `components.css` (`.tabs--wizard`) |
+| 2026-12-15 | UX-2 Nachbesserung: BillBro abrechnen in 5 Schritten (Deine Angaben → Anwesenheit → Rechnung → Prüfen → Abschluss), Abrechnung korrigieren in 3 Schritten (Ändern → Prüfen → Gespeichert), jeder Schritt mit benanntem Zurück, bisherige Angaben immer eingetragen. Die Pflichtbestätigung zu privaten Zahlungen in der Korrektur entfällt, ein Hinweissatz ersetzt sie. Grundsätze 19–21 entschieden (Card nur für eine Einheit mit Titel, Tab ohne Fläche, Tabellen auf dem Handy randlos, Seitenrand 16 px, Aufklapper als Gruppe); Ausrollen auf die Seiten in eigenem Paket | Staging-Feedback A1–A8 und Befunde B2–B4 der Prüfung vor dem Release; Nutzerentscheid an den Entwürfen 11–12 und auf der Musterseite | `billbro_settle.html`, `billbro_correction.html`, `events/detail.html`, `components.css` Abschnitt UX-2 Nachbesserung, `billbro-settle.js` |
+| 2026-12-13 | Bausteine UX-2 Runde 2: Assistent als eigene Seite mit Schrittleiste (ein Schritt auf einmal, benannte Weiter-/Zurück-Knöpfe, auf dem Handy fixiert), Diagramme ohne Kuchen/Ring (Balken in HTML für Vergleiche und Anteile, Linie für Verläufe), Bewertung 1–5 ohne Vorauswahl, «Weitere Aktionen» zugeklappt, breite Tabellen seitlich wischbar und sortierbar mit schmalen stehenden Spalten, kein «Du»-Zeichen in Ranglisten, Geschichte aus den Zahlen unter Kennzahlen | Nutzerentscheid auf der Musterseite; Leitfrage: wo bin ich, was tun, wie weiter, wie zurück; BillBro-Organisation ohne langes Scrollen; sortieren auch nach Nebenwerten | `components.css` Abschnitt UX-2 Runde 2, `demo/design-system.html` Abschnitte 10–18, Token `--layout-bottom-nav-height` |
+| 2026-12-13 | Bausteine UX-2: Hero als Karte (A), Listenzeile als Fläche mit Trennlinien (A), Kennzahl-Kacheln (A), Bestätigungsdialog auf dem Handy unten angedockt (B), Seitenwechsel Zurück/Weiter mit «Seite x von y» (A) | Nutzerentscheid auf der Musterseite nach Empfehlung; grosse Tippflächen, ruhige Listen, Daumenbereich | `components.css` Abschnitt UX-2, `demo/design-system.html` Abschnitte 5–9 |
 | 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
@@ -539,7 +596,9 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 ## 10. Demo-Page
 
-`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (UX-1b-3, entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
+`/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung (UX-1b-3) sowie Hero, Listenzeile, Kennzahlen, Bestätigungsdialog und Seitenwechsel (UX-2) in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
+
+`/demo/events-entwurf` zeigt die Entwürfe der Event-Seiten (UX-2), nur aus entschiedenen Bausteinen gebaut, bestätigt 13.12.2026. Gemeinsame Demo-Teile liegen in `templates/demo/_billbro_wizard.html` (Assistent) und `_demo_scripts.html` (Sortieren). Die Abschnitte 11–12 (BillBro abrechnen und Abrechnung korrigieren, neuer Ablauf; Macros in `_billbro_flow2.html`) sind am 15.12.2026 entschieden und umgesetzt; der Entwurf 11 zeigt den Ablauf noch als eigene Seite, in der App steht er seit 16.12.2026 im Tab BillBro. Die Abschnitte 19–21 der Musterseite (Grundsätze, `_grundsaetze.html`) sind entschieden, das Ausrollen folgt in einem eigenen Paket. Entwurfsseiten entfallen, sobald der Bereich umgesetzt ist.
 
 ## 11. Quellen / Historie
 
@@ -578,6 +637,8 @@ U2-17c0 ergaenzt im privaten Ausgangsfall native Checkbox und Klaerungsvermerk
 mit vorhandenen form-field-Klassen. Vorschau und Verlauf unterscheiden die
 Erklaerung von einem Banknachweis. Keine neue Klasse. PWA 3.16.41 /
 pwa.a93228ba.js; funktionale Templates geprueft, reale Geraeteabnahme offen.
+**Abgeloest 15.12.2026 (UX-2 Nachbesserung):** Checkbox und Klaerungsvermerk
+entfallen; ein Hinweissatz erklaert den privaten Ausgleich (Abschnitt 5.14).
 
 
 U2-17c1a verwendet fuer Vereinsentwuerfe dieselben Formularfelder als Partial,

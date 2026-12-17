@@ -1,0 +1,328 @@
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'events/_event_macros.html' as em %}
+
+{# BillBro abrechnen im Tab BillBro (UX-2 Nachbesserung, Entscheid 16.12.2026: alles
+   im Tab, keine eigene Seite). Nur fuer die Organisation, solange nicht abgeschlossen
+   ist. Ein Schritt auf einmal: 1 Deine Angaben, 2 Anwesenheit, 3 Rechnung, 4 Pruefen;
+   nach dem Abschluss zeigt der Tab das Ergebnis wie fuer alle.
+   Jeder Schritt laedt neu (?tab=billbro&schritt=n#billbro-schritt). Alle Formulare
+   nutzen die BillBro-Routen (Rechenlogik unveraendert) und kommen mit return_to
+   hierher zurueck. Jedes «Zurueck» geht genau einen Schritt zurueck und sagt, was
+   dabei passiert. Kontext: ``settle`` aus settle_context (backend/routes/billbro.py). #}
+
+{% set step = settle.step %}
+{% set attending = settle.attending %}
+{% set pending = settle.pending %}
+{% set pending_ids = settle.pending_ids %}
+{% set others = settle.others %}
+{% set participations_by_member = settle.participations_by_member %}
+{% set own = settle.own %}
+{% set own_done = settle.own_done %}
+{% set suggested_total = settle.suggested_total %}
+{% set review = settle.review %}
+{% set bill_form = settle.bill_form %}
+{% set wizard_error = settle.amount_error %}
+{% set return_to = settle.return_to %}
+
+{% macro hidden_fields() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="return_to" value="{{ return_to }}">
+{%- endmacro %}
+
+{% macro step_url(number) -%}
+{{ url_for('events.detail', event_id=event.id, tab='billbro', schritt=number, _anchor='billbro-schritt') }}
+{%- endmacro %}
+
+{% macro esstyp_select(member, selected, form_id, can_be_absent=True) -%}
+<label class="sr-only" for="esstyp_{{ member.id }}">Ess-Typ {{ member.display_spirit_rufname }}</label>
+<select class="form-field__select" id="esstyp_{{ member.id }}" name="esstyp_{{ member.id }}" form="{{ form_id }}">
+    <option value=""{% if not selected %} selected{% endif %}>Ess-Typ …</option>
+    {% for value, label in [('SPARSAM', 'Sparsam'), ('NORMAL', 'Normal'), ('ALLIN', 'All-In')] %}
+    <option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+    {% if can_be_absent %}<option value="absent">Abwesend</option>{% endif %}
+</select>
+{%- endmacro %}
+
+{% set titles = ['Deine Angaben', 'Anwesenheit', 'Rechnung und Bezahlen', 'Prüfen und abschliessen'] %}
+{% set ggl = event.supports_ggl %}
+{% set ready_count = attending|length - pending|length %}
+{% set general_error = wizard_error.message if wizard_error and not wizard_error.field else None %}
+
+<section class="wizard" aria-labelledby="wizard-title" id="billbro-schritt">
+    {{ em.billbro_stepper(step) }}
+    <h2 class="wizard__step-title" id="wizard-title" tabindex="-1">
+        <span class="wizard__step-count">Schritt {{ step }} von 5</span>
+        {{ 'Anwesenheit und Ess-Typen' if step == 2 and not ggl else titles[step - 1] }}
+    </h2>
+
+    <div class="wizard__body">
+    {% if general_error %}
+        <div class="alert alert--error" role="alert">
+            {{ lucide_icon('circle-alert', 'alert__icon') }}
+            <div class="alert__content"><p class="alert__message">{{ general_error }}</p></div>
+        </div>
+    {% endif %}
+
+    {% if step == 1 %}
+        {# ---------- 1 Deine Angaben ---------- #}
+        {% set guess_error = wizard_error.message if wizard_error and wizard_error.field == 'guess_amount' else None %}
+        {% set selected_esstyp = (wizard_error.esstyp if guess_error else None) or (own.esstyp.value if own.esstyp else None) %}
+        {% set guess_value = wizard_error.value if guess_error else ('%.2f'|format(own.guess_bill_amount_rappen / 100) if own.guess_bill_amount_rappen is not none else '') %}
+        <p class="wizard__hint">{% if billbro_optional %}BillBro ist bei diesem Event optional. {% endif %}{% if ggl %}Zuerst deine eigenen Angaben, wie alle anderen auch.{% else %}Zuerst dein eigener Ess-Typ, wie alle anderen auch. Ohne GGL gibt es keine Schätzung.{% endif %}</p>
+        <form method="POST" action="{{ url_for('billbro.compute', event_id=event.id) }}" class="form" id="settle-own">
+            {{ hidden_fields() }}
+            <fieldset class="choice-list">
+                <legend class="choice-list__legend">Ess-Typ</legend>
+                {% for value, label in [('ALLIN', 'All-In'), ('NORMAL', 'Normal'), ('SPARSAM', 'Sparsam')] %}
+                <label class="choice-list__option"><input type="radio" name="esstyp" value="{{ value }}" required{% if selected_esstyp == value %} checked{% endif %}> {{ label }}</label>
+                {% endfor %}
+            </fieldset>
+            {% if ggl and billbro_guess_locked %}
+            {{ em.billbro_guess_locked(own.guess_bill_amount_rappen, guess_error) }}
+            {% elif ggl %}
+            <div class="form-field">
+                <label class="form-field__label" for="guess_amount">Deine Schätzung der Rechnung ohne Trinkgeld (CHF)</label>
+                <input type="text" id="guess_amount" name="guess_amount" class="form-field__input" inputmode="decimal" placeholder="z.B. 950.00" required
+                       value="{{ guess_value }}"{% if guess_error %} aria-invalid="true" aria-describedby="guess_amount-error"{% endif %}>
+                {% if guess_error %}<p class="form-field__error" id="guess_amount-error" role="alert">{{ guess_error }}</p>{% endif %}
+            </div>
+            {% endif %}
+        </form>
+        {# Kein «Ich war nicht dabei»: die Schritte sieht nur, wer organisiert, und wer
+           organisiert, ist dabei (Entscheide 16. und 17.12.2026). #}
+
+    {% elif step == 2 %}
+        {# ---------- 2 Anwesenheit ---------- #}
+        <p class="wizard__hint">{% if billbro_optional and not own %}BillBro ist bei diesem Event optional. {% endif %}{% if ggl %}Alle Anwesenden geben Ess-Typ und Schätzung selbst ein. Wer nicht gekommen ist, markierst du als abwesend.{% else %}Ohne GGL gibt es keine Schätzung. Die Anwesenden wählen ihren Ess-Typ selbst, oder du setzt ihn hier für sie. Wer nicht gekommen ist, bekommt «Abwesend».{% endif %}</p>
+        <ul class="wizard__done">
+            {% if own and own_done %}
+            <li>{{ lucide_icon('check') }}{% if ggl %}Deine Angaben: {{ em.esstyp_label(own.esstyp) }}, Schätzung gespeichert{% else %}Dein Ess-Typ: {{ em.esstyp_label(own.esstyp) }}{% endif %}</li>
+            {% elif not own %}
+            <li>{{ lucide_icon('check') }}Du bist nicht als anwesend erfasst und brauchst keine eigenen Angaben.</li>
+            {% endif %}
+        </ul>
+        {% if not ggl %}
+        <form method="POST" action="{{ url_for('billbro.organizer_esstyp', event_id=event.id) }}" class="form" id="settle-esstyp">
+            {{ hidden_fields() }}
+        </form>
+        {% endif %}
+        <h3 class="flow__title" id="settle-attending">Anwesend ({{ attending|length }}) · {{ ready_count }} fertig</h3>
+        {% if attending %}
+        <ul class="person-list" aria-labelledby="settle-attending">
+            {% for p in attending %}
+            {% set missing = p.member_id in pending_ids %}
+            {# Wer organisiert, ist dabei: kein «Abwesend» in dieser Zeile. #}
+            {% set organizes_row = p.member_id == event.organisator_id %}
+            <li class="person-list__item">
+                <span class="person-list__body">
+                    <span class="person-list__name">{{ p.member.display_spirit_rufname }}{% if p.member_id == current_user.id %} (du){% endif %}</span>
+                    <span class="person-list__meta{{ ' person-list__meta--missing' if missing else '' }}">
+                        {%- if missing %}{{ 'Angaben fehlen' if ggl else 'Ess-Typ fehlt' }}{% else %}Fertig{% endif -%}
+                        {%- if p.teilnahme is none %} · ohne Antwort{% elif not p.teilnahme %} · hatte abgesagt{% endif -%}
+                        {%- if organizes_row %} · organisiert{% endif -%}
+                    </span>
+                </span>
+                <span class="person-list__control">
+                    {% if ggl and not organizes_row %}
+                    <form method="POST" action="{{ url_for('billbro.mark_absent', event_id=event.id, member_id=p.member_id) }}" class="form">
+                        {{ hidden_fields() }}
+                        <button type="submit" class="btn btn--outline btn--sm" aria-label="{{ p.member.display_spirit_rufname }} als abwesend markieren">Abwesend</button>
+                    </form>
+                    {% elif not ggl %}
+                    {{ esstyp_select(p.member, p.esstyp.value if p.esstyp else '', 'settle-esstyp', can_be_absent=not organizes_row) }}
+                    {% endif %}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% if not ggl %}
+        <div class="form-actions">
+            <button type="submit" form="settle-esstyp" name="then" value="save" class="btn btn--outline">{{ lucide_icon('save') }}<span>Ess-Typen speichern</span></button>
+        </div>
+        {% endif %}
+        {% else %}
+        <p class="text-secondary">Noch niemand ist als anwesend erfasst. Öffne «Nicht anwesend» und markiere, wer da ist.</p>
+        {% endif %}
+        {% if others %}
+        <div class="disclosure-group">
+            <details class="disclosure"{% if not attending %} open{% endif %}>
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Nicht anwesend<span class="disclosure__count">{{ others|length }}</span></summary>
+                <div class="disclosure__content">
+                    <ul class="person-list">
+                        {% for m in others %}
+                        {% set part = participations_by_member.get(m.id) %}
+                        <li class="person-list__item">
+                            <span class="person-list__body">
+                                <span class="person-list__name">{{ m.display_spirit_rufname }}{% if m.id == current_user.id %} (du){% endif %}</span>
+                                <span class="person-list__meta">
+                                    {%- if not part or part.teilnahme is none %}Keine Antwort{% elif part.teilnahme %}Zugesagt, als abwesend markiert{% else %}Abgesagt{% endif -%}
+                                </span>
+                            </span>
+                            <span class="person-list__control">
+                                {% if ggl %}
+                                <form method="POST" action="{{ url_for('billbro.mark_present', event_id=event.id, member_id=m.id) }}" class="form">
+                                    {{ hidden_fields() }}
+                                    <button type="submit" class="btn btn--outline btn--sm" aria-label="{{ m.display_spirit_rufname }} als anwesend markieren">Ist da</button>
+                                </form>
+                                {% else %}
+                                <button type="submit" form="settle-esstyp" name="present" value="{{ m.id }}" class="btn btn--outline btn--sm" aria-label="{{ m.display_spirit_rufname }} als anwesend markieren">Ist da</button>
+                                {% endif %}
+                            </span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </details>
+        </div>
+        {% endif %}
+        <div class="alert alert--info" role="note">
+            {{ lucide_icon('info', 'alert__icon') }}
+            <div class="alert__content"><p class="alert__message"><strong>So geht es weiter:</strong> Schliess die Runde und verlange die Rechnung. Gib den Rechnungsbetrag ein. Die App rechnet 7 % Trinkgeld dazu und rundet auf 10 Franken auf. Bezahl den vorgeschlagenen Betrag, oder nenne einen eigenen und korrigiere den Gesamtbetrag.</p></div>
+        </div>
+
+    {% elif step == 3 %}
+        {# ---------- 3 Rechnung und Bezahlen ---------- #}
+        {% set bill_error = wizard_error.message if wizard_error and wizard_error.field == 'rechnungsbetrag' else None %}
+        {% set own_error = wizard_error.message if wizard_error and wizard_error.field == 'gesamtbetrag_manual' else None %}
+        {% set payer_error = wizard_error.message if wizard_error and wizard_error.field == 'payer_member_id' else None %}
+        <p class="wizard__hint">Tippe den Betrag der Restaurantrechnung ein. Darunter siehst du sofort, was du mit Trinkgeld bezahlst.</p>
+        {% if event.billbro_closed %}
+        <ul class="wizard__done">
+            <li>{{ lucide_icon('check') }}Anwesenheit: {{ attending|length }} anwesend, Runde geschlossen</li>
+        </ul>
+        {% endif %}
+        <form method="POST" action="{{ url_for('billbro.enter_bill', event_id=event.id) }}" class="form wizard__body" id="settle-bill" data-settle-live data-settle-empty="–">
+            {{ hidden_fields() }}
+            <div class="form-field">
+                <label class="form-field__label" for="rechnungsbetrag">Rechnungsbetrag ohne Trinkgeld (CHF)</label>
+                <input type="text" id="rechnungsbetrag" name="rechnungsbetrag" class="form-field__input" inputmode="decimal" required placeholder="z.B. 960.00" data-settle-bill
+                       value="{{ bill_form.bill }}"{% if bill_error %} aria-invalid="true" aria-describedby="rechnungsbetrag-error"{% endif %}>
+                {% if bill_error %}<p class="form-field__error" id="rechnungsbetrag-error" role="alert">{{ bill_error }}</p>{% endif %}
+            </div>
+            <div class="settle-total" aria-live="polite">
+                <p class="settle-total__label">Zu bezahlen (Vorschlag)</p>
+                <p class="settle-total__amount" data-settle-suggested>{{ em.chf(suggested_total) }}</p>
+                <p class="settle-total__detail">Rechnung plus 7 % Trinkgeld (<span data-settle-tip>{{ em.chf(event.trinkgeld_rappen) if suggested_total else '–' }}</span>), aufgerundet auf 10 Franken.</p>
+            </div>
+            <fieldset class="choice-list">
+                <legend class="choice-list__legend">Gesamtbetrag mit Trinkgeld</legend>
+                <label class="choice-list__option"><input type="radio" name="total_mode" value="suggested"{% if bill_form.mode != 'own' %} checked{% endif %}> Vorschlag übernehmen</label>
+                <label class="choice-list__option"><input type="radio" name="total_mode" value="own" data-settle-own{% if bill_form.mode == 'own' %} checked{% endif %}> Eigenen Betrag eingeben</label>
+            </fieldset>
+            <div class="form-field" data-settle-own-field>
+                <label class="form-field__label" for="gesamtbetrag_manual">Bezahlter Gesamtbetrag (CHF)</label>
+                <input type="text" id="gesamtbetrag_manual" name="gesamtbetrag_manual" class="form-field__input" inputmode="decimal" placeholder="z.B. 1020.00"
+                       value="{{ bill_form.own }}"{% if own_error %} aria-invalid="true" aria-describedby="gesamtbetrag_manual-error"{% else %} aria-describedby="gesamtbetrag_manual-help"{% endif %}>
+                {% if own_error %}
+                <p class="form-field__error" id="gesamtbetrag_manual-error" role="alert">{{ own_error }}</p>
+                {% else %}
+                <small class="form-field__help" id="gesamtbetrag_manual-help">Nur bei «Eigenen Betrag eingeben». Mindestens die Rechnung; das Trinkgeld ist die Differenz.</small>
+                {% endif %}
+            </div>
+            <fieldset class="choice-list">
+                <legend class="choice-list__legend">Bezahlt von</legend>
+                <label class="choice-list__option"><input type="radio" name="paid_by" value="vereinskonto" required{% if bill_form.paid_by != 'mitglied' %} checked{% endif %}> Verein (Vereinskarte)</label>
+                <label class="choice-list__option"><input type="radio" name="paid_by" value="mitglied" data-settle-payer{% if bill_form.paid_by == 'mitglied' %} checked{% endif %}> Ein anwesendes Mitglied legt aus</label>
+            </fieldset>
+            <div class="form-field" data-settle-payer-field>
+                <label class="form-field__label" for="payer_member_id">Auslegendes Mitglied</label>
+                <select id="payer_member_id" name="payer_member_id" class="form-field__select"{% if payer_error %} aria-invalid="true" aria-describedby="payer_member_id-error"{% else %} aria-describedby="payer-help"{% endif %}>
+                    <option value="">Bitte wählen</option>
+                    {% for p in attending %}
+                    <option value="{{ p.member_id }}"{% if bill_form.payer == p.member_id %} selected{% endif %}>{{ p.member.display_spirit_rufname }}</option>
+                    {% endfor %}
+                </select>
+                {% if payer_error %}
+                <p class="form-field__error" id="payer_member_id-error" role="alert">{{ payer_error }}</p>
+                {% else %}
+                <small class="form-field__help" id="payer-help">Nur nötig, wenn ein Mitglied auslegt. Die Anteile gehen dann direkt an diese Person.</small>
+                {% endif %}
+            </div>
+        </form>
+
+    {% else %}
+        {# ---------- 4 Pruefen und abschliessen ---------- #}
+        <p class="wizard__hint">Prüfe alles ein letztes Mal. Mit dem Abschluss erhalten alle Anwesenden ihren Anteil.</p>
+        {% if not event.bill_paid_by %}
+        <div class="alert alert--warning" role="status">
+            {{ lucide_icon('circle-alert', 'alert__icon') }}
+            <div class="alert__content"><p class="alert__message">Der Zahlweg fehlt. Ohne Zahlweg entstehen keine Forderungen. Gehe zurück zur Rechnung und wähle, wer bezahlt hat.</p></div>
+        </div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('billbro.toggle_billbro_status', event_id=event.id) }}" class="form" id="settle-reopen">
+            {{ hidden_fields() }}
+        </form>
+        <dl class="summary-list">
+            <dt>Anwesend</dt><dd>{{ attending|length }} {{ 'Person' if attending|length == 1 else 'Personen' }} · <button type="submit" form="settle-reopen" class="btn btn--outline btn--sm" aria-label="Anwesenheit ändern: öffnet die Runde wieder, die Rechnung bleibt gespeichert">ändern</button></dd>
+            <dt>Restaurantrechnung</dt><dd>{{ em.chf(event.rechnungsbetrag_rappen) }}</dd>
+            <dt>Trinkgeld</dt><dd>{{ em.chf(review.tip) }} · {{ '%.1f'|format(review.tip_percent) }} %</dd>
+            <dt class="summary-list__total">Gesamtbetrag</dt><dd class="summary-list__total">{{ em.chf(review.total) }}</dd>
+            <dt>Betrag</dt><dd>{{ 'Eigener Betrag' if review.own else 'Vorschlag der App' }} · <a href="{{ step_url(3) }}">ändern</a></dd>
+            <dt>Bezahlt von</dt><dd>{% if event.is_paid_by_club %}Verein{% elif event.bill_payer %}{{ event.bill_payer.display_spirit_rufname }}{% else %}fehlt{% endif %} · <a href="{{ step_url(3) }}">ändern</a></dd>
+        </dl>
+        <p class="wizard__hint">Danach: {{ attending|length }} {{ 'Anteil' if attending|length == 1 else 'Anteile' }}{% if event.is_paid_by_club %} als Forderung des Vereins{% elif event.bill_payer %}, sie gehen direkt an {{ event.bill_payer.display_spirit_rufname }}{% endif %}. Ändern geht dann nur noch über «Abrechnung korrigieren».</p>
+    {% endif %}
+    </div>
+
+    {# ---------- Aktionsleiste: Weiter benennt das Ergebnis, Zurueck genau einen Schritt ---------- #}
+    <div class="wizard__actions">
+        <div class="wizard__back">
+        {% if step == 1 %}
+            <p class="wizard__pause">Du kannst jederzeit aufhören. Beim nächsten Mal geht es hier weiter.</p>
+        {% elif step == 2 %}
+            {% if own %}
+            <a href="{{ step_url(1) }}" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Zurück zu deinen Angaben</span></a>
+            <p class="wizard__back-note">Deine bisherigen Angaben sind eingetragen.</p>
+            {% else %}
+            <p class="wizard__pause">Du kannst jederzeit aufhören. Beim nächsten Mal geht es hier weiter.</p>
+            {% endif %}
+        {% elif step == 3 %}
+            {% if event.billbro_closed %}
+            <form method="POST" action="{{ url_for('billbro.toggle_billbro_status', event_id=event.id) }}" class="form">
+                {{ hidden_fields() }}
+                <button type="submit" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Zurück zur Anwesenheit</span></button>
+            </form>
+            <p class="wizard__back-note">Öffnet die Runde wieder.{% if event.rechnungsbetrag_rappen %} Die gespeicherte Rechnung bleibt.{% endif %}</p>
+            {% else %}
+            <a href="{{ step_url(2) }}" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Zurück zur Anwesenheit</span></a>
+            {% endif %}
+        {% else %}
+            <a href="{{ step_url(3) }}" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Zurück zur Rechnung</span></a>
+            <p class="wizard__back-note">Die gespeicherte Rechnung bleibt, bis du eine neue speicherst.</p>
+        {% endif %}
+        </div>
+        {% if step == 1 %}
+            <button type="submit" form="settle-own" class="btn btn--primary"><span>Angaben speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+        {% elif step == 2 %}
+            {% if not ggl and attending %}
+            <button type="submit" form="settle-esstyp" name="then" value="close" class="btn btn--primary"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+            {% elif attending and not pending %}
+            <form method="POST" action="{{ url_for('billbro.toggle_billbro_status', event_id=event.id) }}" class="form">
+                {{ hidden_fields() }}
+                <button type="submit" class="btn btn--primary"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+            </form>
+            {% elif attending %}
+            <div class="wizard__back">
+                <button type="button" class="btn btn--primary" disabled aria-describedby="settle-wait"><span>Runde schliessen und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+                <p class="wizard__back-note" id="settle-wait">Geht, sobald bei {{ 'der einen Person' if pending|length == 1 else 'den ' ~ pending|length ~ ' Personen' }} mit «Angaben fehlen» alles da ist oder du sie als abwesend markierst.</p>
+            </div>
+            {% endif %}
+        {% elif step == 3 %}
+            <button type="submit" form="settle-bill" class="btn btn--primary"><span>Rechnung speichern und weiter</span>{{ lucide_icon('chevron-right') }}</button>
+        {% else %}
+            {% if review.own %}
+            <form method="POST" action="{{ url_for('billbro.set_total', event_id=event.id) }}" class="form">
+                {{ hidden_fields() }}
+                <input type="hidden" name="gesamtbetrag_manual" value="{{ review.manual_value }}">
+                <button type="submit" class="btn btn--primary"{% if not event.bill_paid_by %} disabled{% endif %}>{{ lucide_icon('check') }}<span>Verbindlich abschliessen</span></button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('billbro.accept_suggested_total', event_id=event.id) }}" class="form">
+                {{ hidden_fields() }}
+                <button type="submit" class="btn btn--primary"{% if not event.bill_paid_by %} disabled{% endif %}>{{ lucide_icon('check') }}<span>Verbindlich abschliessen</span></button>
+            </form>
+            {% endif %}
+        {% endif %}
+    </div>
+</section>

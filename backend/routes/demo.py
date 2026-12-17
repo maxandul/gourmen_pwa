@@ -1,9 +1,13 @@
 """
 Musterseite der gemeinsamen Bausteine (UX-Konzept, Abschnitt 8, Schicht 1).
 
-Zeigt die am 13.12.2026 entschiedenen Bausteine Seitenkopf, Tabs,
-Filterleiste und Fehlerzusammenfassung in allen Zustaenden. Fuer alle
-angemeldeten Mitglieder erreichbar; aendert nie Daten.
+Zeigt die am 13.12.2026 entschiedenen Bausteine (Seitenkopf, Tabs,
+Filterleiste, Fehlerzusammenfassung; fuer UX-2 Hero, Listenzeile,
+Kennzahlen, Bestaetigungsdialog, Seitenwechsel, Assistent mit Schrittleiste,
+Diagramme, Rangliste, breite Tabellen, «Jetzt zu tun», Bewertungseingabe,
+Warteschlange, «Weitere Aktionen», Geschichte aus den Zahlen) in allen
+Zustaenden. Fuer
+alle angemeldeten Mitglieder erreichbar; aendert nie Daten.
 """
 from flask import Blueprint, render_template, request
 from flask_login import login_required
@@ -39,3 +43,10 @@ def design_system():
         demo_fields=_DEMO_FIELDS,
         form_state=_demo_form_state(),
     )
+
+
+@bp.route('/events-entwurf')
+@login_required
+def events_draft():
+    """Entwuerfe UX-2 Events: Schluesselseiten im App-Look, nur Ansicht."""
+    return render_template('demo/events-entwurf.html')

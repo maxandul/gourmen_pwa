@@ -28,6 +28,7 @@ class CalendarFeedService:
     RELEVANT_FIELDS = frozenset(
         {
             "datum",
+            "beginn",
             "event_typ",
             "audience",
             "restaurant",
@@ -120,6 +121,7 @@ class CalendarFeedService:
         )
         return {
             "datum": d,
+            "beginn": event.beginn.strftime("%H:%M") if getattr(event, "beginn", None) else None,
             "event_typ": et,
             "restaurant": event.restaurant,
             "place_name": event.place_name,
@@ -212,8 +214,16 @@ class CalendarFeedService:
         if not day:
             raise ValueError("Event ohne Datum")
 
-        start = datetime.combine(day, datetime.min.time().replace(hour=18), tzinfo=ZURICH)
-        end = datetime.combine(day, datetime.min.time().replace(hour=23), tzinfo=ZURICH)
+        # UX-2 F5: erfasster Beginn, sonst wie bisher 18-23 Uhr
+        if event.beginn:
+            start = datetime.combine(day, event.beginn.replace(second=0, microsecond=0), tzinfo=ZURICH)
+            end = max(start + timedelta(hours=4),
+                      datetime.combine(day, datetime.min.time().replace(hour=23), tzinfo=ZURICH))
+            if end.date() != day:
+                end = datetime.combine(day, datetime.min.time().replace(hour=23, minute=59), tzinfo=ZURICH)
+        else:
+            start = datetime.combine(day, datetime.min.time().replace(hour=18), tzinfo=ZURICH)
+            end = datetime.combine(day, datetime.min.time().replace(hour=23), tzinfo=ZURICH)
 
         ve = ICalEvent()
         ve.add("uid", f"event-{event.id}@gourmen.ch")
