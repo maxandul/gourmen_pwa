@@ -768,13 +768,16 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   `backend/routes/events.py`: Runde geschlossen, Rechnung erfasst oder jemand
   Anwesendes hat Ess-Typ oder Schaetzung angegeben. Die Eventseite
   (`billbro_started` im Kontext) und die «Heute»-Karte der Eventliste
-  (`billbro_started_ids`) nutzen dieselbe Funktion. «BillBro läuft.» steht nur,
-  wenn begonnen und noch nicht abgeschlossen; vorher kein BillBro-Status im Text.
-  Auch die Statuszeile der Eventseite nennt die Phase («BillBro: Angaben») erst dann.
-  Mitglieder sehen den Knopf «BillBro» bei Monatsessen ab dem Eventtag (eigene
-  Angaben), bei Events ohne GGL erst, wenn BillBro begonnen hat.
+  (`billbro_started_ids`) nutzen dieselbe Funktion. Einen offiziellen Start gibt
+  es nicht; darum steht nirgends «BillBro läuft» (Entscheid 17.12.2026, kein
+  Ersatztext). Die Statuszeile der Eventseite nennt die Phase («BillBro:
+  Angaben») erst, wenn BillBro begonnen hat. Mitglieder sehen den Knopf
+  «BillBro» der «Heute»-Karte bei Monatsessen ab dem Eventtag (eigene Angaben),
+  bei Events ohne GGL erst, wenn BillBro begonnen hat.
 - **Keine BillBro-Karte ueber dem Tab BillBro (seit 17.12.2026):** Die Karten
-  `settle` und `restaurant_first` erscheinen nur ausserhalb des Tabs BillBro.
+  `settle`, `restaurant_first`, `billbro_input` und `billbro_wait` erscheinen nur
+  ausserhalb des Tabs BillBro (Formular und Stand stehen im Tab). Karten ohne
+  BillBro-Doppelung (`rsvp`, `answered`, `organize`, `rate`, `pay`) bleiben ueberall.
   Im Tab steht, was die Organisation wissen muss: die Schritte, oder – bei
   Monatsessen ohne Restaurant, solange BillBro nicht begonnen hat
   (`billbro_needs_restaurant`) – der Hinweis «Erfasse zuerst das Restaurant.

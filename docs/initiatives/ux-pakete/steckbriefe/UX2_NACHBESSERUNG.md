@@ -128,9 +128,11 @@ angemeldet erfasst werden, alles andere macht keinen Sinn»):
 ### Korrekturen aus dem Staging-Test (Rueckmeldung des Nutzers, 17.12.)
 
 - **«BillBro läuft» stimmte nicht:** Die «Heute»-Karte der Eventliste zeigte es,
-  solange die Runde nicht geschlossen war, also immer. Jetzt nur, wenn BillBro
-  wirklich begonnen hat (`billbro_started`, eine Definition fuer Liste und
-  Eventseite) und noch nicht abgeschlossen ist. Der Knopf «BillBro» bleibt fuer
+  solange die Runde nicht geschlossen war, also immer. Der Satz ist ganz weg,
+  ohne Ersatz (Nutzer: «von mir aus koennen wir auch ganz auf diesen Hinweis
+  verzichten»): Es gibt keinen offiziellen Start. `billbro_started` bleibt als
+  eine Definition fuer die Eventseite (Karte, Tab, Phase in der Statuszeile erst
+  nach Beginn) und fuer den Knopf «BillBro» der Liste. Der Knopf bleibt fuer
   Mitglieder bei Monatsessen ab dem Eventtag.
 - **Nur die Organisation rechnet ab** («das alles liegt nur in der Verantwortung
   des Organisators»): `AreaPermissionService.can_settle_billbro`. Admins und
@@ -139,7 +141,11 @@ angemeldet erfasst werden, alles andere macht keinen Sinn»):
   uebernehmen. Nach dem Abschluss unveraendert («Abrechnung korrigieren»,
   Entwuerfe, Finanzbestaetigung, Salden). Liste der Routen: `docs/CONVENTIONS.md`.
 - **Keine BillBro-Karte ueber dem Tab BillBro:** «BillBro starten» und «Erfasse
-  zuerst das Restaurant» stehen nur noch auf den anderen Tabs. Im Tab BillBro
+  zuerst das Restaurant» stehen nur noch auf den anderen Tabs. Dasselbe gilt fuer
+  die Mitglieder-Karten «Gib deinen Ess-Typ und deine Schätzung an» / «Wähle
+  deinen Ess-Typ für BillBro» und «Warten auf die Abrechnung» (Nutzer: «ja, gib
+  deinen Esstyp im Tab auch weg»). Bewerten, Zahlen und Zu-/Absage bleiben
+  ueberall. Im Tab BillBro
   zeigt ein Monatsessen ohne Restaurant, solange BillBro nicht begonnen hat, den
   Hinweis mit «Details erfassen» statt der Schritte.
 - Tests: `tests/routes/test_billbro_settle_permission.py`. Nur Python und

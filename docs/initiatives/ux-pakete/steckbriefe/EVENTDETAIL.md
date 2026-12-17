@@ -28,6 +28,9 @@ jetzt tun?
 
 Oben auf der Seite, direkt unter Titel und Statuszeile, steht immer genau
 **eine** Karte «Jetzt zu tun» mit einer Hauptaktion. Sie ändert sich mit dem Zustand.
+Ausnahme (Entscheid 17.12.2026): Auf dem Tab BillBro erscheinen die BillBro-Karten
+nicht (BillBro starten, Restaurant zuerst, Schätzen / Ess-Typ wählen, Warten auf die
+Abrechnung), weil der Tab dasselbe zeigt. Zu-/Absage, Zahlen und Bewerten bleiben.
 
 | Zustand | Mitglied | Organisator |
 |---|---|---|

@@ -336,9 +336,10 @@ Organisation nicht abrechnen, traegt ein Admin im Event eine andere Person (oder
 sich selbst) als Organisation ein; diese rechnet dann ab. Nach dem Abschluss
 bleiben «Abrechnung korrigieren» und die Finanzwege wie bisher.
 
-«BillBro laeuft» heisst: Die Runde ist geschlossen, die Rechnung ist erfasst oder
-jemand Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einen eigenen
-Start-Knopf gibt es nicht; vor diesen Angaben laeuft BillBro nicht.
+BillBro hat keinen offiziellen Start (kein Start-Knopf). Als «begonnen» gilt es,
+sobald die Runde geschlossen ist, die Rechnung erfasst ist oder jemand Anwesendes
+Ess-Typ oder Schaetzung angegeben hat. Die App schreibt darum nirgends «BillBro
+laeuft» (Entscheid 17.12.2026); sie nennt nur die Phase, sobald begonnen ist.
 
 Nach dem Abschluss kommt fuer alle zuerst «Bewerten», dann ein noch offener
 Anteil (Entscheid 16.12.2026). Der offene Anteil steht auf der Karte dabei.
