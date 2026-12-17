@@ -1303,6 +1303,16 @@ nav.event-detail-nav.page-actions {
    RESPONSIVE
    ============================================ */
 
+/* Seitenrand auf dem Handy 16 px (Grundsatz 19, entschieden 15.12.2026):
+   Der Hauptbereich rueckt ein, der Container nicht nochmals. Randlose Tabellen
+   (.data-table-wrap--bleed) ziehen genau diese 16 px wieder heraus. */
+@media (max-width: 640px) {
+  .main-content .container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 @media (min-width: 768px) {
   .main-content {
     padding-left: var(--space-6);
@@ -7997,8 +8007,9 @@ th[aria-sort="ascending"] .sort-button .icon {
 /* ==========================================================================
    UX-2 NACHBESSERUNG (entschieden 15.12.2026, Musterseite Abschnitte 19-21,
    Entwuerfe /demo/events-entwurf Abschnitte 11-12). Im Einsatz: .person-list,
-   .settle-total, .flow, .disclosure-group. Erst Musterseite: .tabs--flat,
-   .data-table-wrap--bleed (Ausrollen in eigenem Paket).
+   .settle-total, .flow, .disclosure-group. Seit dem Paket «Gestaltungsgrundsaetze
+   ausrollen» (17.12.2026) auch .tabs--flat (alle Tab-Seiten) und
+   .data-table-wrap--bleed (Tabellen direkt auf der Seite).
    ========================================================================== */
 
 /* Personenliste mit Bedienelement rechts (BillBro Anwesenheit, Korrektur).
@@ -8124,10 +8135,30 @@ th[aria-sort="ascending"] .sort-button .icon {
 }
 
 /* Tab-Inhalt ohne eigene Flaeche: Inhalt steht wie auf jeder Seite direkt auf
-   dem Hintergrund; der aktive Tab bleibt durch Linie und Farbe erkennbar. */
+   dem Hintergrund; der aktive Tab bleibt durch Linie und Farbe erkennbar.
+   Immer zusammen mit .tabs--panel (Tab-Form und Tab-Verhalten). */
 .tabs.tabs--flat {
+  --tabs-panel-body-bg: var(--color-bg-base);
   box-shadow: none;
   overflow: visible;
+}
+
+/* Bloecke im aktiven Tab stehen wie in .flow immer --space-5 auseinander;
+   eigene Raender (z. B. .card) fallen weg. Nur der aktive Tab, sonst wuerden
+   verborgene Tabs sichtbar. */
+.tabs.tabs--flat .tabs__panel--active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.tabs.tabs--flat .tabs__panel--active > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.tabs.tabs--flat .tabs__panel--active > .flow__title {
+  margin-bottom: calc(var(--space-3) - var(--space-5));
 }
 
 .tabs.tabs--flat .tabs__nav {
@@ -8215,9 +8246,3 @@ th[aria-sort="ascending"] .sort-button .icon {
   padding: 0 0 var(--space-4) calc(18px + var(--space-2));
 }
 
-/* Musterseite: «Seitenrand 16 px auf dem Handy» schon im Beispiel zeigen */
-@media (max-width: 640px) {
-  .design-demo__frame--edge {
-    margin-inline: calc(-1 * var(--space-4));
-  }
-}
