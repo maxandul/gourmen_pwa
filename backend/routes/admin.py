@@ -176,12 +176,12 @@ def mail_test():
     """Sendet eine Test-Mail an den aktuell eingeloggten Admin."""
     html = render_template(
         'emails/test.html',
-        display_name=current_user.display_name,
+        display_name=current_user.anrede_name,
         actor_email=current_user.email,
     )
     text = (
         "Test-Mail von Gourmen\n\n"
-        f"Hallo {current_user.display_name}\n"
+        f"Hallo {current_user.anrede_name}\n"
         "Diese E-Mail wurde als Smoke-Test aus dem Admin-Bereich versendet."
     )
     result = MailService.send(
@@ -787,7 +787,7 @@ def reset_member_password(member_id):
         
         # Store password in session for display
         session['temp_password'] = {
-            'member_name': member.display_name,
+            'member_name': member.display_spirit_rufname,
             'password': new_password,
             'timestamp': datetime.utcnow().isoformat()
         }
@@ -833,10 +833,10 @@ def reset_member_2fa(member_id):
                 extra_data={'admin_id': current_user.id, 'ip': request.remote_addr}
             )
             
-            flash(f'2FA für {member.display_name} wurde zurückgesetzt.', 'success')
+            flash(f'2FA für {member.display_spirit_rufname} wurde zurückgesetzt.', 'success')
         else:
             db.session.commit()
-            flash(f'2FA für {member.display_name} war nicht aktiviert.', 'info')
+            flash(f'2FA für {member.display_spirit_rufname} war nicht aktiviert.', 'info')
         
         return redirect(url_for('admin.member_security_overview', member_id=member.id))
     

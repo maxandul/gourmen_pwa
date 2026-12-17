@@ -9,7 +9,7 @@ from backend.models.accounting import Booking
 from backend.models.bank_payment_allocation import BankPaymentAllocation
 from backend.models.billbro_correction_draft import BillBroCorrectionDraft
 from backend.services.area_permissions import AreaPermissionService
-from backend.services.billbro_correction import BillBroCorrectionService, CorrectionError, digest, record
+from backend.services.billbro_correction import BillBroCorrectionService, CorrectionError, digest, record, state_digest
 from backend.services.ggl_rules import GGLService
 
 
@@ -68,7 +68,7 @@ class BillBroDraftService(BillBroCorrectionService):
             refunded = claims_by_member[part.member_id].refunded_rappen if part.member_id in claims_by_member else 0
             net = paid - refunded
             expected = new.get(part.member_id, 0)
-            rows.append(dict(name=part.member.display_name, member_id=part.member_id,
+            rows.append(dict(name=part.member.display_spirit_rufname, member_id=part.member_id,
                 before=old.get(part.member_id, 0), after=expected, paid=paid, refunded=refunded, net=net,
                 open=max(expected-net, 0), refund=max(net-expected, 0),
                 before_attending=part.billbro_attending, after_attending=proposed['attendance'][str(part.id)],
@@ -76,7 +76,7 @@ class BillBroDraftService(BillBroCorrectionService):
         result = dict(old_invoice=event.rechnungsbetrag_rappen, old_total=event.gesamtbetrag_rappen,
             rows=rows, proposed=proposed,
             blocked_years=[y.year for y in years if not y.is_open],
-            ggl_rows=[dict(name=p.member.display_name, before=dict(rank=p.rank, points=p.points), after=ggl[p.id]) for p in parts] if ggl else [])
+            ggl_rows=[dict(name=p.member.display_spirit_rufname, before=dict(rank=p.rank, points=p.points), after=ggl[p.id]) for p in parts] if ggl else [])
         return result
 
     @classmethod
@@ -86,7 +86,7 @@ class BillBroDraftService(BillBroCorrectionService):
         proposed = cls.proposal(form, event.rechnungsbetrag_rappen, parts)
         result = cls.display(event, parts, claims, years, proposed, state)
         result['token'] = cls.serializer().dumps(dict(actor=actor.id, generation=actor.auth_generation,
-            event=event_id, before=digest(state), proposed=proposed, pending=cls.pending_state(event_id), nonce=uuid4().hex))
+            event=event_id, before=state_digest(state), proposed=proposed, pending=cls.pending_state(event_id), nonce=uuid4().hex))
         return result
 
     @classmethod
@@ -106,7 +106,7 @@ class BillBroDraftService(BillBroCorrectionService):
                 result = existing.id
                 db.session.rollback()
                 return result, False
-            if payload['before'] != digest(before) or payload['pending'] != cls.pending_state(event_id):
+            if payload['before'] != state_digest(before) or payload['pending'] != cls.pending_state(event_id):
                 raise CorrectionError('Ausgangs- oder Entwurfsstand wurde geändert. Neu vorbereiten; nichts überschrieben.')
             proposed = payload['proposed']
             # Derive the stored preview from the exact locked business snapshot.

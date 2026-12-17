@@ -64,7 +64,7 @@ class GoogleEmailVerificationService:
                                  token_hash=_bound_hash(token, member.google_email),
                                  expires_at=now + timedelta(days=7), request_ip=request_ip))
         delivery = GoogleAddressSnapshot(member.id, member.google_email,
-                                        member.display_name, False, token)
+                                        member.anrede_name, False, token)
         db.session.commit()
         return delivery, None
 
@@ -103,6 +103,6 @@ class GoogleEmailVerificationService:
         member.google_email_verified = True
         member.google_email_verified_at = now
         DriveAccessService.queue_invite(member)
-        verified = GoogleAddressSnapshot(member.id, member.google_email, member.display_name, True)
+        verified = GoogleAddressSnapshot(member.id, member.google_email, member.anrede_name, True)
         db.session.commit()
         return verified, None

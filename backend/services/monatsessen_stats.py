@@ -474,7 +474,7 @@ def get_monatsessen_statistics(
         member_chart.append(
             {
                 'id': m.id,
-                'label': m.display_name_with_spirit,
+                'label': m.display_spirit_rufname,
                 'rate': round(pct, 1),
             }
         )
@@ -490,7 +490,7 @@ def get_monatsessen_statistics(
         organizer_chart.append(
             {
                 'id': oid,
-                'label': om.display_name_with_spirit if om else f'#{oid}',
+                'label': om.display_spirit_rufname if om else f'#{oid}',
                 'avg_chf': round(mean(chfs), 2),
             }
         )
@@ -537,7 +537,7 @@ def get_monatsessen_statistics(
         om = member_by_id.get(oid)
         organizer_rating_chart.append(
             {
-                'label': om.display_name_with_spirit if om else f'#{oid}',
+                'label': om.display_spirit_rufname if om else f'#{oid}',
                 'avg': round(mean(ev_avgs), 2),
             }
         )

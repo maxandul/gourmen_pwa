@@ -391,7 +391,7 @@
                                         <span class="data-table__sub">{{ receipt.drive_file_name }}</span>
                                     </td>
                                     <td>{{ receipt.uploaded_at.strftime('%d.%m.%Y') }}</td>
-                                    <td>{{ receipt.uploader.display_name_with_spirit }}</td>
+                                    <td>{{ receipt.uploader.display_spirit_rufname }}</td>
                                     <td>
                                         {% if receipt.suggested_account %}{{ receipt.suggested_account.name }}{% endif %}
                                         {% if receipt.suggested_event %}
@@ -499,7 +499,7 @@
                                             <span class="data-table__link-label">{{ imp.filename }}</span>
                                             {{ lucide_icon('chevron-right', 'icon data-table__chev') }}
                                         </a>
-                                        <span class="data-table__sub">{{ imp.importer.display_name_with_spirit }}</span>
+                                        <span class="data-table__sub">{{ imp.importer.display_spirit_rufname }}</span>
                                     </td>
                                     <td>{{ imp.imported_at.strftime('%d.%m.%Y %H:%M') }}</td>
                                     <td>{{ imp.new_count }}</td>
@@ -582,7 +582,7 @@
                                 {% for entry in claims_overview %}
                                 <tr class="data-table__group-row">
                                     <th colspan="{{ 6 if is_treasurer else 5 }}" scope="colgroup">
-                                        {{ entry.member.display_name_with_spirit }}
+                                        {{ entry.member.display_spirit_rufname }}
                                         · offen CHF {{ chf(entry.open_rappen) }}
                                         · bezahlt CHF {{ chf(entry.paid_rappen) }}
                                     </th>
@@ -595,7 +595,7 @@
                                             {% if claim.event %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}
                                             {% elif claim.fiscal_year %}{{ claim.fiscal_year.year }}
                                             {% elif claim.note %}{{ claim.note }}{% endif %}
-                                            {% if not claim.is_club_claim and claim.creditor %} · an {{ claim.creditor.display_name }}{% endif %}
+                                            {% if not claim.is_club_claim and claim.creditor %} · an {{ claim.creditor.display_spirit_rufname }}{% endif %}
                                         </span>
                                     </td>
                                     <td>CHF {{ chf(claim.expected_rappen) }}</td>
@@ -821,7 +821,7 @@
                         <div class="card__body">
                             <div class="info-row">
                                 <span class="info-row__label">Bestätigt von</span>
-                                <span class="info-row__value">{{ fiscal_year.revision_approval.reviewer_name or fiscal_year.revision_approval.reviewer.display_name_with_spirit }}
+                                <span class="info-row__value">{{ fiscal_year.revision_approval.reviewer_name or fiscal_year.revision_approval.reviewer.display_spirit_rufname }}
 {% if fiscal_year.revision_approval.admin_substitute %} · Stellvertretend als Systemadmin{% endif %}</span>
                             </div>
                             <div class="info-row">
@@ -849,7 +849,7 @@
                                 {% for comment in comments %}
                                 <div class="info-row">
                                     <span class="info-row__label">
-                                        {{ comment.author.display_name_with_spirit }}<br>
+                                        {{ comment.author.display_spirit_rufname }}<br>
                                         <span class="text-secondary">{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
                                     </span>
                                     <span class="info-row__value">

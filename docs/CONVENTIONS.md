@@ -568,6 +568,24 @@ Lesefehlerbehandlung. Regression: `tests/routes/test_sensitive_data_preservation
 - **Modale Dialoge**: `.modal[aria-modal="true"][data-open]` – Fokusführung
   nicht selbst bauen, `focus-trap.js` übernimmt sie.
 
+## Mitgliedernamen anzeigen
+
+Regel und Ausnahmen: `docs/DOMAIN.md`, Abschnitt «Namensanzeige».
+
+- Jede Anzeige eines Mitglieds (Template, Flash, Push, Kalender, JSON fürs
+  Frontend, Auswahlliste) nutzt `member.display_spirit_rufname`. Namen nie selbst
+  aus `spirit_animal`, `rufname`, `vorname` zusammensetzen.
+- E-Mail-Anrede: `member.anrede_name`. Revisions-PDF und Namen im Audit-Protokoll:
+  `member.full_name`. Weitere Ausnahmen nur nach Entscheid des Nutzers und mit
+  Eintrag in DOMAIN.md.
+- Sortierung, Suche und Bankabgleich arbeiten weiter mit `vorname`/`nachname`.
+- Die früheren Varianten `display_name` und `display_name_with_spirit` gibt es
+  nicht mehr (`tests/services/test_member_display_name.py`).
+- Namen in einem gehashten Zustand (BillBro-Korrektur, Entwürfe, Finanzfreigabe)
+  dürfen den Hash nicht beeinflussen: Vergleiche laufen über `state_digest`
+  (`backend/services/billbro_correction.py`), damit eine Namensänderung keinen
+  Entwurf veralten lässt.
+
 ## Tests
 
 - **pytest** als Framework (`pytest.ini` im Repo-Root, `tests/`-Verzeichnis parallel zu `backend/`)

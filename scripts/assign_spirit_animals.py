@@ -26,9 +26,9 @@ def assign_spirit_animals():
     for i, member in enumerate(members):
         if not member.spirit_animal or member.spirit_animal == "":
             member.spirit_animal = spirit_animals[i % len(spirit_animals)]
-            print(f"  ✅ {member.display_name} → {member.spirit_animal}")
+            print(f"  ✅ {member.anrede_name} → {member.spirit_animal}")
         else:
-            print(f"  ⚠️  {member.display_name} hat bereits {member.spirit_animal}")
+            print(f"  ⚠️  {member.anrede_name} hat bereits {member.spirit_animal}")
     
     db.session.commit()
     print(f"\n✅ {len(members)} Mitglieder bearbeitet")

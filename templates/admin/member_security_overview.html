@@ -10,14 +10,14 @@
 
 {% block content %}
 <div class="container">
-    {% set _page_title %}Sicherheitsübersicht · {{ member.display_name_with_spirit }}{% endset %}
+    {% set _page_title %}Sicherheitsübersicht · {{ member.display_spirit_rufname }}{% endset %}
     {{ page_header(_page_title, icon='shield', back_url=url_for('admin.members'), back_label='Zurück zur Mitgliederliste') }}
     
     <div class="page-content">
         <div class="card">
             <div class="card__header"><h2 class="card__title">Mitglied-Informationen</h2></div>
             <div class="card__body">
-                <div class="info-row"><span class="info-row__label">Name</span><span class="info-row__value">{{ member.display_name_with_spirit }}</span></div>
+                <div class="info-row"><span class="info-row__label">Name</span><span class="info-row__value">{{ member.display_spirit_rufname }}</span></div>
                 <div class="info-row"><span class="info-row__label">E-Mail</span><span class="info-row__value">{{ member.email }}</span></div>
                 <div class="info-row"><span class="info-row__label">Status</span>
                     <span class="info-row__value">

@@ -50,7 +50,7 @@
                                           {% if member_filter_id %}
                                             {% set selected_member = members_for_select|selectattr('id', 'equalto', member_filter_id)|first %}
                                             {% if selected_member %}
-                                              <span class="chip chip--info">{{ selected_member.display_name_with_spirit }}</span>
+                                              <span class="chip chip--info">{{ selected_member.display_spirit_rufname }}</span>
                                             {% endif %}
                                           {% endif %}
                                           {% if current_sort %}
@@ -86,7 +86,7 @@
                             <option value="">Alle</option>
                             {% for m in members_for_select %}
                               <option value="{{ m.id }}" {{ 'selected' if member_filter_id == m.id else '' }}>
-                                {{ m.display_name_with_spirit }}
+                                {{ m.display_spirit_rufname }}
                               </option>
                             {% endfor %}
                           </select>
@@ -111,7 +111,7 @@
                         {% set next_url = url_for('admin.merch', tab='orders', status=status_filter, member_id=member_filter_id, sort=sort_by) + '#order-' + order.id|string %}
                         <div class="card" id="order-{{ order.id }}">
                             <div class="card__header">
-                                <h2 class="card__title">{{ order.member.display_name_with_spirit }}</h2>
+                                <h2 class="card__title">{{ order.member.display_spirit_rufname }}</h2>
                                 <div class="card__actions">
                                     {% if can_manage_merch %}
                                     <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" class="status-form">

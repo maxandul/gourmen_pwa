@@ -71,7 +71,7 @@ class RecoveryLinkService:
         valid=bool(member and member.is_active and row.used_at is None and row.expires_at>datetime.utcnow()
             and row.recipient_email and PrimaryEmailService.normalize(row.recipient_email)==PrimaryEmailService.normalize(member.email)
             and row.token_hash==hashlib.sha256(raw.encode()).hexdigest())
-        email,name,purpose,member_id=row.recipient_email,member.display_name if member else '',row.purpose,row.member_id
+        email,name,purpose,member_id=row.recipient_email,member.anrede_name if member else '',row.purpose,row.member_id
         row.delivery_status='sending' if valid else 'obsolete'
         try:
             db.session.commit()  # Commit the send claim before releasing to transport.

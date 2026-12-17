@@ -52,3 +52,23 @@ def test_failed_event_commit_preserves_organizer_and_participation(app,client,se
     with app.app_context():
         assert db.session.get(Event,seed[1]).organisator_id==seed[0]
         assert Participation.query.one().member_id==seed[0]
+
+
+def test_organizer_change_names_flash_standard_and_audit_civil(app,client,seed):
+    """Namensregel: Meldung mit Spirit Animal + Rufname, Audit-Protokoll mit buergerlichem Namen."""
+    from backend.models.audit_event import AuditEvent, AuditAction
+    with app.app_context():
+        old=db.session.get(Member,seed[0]);old.rufname='Origi';old.spirit_animal='🐺'
+        new=Member(vorname='New',nachname='Synthetic',rufname='Neui',spirit_animal='🦊',email='named-organizer@example.com',passwort_hash='unused')
+        db.session.add(new);db.session.commit();new_id=new.id
+    with client.session_transaction() as state:state['_user_id']=auth_id(client,seed[0]);state['_fresh']=True
+    response=client.post(f'/events/{seed[1]}/edit',data={'datum':(datetime.now()+timedelta(days=10)).strftime('%Y-%m-%d'),'event_typ':'MONATSESSEN','audience':'all','organisator_id':new_id,'restaurant':'Synthetic'})
+    assert response.status_code==302
+    with client.session_transaction() as state:
+        messages=' '.join(message for category,message in state.get('_flashes',[]))
+    assert 'Organisation geändert: 🐺 Origi → 🦊 Neui' in messages
+    with app.app_context():
+        row=AuditEvent.query.filter_by(action=AuditAction.EVENT_ORGANIZER_CHANGED).one()
+        assert (row.extra_json['old_organizer_name'],row.extra_json['new_organizer_name'])==('Synthetic Original','New Synthetic')
+    page=client.get(f'/events/{seed[1]}').text
+    assert '🦊 Neui' in page

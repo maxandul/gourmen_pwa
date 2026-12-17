@@ -373,8 +373,7 @@ class GGLService:
         for member in members:
             serializable_members.append({
                 'id': member.id,
-                'display_name': member.display_name,
-                'spirit_animal': member.spirit_animal
+                'label': member.display_spirit_rufname,
             })
         
         # Convert progression data to serializable format
@@ -383,8 +382,7 @@ class GGLService:
             serializable_progression_data[member_id] = {
                 'member': {
                     'id': data['member'].id,
-                    'display_name': data['member'].display_name,
-                    'spirit_animal': data['member'].spirit_animal
+                    'label': data['member'].display_spirit_rufname,
                 },
                 'cumulative_points': data['cumulative_points'],
                 'cumulative_signed_diff_rappen': data['cumulative_signed_diff_rappen'],

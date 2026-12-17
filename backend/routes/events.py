@@ -278,7 +278,7 @@ def index():
         if filter_organizer_id:
             org = db.session.get(Member, filter_organizer_id)
             if org:
-                active_chips.append((org.display_name, 'organisator_id'))
+                active_chips.append((org.display_spirit_rufname, 'organisator_id'))
         if filter_type:
             active_chips.append((dict(EVENT_TYPE_FILTER_CHOICES)[filter_type], 'typ'))
         context.update(
@@ -816,7 +816,7 @@ def billbro_sync(event_id):
 def _event_form_choices(form, *, restrict_to_travel):
     """Auswahl fuer Organisation (aktive Mitglieder) und Typ (Reisen: nur Ausflug)."""
     active = Member.query.filter_by(is_active=True).order_by(Member.vorname, Member.nachname).all()
-    form.organisator_id.choices = [(m.id, m.display_name) for m in active]
+    form.organisator_id.choices = [(m.id, m.display_spirit_rufname) for m in active]
     if restrict_to_travel:
         form.event_typ.choices = [(EventType.AUSFLUG.value, 'Ausflug')]
         if request.method == 'GET':
@@ -898,15 +898,16 @@ def edit(event_id):
             from backend.services.security import SecurityService, AuditAction
             old_organizer = db.session.get(Member, old_organizer_id)
             new_organizer = db.session.get(Member, new_organizer_id)
-            old_name = old_organizer.display_name if old_organizer else 'Unbekannt'
-            new_name = new_organizer.display_name if new_organizer else 'Unbekannt'
+            old_name = old_organizer.display_spirit_rufname if old_organizer else 'Unbekannt'
+            new_name = new_organizer.display_spirit_rufname if new_organizer else 'Unbekannt'
+            # Audit-Protokoll: buergerlicher Name (DOMAIN.md, Ausnahme Audit).
             SecurityService.log_audit_event(
                 AuditAction.EVENT_ORGANIZER_CHANGED, 'event', event.id,
                 extra_data={
                     'old_organizer_id': old_organizer_id,
                     'new_organizer_id': new_organizer_id,
-                    'old_organizer_name': old_name,
-                    'new_organizer_name': new_name,
+                    'old_organizer_name': old_organizer.full_name if old_organizer else 'Unbekannt',
+                    'new_organizer_name': new_organizer.full_name if new_organizer else 'Unbekannt',
                 }
             )
             if organizer_joined:

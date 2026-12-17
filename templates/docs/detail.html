@@ -53,7 +53,7 @@
           <div>
             <dt class="info-row__label">Hochgeladen von</dt>
             <dd class="info-row__value">
-              {% if document.uploader %}{{ document.uploader.display_name }}{% else %}extern via Drive{% endif %}
+              {% if document.uploader %}{{ document.uploader.display_spirit_rufname }}{% else %}extern via Drive{% endif %}
             </dd>
           </div>
           <div>
@@ -82,7 +82,7 @@
           {% for ev in history %}
             <li class="docs-detail__history-item">
               <span class="docs-detail__history-action">{{ ev.display_action }}</span>
-              <span class="docs-detail__history-meta">{{ ev.at.strftime('%d.%m.%Y %H:%M') }}{% if ev.actor %} · {{ ev.actor.display_name }}{% endif %}</span>
+              <span class="docs-detail__history-meta">{{ ev.at.strftime('%d.%m.%Y %H:%M') }}{% if ev.actor %} · {{ ev.actor.display_spirit_rufname }}{% endif %}</span>
             </li>
           {% endfor %}
         </ul>

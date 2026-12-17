@@ -198,7 +198,7 @@ def test_changing_the_organizer_signs_the_new_one_up(app, client, seed):
     assert answer(app, seed, successor) == (True, True)
     assert answer(app, seed) == (True, True)  # die bisherige Antwort bleibt
     page = detail(client, seed)
-    assert 'Synthetic Successor ist jetzt angemeldet.' in page and 'bleibt, wie sie war.' in page
+    assert 'Synthetic ist jetzt angemeldet.' in page and 'bleibt, wie sie war.' in page
 
     # Wer abgegeben hat, kann danach absagen; die neue Organisation nicht.
     assert client.post(f'/events/{seed[1]}/rsvp', data={'teilnahme': 'false'}).status_code == 302

@@ -17,11 +17,11 @@
 {% set part = row.part %}
 <li class="person-list__item">
     <span class="person-list__body">
-        <span class="person-list__name">{{ part.member.display_name }}</span>
+        <span class="person-list__name">{{ part.member.display_spirit_rufname }}</span>
         <span class="person-list__meta">{% if part.billbro_attending %}Bisher: {{ kind_label(row.stored_kind) if row.stored_kind else 'Ess-Typ fehlt' }}{% else %}Bisher: abwesend{% endif %}</span>
     </span>
     <span class="person-list__control">
-        <label class="sr-only" for="person_{{ part.id }}">Ess-Typ oder Abwesenheit {{ part.member.display_name }}</label>
+        <label class="sr-only" for="person_{{ part.id }}">Ess-Typ oder Abwesenheit {{ part.member.display_spirit_rufname }}</label>
         <select class="form-field__select" id="person_{{ part.id }}" name="person_{{ part.id }}">
             {% if row.invalid %}<option value="{{ row.selected }}" selected>{{ row.selected }} (ungültig)</option>
             {% elif not row.selected %}<option value="" selected>Ess-Typ …</option>{% endif %}
@@ -143,7 +143,7 @@
                                 </select>
                             </div>
                             {% if old_private %}
-                            <p class="text-secondary">Private Zahlungen kennt die App nicht. Wer {{ event.bill_payer.display_name }} schon bezahlt hat, gleicht eine Differenz direkt mit {{ event.bill_payer.display_name }} aus.</p>
+                            <p class="text-secondary">Private Zahlungen kennt die App nicht. Wer {{ event.bill_payer.display_spirit_rufname }} schon bezahlt hat, gleicht eine Differenz direkt mit {{ event.bill_payer.display_spirit_rufname }} aus.</p>
                             {% endif %}
                         </div>
                     </div>
@@ -181,7 +181,7 @@
             <h2 class="flow__title" id="correction-history">Korrekturverlauf</h2>
             {% if history %}<div class="disclosure-group">{% endif %}
             {% for entry in history %}
-            <details class="disclosure"><summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ entry.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ entry.actor.display_name }} · {{ entry.reason }}</summary><div class="disclosure__content">
+            <details class="disclosure"><summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ entry.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ entry.actor.display_spirit_rufname }} · {{ entry.reason }}</summary><div class="disclosure__content">
                 {% if entry.after_json.get('private_unpaid_clarification') %}<p>{{ entry.after_json.private_unpaid_clarification.statement }} Klärungsvermerk: {{ entry.after_json.private_unpaid_clarification.note }} (Erklärung, kein Banknachweis.)</p>{% endif %}
                 <dl class="summary-list">
                     <dt>Restaurantrechnung</dt><dd>{{ money(entry.before_json.event.rechnungsbetrag_rappen) }} → {{ money(entry.after_json.event.rechnungsbetrag_rappen) }}</dd>

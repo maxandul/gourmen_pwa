@@ -52,12 +52,12 @@
                 {% if booking.member %}
                 <div class="info-row">
                     <span class="info-row__label">Mitglied</span>
-                    <span class="info-row__value">{{ booking.member.display_name_with_spirit }}</span>
+                    <span class="info-row__value">{{ booking.member.display_spirit_rufname }}</span>
                 </div>
                 {% endif %}
                 <div class="info-row">
                     <span class="info-row__label">Erfasst von</span>
-                    <span class="info-row__value">{{ booking.creator.display_name_with_spirit }} am {{ booking.created_at.strftime('%d.%m.%Y') }}</span>
+                    <span class="info-row__value">{{ booking.creator.display_spirit_rufname }} am {{ booking.created_at.strftime('%d.%m.%Y') }}</span>
                 </div>
             </div>
         </div>
@@ -75,7 +75,7 @@
                         <span class="info-row__value">
                             <a href="{{ url_for('accounting.receipt_view', receipt_id=receipt.id) }}" target="_blank" rel="noopener">{{ receipt.drive_file_name }}</a>
                             <br>
-                            <span class="text-secondary">eingereicht von {{ receipt.uploader.display_name_with_spirit }}</span>
+                            <span class="text-secondary">eingereicht von {{ receipt.uploader.display_spirit_rufname }}</span>
                         </span>
                     </div>
                     {% endfor %}
@@ -93,7 +93,7 @@
                                 <select name="receipt_id" id="attach-receipt" class="form-field__select" required>
                                     {% for receipt in unbooked_receipts %}
                                     <option value="{{ receipt.id }}">
-                                        {{ receipt.uploaded_at.strftime('%d.%m.%Y') }} – {{ receipt.label }} ({{ receipt.uploader.display_name_with_spirit }})
+                                        {{ receipt.uploaded_at.strftime('%d.%m.%Y') }} – {{ receipt.label }} ({{ receipt.uploader.display_spirit_rufname }})
                                     </option>
                                     {% endfor %}
                                 </select>
@@ -191,7 +191,7 @@
                     {% for comment in booking.revision_comments %}
                     <div class="info-row">
                         <span class="info-row__label">
-                            {{ comment.author.display_name_with_spirit }}<br>
+                            {{ comment.author.display_spirit_rufname }}<br>
                             <span class="text-secondary">{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
                         </span>
                         <span class="info-row__value">

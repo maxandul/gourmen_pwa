@@ -152,7 +152,7 @@ def create_year_events(year, members, completed=False):
         # Teilnahmen generieren
         create_participations(event, members, completed or event_date < date.today())
         
-        print(f"    ✅ {event_date.strftime('%d.%m.%Y')} - {restaurant} ({organizer.display_name})")
+        print(f"    ✅ {event_date.strftime('%d.%m.%Y')} - {restaurant} ({organizer.display_spirit_rufname})")
     
     # GV und Ausflug hinzufügen
     if completed or year < datetime.now().year:

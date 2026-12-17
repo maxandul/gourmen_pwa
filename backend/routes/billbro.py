@@ -540,7 +540,7 @@ def set_payment(event_id):
         flash('Zahlweg gespeichert: Die Rechnung geht aufs Vereinskonto.', 'success')
     else:
         flash(
-            f'Zahlweg gespeichert: {event.bill_payer.display_name} legt aus, '
+            f'Zahlweg gespeichert: {event.bill_payer.display_spirit_rufname} legt aus, '
             'die Anteile gehen direkt an ihn.',
             'success',
         )
@@ -848,7 +848,7 @@ def share_whatsapp(event_id):
         if participations:
             message += "🏆 Rangliste:\n"
             for participation in participations[:5]:  # Top 5
-                message += f"{participation.rank}. {participation.member.display_name}: "
+                message += f"{participation.rank}. {participation.member.display_spirit_rufname}: "
                 message += f"{participation.guess_bill_amount_rappen / 100:.2f} CHF "
                 message += f"(±{participation.diff_amount_rappen / 100:.2f} CHF)\n"
     
@@ -861,9 +861,7 @@ def share_whatsapp(event_id):
         if not participants:
             message += "  Keine Teilnehmenden\n"
         for part in participants:
-            name = part.member.rufname or part.member.vorname
-            if part.member.spirit_animal:
-                name = f"{part.member.spirit_animal} {name}"
+            name = part.member.display_spirit_rufname
             share = BillBroShareService.stored_share(event, part)
             amount = f"{share / 100:.2f} CHF" if share is not None else 'Nicht berechnet'
             message += f"  • {name}: {amount}\n"
@@ -960,7 +958,7 @@ def record_guess(event_id, member_id):
         return _amount_error(event, 'guess_amount', 'Gültigen Ess-Typ auswählen und Schätzung erneut eingeben.')
     if guess_locked(event, participation) and guess_rappen != participation.guess_bill_amount_rappen:
         # Rechnung gespeichert: auch die Organisation aendert keine abgegebene Schaetzung mehr.
-        flash(f'Die Rechnung ist schon erfasst. Die Schätzung von {participation.member.display_name} '
+        flash(f'Die Rechnung ist schon erfasst. Die Schätzung von {participation.member.display_spirit_rufname} '
               'bleibt, wie sie war.', 'error')
         return redirect(url_for('events.detail', event_id=event_id, tab='billbro'))
 
@@ -997,7 +995,7 @@ def record_guess(event_id, member_id):
         }
     )
     
-    flash(f'Schätzung für {participation.member.display_name} gespeichert', 'success')
+    flash(f'Schätzung für {participation.member.display_spirit_rufname} gespeichert', 'success')
     return redirect(url_for('billbro.calculator', event_id=event_id))
 
 @bp.route('/<int:event_id>/calculator')
@@ -1296,7 +1294,7 @@ def correction(event_id):
             db.session.rollback()
             error = str(exc)
     correction_parts = BillBroCorrectionService.candidates(event, list(event.participations))
-    members = {p.member_id: p.member.display_name for p in correction_parts}
+    members = {p.member_id: p.member.display_spirit_rufname for p in correction_parts}
     history = BillBroCorrection.query.filter_by(event_id=event_id).order_by(BillBroCorrection.id.desc()).all()
     if preview:
         # Nur Personen zeigen, die vorher oder nachher dabei sind bzw. GGL-Werte haben.
@@ -1318,7 +1316,7 @@ def correction(event_id):
 @login_required
 def correction_drafts(event_id):
     from backend.services.billbro_drafts import BillBroDraftService
-    from backend.services.billbro_correction import CorrectionError, digest
+    from backend.services.billbro_correction import CorrectionError, state_digest
     from backend.models.billbro_correction_draft import BillBroCorrectionDraft
     event = _get_visible_event_or_404(event_id)
     try:
@@ -1351,11 +1349,11 @@ def correction_drafts(event_id):
             error = str(exc)
     correction_parts = BillBroDraftService.candidates(event, list(event.participations))
     drafts = BillBroCorrectionDraft.query.filter_by(event_id=event_id).order_by(BillBroCorrectionDraft.id.desc()).all()
-    state_hash = digest(BillBroDraftService.load(event_id, current_user)[4])
+    state_hash = state_digest(BillBroDraftService.load(event_id, current_user)[4])
     return render_template('events/billbro_drafts.html', event=event, values=values, preview=preview,
         error=error, can_prepare=can_prepare, can_approve=AreaPermissionService.has_scope(current_user, 'accounting_write'), paid_draft=True, correction_parts=correction_parts,
-        members={p.member_id:p.member.display_name for p in correction_parts}, drafts=drafts,
-        current={d.id: digest(d.before_json) == state_hash for d in drafts}), 400 if error else 200
+        members={p.member_id:p.member.display_spirit_rufname for p in correction_parts}, drafts=drafts,
+        current={d.id: state_digest(d.before_json) == state_hash for d in drafts}), 400 if error else 200
 
 
 @bp.route('/<int:event_id>/correction-drafts/<int:draft_id>/approve', methods=['GET','POST'])

@@ -9,7 +9,7 @@
 <div class="disclosure__content">
     {% if draft.status == 'pending' %}<p>{{ 'Ausgangsstand unverändert; noch nicht finanziell bestätigt.' if current.get(draft.id) else 'Ausgangsstand inzwischen geändert. Vor einer Bestätigung neu vorbereiten.' }}</p>{% endif %}
     {{ summary(draft.preview_json) }}
-    {% if draft.status_reason %}<p class="text-secondary">{{ draft.status_reason }} · {{ draft.status_actor.display_name if draft.status_actor else '–' }}</p>{% endif %}
+    {% if draft.status_reason %}<p class="text-secondary">{{ draft.status_reason }} · {{ draft.status_actor.display_spirit_rufname if draft.status_actor else '–' }}</p>{% endif %}
     {% if can_approve and draft.status == 'pending' %}<p><a class="btn btn--primary" href="{{ url_for('billbro.correction_approval', event_id=event.id, draft_id=draft.id) }}">{{ lucide_icon('check') }}<span>Entwurf prüfen</span></a></p>{% endif %}
     {% if can_prepare and draft.status == 'pending' %}
     <details class="disclosure"><summary>Entwurf zurückziehen</summary><div class="disclosure__content">
@@ -36,7 +36,7 @@
         <section aria-labelledby="draft-open">
             <h2 id="draft-open">Offene Entwürfe</h2>
             {% for draft in open_drafts %}
-            <details class="disclosure" open><summary>Entwurf von {{ draft.actor.display_name }}, {{ draft.created_at.strftime('%d.%m.%Y') }} · {{ draft.status_label }}</summary>{{ draft_block(draft) }}</details>
+            <details class="disclosure" open><summary>Entwurf von {{ draft.actor.display_spirit_rufname }}, {{ draft.created_at.strftime('%d.%m.%Y') }} · {{ draft.status_label }}</summary>{{ draft_block(draft) }}</details>
             {% endfor %}
         </section>
         {% endif %}
@@ -68,7 +68,7 @@
         <section aria-labelledby="draft-history">
             <h2 id="draft-history">Erledigte Entwürfe</h2>
             {% for draft in done_drafts %}
-            <details class="disclosure"><summary>{{ draft.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ draft.actor.display_name }} · {{ draft.status_label }}</summary>{{ draft_block(draft) }}</details>
+            <details class="disclosure"><summary>{{ draft.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ draft.actor.display_spirit_rufname }} · {{ draft.status_label }}</summary>{{ draft_block(draft) }}</details>
             {% else %}<p class="text-secondary">{{ 'Noch keine Entwürfe.' if not open_drafts else 'Noch keine erledigten Entwürfe.' }}</p>{% endfor %}
         </section>
     </div>
