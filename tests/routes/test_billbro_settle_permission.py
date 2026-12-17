@@ -4,8 +4,9 @@ Vor dem Abschluss: weder Admin noch ``travel_manage``. Ein Admin, der nicht
 organisiert, sieht das Event wie ein Mitglied. Ausweg: im Event die Organisation
 uebernehmen. Nach dem Abschluss bleibt «Abrechnung korrigieren» wie bisher.
 
-Dazu: «BillBro läuft» nur nach echtem Start (eine Definition fuer Liste und
-Eventseite) und keine BillBro-Karte «Jetzt zu tun» ueber dem Tab BillBro.
+Dazu: kein «BillBro läuft» mehr (es gibt keinen offiziellen Start; die Phase in der
+Statuszeile und der Knopf «BillBro» folgen ``billbro_started``) und keine
+BillBro-Karte «Jetzt zu tun» ueber dem Tab BillBro.
 """
 import re
 from datetime import datetime, timedelta
@@ -298,9 +299,10 @@ def test_events_without_ggl_do_not_wait_for_a_restaurant(app, client, seed):
     assert 'Restaurant fehlt' not in tab and 'Schritt 1 von 5' in tab
 
 
-# ---------- A: «BillBro läuft» nur nach echtem Start ----------
+# ---------- A: kein «BillBro läuft»; Phase und Knopf folgen dem echten Start ----------
 
-def test_event_list_says_billbro_runs_only_after_it_started(app, client, seed):
+def test_event_list_never_says_billbro_runs(app, client, seed):
+    """Es gibt keinen offiziellen Start: der Satz «BillBro läuft.» ist ganz weg (Entscheid 17.12.2026)."""
     login(client, seed[0])
     client.post(f'/events/{seed[1]}/rsvp', data={'teilnahme': 'true'})
     change(app, seed, datum=datetime.utcnow())
@@ -308,25 +310,22 @@ def test_event_list_says_billbro_runs_only_after_it_started(app, client, seed):
     attend(app, seed, guest)
 
     page = client.get('/events/').text
-    assert 'Du organisierst dieses Event.' in page and 'BillBro läuft.' not in page
+    assert 'Du organisierst dieses Event.' in page and 'läuft' not in page
     assert 'btn--billbro' in page  # die Organisation kommt von hier in den Tab
     login(client, guest)
     page = client.get('/events/').text
-    assert 'Du bist dabei.' in page and 'BillBro läuft.' not in page
+    assert 'Du bist dabei.' in page and 'läuft' not in page
     assert 'btn--billbro' in page  # Monatsessen: eigene Angaben ab dem Eventtag
     assert 'BillBro: Angaben' not in client.get(f'/events/{seed[1]}').text  # Statuszeile der Eventseite
 
-    # Jemand gibt den Ess-Typ an: BillBro hat begonnen, fuer Liste und Eventseite gleich.
+    # Jemand gibt den Ess-Typ an: die Eventseite nennt die Phase, die Liste bleibt ohne «läuft».
     assert client.post(f'/billbro/{seed[1]}/compute', data={'esstyp': 'NORMAL', 'guess_amount': '95'}).status_code == 302
-    assert 'Du bist dabei. BillBro läuft.' in client.get('/events/').text
-    assert 'BillBro: Angaben' in client.get(f'/events/{seed[1]}').text
+    detail = client.get(f'/events/{seed[1]}').text
+    assert 'BillBro: Angaben' in detail and 'läuft' not in detail
+    assert 'läuft' not in client.get('/events/').text
     login(client, seed[0])
-    assert 'Du organisierst dieses Event. BillBro läuft.' in client.get('/events/').text
+    assert 'läuft' not in client.get('/events/').text
     assert 'Schritt 1 von 5' in card(client.get(f'/events/{seed[1]}').text)
-
-    # Abgeschlossen: nichts laeuft mehr.
-    change(app, seed, billbro_closed=True, rechnungsbetrag_rappen=10000, gesamtbetrag_rappen=11000)
-    assert 'BillBro läuft.' not in client.get('/events/').text
 
 
 def test_event_without_ggl_offers_billbro_to_members_only_once_started(app, client, seed):
@@ -340,4 +339,50 @@ def test_event_without_ggl_offers_billbro_to_members_only_once_started(app, clie
         Participation.query.filter_by(member_id=guest).one().esstyp = Esstyp.NORMAL
         db.session.commit()
     page = client.get('/events/').text
-    assert 'btn--billbro' in page and 'BillBro läuft.' in page
+    assert 'btn--billbro' in page and 'läuft' not in page
+
+
+# ---------- Mitglieder: keine BillBro-Karte ueber dem Tab BillBro ----------
+
+def test_member_cards_stay_off_the_billbro_tab(app, client, seed):
+    change(app, seed, datum=datetime.utcnow())
+    guest = new_member(app, 'Guest')
+    attend(app, seed, guest)
+    login(client, guest)
+    url = f'/events/{seed[1]}'
+
+    # Angaben fehlen: Karte auf «Infos» und «Bewertungen», im Tab BillBro nur das Formular.
+    for tab in ('info', 'ratings'):
+        task = card(client.get(f'{url}?tab={tab}').text)
+        assert 'Gib deinen Ess-Typ und deine Schätzung an.' in task and '<span>Angaben machen</span>' in task
+    page = client.get(f'{url}?tab=billbro').text
+    assert card(page) == '' and 'id="billbro-angaben"' in page and 'name="guess_amount"' in page
+
+    # Angaben gespeichert: «Warten auf die Abrechnung» ebenfalls nur ausserhalb des Tabs.
+    assert client.post(f'/billbro/{seed[1]}/compute', data={'esstyp': 'NORMAL', 'guess_amount': '95'}).status_code == 302
+    assert 'Deine Angaben sind gespeichert. Warten auf die Abrechnung.' in card(client.get(url).text)
+    page = client.get(f'{url}?tab=billbro').text
+    assert card(page) == '' and 'id="billbro-angaben"' in page and 'Angaben ändern' in page
+
+
+def test_member_card_without_ggl_stays_off_the_billbro_tab(app, client, seed):
+    change(app, seed, datum=datetime.utcnow(), event_typ=EventType.AUSFLUG)
+    guest, other = new_member(app, 'Guest'), new_member(app, 'Other')
+    attend(app, seed, guest)
+    attend(app, seed, other)
+    with app.app_context():
+        from backend.models.participation import Esstyp
+        Participation.query.filter_by(member_id=other).one().esstyp = Esstyp.NORMAL  # BillBro hat begonnen
+        db.session.commit()
+    login(client, guest)
+    assert 'Wähle deinen Ess-Typ für BillBro.' in card(client.get(f'/events/{seed[1]}').text)
+    page = client.get(f'/events/{seed[1]}?tab=billbro').text
+    assert card(page) == '' and 'id="billbro-angaben"' in page
+
+
+def test_cards_without_billbro_stay_on_the_billbro_tab(app, client, round_data):
+    """Bewerten und Zahlen haben keinen BillBro-Bezug im Sinn der Doppelung: sie bleiben ueberall."""
+    assert client.post(f'/billbro/{round_data[1]}/accept_suggested_total').status_code == 302
+    change(app, round_data, datum=datetime.now() - timedelta(days=2), allow_ratings=True)
+    task = card(client.get(f'/events/{round_data[1]}?tab=billbro').text)
+    assert 'Wie war es im' in task and '<span>Bewerten</span>' in task

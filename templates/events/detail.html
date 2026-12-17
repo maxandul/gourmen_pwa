@@ -31,7 +31,7 @@
 {% else %}
     {% set _ = status_parts.append(em.answer_label(participation)|string) %}
 {% endif %}
-{# BillBro-Phase erst nennen, wenn BillBro wirklich begonnen hat (wie «BillBro läuft» in der Liste). #}
+{# BillBro-Phase erst nennen, wenn BillBro wirklich begonnen hat (billbro_started). #}
 {% if show_billbro_tab and billbro_started and event_day_reached %}
     {% set _ = status_parts.append('BillBro abgeschlossen' if has_final else 'BillBro: ' ~ phase_labels[billbro_phase]) %}
 {% endif %}
@@ -117,6 +117,8 @@
             {% call em.next_step(_text) %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-schritt') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>{{ 'Zum Tab BillBro' if todo.started else 'BillBro starten' }}</span></a>
             {% endcall %}
+        {% elif k in ('billbro_input', 'billbro_wait') and active_tab == 'billbro' %}
+            {# Auf dem Tab BillBro keine BillBro-Karte darueber: Formular und Stand stehen im Tab. #}
         {% elif k == 'billbro_input' %}
             {% call em.next_step('Gib deinen Ess-Typ und deine Schätzung an.' if event.supports_ggl else 'Wähle deinen Ess-Typ für BillBro.') %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-angaben') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>Angaben machen</span></a>

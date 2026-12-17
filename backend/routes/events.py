@@ -524,7 +524,9 @@ def billbro_phase(event) -> int:
 def billbro_started(event) -> bool:
     """BillBro hat wirklich begonnen: Runde geschlossen, Rechnung erfasst oder jemand
     Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einzige Definition, fuer die
-    Eventseite und die «Heute»-Karte der Eventliste («BillBro läuft»)."""
+    Eventseite (Karte, Tab, Phase in der Statuszeile) und den Knopf «BillBro» der
+    «Heute»-Karte. Einen offiziellen Start gibt es nicht; darum steht nirgends
+    «BillBro läuft»."""
     return bool(
         event.billbro_closed or event.rechnungsbetrag_rappen is not None
         or any(p.billbro_attending and (p.esstyp is not None or p.guess_bill_amount_rappen is not None)
