@@ -119,7 +119,7 @@ def webhook():
   zum Event zurück. Login und CSRF bleiben erforderlich.
 - **BillBro / GGL**: `event.supports_ggl` (nur `MONATSESSEN`) steuert Schätzung, Rangliste und `GGLService.calculate_event_points`. Ohne GGL (z.B. Vorstandssitzung): nur Ess-Typ + Rechnungssplit.
 - **CSRF**: standardmässig an. `@csrf.exempt` nur für externe Webhooks **mit** Signature-Check
-- **Rate-Limit**: für Login, Reset, Upload, sensitive Endpoints, **öffentlicher iCal-Feed** (`60/min` pro Feed-Token via `key_func` auf den URL-Token)
+- **Rate-Limit**: für Login, Reset, Upload, sensitive Endpoints, **öffentlicher iCal-Feed** (`60/min` pro Feed-Token via `key_func` auf den URL-Token). Standard-Limits (50 pro Stunde, 200 pro Tag je Adresse) gelten für alle Routen ohne eigenes Limit; **`/health` ist ausgenommen** (`limiter.exempt`), weil der Healthcheck der Plattform sonst an 429 scheitert
 - **Cron-Testzugang**: `/cron/test` nur bei `CRON_TEST_ENABLED is True` und gültigem
   `CRON_AUTH_TOKEN` ausführen; auch lokal keine Ausnahme für fehlendes Token.
   Die Verfügbarkeit wird nicht aus `ENV`, `DEBUG` oder `TESTING` abgeleitet.

@@ -146,8 +146,12 @@ def create_app(config_name=None):
         def test():
             return {'status': 'ok', 'message': 'App is running successfully'}
         
-        # Healthcheck endpoint für Railway
+        # Healthcheck endpoint für Railway. Vom Rate-Limit ausgenommen: Railway prueft
+        # laufend (alle 30 s, immer von derselben internen Adresse); mit den
+        # Standard-Limits antwortete /health mit 429 und neue Deployments wurden
+        # nie «healthy» (Vorfall 17.12.2026).
         @app.route('/health')
+        @app.extensions['gourmen_limiter'].exempt
         def health():
             return {'status': 'healthy', 'message': 'App is healthy'}, 200
         
