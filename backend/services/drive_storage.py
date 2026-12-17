@@ -596,7 +596,7 @@ class DriveStorageService:
                     did = doc.id
                     uid = doc.uploader_id
                     if doc.uploader:
-                        u_disp = doc.uploader.display_name
+                        u_disp = doc.uploader.display_spirit_rufname
                     elif doc.uploader_id:
                         u_disp = "Mitglied"
                     else:

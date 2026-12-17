@@ -24,7 +24,7 @@
                 <tbody>
                 {% for claim in claims %}
                 <tr>
-                    <th scope="row">{{ claim.member.display_name }}{% if claim.member_id == current_user.id and can_view_all %} (du){% endif %}</th>
+                    <th scope="row">{{ claim.member.display_spirit_rufname }}{% if claim.member_id == current_user.id and can_view_all %} (du){% endif %}</th>
                     <td>{{ money(claim.expected_rappen) }}</td>
                     <td>{{ money(claim.net_paid_rappen) }}{% if claim.refunded_rappen %}<br><small class="text-secondary">brutto {{ money(claim.paid_rappen) }}, zurückgezahlt {{ money(claim.refunded_rappen) }}</small>{% endif %}</td>
                     <td>{% if claim.open_rappen %}<strong>{{ money(claim.open_rappen) }}</strong>{% else %}{{ money(0) }}{% endif %}</td>
@@ -37,7 +37,7 @@
         <p class="text-secondary">Offene Rückzahlungen werden ausserhalb der App überwiesen und danach mit dem Bankausgang abgeglichen.</p>
 
         {% for claim in claims if receipts.get(claim.id) or refunds.get(claim.id) %}
-        <details class="disclosure"><summary>Bewegungen {{ claim.member.display_name }}</summary><div class="disclosure__content">
+        <details class="disclosure"><summary>Bewegungen {{ claim.member.display_spirit_rufname }}</summary><div class="disclosure__content">
             <ul>
             {% for row in receipts.get(claim.id,[]) %}<li>{% if can_read_finance %}<a href="{{ url_for('accounting.payment_allocations',tx_id=row.bank_transaction_id) }}">{% endif %}Eingang {{ money(row.amount_rappen) }} vom {{ row.transaction.booked_date.strftime('%d.%m.%Y') }}{% if can_read_finance %}</a>{% endif %}{{ ' (zurückgenommen)' if row.reversal_id else '' }}</li>{% endfor %}
             {% for payment in refunds.get(claim.id,[]) %}<li>{% if can_read_finance %}<a href="{{ url_for('accounting.payment_allocations',tx_id=payment.allocation.bank_transaction_id) }}">{% endif %}Rückzahlung {{ money(payment.allocation.amount_rappen) }} vom {{ payment.allocation.transaction.booked_date.strftime('%d.%m.%Y') }}{% if can_read_finance %}</a>{% endif %}{{ ' (zurückgenommen)' if payment.allocation.reversal_id else '' }} · Finanzkorrektur {{ payment.correction_id }}</li>{% endfor %}

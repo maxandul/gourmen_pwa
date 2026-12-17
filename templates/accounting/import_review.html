@@ -102,7 +102,7 @@
                                 <option value="0">–</option>
                                 {% for member in members %}
                                 <option value="{{ member.id }}" {{ 'selected' if tx.suggested_member_id == member.id else '' }}>
-                                    {{ member.display_name_with_spirit }}
+                                    {{ member.display_spirit_rufname }}
                                 </option>
                                 {% endfor %}
                             </select>
@@ -115,7 +115,7 @@
                             <option value="0">–</option>
                             {% for claim in open_claims %}
                             <option value="{{ claim.id }}" {{ 'selected' if suggested_claims.get(tx.id) == claim.id else '' }}>
-                                {{ claim.member.display_name }} · {{ claim.type_display }} · offen CHF {{ chf(claim.open_rappen) }}
+                                {{ claim.member.display_spirit_rufname }} · {{ claim.type_display }} · offen CHF {{ chf(claim.open_rappen) }}
                             </option>
                             {% endfor %}
                         </select>

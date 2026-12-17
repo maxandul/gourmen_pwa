@@ -8,7 +8,7 @@ from backend.models.accounting import MemberClaim, ClaimType
 from backend.models.billbro_correction import BillBroCorrection
 from backend.models.billbro_correction_draft import BillBroCorrectionDraft
 from backend.services.area_permissions import AreaPermissionService
-from backend.services.billbro_correction import CorrectionError, digest, record
+from backend.services.billbro_correction import CorrectionError, digest, record, state_digest
 from backend.services.billbro_drafts import BillBroDraftService
 from backend.services.claim_payment_evidence import ClaimPaymentEvidence
 from backend.services.accounting import AccountingValidationError
@@ -36,7 +36,7 @@ class BillBroFinanceService(BillBroDraftService):
     def check(cls, event, parts, claims, years, state, draft):
         if draft.status != 'pending':
             raise CorrectionError('Entwurf ist nicht mehr offen.')
-        if digest(state) != digest(draft.before_json):
+        if state_digest(state) != state_digest(draft.before_json):
             raise CorrectionError('Ausgangsstand geaendert. Organisation muss einen aktuellen Entwurf vorbereiten.')
         if not any(y.year == event.datum.year for y in years):
             raise CorrectionError('Geschäftsjahr des Events fehlt. Bitte zuerst klären.')
@@ -56,7 +56,7 @@ class BillBroFinanceService(BillBroDraftService):
         cls.check(event,parts,claims,years,state,draft)
         display = cls.display(event,parts,claims,years,draft.proposal_json,state)
         display['token'] = cls.serializer().dumps(dict(actor=actor.id,generation=actor.auth_generation,event=event_id,
-            draft=draft_id,draft_hash=digest(record(draft)),before=digest(state),nonce=uuid4().hex))
+            draft=draft_id,draft_hash=digest(record(draft)),before=state_digest(state),nonce=uuid4().hex))
         return display
 
     @classmethod
@@ -74,7 +74,7 @@ class BillBroFinanceService(BillBroDraftService):
             existing=BillBroCorrection.query.filter_by(request_hash=request_hash).first()
             if existing:
                 result=existing.id; db.session.rollback(); return result,False
-            if payload['before'] != digest(before) or payload['draft_hash'] != digest(record(draft)):
+            if payload['before'] != state_digest(before) or payload['draft_hash'] != digest(record(draft)):
                 raise CorrectionError('Entwurfs- oder Zahlungsstand geaendert. Erneut pruefen.')
             cls.check(event,parts,claims,years,before,draft)
             proposed=draft.proposal_json

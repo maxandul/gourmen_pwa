@@ -106,6 +106,21 @@ def test_stale_payment_reversal_rejects_preview_and_marks_saved_draft_stale(app,
     assert 'Ausgangsstand inzwischen geändert' in client.get(url(paid_round)).text
 
 
+def test_name_change_keeps_preview_and_saved_draft_current(app, client, paid_round):
+    """Rufname/Spirit Animal sind reine Anzeige: kein Entwurf und keine Vorschau veraltet dadurch."""
+    assert save(client, paid_round, proposal(client, paid_round)).status_code == 302
+    token = proposal(client, paid_round, form('273'))
+    with app.app_context():
+        for member in Member.query.all():
+            member.rufname, member.spirit_animal = f'Neu{member.id}', '🦊'
+        db.session.commit()
+    assert 'Ausgangsstand inzwischen geändert' not in client.get(url(paid_round)).text
+    assert save(client, paid_round, token).status_code == 302
+    with app.app_context():
+        saved = Draft.query.filter_by(status='pending').one()
+        assert all(row['name'].startswith('🦊 Neu') for row in saved.before_json['members'])
+
+
 @pytest.mark.parametrize('failure', ['insert','commit'])
 def test_failed_draft_save_rolls_back_superseding_and_can_retry(app, client, paid_round, monkeypatch, failure):
     assert save(client, paid_round, proposal(client, paid_round)).status_code == 302

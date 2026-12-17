@@ -9,7 +9,7 @@
     <p>Alle folgenden Zuordnungen werden gemeinsam zurückgenommen. Die ursprüngliche Bankbewegung bleibt erhalten. Danach sind CHF {{ chf(tx.amount_rappen) }} erneut zuzuordnen. Keine Rücküberweisung wird ausgelöst.</p>
     <section class="card"><div class="card__body">
     {% for row in state.active_rows %}
-        <p>{{ row.kind_display }} · CHF {{ chf(row.amount_rappen) }}{% if row.member %} · {{ row.member.display_name }}{% endif %}</p>
+        <p>{{ row.kind_display }} · CHF {{ chf(row.amount_rappen) }}{% if row.member %} · {{ row.member.display_spirit_rufname }}{% endif %}</p>
         {% if row.kind == 'claim' %}<p>Forderungszahlung wird um CHF {{ chf(row.amount_rappen) }} vermindert; Zahlungen anderer Bankbewegungen bleiben erhalten.</p>{% endif %}
         {% if row.effective_booking %}<p>Die Buchung bleibt als zurückgenommener Verlauf erhalten und zählt nicht mehr zum Jahres-Ist. Ihre Belege bleiben erhalten.</p>{% endif %}
     {% else %}<p>Keine aktiven Zuordnungen. Historischen Stand bei Bedarf gezielt abgleichen.</p>{% endfor %}

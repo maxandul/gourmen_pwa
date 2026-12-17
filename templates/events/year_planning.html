@@ -60,7 +60,7 @@
                                 {% elif row.organizer %}
                                 <label class="sr-only" for="org-{{ row.month }}">Organisation {{ row.month_name }}</label>
                                 <select id="org-{{ row.month }}" name="organisator_{{ row.month }}" class="form-field__select">
-                                    {% for m in members %}<option value="{{ m.id }}"{% if m.id == row.organizer.id %} selected{% endif %}>{{ m.display_name }}</option>{% endfor %}
+                                    {% for m in members %}<option value="{{ m.id }}"{% if m.id == row.organizer.id %} selected{% endif %}>{{ m.display_spirit_rufname }}</option>{% endfor %}
                                 </select>
                                 {% else %}
                                 –

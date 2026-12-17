@@ -154,7 +154,7 @@ def test_push_notification():
         # Test-Payload
         payload = {
             'title': 'Gourmen Test-Benachrichtigung',
-            'body': f'Hallo {current_user.display_name}! Dies ist eine Test-Push-Benachrichtigung.',
+            'body': f'Hallo {current_user.display_spirit_rufname}! Dies ist eine Test-Push-Benachrichtigung.',
             'icon': '/static/img/pwa/icon-192.png',
             'badge': '/static/img/pwa/badge-96.png',  # Monochromes Icon für Android Statusleiste
             'tag': 'gourmen-test',

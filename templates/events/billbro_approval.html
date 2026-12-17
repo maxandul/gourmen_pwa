@@ -7,7 +7,7 @@
 {% block title %}Finanzkorrektur prüfen - Gourmen{% endblock %}
 {% block content %}
 <div class="container">
-    {{ page_header('Finanzkorrektur prüfen', icon='hand-coins', back_url=url_for('billbro.correction_drafts', event_id=event.id), back_label='Zurück zu Entwürfen', status=em.title_label(event) ~ ' · Entwurf von ' ~ draft.actor.display_name ~ ', ' ~ draft.created_at.strftime('%d.%m.%Y')) }}
+    {{ page_header('Finanzkorrektur prüfen', icon='hand-coins', back_url=url_for('billbro.correction_drafts', event_id=event.id), back_label='Zurück zu Entwürfen', status=em.title_label(event) ~ ' · Entwurf von ' ~ draft.actor.display_spirit_rufname ~ ', ' ~ draft.created_at.strftime('%d.%m.%Y')) }}
     <div class="page-content">
         <p>Mit deiner Bestätigung werden die neuen Anteile und offenen Beträge wirksam. Bankeingänge und Rückzahlungen bleiben erhalten; überwiesen oder versandt wird nichts.</p>
         {% if error %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endif %}

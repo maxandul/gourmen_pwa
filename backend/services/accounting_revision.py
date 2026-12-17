@@ -173,7 +173,7 @@ class AccountingRevisionService:
             raise AccountingValidationError('Offene Beanstandungen verhindern die Bestätigung.')
         revision.state = 'approved'
         revision.reviewer_id = actor.id
-        revision.reviewer_name = actor.display_name_with_spirit
+        revision.reviewer_name = actor.full_name  # Revisions-PDF: buergerlicher Name (DOMAIN.md)
         revision.approved_at = datetime.utcnow()
         revision.admin_substitute = actor.is_admin()
         fy.status = FiscalYearStatus.CLOSED

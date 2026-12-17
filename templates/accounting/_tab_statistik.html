@@ -158,7 +158,7 @@
                 <tbody>
                     {% for booking in contributions %}
                     <tr>
-                        <td>{{ booking.member.display_name_with_spirit if booking.member else '–' }}</td>
+                        <td>{{ booking.member.display_spirit_rufname if booking.member else '–' }}</td>
                         <td>CHF {{ chf(booking.amount_rappen) }}</td>
                         <td>{{ booking.booking_date.strftime('%d.%m.%Y') }}</td>
                     </tr>

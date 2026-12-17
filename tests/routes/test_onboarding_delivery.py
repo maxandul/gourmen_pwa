@@ -47,6 +47,13 @@ def raw_from_mail(mail):
     return re.search(r'/auth/activate/([\w-]+)', mail.call_args.kwargs['text']).group(1)
 
 
+def test_invitation_greets_with_rufname_without_spirit_animal(app, client, creation):
+    assert post(client, intent(client), rufname='Rufi', spirit_animal='🦊').status_code == 302
+    kwargs = creation[1].call_args.kwargs
+    assert kwargs['text'].startswith('Hallo Rufi\n')
+    assert 'Hallo Rufi' in kwargs['html'] and '🦊' not in kwargs['text'] + kwargs['html']
+
+
 @pytest.mark.parametrize('result', ['accepted', 'unconfirmed', 'exception', 'audit_failure'])
 def test_token_durable_before_send_and_after_failure(app, client, creation, monkeypatch, result, caplog):
     observed = []

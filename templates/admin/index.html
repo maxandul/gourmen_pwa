@@ -105,7 +105,7 @@
       {% for task in drive_tasks %}
       <article class="card">
         <div class="card__body">
-          <h3>{{ 'Zugang entziehen' if task.action == 'revoke' else 'Zugang einrichten' }}: {{ task.member.display_name }}</h3>
+          <h3>{{ 'Zugang entziehen' if task.action == 'revoke' else 'Zugang einrichten' }}: {{ task.member.display_spirit_rufname }}</h3>
           <p>Google-Adresse: {% for part in task.email|batch(20) %}{{ part|join }}<wbr>{% endfor %}</p>
           <p>Drive: {% for part in (task.drive_id or 'Noch nicht zugeordnet')|batch(20) %}{{ part|join }}<wbr>{% endfor %}</p>
           <p>{{ 'Fehlgeschlagen – weiterhin offen' if task.status == 'failed' else 'Ausstehend' }} · Versuche: {{ task.attempts }}</p>

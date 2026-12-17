@@ -41,7 +41,7 @@ class EventRating(db.Model):
             'id': self.id,
             'event_id': self.event_id,
             'participant_id': self.participant_id,
-            'participant_name': self.participant.full_name if self.participant else None,
+            'participant_name': self.participant.display_spirit_rufname if self.participant else None,
             'food_rating': self.food_rating,
             'drinks_rating': self.drinks_rating,
             'service_rating': self.service_rating,

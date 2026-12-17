@@ -23,7 +23,7 @@
                         <span class="item-list__title">{{ date_label(event) }}</span>
                         {{ status_html }}
                     </span>
-                    <span class="item-list__meta">{{ type_label(event) }}{% if event.is_board_only %} · Nur Vorstand{% endif %} · {{ restaurant_label(event) }} · Organisation {{ event.organisator.display_name }}</span>
+                    <span class="item-list__meta">{{ type_label(event) }}{% if event.is_board_only %} · Nur Vorstand{% endif %} · {{ restaurant_label(event) }} · Organisation {{ event.organisator.display_spirit_rufname }}</span>
                 </span>
                 <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
             </a>
@@ -47,7 +47,7 @@
                 <tr>
                     <td><a href="{{ url_for('events.detail', event_id=event.id) }}">{{ type_label(event) }} · {{ date_label(event) }}</a>{% if event.is_board_only %} <span class="chip chip--neutral">Nur Vorstand</span>{% endif %}</td>
                     <td>{{ restaurant_label(event) }}</td>
-                    <td>{{ event.organisator.display_name_with_spirit }}</td>
+                    <td>{{ event.organisator.display_spirit_rufname }}</td>
                     <td>{{ row_status(event, mine, mode) }}</td>
                 </tr>
                 {%- endfor %}
@@ -142,7 +142,7 @@
             <p class="hero__eyebrow">{{ lucide_icon('calendar-clock') }}Heute{% if event.beginn %} ab {{ event.beginn_label }}{% endif %} · {{ type_label(event) }}{% if event.is_board_only %} · Nur Vorstand{% endif %}</p>
             <div class="hero__body">
                 <p class="hero__title">{{ restaurant_label(event) }}</p>
-                <p class="hero__meta">{% if event.place_locality %}{{ event.place_locality }} · {% endif %}Organisation {{ event.organisator.display_name }}</p>
+                <p class="hero__meta">{% if event.place_locality %}{{ event.place_locality }} · {% endif %}Organisation {{ event.organisator.display_spirit_rufname }}</p>
                 <p class="hero__status">
                     {%- if not joined_ok %}Vor deinem Beitritt, keine Teilnahme möglich.
                     {%- elif organizes and not (mine and mine.responded_at and not mine.teilnahme) %}Du organisierst dieses Event.
@@ -210,7 +210,7 @@
                                         <label class="form-field__label" for="archive-org">Organisator</label>
                                         <select id="archive-org" name="organisator_id" class="form-field__select">
                                             <option value="">Alle</option>
-                                            {% for m in organizers %}<option value="{{ m.id }}" {% if m.id == selected_organizer_id %}selected{% endif %}>{{ m.display_name }}</option>{% endfor %}
+                                            {% for m in organizers %}<option value="{{ m.id }}" {% if m.id == selected_organizer_id %}selected{% endif %}>{{ m.display_spirit_rufname }}</option>{% endfor %}
                                         </select>
                                     </div>
                                     <div class="form-field">
@@ -282,7 +282,7 @@
                             <label class="form-field__label" for="stats-org">Organisator</label>
                             <select id="stats-org" name="organisator_id" class="form-field__select" data-autosubmit>
                                 <option value="">Alle</option>
-                                {% for m in organizers %}<option value="{{ m.id }}" {% if m.id == stats_organizer_id %}selected{% endif %}>{{ m.display_name }}</option>{% endfor %}
+                                {% for m in organizers %}<option value="{{ m.id }}" {% if m.id == stats_organizer_id %}selected{% endif %}>{{ m.display_spirit_rufname }}</option>{% endfor %}
                             </select>
                         </div>
                         <noscript><button type="submit" class="btn btn--outline">Anzeigen</button></noscript>

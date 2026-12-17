@@ -44,7 +44,7 @@
                     </div>
                     <div class="info-row">
                         <span class="info-row__label">Eingereicht von</span>
-                        <span class="info-row__value">{{ receipt.uploader.display_name if receipt.uploader else '–' }}</span>
+                        <span class="info-row__value">{{ receipt.uploader.display_spirit_rufname if receipt.uploader else '–' }}</span>
                     </div>
                     {% if receipt.comment %}
                     <div class="info-row">

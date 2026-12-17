@@ -11,7 +11,7 @@
 
 {% block content %}
 <div class="container">
-    {% set _page_title %}2FA zurücksetzen · {{ member.display_name_with_spirit }}{% endset %}
+    {% set _page_title %}2FA zurücksetzen · {{ member.display_spirit_rufname }}{% endset %}
     {{ page_header(_page_title, icon='shield-off', back_url=url_for('admin.member_security_overview', member_id=member.id), back_label='Zurück zur Sicherheitsübersicht') }}
     
     <div class="page-content">
@@ -28,7 +28,7 @@
                 <div class="card-section card-section--subtle">
                     <div class="card-section__header"><h3 class="card-section__title">Mitglied-Informationen</h3></div>
                     <div class="card-section__body">
-                        <div class="info-row"><span class="info-row__label">Name</span><span class="info-row__value">{{ member.display_name_with_spirit }}</span></div>
+                        <div class="info-row"><span class="info-row__label">Name</span><span class="info-row__value">{{ member.display_spirit_rufname }}</span></div>
                         <div class="info-row"><span class="info-row__label">E-Mail</span><span class="info-row__value">{{ member.email }}</span></div>
                         <div class="info-row"><span class="info-row__label">Status</span><span class="info-row__value">{% if member.is_active %}<span class="chip chip--success">Aktiv</span>{% else %}<span class="chip chip--danger">Inaktiv</span>{% endif %}</span></div>
                         <div class="info-row"><span class="info-row__label">Rolle</span><span class="info-row__value">{% if member.role.value == 'admin' %}<span class="chip chip--accent">Admin</span>{% else %}<span class="chip chip--info">Mitglied</span>{% endif %}</span></div>

@@ -62,7 +62,7 @@ class OnboardingService:
             db.session.rollback()
             return 'obsolete'
         member_id = member.id
-        email, name = row.recipient_email, member.display_name
+        email, name = row.recipient_email, member.anrede_name
         valid = (row.delivery_status == 'pending' and member.is_active
                  and OnboardingService.matches(member, row) and row.used_at is None
                  and row.expires_at > datetime.utcnow()

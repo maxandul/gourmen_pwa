@@ -32,12 +32,12 @@
                     {% set field = 'esstyp_' ~ part.id %}
                     {% set selected_kind = values.get(field, part.esstyp.value if part.esstyp else '') %}
                     <tr>
-                        <th scope="row">{{ part.member.display_name }}</th>
+                        <th scope="row">{{ part.member.display_spirit_rufname }}</th>
                         <td>{{ 'Offen' if part.teilnahme is none else ('Zugesagt' if part.teilnahme else 'Abgesagt') }}</td>
-                        <td><label class="sr-only" for="{{ attendance_field }}">Anwesenheit {{ part.member.display_name }}</label><select class="form-field__select" id="{{ attendance_field }}" name="{{ attendance_field }}">
+                        <td><label class="sr-only" for="{{ attendance_field }}">Anwesenheit {{ part.member.display_spirit_rufname }}</label><select class="form-field__select" id="{{ attendance_field }}" name="{{ attendance_field }}">
                             {% if selected_attendance not in ['present','absent'] %}<option value="{{ selected_attendance }}" selected>{{ selected_attendance }} (ungültig)</option>{% endif %}
                             <option value="present" {% if selected_attendance == 'present' %}selected{% endif %}>Anwesend</option><option value="absent" {% if selected_attendance == 'absent' %}selected{% endif %}>Abwesend</option></select></td>
-                        <td><label class="sr-only" for="{{ field }}">Ess-Typ {{ part.member.display_name }}</label><select class="form-field__select" id="{{ field }}" name="{{ field }}"><option value="">Bitte wählen</option>{% if selected_kind and selected_kind not in ['SPARSAM','NORMAL','ALLIN'] %}<option value="{{ selected_kind }}" selected>{{ selected_kind }} (ungültig)</option>{% endif %}{% for value, label in kinds %}<option value="{{ value }}" {% if selected_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+                        <td><label class="sr-only" for="{{ field }}">Ess-Typ {{ part.member.display_spirit_rufname }}</label><select class="form-field__select" id="{{ field }}" name="{{ field }}"><option value="">Bitte wählen</option>{% if selected_kind and selected_kind not in ['SPARSAM','NORMAL','ALLIN'] %}<option value="{{ selected_kind }}" selected>{{ selected_kind }} (ungültig)</option>{% endif %}{% for value, label in kinds %}<option value="{{ value }}" {% if selected_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
                     </tr>
                     {% endfor %}
                     </tbody>

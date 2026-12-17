@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : rawSeries;
 
       const dataset = {
-        label: `${member.spirit_animal} ${member.display_name}`,
+        label: member.label,
         data: chartValues,
         borderColor: color,
         backgroundColor: `${color}20`,

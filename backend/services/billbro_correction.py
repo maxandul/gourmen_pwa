@@ -29,6 +29,20 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
 
 
+def state_digest(state):
+    """Hash des Abrechnungszustands ohne Anzeigenamen.
+
+    Die Namen bleiben im gespeicherten Zustand (Verlauf zeigt die Namen von damals),
+    eine reine Aenderung von Rufname oder Spirit Animal laesst aber keine Vorschau
+    und keinen Entwurf veralten.
+    """
+    bare = dict(state)
+    for key in ('members', 'eligible_members'):
+        if key in bare:
+            bare[key] = [{k: v for k, v in row.items() if k != 'name'} for row in bare[key]]
+    return digest(bare)
+
+
 def record(obj):
     def value(raw):
         if isinstance(raw, Enum): return raw.value
@@ -102,10 +116,10 @@ class BillBroCorrectionService:
         db.session.expire(event, ['participations'])
         state = dict(event=record(event), participations=[record(p) for p in parts], claims=[record(c) for c in claims],
                      years=[record(y) for y in years],
-                     members=[dict(id=p.member_id, name=p.member.display_name, active=p.member.is_active) for p in parts],
+                     members=[dict(id=p.member_id, name=p.member.display_spirit_rufname, active=p.member.is_active) for p in parts],
                      history=[r.id for r in BillBroCorrection.query.filter_by(event_id=event.id).order_by(BillBroCorrection.id)])
         eligible = event.eligible_members_query().order_by('id').all()
-        state['eligible_members'] = [dict(id=m.id, name=m.display_name) for m in eligible]
+        state['eligible_members'] = [dict(id=m.id, name=m.display_spirit_rufname) for m in eligible]
         return event, cls.candidates(event, parts), claims, years, state
 
     @staticmethod
@@ -207,13 +221,13 @@ class BillBroCorrectionService:
         proposed = cls.proposal(form, event.rechnungsbetrag_rappen, parts)
         old_shares, shares = cls.validate(event, parts, claims, years, proposed)
         token = cls.serializer().dumps(dict(actor=actor.id, generation=actor.auth_generation,
-            event=event.id, before=digest(state), proposed=proposed, nonce=uuid4().hex))
+            event=event.id, before=state_digest(state), proposed=proposed, nonce=uuid4().hex))
         ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice']) if cls.ggl_changes(event, parts, proposed) else None
         return dict(token=token, proposed=proposed, old_invoice=event.rechnungsbetrag_rappen, old_total=event.gesamtbetrag_rappen,
-                    ggl_rows=[dict(name=p.member.display_name, before=dict(rank=p.rank, points=p.points, diff_amount_rappen=p.diff_amount_rappen), after=ggl[p.id]) for p in parts] if ggl is not None else [],
+                    ggl_rows=[dict(name=p.member.display_spirit_rufname, before=dict(rank=p.rank, points=p.points, diff_amount_rappen=p.diff_amount_rappen), after=ggl[p.id]) for p in parts] if ggl is not None else [],
                     old_paid_by=event.bill_paid_by.value if event.bill_paid_by else None,
                     old_payer=event.bill_payer_member_id,
-                    rows=[dict(id=p.member_id, name=p.member.display_name, before_attending=p.billbro_attending, after_attending=proposed['attendance'][str(p.id)], rsvp=p.teilnahme, before_type=p.esstyp.value if p.esstyp else '–', after_type=proposed['types'].get(str(p.id), p.esstyp.value if p.esstyp else '–'), before=old_shares.get(p.member_id, 0), after=shares.get(p.member_id, 0),
+                    rows=[dict(id=p.member_id, name=p.member.display_spirit_rufname, before_attending=p.billbro_attending, after_attending=proposed['attendance'][str(p.id)], rsvp=p.teilnahme, before_type=p.esstyp.value if p.esstyp else '–', after_type=proposed['types'].get(str(p.id), p.esstyp.value if p.esstyp else '–'), before=old_shares.get(p.member_id, 0), after=shares.get(p.member_id, 0),
                                before_claim=next((c.expected_rappen for c in claims if c.member_id == p.member_id), 0),
                                after_claim=shares.get(p.member_id, 0) if p.member_id != proposed['payer'] else 0) for p in parts])
 
@@ -260,7 +274,7 @@ class BillBroCorrectionService:
                 existing_id = existing.id
                 db.session.rollback()
                 return existing_id, False
-            if digest(before) != payload['before']:
+            if state_digest(before) != payload['before']:
                 raise CorrectionError('Stand wurde seit der Vorschau geändert. Neu vorbereiten; nichts wurde überschrieben.')
             proposed = payload['proposed']
             cls.validate(event, parts, claims, years, proposed)

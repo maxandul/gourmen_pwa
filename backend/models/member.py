@@ -111,30 +111,23 @@ class Member(db.Model, UserMixin):
     
     @property
     def full_name(self):
-        """Get full name"""
-        return f"{self.vorname} {self.nachname}"
-    
+        """Buergerlicher Name (Vorname Nachname) – nur fuer die Ausnahmen in docs/DOMAIN.md."""
+        return ' '.join(p for p in ((self.vorname or '').strip(), (self.nachname or '').strip()) if p)
+
     @property
-    def display_name(self):
-        """Get display name (rufname or full name)"""
-        return self.rufname or self.full_name
-    
-    @property
-    def display_name_with_spirit(self):
-        """Get display name with spirit animal prefix"""
-        name = self.display_name
-        if self.spirit_animal:
-            return f"{self.spirit_animal} {name}"
-        return name
+    def anrede_name(self):
+        """Anrede in E-Mails: Rufname, sonst Vorname, sonst buergerlicher Name (ohne Spirit Animal)."""
+        return (self.rufname or '').strip() or (self.vorname or '').strip() or self.full_name
 
     @property
     def display_spirit_rufname(self):
-        """Fließtext: Spirit + Rufname (sonst Vorname, sonst bisheriger Anzeigename)."""
-        name = (self.rufname or '').strip() or (self.vorname or '').strip() or self.display_name
+        """Standard-Anzeige eines Mitglieds ueberall in der App: Spirit Animal + Rufname.
+
+        Ohne Rufname gilt der Vorname, ohne Spirit Animal steht nur der Name.
+        """
+        name = self.anrede_name
         sp = (self.spirit_animal or '').strip()
-        if sp:
-            return f'{sp} {name}'.strip()
-        return name
+        return f'{sp} {name}'.strip() if sp else name
     
     def set_password(self, password):
         """Set password hash"""

@@ -197,7 +197,7 @@ def _booking_form_with_choices(fy: FiscalYear, obj=None) -> BookingForm:
         for e in _events_for_year(fy)
     ]
     form.member_id.choices = [(0, '–')] + [
-        (m.id, m.display_name_with_spirit)
+        (m.id, m.display_spirit_rufname)
         for m in Member.query.filter_by(is_active=True)
         .order_by(Member.vorname, Member.nachname)
         .all()
@@ -1178,7 +1178,7 @@ def claim_settle(claim_id: int):
     try:
         claim = AccountingService.settle_claim(claim_id, waive=waive)
         flash(
-            f'Posten «{claim.type_display}» von {claim.member.display_name} '
+            f'Posten «{claim.type_display}» von {claim.member.display_spirit_rufname} '
             f'als {"erlassen" if waive else "beglichen"} markiert.',
             'success',
         )
