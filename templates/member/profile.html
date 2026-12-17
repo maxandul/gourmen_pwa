@@ -15,7 +15,7 @@
     
     <div class="page-content">
         {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'profile') %}
-        <div class="tabs tabs--panel">
+        <div class="tabs tabs--panel tabs--flat">
             <nav class="tabs__nav" role="tablist">
                 <a href="{{ url_for('member.profile', tab='profile') }}"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'profile' else '' }}"
