@@ -1,8 +1,9 @@
 # UX-3 Dashboard und GGL: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Empfehlungen G1–G13 vom Nutzer bestätigt (18.12.2026, «wie empfohlen»).**
-Branch `claude/ux3-dashboard-ggl`. Neu dazu: Teilnahmepunkte ab 2027 (3 Punkte) und
-Diagrammwahl GGL über die Musterseite (G11 wieder offen, Abschnitt 24).
+Stand: 18.12.2026. **Bestätigt.** Empfehlungen G1–G13 vom Nutzer «wie empfohlen»
+(18.12.2026); Musterseite Abschnitte 22–24 «wie empfohlen» (18.12.2026): «Zu erledigen»
+als Liste (Variante B), Saisonwahl sichtbar, GGL-Verlauf mit den Diagrammen A und B.
+Teilnahmepunkte ab 2027: 3 Punkte. Branch `claude/ux3-dashboard-ggl`.
 
 ## Seiten des Bereichs
 
@@ -36,15 +37,17 @@ geben (Grundlage: 2026 im Schnitt 6.8 Tippende). Saison 2026 unverändert.
 ## Kernaussagen je Seite
 
 **Dashboard.** Am Eventtag steht oben derselbe Hero wie auf Events. «Zu erledigen»
-zeigt alle eigenen fälligen Aufgaben, auch den offenen Betrag und die Bewertung,
-sonst «Alles erledigt.». Die vier Info-Kacheln bleiben, aber ohne «TBD». Die
+zeigt alle eigenen fälligen Aufgaben als Liste (Listenzeile wie bei Events), auch den
+offenen Betrag (Einzelposten aufklappbar darunter) und die Bewertung, sonst
+«Alles erledigt.». Die vier Info-Kacheln bleiben, aber ohne «TBD». Die
 GGL-Kachel zeigt «Rang 3 von 11» und die Punkte.
 
 **GGL.** Die Saison ist ein sichtbares Auswahlfeld statt einer Klappe. Performance
 zeigt vier Kacheln und eine kurze Geschichte (zuerst du, dann Saisonrekorde). Die
 Tabelle wird die Rangliste der Musterseite (Pokal, wischen, sortieren). Der Verlauf
-zeigt zwei ruhige Linien-Diagramme: du in Orange, die Spitze kräftig, alle anderen
-dünn grau, ohne Card und ohne Vollbild, mit «Werte als Tabelle».
+zeigt zwei Diagramme ohne Card und ohne Vollbild: «Punkte im Verlauf» als Linie (du in
+Orange, die Spitze kräftig, alle anderen dünn grau, mit «Werte als Tabelle») und
+«Ø daneben je Schätzung» als Balken je Person (kleiner ist besser).
 
 ## Wo die Bausteine herkommen
 
@@ -55,8 +58,8 @@ dünn grau, ohne Card und ohne Vollbild, mit «Werte als Tabelle».
 | Geschichte aus den Zahlen `.number-story` | entschieden 13.12. | GGL Performance (löst `.metrics-insight-panel` ab) |
 | Rangliste mit vielen Spalten (Musterseite 17) | entschieden 13.12. | GGL Tabelle (löst `.ggl-ranking-table` ab) |
 | Diagramm «viele Personen» `.chart-panel`, `.chart-legend` | entschieden 13.12. | GGL Verlauf (löst Cards und Vollbild ab) |
-| Sichtbare Auswahl `.stats-filter` | im Einsatz seit UX-2 (Event-Statistik), nicht auf der Musterseite | GGL Saison; **neu als Beispiel auf die Musterseite** (Abschnitt 23) |
-| «Zu erledigen» und «Zur Info» des Dashboards (`.dashboard-intent-tile`, `.dashboard-info-tile`) | nie auf der Musterseite entschieden | **neu als Beispiel auf die Musterseite** (Abschnitt 22) mit allen Zuständen |
+| Sichtbare Auswahl `.stats-filter` | im Einsatz seit UX-2 (Event-Statistik), entschieden 18.12. (Musterseite 23) | GGL Saison |
+| «Zu erledigen» und «Zur Info» des Dashboards | entschieden 18.12. (Musterseite 22): Aufgaben als `.item-list`, offene Posten in `.disclosure-group`, Info weiter `.dashboard-info-tile` | Dashboard; `.dashboard-intent-tile` entfällt |
 | Vergleichsperson im Verlauf | offen seit 13.12. («kann dazukommen») | nur nach G12 |
 
 ## Ohne Frage umgesetzt (Muss: Regel, Fehler oder Barriere)
@@ -80,14 +83,13 @@ ohne Bedarf (A-016).
 | G8 | Tab «Spielverlauf» heisst künftig «Verlauf»? | Ja |
 | G9 | Performance: vier Kacheln (Rang, Punkte, Ø Punkte, gewertet) und Geschichte «Du» / «Saison» mit Saisonrekorden? | Ja |
 | G10 | Tabelle als Rangliste nach Musterseite 17; Ausgetretene ohne Zusatz; Mitglieder ohne Punkte am Ende mit «–»? | Ja |
-| G11 | **Wieder offen (18.12.):** wegen der Teilnahmepunkte Auswahl auf der Musterseite, Abschnitt 24. Ursprüngliche Frage: Verlauf mit zwei Diagrammen («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
+| G11 | **Entschieden 18.12. auf der Musterseite (Abschnitt 24, A und B):** «Punkte im Verlauf» (Linie) und «Ø daneben je Schätzung» (Balken je Person), weil ab 2027 die Punkte auch durch Dabeisein steigen. Ursprüngliche Frage: Verlauf mit zwei Diagrammen («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
 | G12 | Eine **Vergleichsperson** wählen können (dritte hervorgehobene Linie)? | Nein, vorerst nicht: die Werte-Tabelle zeigt alle; bei Wunsch später als Auswahl über dem Diagramm |
 | G13 | Diagrammbibliothek weiter vom CDN laden (lokal ausliefern als eigener technischer Schritt für Events, GGL und Buchhaltung)? | Ja, nicht in UX-3 |
 
 ## Nächste Schritte
 
-1. Durchsicht dieser Übersicht und der beiden Steckbriefe durch den Nutzer.
-2. Musterseite: Abschnitte 22 (Startseite: Zu erledigen und Zur Info, Varianten A/B),
-   23 (Saisonwahl sichtbar) und 24 (GGL-Diagramme A–D) als Beispiele; Entscheid.
+1. ~~Durchsicht dieser Übersicht und der beiden Steckbriefe durch den Nutzer.~~ Erledigt 18.12.
+2. ~~Musterseite: Abschnitte 22, 23 und 24 als Beispiele; Entscheid.~~ Erledigt 18.12.
 3. Umsetzung auf dem Branch, Tests, Vorher/Nachher (Handy, Computer, hell, dunkel).
 4. Übergabe an die Leitstelle (Staging, Release).

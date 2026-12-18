@@ -1,6 +1,6 @@
 # Seitensteckbrief: Dashboard
 
-Stand: 18.12.2026. **UX-3, Entwurf zur Durchsicht.** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-3, bestätigt 18.12.2026 (wie empfohlen; Musterseite 22: Variante B).** Form wie [Eventdetail](EVENTDETAIL.md).
 Seite: `/dashboard/` (Template `templates/dashboard/index.html`, Route `dashboard.index`).
 Ebene 1, Seitentyp **Startseite** (Konzept 2.1). Fragen tragen die Nummern der
 gemeinsamen Liste in der [Übersicht UX-3](UX3_UEBERSICHT.md).
@@ -21,7 +21,7 @@ Persönlich: Was steht für mich an? Die Seite nach dem Anmelden.
 | Zustand | Anzeige |
 |---|---|
 | Normaltag, nichts offen | Keine Hauptaktion. «Zu erledigen» zeigt einen Satz «Alles erledigt.» |
-| Normaltag, Aufgaben offen | Jede Aufgabe ist eine Zeile mit direktem Ziel (antippen öffnet). Keine Hauptaktion im Seitenkopf. |
+| Normaltag, Aufgaben offen | Jede Aufgabe ist eine Listenzeile (`.item-list`) mit direktem Ziel (antippen öffnet). Keine Hauptaktion im Seitenkopf. |
 | Eventtag | **Hero** oben, genau wie auf Events: Zusagen/Absagen, BillBro oder Zum Event ([G1](UX3_UEBERSICHT.md)). Zwei Events am selben Tag: gestapelt. |
 
 ## 3. Aufbau (Ziel)
@@ -56,7 +56,7 @@ Persönlich: Was steht für mich an? Die Seite nach dem Anmelden.
 | 13 | Kachel «Merch-Status»: Status und Datum der letzten Bestellung oder «TBD» | Sofort; ohne Bestellung «Noch keine Bestellung», Link zum Shop | – |
 | 14 | Abschnitt «Private Betragserinnerungen»: Rückgängig-Knopf, Zeilen, Link «Meine Erinnerungen einschliesslich ausgeblendeter ansehen» – Überschrift steht auch ohne Erinnerungen da | Sofort, aber **nur mit Inhalt** (Erinnerung oder Rückgängig); Link kürzer «Alle Erinnerungen» | Leere Überschrift ist Lärm; der Link bleibt über «Erkunden» erreichbar (G5). |
 | 15 | «Erkunden»: Merch (Shop und Bestellungen), Statistiken (KPIs und Charts) | Sofort; dazu «Private Erinnerungen» als dritte Zeile; Beschreibung «Statistik der Monatsessen» statt «KPIs und Charts» | Konzept 2.1 Punkt 4. Englische Fachwörter vermeiden. |
-| 16 | Kacheln «Zu erledigen» als 2er-Raster (`.dashboard-intent-tile`) | Sofort, Baustein bleibt | Auf der Musterseite gezeigt (Abschnitt 22). |
+| 16 | Kacheln «Zu erledigen» als 2er-Raster (`.dashboard-intent-tile`) | **Ändern:** Liste wie die Listenzeile bei Events (`.item-list`), Betrag bzw. «Antwort offen» rechts; offene Posten als Aufklapper darunter | Entscheid 18.12. auf der Musterseite (Abschnitt 22, Variante B): ruhiger, gleiches Muster wie Events. |
 
 ## 5. Rollen
 

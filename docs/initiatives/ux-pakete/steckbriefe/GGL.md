@@ -1,6 +1,6 @@
 # Seitensteckbrief: GGL (Guessing League)
 
-Stand: 18.12.2026. **UX-3, Entwurf zur Durchsicht.** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-3, bestätigt 18.12.2026 (wie empfohlen; Diagramme nach Musterseite 24, A und B).** Form wie [Eventdetail](EVENTDETAIL.md).
 Seite: `/ggl/` mit Tabs Performance / Tabelle / Spielverlauf (Template
 `templates/ggl/index.html`, Route `ggl.index`, Daten `backend/services/ggl_rules.py`,
 Diagramme `static/js/v2/ggl-season.js`). `/ggl/season/<jahr>` leitet um.
@@ -41,10 +41,10 @@ wählen, Tabelle sortieren, Werte als Tabelle aufklappen.
    nach vorne, beste und schwächste Schätzung), dann Rekorde der Saison (G9).
 5. **Tabelle:** Rangliste nach Musterseite 17 (Pokal, Name bleibt stehen,
    seitlich wischen, jede Wertspalte sortierbar, eigene Zeile mit Fläche) (G10).
-6. **Verlauf:** zwei Diagramme ohne Card, je mit Titel, Einheit/Zeitraum, Legende
-   und «Werte als Tabelle»: Punkte im Verlauf (Summe nach jedem Monatsessen) und
-   Ø daneben im Verlauf. Nur du (Orange) und die Spitze hervorgehoben, alle anderen
-   dünn und grau. Kein Vollbild (G11, G12).
+6. **Verlauf:** zwei Diagramme ohne Card, je mit Titel und Einheit/Zeitraum, kein
+   Vollbild (G11, G12): «Punkte im Verlauf» (Summe nach jedem Monatsessen, Linie, du
+   Orange, die Spitze kräftig, alle anderen dünn grau, Legende, «Werte als Tabelle»)
+   und «Ø daneben je Schätzung» (Balken je Person, sortiert, kleiner ist besser).
 
 ## 4. Infoliste
 
@@ -67,7 +67,7 @@ wählen, Tabelle sortieren, Werte als Tabelle aufklappen.
 | 15 | Tabelle: Ausgetretene mit Punkten (neu seit 18.12.) | Sofort, normal in der Liste | Entscheid 18.12. (A-040). Kein Zusatz «ausgetreten» (G10). |
 | 16 | Leer: blaue Meldung «Noch keine Daten für Saison 2026 verfügbar.» | Sofort, als ruhiger Satz ohne Meldungskasten | Konzept 4. |
 | 17 | Verlauf: Card «Ranking» mit Vollbild-Knopf, Linie «kumulierte Punkte», 15 bunte Farben, Zahlen an den Punkten, Diagramm auf dem Handy seitlich scrollbar (zeigt nur Feb/Mär) | **Ändern:** «Punkte im Verlauf», ohne Card, ohne Vollbild, feste Höhe, ganze Saison sichtbar, du Orange, Spitze stark, alle anderen dünn grau, Legende, «Werte als Tabelle» (G11) | Entscheid 13.12. (Musterseite 11, «viele Personen»); Grundsatz 19: keine Card um Diagramme. Erledigt A-016 für die GGL, weil der Dialog wegfällt. |
-| 18 | Verlauf: Card «Differenz» (Entwicklung Ø Schätzdifferenz, umgekehrte Achse) | **Ändern:** «Ø daneben im Verlauf» im gleichen Muster, Achse normal (kleiner = besser, Satz darunter) | Gleiches Muster wie 17. |
+| 18 | Verlauf: Card «Differenz» (Entwicklung Ø Schätzdifferenz, umgekehrte Achse) | **Ändern:** «Ø daneben je Schätzung» als Balken je Person (`.bar-list`), sortiert, «kleiner ist besser» unter dem Titel | Entscheid 18.12. (Musterseite 24, B): beantwortet «Wer schätzt am genausten?», unabhängig von Teilnahmepunkten; elf Linien für einen Schnitt sind unruhig. |
 | 19 | Hinweis «Mobile: Tippe auf eine Linie, um Tooltips zu togglen.» | Weg | Englisch; die Werte stehen in der Tabelle darunter. |
 | 20 | Monatsnamen der Achse englisch («Mar», «May», «Oct») | Sofort: Datum «10.3.» | Deutsch. |
 | 21 | Rang je Event im Verlauf (versteckt, nur für Sortierung) | Sofort, seit 18.12. der gespeicherte Event-Rang | Event, Tabelle und Verlauf stimmen überein. |
