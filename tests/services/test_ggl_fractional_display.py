@@ -45,6 +45,8 @@ def test_fractional_totals_ties_and_original_personal_page(
     finally:
         template_rendered.disconnect(capture, app)
     assert response.status_code == 200
-    assert contexts[-1]['current_stats']['rank'] == expected_ranks[-1]
-    assert contexts[-1]['performance_context']['user_points'] == expected_points[-1]
-    assert f'>{expected_ranks[-1]}</span>' in response.text
+    assert contexts[-1]['performance']['rank'] == expected_ranks[-1]
+    assert contexts[-1]['performance']['user_points'] == expected_points[-1]
+    # Kachel «Rang» (UX-3): Rang, dann «von n»; Punkte ohne «.0»
+    assert f'>{expected_ranks[-1]} <span class="metric-tile__unit">von' in response.text
+    assert f'>{GGLService.format_points(expected_points[-1])}</dd>' in response.text
