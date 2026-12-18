@@ -1,0 +1,18 @@
+{# Zeile eines Hubs bzw. einer Detailseite (.settings-nav__row, docs/UI.md 5.5).
+   status: kurzer Wert rechts (z. B. «2 offen», «hinterlegt»); status_open hebt ihn hervor,
+   wenn etwas zu tun ist (Konzept 2.2). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{% macro nav_row(href, icon, label, description=None, status=None, status_open=False) -%}
+<li>
+    <a href="{{ href }}" class="settings-nav__row">
+        <span class="settings-nav__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+        <span class="settings-nav__meta">
+            <span class="settings-nav__label">{{ label }}</span>
+            {% if description %}<span class="settings-nav__description">{{ description }}</span>{% endif %}
+        </span>
+        {% if status %}<span class="settings-nav__status{{ ' settings-nav__status--open' if status_open else '' }}">{{ status }}</span>{% endif %}
+        {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
+    </a>
+</li>
+{%- endmacro %}

@@ -545,7 +545,7 @@ def admin_resync():
     except DriveError as exc:
         current_app.logger.error("Drive-Resync fehlgeschlagen: %s", exc, exc_info=True)
         flash("Drive-Re-Sync fehlgeschlagen. Bitte Logs prüfen.", "error")
-        return redirect(url_for("admin.index"))
+        return redirect(url_for("docs.index"))
 
     if report.total_changes == 0:
         flash("Drive-Re-Sync fertig: alles war bereits konsistent.", "success")
@@ -557,7 +557,7 @@ def admin_resync():
             f"{report.orphans_removed} verwaiste Einträge bereinigt.",
             "success",
         )
-    return redirect(url_for("admin.index"))
+    return redirect(url_for("docs.index"))
 
 
 @bp.route('/classify/<drive_id>', methods=['GET', 'POST'])

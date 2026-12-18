@@ -96,59 +96,8 @@ def verein_member_required(f):
 @login_required
 @verein_member_required
 def index():
-    """Admin dashboard overview"""
-    from backend.models.event import Event
-    from backend.models.audit_event import AuditEvent
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    from datetime import datetime
-    from sqlalchemy import func
-    
-    # Member statistics
-    members_count = Member.query.filter_by(is_active=True).count()
-    admins_count = Member.query.filter_by(role=Role.ADMIN, is_active=True).count()
-    
-    # Event statistics
-    upcoming_events_count = Event.query.filter(Event.datum >= datetime.now()).count()
-    
-    # Current season (aktuelle Saison berechnen)
-    current_year = datetime.now().year
-    current_month = datetime.now().month
-    # Saison läuft von September bis August
-    if current_month >= 9:
-        current_season = current_year
-    else:
-        current_season = current_year - 1
-    current_season_events = Event.query.filter_by(season=current_season).count()
-    
-    # Audit events count
-    audit_events_count = AuditEvent.query.count()
-    
-    # Merch statistics
-    active_articles_count = MerchArticle.query.filter_by(is_active=True).count()
-    pending_orders_count = MerchOrder.query.filter_by(status=OrderStatus.BESTELLT).count()
-    
-    # Total revenue (Gesamtumsatz)
-    total_revenue = db.session.query(
-        func.sum(MerchOrder.total_profit_rappen)
-    ).filter(MerchOrder.status == OrderStatus.GELIEFERT).scalar() or 0
-    total_revenue_chf = total_revenue / 100
-    
-    return render_template(
-        'admin/index.html',
-        members_count=members_count,
-        admins_count=admins_count,
-        upcoming_events_count=upcoming_events_count,
-        current_season=current_season,
-        current_season_events=current_season_events,
-        audit_events_count=audit_events_count,
-        active_articles_count=active_articles_count,
-        pending_orders_count=pending_orders_count,
-        drive_tasks=(DriveAccessTask.query.filter(DriveAccessTask.status.in_(OPEN_STATUSES))
-                     .order_by(DriveAccessTask.created_at, DriveAccessTask.id).all()
-                     if current_user.is_admin() else []),
-        total_revenue_chf=total_revenue_chf
-    )
+    """Frueherer Admin-Bereich (UX-4): leitet zum Verein-Hub; Rechte wie bisher."""
+    return redirect(url_for('member.index'))
 
 
 @bp.route('/drive-access/<int:member_id>/retry', methods=['POST'])
@@ -166,7 +115,7 @@ def retry_drive_access(member_id):
     flash('Drive-Aufgaben abgeschlossen.' if success else
           'Drive-Aufgaben bleiben offen. Bitte prüfe die Konfiguration und versuche es erneut.',
           'success' if success else 'warning')
-    return redirect(url_for('admin.index'))
+    return redirect(url_for('admin.member_detail', member_id=member_id))
 
 
 @bp.route('/mail/test')
@@ -212,7 +161,7 @@ def mail_test():
         flash(f"Test-Mail fehlgeschlagen: {result.get('error', 'Unbekannter Fehler')}", 'error')
         current_app.logger.error("Admin Mail-Test fehlgeschlagen: %s", result.get('error'))
 
-    return redirect(url_for('admin.index'))
+    return redirect(url_for('member.index'))
 
 class MemberForm(FlaskForm):
     editing_member_id = None  # Set only by the edit route, never from submitted fields.
@@ -362,8 +311,74 @@ def _commit_member_form(form):
 def members():
     """Admin members list"""
     members = Member.query.order_by(Member.nachname, Member.vorname).all()
-    return render_template('admin/members.html', members=members,
-                           can_read_travel=MemberSensitiveService.can_read_travel(current_user))
+    drive_tasks = []
+    if current_user.is_admin():
+        drive_tasks = (DriveAccessTask.query.filter(DriveAccessTask.status.in_(OPEN_STATUSES))
+                       .order_by(DriveAccessTask.created_at, DriveAccessTask.id).all())
+    by_id = {m.id: m for m in members}
+    return render_template('admin/members.html',
+                           active_members=[m for m in members if m.is_active],
+                           former_members=[m for m in members if not m.is_active],
+                           drive_task_members=[by_id[i] for i in dict.fromkeys(t.member_id for t in drive_tasks)
+                                               if i in by_id])
+
+
+DRIVE_ACTION_LABELS = {'invite': 'Zugang einrichten', 'revoke': 'Zugang entziehen'}
+DRIVE_STATUS_LABELS = {'pending': 'ausstehend', 'failed': 'fehlgeschlagen, weiterhin offen'}
+
+
+@bp.route('/members/<int:member_id>')
+@login_required
+@verein_member_required
+def member_detail(member_id):
+    """Mitglied (UX-4): Angaben fuer alle aktiven Mitglieder, Zugang und Sicherheit nur fuer Admins."""
+    from flask import after_this_request
+
+    member = Member.query.get_or_404(member_id)
+    context = {
+        'member': member,
+        'can_read_travel': MemberSensitiveService.can_read_travel(current_user),
+    }
+    if current_user.is_admin():
+        from backend.models.member_area_grant import MemberAreaGrant
+        from backend.models.member_sensitive import MemberSensitive
+
+        @after_this_request
+        def private_response(response):
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+
+        mfa = MemberMFA.query.filter_by(member_id=member.id).first()
+        events = (AuditEvent.query.filter_by(actor_id=member.id)
+                  .order_by(AuditEvent.at.desc()).limit(10).all())
+        admin_ids = {e.extra_json.get('admin_id') for e in events
+                     if isinstance(e.extra_json, dict) and e.extra_json.get('admin_id')}
+        admins = {m.id: m for m in Member.query.filter(Member.id.in_(admin_ids)).all()} if admin_ids else {}
+        calendar_audit = (AuditEvent.query.filter_by(entity='member', entity_id=member.id,
+                                                     action=AuditAction.CALENDAR_FEED_ENABLED)
+                          .order_by(AuditEvent.at.desc()).first())
+        grants = MemberAreaGrant.query.filter_by(member_id=member.id, revoked_at=None).all()
+        context.update(
+            mfa_active=bool(mfa and mfa.is_totp_enabled),
+            mfa=mfa,
+            unused_backup_codes=sum(1 for code in MFABackupCode.query.filter_by(member_id=member.id)
+                                    if code.is_valid),
+            calendar_active_since=(calendar_audit.at.date() if member.ical_token and calendar_audit else None),
+            sensitive_stored=MemberSensitive.query.filter_by(member_id=member.id).first() is not None,
+            grant_labels=[AreaPermissionService.SCOPES.get(g.scope, g.scope) for g in grants],
+            invitation=OnboardingService.latest(member.id),
+            recovery_count=AuthToken.query.filter(
+                AuthToken.member_id == member.id,
+                AuthToken.purpose.in_([AuthTokenPurpose.PASSWORD_RESET, AuthTokenPurpose.MFA_RESET])).count(),
+            recent_events=events,
+            event_admins=admins,
+            drive_tasks=(DriveAccessTask.query.filter(DriveAccessTask.member_id == member.id,
+                                                      DriveAccessTask.status.in_(OPEN_STATUSES))
+                         .order_by(DriveAccessTask.created_at, DriveAccessTask.id).all()),
+            drive_action_labels=DRIVE_ACTION_LABELS,
+            drive_status_labels=DRIVE_STATUS_LABELS,
+        )
+    return render_template('admin/member_detail.html', **context)
 
 
 
@@ -456,7 +471,7 @@ def create_member():
             flash('Mitglied erstellt. Die Einladung wurde vom Maildienst angenommen.', 'success')
         else:
             flash('Mitglied erstellt. Einladungsversand nicht bestätigt; bitte den Einladungsstatus prüfen.', 'warning')
-        return redirect(url_for('admin.members'))
+        return redirect(url_for('admin.member_detail', member_id=member.id))
     
     return render_template('admin/create_member.html', form=form)
 
@@ -608,26 +623,10 @@ def edit_member(member_id):
             SecurityService.log_audit_event(
                 AuditAction.ADMIN_EDIT_MEMBER, 'member', member.id
             )
-            flash('Mitglied erfolgreich bearbeitet', 'success')
-            return redirect(url_for('admin.members'))
+            flash('Mitglied gespeichert.', 'success')
+            return redirect(url_for('admin.member_detail', member_id=member.id))
 
-    cal_audit = (
-        AuditEvent.query.filter_by(
-            entity='member',
-            entity_id=member.id,
-            action=AuditAction.CALENDAR_FEED_ENABLED,
-        )
-        .order_by(AuditEvent.at.desc())
-        .first()
-    )
-    calendar_feed_active_since = cal_audit.at.date() if cal_audit else None
-
-    return render_template(
-        'admin/edit_member_enhanced.html',
-        form=form,
-        member=member,
-        calendar_feed_active_since=calendar_feed_active_since,
-    )
+    return render_template('admin/edit_member_enhanced.html', form=form, member=member)
 
 @bp.route('/members/<int:member_id>/area-permissions', methods=['GET', 'POST'])
 @login_required
@@ -659,9 +658,11 @@ def member_area_permissions(member_id):
             db.session.rollback()
             flash('Bereichsfreigaben konnten nicht gespeichert werden.', 'error')
     grants = MemberAreaGrant.query.filter_by(member_id=member.id).order_by(MemberAreaGrant.id.desc()).all()
+    # Eigene Zugriffe (Kontomenue > Sicherheit) markieren keinen Bereich (UX-4, Regel 5).
     return render_template('admin/member_area_permissions.html', member=member, form=form,
                            scopes=AreaPermissionService.SCOPES, grants=grants,
-                           active_scopes={g.scope for g in grants if g.revoked_at is None})
+                           active_scopes={g.scope for g in grants if g.revoked_at is None},
+                           nav_area='verein' if current_user.is_admin() else None)
 
 
 @bp.route('/members/<int:member_id>/travel-documents', methods=['GET'])
@@ -747,8 +748,8 @@ def member_sensitive(member_id):
             AuditAction.UPDATE_SENSITIVE_OTHERS, 'member_sensitive', member_id
         )
         
-        flash('Sensible Daten erfolgreich gespeichert', 'success')
-        return redirect(url_for('admin.member_sensitive', member_id=member_id))
+        flash('Sensible Daten gespeichert.', 'success')
+        return redirect(url_for('admin.member_detail', member_id=member_id))
 
 @bp.route('/events/new', methods=['GET', 'POST'])
 @login_required
@@ -838,7 +839,7 @@ def reset_member_2fa(member_id):
             db.session.commit()
             flash(f'2FA für {member.display_spirit_rufname} war nicht aktiviert.', 'info')
         
-        return redirect(url_for('admin.member_security_overview', member_id=member.id))
+        return redirect(url_for('admin.member_detail', member_id=member.id))
     
     return render_template('admin/reset_member_2fa.html', member=member)
 
@@ -846,26 +847,9 @@ def reset_member_2fa(member_id):
 @login_required
 @admin_required
 def member_security_overview(member_id):
-    """Show member security overview"""
-    member = Member.query.get_or_404(member_id)
-    
-    # Get MFA data
-    mfa_data = MemberMFA.query.filter_by(member_id=member.id).first()
-    
-    # Get backup codes info
-    backup_codes = MFABackupCode.query.filter_by(member_id=member.id).all()
-    unused_backup_codes = [code for code in backup_codes if not code.is_used and not code.is_revoked]
-    
-    # Get recent audit events
-    recent_events = AuditEvent.query.filter_by(
-        actor_id=member.id
-    ).order_by(AuditEvent.at.desc()).limit(10).all()
-    
-    return render_template('admin/member_security_overview.html', 
-                         member=member, 
-                         mfa_data=mfa_data,
-                         unused_backup_codes=unused_backup_codes,
-                         recent_events=recent_events)
+    """Fruehere Sicherheitsuebersicht (UX-4): steht jetzt auf dem Mitglied."""
+    Member.query.get_or_404(member_id)
+    return redirect(url_for('admin.member_detail', member_id=member_id))
 
 @bp.route('/temp-password')
 @login_required

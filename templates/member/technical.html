@@ -9,225 +9,178 @@
 {% block title %}Einstellungen – Gourmen{% endblock %}
 
 {% block content %}
+{# Einstellungen (Kontomenue, UX-4 Steckbrief KONTO.md C): Push, Kalender-Abo, App auf dem
+   Homescreen, Technik. Meldungen nach einem Knopf stehen sichtbar direkt darunter (A-119). #}
 <div class="container">
     {{ page_header('Einstellungen', icon='settings') }}
 
     <div class="page-content">
-        <p class="card-description">
-            Hier passt du <strong>App</strong>, <strong>Push</strong> und <strong>Offline</strong> an. Passwort und Zwei-Faktor-Authentifizierung findest du unter Sicherheit.
-        </p>
-
-        <nav class="settings-nav" aria-label="Verwandte Bereiche">
-            <div class="settings-nav__section">
-                <h2 class="settings-nav__section-title">Konto</h2>
-                <ul class="settings-nav__list" role="list">
-                    <li>
-                        <a href="{{ url_for('member.security') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">{{ lucide_icon('shield') }}</span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Sicherheit</span>
-                                <span class="settings-nav__description">Passwort ändern und 2FA verwalten</span>
-                            </span>
-                            {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
-                        </a>
-                    </li>
-                </ul>
-            </div>
-        </nav>
-
-        <div class="card calendar-subscribe-card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('calendar-days') }}
-                    {% if calendar_feed_active %}Vereinskalender{% else %}Vereinskalender abonnieren{% endif %}
-                </h2>
-            </div>
-            <div class="card__body">
-                {% if not calendar_feed_active %}
-                <p class="card-description">
-                    Behalte alle Vereinstermine in deinem persönlichen Kalender – synchron mit der App.
-                </p>
-                <p class="card-description">
-                    Funktioniert mit Apple Calendar, Google Calendar und Outlook.
-                </p>
-                <div class="form-actions">
-                    <button type="button" class="btn btn--primary" id="calendar-feed-enable-btn">
-                        Kalender-Abo aktivieren
+        <div class="flow">
+            <div class="card">
+                <div class="card__header">
+                    <h2 class="card__title">{{ lucide_icon('bell') }}Push-Benachrichtigungen</h2>
+                </div>
+                <div class="card__body flow">
+                    <div id="push-dev-hint" class="alert alert--info" hidden>
+                        <div class="alert__content">
+                            <p class="alert__title">Entwicklungsmodus</p>
+                            <p class="alert__message">
+                                Lokal ist der Service Worker standardmässig aus. Für Push dieselbe URL mit <strong>?pwa_sw=1</strong> aufrufen oder in der Konsole <code>localStorage.setItem('PWA_SW_DEV', '1')</code> ausführen und neu laden.
+                            </p>
+                        </div>
+                    </div>
+                    <dl class="summary-list">
+                        <dt>Auf diesem Gerät</dt><dd id="push-subscription-status">Prüfe …</dd>
+                        <dt>Browser-Berechtigung</dt><dd id="permission-status">Prüfe …</dd>
+                        <dt>Web-Push</dt><dd id="push-status">Prüfe …</dd>
+                    </dl>
+                    <p class="text-secondary" id="push-disabled-message" hidden>
+                        Mit «Benachrichtigungen aktivieren» erlaubst du Benachrichtigungen und meldest dieses Gerät bei Gourmen an.
+                    </p>
+                    <div class="disclosure-group">
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Was kommt per Push?</summary>
+                            <div class="disclosure__content">
+                                <ul>
+                                    <li>Erinnerung drei Wochen vor dem Event (Organisation)</li>
+                                    <li>Erinnerung am Montag vor dem Event (Teilnehmende)</li>
+                                    <li>Erinnerung an Zu- oder Absage</li>
+                                    <li>Erinnerung ans Bewerten</li>
+                                </ul>
+                                <p class="text-secondary">Nur wenn du es erlaubst. Du kannst es jederzeit in den Browser-Einstellungen für diese Website ändern.</p>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+                <div class="card__footer card__footer--wrap">
+                    <button type="button" id="enable-push-btn" class="btn btn--primary" hidden>
+                        {{ lucide_icon('bell') }}
+                        Benachrichtigungen aktivieren
                     </button>
+                    <button type="button" id="sw-test-btn" class="btn btn--outline" hidden>
+                        {{ lucide_icon('radio') }}
+                        Test-Push senden
+                    </button>
+                </div>
+            </div>
+            <div id="push-test-status" class="alert alert--info" role="status" hidden>
+                <div class="alert__content"><p class="alert__message status-text"></p></div>
+            </div>
+        </div>
+
+        <div class="flow">
+            <div class="card calendar-subscribe-card">
+                <div class="card__header">
+                    <h2 class="card__title">{{ lucide_icon('calendar-days') }}Kalender-Abo</h2>
+                </div>
+                {% if not calendar_feed_active %}
+                <div class="card__body flow">
+                    <dl class="summary-list"><dt>Status</dt><dd>Aus</dd></dl>
+                    <p class="text-secondary">Alle Vereinstermine in deinem eigenen Kalender, immer auf dem Stand der App. Funktioniert mit Apple Kalender, Google Kalender und Outlook.</p>
+                </div>
+                <div class="card__footer">
+                    <button type="button" class="btn btn--primary" id="calendar-feed-enable-btn">{{ lucide_icon('calendar-days') }}Kalender-Abo einschalten</button>
                 </div>
                 {% else %}
-                <p class="card-description">Dein persönlicher Link:</p>
-                <div class="calendar-subscribe__url-row">
-                    <input type="text" class="calendar-subscribe__url-input" id="calendar-feed-url" readonly value="{{ calendar_feed_url }}" aria-label="Kalender-Feed-URL">
-                    <button type="button" class="btn btn--outline calendar-subscribe__copy-btn" id="calendar-feed-copy-btn" title="Link kopieren">
-                        {{ lucide_icon('copy', 'icon icon--sm') }}
-                    </button>
+                <div class="card__body flow">
+                    <dl class="summary-list"><dt>Status</dt><dd>Aktiv</dd></dl>
+                    <div class="calendar-subscribe__url-row">
+                        <input type="text" class="calendar-subscribe__url-input" id="calendar-feed-url" readonly value="{{ calendar_feed_url }}" aria-label="Dein persönlicher Kalender-Link">
+                        <button type="button" class="btn btn--outline calendar-subscribe__copy-btn" id="calendar-feed-copy-btn" title="Link kopieren" aria-label="Link kopieren">
+                            {{ lucide_icon('copy', 'icon icon--sm') }}
+                        </button>
+                    </div>
+                    <p class="calendar-subscribe__hint">
+                        Änderungen erscheinen je nach Kalender-App nach einigen Minuten bis zu 24 Stunden. Erinnerungen zu Events kommen per Push.
+                    </p>
                 </div>
                 {% if show_apple_calendar_button %}
-                <div class="form-actions">
-                    <a class="btn btn--primary" id="calendar-feed-webcal-link" href="{{ calendar_webcal_url|e }}">In Apple-Kalender öffnen</a>
+                <div class="card__footer">
+                    <a class="btn btn--primary" id="calendar-feed-webcal-link" href="{{ calendar_webcal_url|e }}">{{ lucide_icon('calendar-days') }}In Apple Kalender öffnen</a>
                 </div>
                 {% endif %}
+                {% endif %}
+            </div>
+
+            {% if calendar_feed_active %}
+            <div class="disclosure-group">
                 <details class="disclosure calendar-subscribe__howto">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down', 'icon') }}
-                        Wie binde ich den Kalender ein?
-                    </summary>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Wie binde ich den Kalender ein?</summary>
                     <div class="disclosure__content">
                         <div class="calendar-subscribe__platform">
-                            <h3 class="calendar-subscribe__platform-title">Apple Calendar (iPhone/iPad/Mac)</h3>
+                            <h3 class="calendar-subscribe__platform-title">Apple Kalender (iPhone, iPad, Mac)</h3>
                             <ol class="calendar-subscribe__steps">
-                                <li>Tippe oben auf <strong>In Apple-Kalender öffnen</strong> – der Kalender öffnet sich automatisch und fragt, ob du das Abo hinzufügen willst.</li>
-                                <li>Auf dem Mac: Kalender öffnen → Ablage → Neues Kalender-Abonnement → Link einfügen.</li>
-                                <li>Bestätige mit <strong>Abonnieren</strong>.</li>
+                                <li>Tippe oben auf <strong>In Apple Kalender öffnen</strong>. Der Kalender fragt, ob du das Abo hinzufügen willst.</li>
+                                <li>Auf dem Mac: Kalender öffnen, Ablage, Neues Kalenderabonnement, Link einfügen.</li>
+                                <li>Mit <strong>Abonnieren</strong> bestätigen.</li>
                             </ol>
                         </div>
                         <div class="calendar-subscribe__platform">
-                            <h3 class="calendar-subscribe__platform-title">Google Calendar</h3>
+                            <h3 class="calendar-subscribe__platform-title">Google Kalender</h3>
                             <ol class="calendar-subscribe__steps">
-                                <li>Kopiere oben den Link.</li>
-                                <li>Öffne <a href="https://calendar.google.com" target="_blank" rel="noopener noreferrer">calendar.google.com</a> am Computer (in der mobilen App geht es nicht).</li>
-                                <li>Links unter <strong>Weitere Kalender</strong> auf das <strong>+</strong> klicken → <strong>Per URL</strong> → Link einfügen → <strong>Kalender hinzufügen</strong>.</li>
-                                <li>Der Vereinskalender erscheint danach auch in der Google-Calendar-App auf deinem Smartphone.</li>
+                                <li>Link oben kopieren.</li>
+                                <li><a href="https://calendar.google.com" target="_blank" rel="noopener noreferrer">calendar.google.com</a> am Computer öffnen (in der Handy-App geht es nicht).</li>
+                                <li>Links bei <strong>Weitere Kalender</strong> auf <strong>+</strong>, dann <strong>Per URL</strong>, Link einfügen, <strong>Kalender hinzufügen</strong>.</li>
+                                <li>Danach erscheint der Vereinskalender auch in der Google-Kalender-App auf dem Handy.</li>
                             </ol>
                         </div>
                         <div class="calendar-subscribe__platform">
                             <h3 class="calendar-subscribe__platform-title">Outlook</h3>
                             <ol class="calendar-subscribe__steps">
-                                <li>Kopiere oben den Link.</li>
-                                <li>In Outlook (Desktop oder Web) → <strong>Kalender hinzufügen</strong> → <strong>Aus dem Internet abonnieren</strong> → Link einfügen.</li>
-                                <li>Auf Outlook.com geht das unter <strong>Kalender hinzufügen → Aus dem Web abonnieren</strong>.</li>
+                                <li>Link oben kopieren.</li>
+                                <li>In Outlook (Programm oder Web): <strong>Kalender hinzufügen</strong>, <strong>Aus dem Internet abonnieren</strong>, Link einfügen.</li>
                             </ol>
                         </div>
                     </div>
                 </details>
-                <p class="calendar-subscribe__hint">
-                    Hinweis: Änderungen erscheinen je nach Kalender-App nach einigen Minuten bis zu 24 Stunden. Erinnerungen zu Events kommen über die App-Push.
-                </p>
-                <div class="calendar-subscribe__actions">
-                    <button type="button" class="btn btn--outline" id="calendar-feed-regenerate-open">
-                        {{ lucide_icon('refresh-cw') }}
-                        Link neu erzeugen
-                    </button>
-                    <button type="button" class="btn btn--outline" id="calendar-feed-disable-open">
-                        {{ lucide_icon('calendar-off') }}
-                        Kalender-Abo deaktivieren
-                    </button>
-                </div>
-                {% endif %}
             </div>
+            <div class="disclosure-group">
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">2</span></summary>
+                    <div class="disclosure__content">
+                        <ul class="more-actions">
+                            <li class="more-actions__item">
+                                <button type="button" class="btn btn--outline btn--sm" id="calendar-feed-regenerate-open">{{ lucide_icon('refresh-cw') }}Link neu erzeugen</button>
+                                <p class="more-actions__text">Der bisherige Link gilt sofort nicht mehr; du fügst den neuen in deinen Kalendern ein.</p>
+                            </li>
+                            <li class="more-actions__item">
+                                <button type="button" class="btn btn--outline btn--sm" id="calendar-feed-disable-open">{{ lucide_icon('calendar-off') }}Kalender-Abo ausschalten</button>
+                                <p class="more-actions__text">Vereinstermine verschwinden aus deinen Kalendern. Beim Wiedereinschalten gibt es einen neuen Link.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </details>
+            </div>
+            {% endif %}
         </div>
 
         <dialog class="calendar-subscribe-dialog" id="calendar-feed-regenerate-dialog" aria-labelledby="cal-regen-title">
             <div class="calendar-subscribe-dialog__panel">
                 <h2 class="calendar-subscribe-dialog__title" id="cal-regen-title">Link neu erzeugen?</h2>
-                <p class="card-description">Dein bisheriger Kalender-Link wird sofort ungültig. Wo immer du ihn schon eingebunden hast (Apple Calendar, Google Calendar, Outlook), musst du den neuen Link nochmal einfügen.</p>
+                <p class="card-description">Dein bisheriger Kalender-Link wird sofort ungültig. Wo du ihn schon eingebunden hast (Apple Kalender, Google Kalender, Outlook), fügst du den neuen Link nochmals ein.</p>
                 <div class="form-actions">
-                    <button type="button" class="btn btn--outline" data-calendar-dialog-close>Abbrechen</button>
+                    <button type="button" class="btn btn--outline" data-calendar-dialog-close autofocus>Abbrechen</button>
                     <button type="button" class="btn btn--primary" id="calendar-feed-regenerate-confirm">Neu erzeugen</button>
                 </div>
             </div>
         </dialog>
         <dialog class="calendar-subscribe-dialog" id="calendar-feed-disable-dialog" aria-labelledby="cal-dis-title">
             <div class="calendar-subscribe-dialog__panel">
-                <h2 class="calendar-subscribe-dialog__title" id="cal-dis-title">Kalender-Abo deaktivieren?</h2>
-                <p class="card-description">Dein Link wird ungültig und Vereinstermine erscheinen nicht mehr in deinem Kalender. Du kannst das Abo jederzeit wieder aktivieren – du bekommst dann allerdings einen neuen Link.</p>
+                <h2 class="calendar-subscribe-dialog__title" id="cal-dis-title">Kalender-Abo ausschalten?</h2>
+                <p class="card-description">Dein Link wird ungültig und Vereinstermine erscheinen nicht mehr in deinem Kalender. Du kannst das Abo jederzeit wieder einschalten und bekommst dann einen neuen Link.</p>
                 <div class="form-actions">
-                    <button type="button" class="btn btn--outline" data-calendar-dialog-close>Abbrechen</button>
-                    <button type="button" class="btn btn--danger" id="calendar-feed-disable-confirm">Deaktivieren</button>
+                    <button type="button" class="btn btn--outline" data-calendar-dialog-close autofocus>Abbrechen</button>
+                    <button type="button" class="btn btn--danger" id="calendar-feed-disable-confirm">Ausschalten</button>
                 </div>
             </div>
         </dialog>
 
-        {# Push zuerst: häufigste Nutzerabsicht #}
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('bell') }}
-                    Push-Benachrichtigungen
-                </h2>
-            </div>
-            <div class="card__body">
-                <p class="card-description">
-                    Erinnerungen zu Events, Zusagen und Ratings – nur wenn du sie erlaubst. Du kannst das jederzeit in den Browser-Einstellungen für diese Website anpassen.
-                </p>
-
-                <div id="push-dev-hint" class="alert alert--info" hidden>
-                    <div class="alert__content">
-                        <div class="alert__title">Entwicklungsmodus</div>
-                        <div class="alert__message">
-                            Lokal ist der Service Worker standardmäßig deaktiviert. Für Push dieselbe URL mit <strong>?pwa_sw=1</strong> aufrufen oder in der Konsole <code>localStorage.setItem('PWA_SW_DEV', '1')</code> ausführen und neu laden.
-                        </div>
-                    </div>
-                </div>
-
-                <div id="push-enabled-message" hidden>
-                    <div class="alert alert--success">
-                        <div class="alert__content">
-                            <div class="alert__title">Push ist aktiv</div>
-                            <div class="alert__message">
-                                Du kannst u.a. erhalten:
-                                <ul>
-                                    <li>3-Wochen-Reminder (Organisatoren)</li>
-                                    <li>Montag-Reminder für Teilnehmer</li>
-                                    <li>Rating-Erinnerungen</li>
-                                    <li>RSVP-Erinnerungen</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="push-disabled-message" hidden>
-                    <div class="alert alert--warning">
-                        <div class="alert__content">
-                            <div class="alert__title">Push ist noch nicht aktiv</div>
-                            <div class="alert__message">Mit einem Tipp auf den Button unten erlaubst du Benachrichtigungen und meldest dieses Gerät bei Gourmen an.</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="info-row">
-                    <span class="info-row__label">Web-Push auf diesem Gerät</span>
-                    <span class="info-row__value" id="push-status">Prüfe …</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Browser-Berechtigung</span>
-                    <span class="info-row__value" id="permission-status">Prüfe …</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Benachrichtigungen im Browser</span>
-                    <span class="info-row__value" id="notification-status">Prüfe …</span>
-                </div>
-            </div>
-            <div class="card__footer card__footer--wrap">
-                <button type="button" id="enable-push-btn" class="btn btn--primary" hidden>
-                    {{ lucide_icon('bell') }}
-                    Benachrichtigungen aktivieren
-                </button>
-                <button type="button" id="sw-test-btn" class="btn btn--outline">
-                    {{ lucide_icon('radio') }}
-                    Test-Push senden
-                </button>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('smartphone') }}
-                    App auf dem Homescreen
-                </h2>
-            </div>
-            <div class="card__body">
-                <p class="card-description">
-                    Installiere Gourmen wie eine normale App: schneller Zugriff und zuverlässigere Push-Zustellung als im reinen Browser-Tab.
-                </p>
+        <section class="flow" aria-labelledby="homescreen-title">
+            <h2 class="flow__title" id="homescreen-title">{{ lucide_icon('smartphone') }}App auf dem Homescreen</h2>
+            <p class="text-secondary">Installiere Gourmen wie eine App: schneller Zugriff und zuverlässigere Push-Zustellung als im Browser-Tab.</p>
+            <div class="disclosure-group">
                 <details class="disclosure">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down', 'icon') }}
-                        iPhone / iPad (Safari)
-                    </summary>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}iPhone / iPad (Safari)</summary>
                     <div class="disclosure__content">
                         <ol class="app-shell-install-banner__steps">
                             <li>Seite in <strong>Safari</strong> öffnen.</li>
@@ -238,79 +191,45 @@
                     </div>
                 </details>
                 <details class="disclosure">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down', 'icon') }}
-                        Android (Chrome)
-                    </summary>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Android (Chrome)</summary>
                     <div class="disclosure__content">
-                        <p class="card-description">
-                            Über den Menüpunkt zur Installation (z.&nbsp;B. «App installieren» oder das Install-Symbol). Nach der Installation ggf. Benachrichtigungen für die App in den Systemeinstellungen prüfen.
-                        </p>
+                        <p>Im Menü «App installieren» (oder das Installieren-Symbol) wählen. Danach in den Systemeinstellungen prüfen, ob die App Benachrichtigungen zeigen darf.</p>
                     </div>
                 </details>
             </div>
-        </div>
+        </section>
 
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('cpu') }}
-                    Technik und Offline
-                </h2>
-            </div>
-            <div class="card__body">
-                <p class="card-description">
-                    Service Worker und Cache steuern Offline-Hilfen und Updates. Meist musst du hier nichts tun – nur bei hartnäckigen Anzeige-Problemen.
-                </p>
+        <section class="flow" aria-labelledby="technik-title">
+            <h2 class="flow__title" id="technik-title">{{ lucide_icon('cpu') }}Technik</h2>
+            <p class="text-secondary">Meist musst du hier nichts tun. Hilft bei hartnäckigen Anzeigeproblemen.</p>
+            <div class="disclosure-group">
                 <details class="disclosure">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down', 'icon') }}
-                        Details und Werkzeuge
-                    </summary>
-                    <div class="disclosure__content">
-                        <div class="info-row">
-                            <span class="info-row__label">App-Version</span>
-                            <span class="info-row__value" id="app-version">Prüfe …</span>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Details und Werkzeuge</summary>
+                    <div class="disclosure__content flow">
+                        <dl class="summary-list">
+                            <dt>App-Version</dt><dd id="app-version">Prüfe …</dd>
+                            <dt>Service Worker</dt><dd id="sw-registration-status">Prüfe …</dd>
+                            <dt>Als App installiert</dt><dd id="pwa-installed">Prüfe …</dd>
+                            <dt>Netzwerk</dt><dd id="offline-status">Prüfe …</dd>
+                            <dt>Cache</dt><dd id="cache-status">Prüfe …</dd>
+                        </dl>
+                        <div class="tool-strip__actions tool-strip__actions--start">
+                            <button type="button" id="sw-diagnose-btn" class="btn btn--outline">
+                                {{ lucide_icon('info') }}
+                                Diagnose anzeigen
+                            </button>
+                            <button type="button" id="sw-cleanup-btn" class="btn btn--outline">
+                                {{ lucide_icon('trash-2') }}
+                                App zurücksetzen
+                            </button>
                         </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Service Worker</span>
-                            <span class="info-row__value" id="sw-registration-status">Prüfe …</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Scope</span>
-                            <span class="info-row__value" id="sw-scope">–</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Als App installiert</span>
-                            <span class="info-row__value" id="pwa-installed">Prüfe …</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Netzwerk</span>
-                            <span class="info-row__value" id="offline-status">Prüfe …</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Cache</span>
-                            <span class="info-row__value" id="cache-status">Prüfe …</span>
-                        </div>
-                        <div class="stack-vertical">
-                            <div class="tool-strip__actions tool-strip__actions--start">
-                                <button type="button" id="sw-diagnose-btn" class="btn btn--primary">
-                                    {{ lucide_icon('info') }}
-                                    Diagnose anzeigen
-                                </button>
-                                <button type="button" id="sw-cleanup-btn" class="btn btn--outline">
-                                    {{ lucide_icon('trash-2') }}
-                                    App zurücksetzen
-                                </button>
-                            </div>
-                            <div id="sw-status" class="update-status" hidden>
-                                <span class="status-text"></span>
-                            </div>
+                        <div id="sw-status" class="alert alert--info" role="status" hidden>
+                            <div class="alert__content"><p class="alert__message status-text"></p></div>
                         </div>
                     </div>
                 </details>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 {% endblock %}
@@ -382,7 +301,6 @@ document.addEventListener('DOMContentLoaded', function() {
         var notificationSpan = document.getElementById('notification-status');
         var permissionSpan = document.getElementById('permission-status');
         var pushSupportSpan = document.getElementById('push-status');
-        var enabledMessage = document.getElementById('push-enabled-message');
         var disabledMessage = document.getElementById('push-disabled-message');
         var enableBtn = document.getElementById('enable-push-btn');
 
@@ -424,16 +342,12 @@ document.addEventListener('DOMContentLoaded', function() {
         try {
             var response = await fetch('/api/push/subscription-status', { credentials: 'same-origin' });
             var data = await response.json();
-
-            if (data.subscribed) {
-                if (enabledMessage) enabledMessage.hidden = false;
-                if (disabledMessage) disabledMessage.hidden = true;
-                if (enableBtn) enableBtn.hidden = true;
-            } else {
-                if (enabledMessage) enabledMessage.hidden = true;
-                if (disabledMessage) disabledMessage.hidden = false;
-                if (enableBtn) enableBtn.hidden = false;
-            }
+            var subscriptionSpan = document.getElementById('push-subscription-status');
+            var testBtn = document.getElementById('sw-test-btn');
+            if (subscriptionSpan) subscriptionSpan.textContent = data.subscribed ? 'Aktiv' : 'Nicht aktiv';
+            if (disabledMessage) disabledMessage.hidden = !!data.subscribed;
+            if (enableBtn) enableBtn.hidden = !!data.subscribed;
+            if (testBtn) testBtn.hidden = !data.subscribed;
         } catch (error) {
             console.error('Error checking push status:', error);
         }

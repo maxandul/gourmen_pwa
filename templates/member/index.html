@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
-{% set _sprite = url_for('static', filename='icons/lucide-sprite.491ba593.svg') %}
+{% from 'partials/_settings_nav.html' import nav_row %}
 
 {% block title %}Verein - Gourmen{% endblock %}
 
@@ -10,158 +10,34 @@
 
     <div class="page-content">
         <div class="settings-nav">
-            <section class="settings-nav__section" aria-labelledby="verein-hub-member">
-                <h2 id="verein-hub-member" class="settings-nav__section-title">Member</h2>
+            <section class="settings-nav__section" aria-labelledby="verein-hub-mine">
+                <h2 id="verein-hub-mine" class="settings-nav__section-title">Für mich</h2>
                 <ul class="settings-nav__list" role="list">
-                    <li>
-                        <a href="{{ url_for('member.merch') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#shirt"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Merch</span>
-                                <span class="settings-nav__description">Shop und Bestellungen</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ url_for('member.receipts') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#receipt"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Meine Belege</span>
-                                <span class="settings-nav__description">Quittungen einreichen und Status verfolgen</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
-                    <li>
-                        {% if config.get('DRIVE_FEATURE_ENABLED') %}
-                        <a href="{{ url_for('docs.index') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#file"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Dokumente</span>
-                                <span class="settings-nav__description">Statuten, Protokolle, Belege, Fotos</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                        {% else %}
-                        <div class="settings-nav__row settings-nav__row--soon" aria-disabled="true">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#file"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Dokumente</span>
-                                <span class="settings-nav__description">Bald verfuegbar</span>
-                            </span>
-                        </div>
-                        {% endif %}
-                    </li>
+                    {{ nav_row(url_for('member.merch'), 'shirt', 'Merch-Shop', 'Artikel bestellen, eigene Bestellungen') }}
+                    {{ nav_row(url_for('member.receipts'), 'receipt', 'Meine Belege', 'Quittungen einreichen und Status verfolgen') }}
+                    {% if config.get('DRIVE_FEATURE_ENABLED') %}
+                    {{ nav_row(url_for('docs.index'), 'file', 'Dokumente', 'Statuten, Protokolle, Belege, Fotos') }}
+                    {% endif %}
                 </ul>
             </section>
 
             <section class="settings-nav__section" aria-labelledby="verein-hub-admin">
-                <h2 id="verein-hub-admin" class="settings-nav__section-title">Vereinsverwaltung</h2>
+                <h2 id="verein-hub-admin" class="settings-nav__section-title">Verwaltung</h2>
                 <ul class="settings-nav__list" role="list">
-                    <li>
-                        <a href="{{ url_for('admin.index') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#layout-dashboard"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Übersicht</span>
-                                <span class="settings-nav__description">Zahlen und Einstieg Admin-Bereich</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ url_for('admin.members') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#id-card"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Mitglieder</span>
-                                <span class="settings-nav__description">Mitgliederliste; Bearbeiten nur für Admins</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
-                    {% if can_manage_merch %}
-                    <li>
-                        <a href="{{ url_for('admin.merch') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#warehouse"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Merch-Verwaltung</span>
-                                <span class="settings-nav__description">Bestellungen und Artikel verwalten</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
+                    {% if current_user.is_admin() %}
+                    {{ nav_row(url_for('admin.members'), 'id-card', 'Mitglieder', 'Verwalten, einladen, Zugänge',
+                               status=(drive_tasks_count ~ (' Drive-Aufgabe' if drive_tasks_count == 1 else ' Drive-Aufgaben')) if drive_tasks_count else None,
+                               status_open=True) }}
+                    {% else %}
+                    {{ nav_row(url_for('admin.members'), 'id-card', 'Mitglieder', 'Kontakte und Angaben') }}
                     {% endif %}
                     {% if can_read_accounting %}
-                    <li>
-                        <a href="{{ url_for('accounting.index') }}" class="settings-nav__row">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#calculator"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">Buchhaltung</span>
-                                <span class="settings-nav__description">Journal, Belege, Budget und Jahresabschluss</span>
-                            </span>
-                            <svg class="icon settings-nav__chevron" viewBox="0 0 24 24" aria-hidden="true">
-                                <use href="{{ _sprite }}#chevron-right"></use>
-                            </svg>
-                        </a>
-                    </li>
+                    {{ nav_row(url_for('accounting.index'), 'calculator', 'Buchhaltung', 'Journal, Belege, Budget und Jahresabschluss') }}
                     {% endif %}
-                    <li>
-                        <div class="settings-nav__row settings-nav__row--soon" aria-disabled="true">
-                            <span class="settings-nav__icon" aria-hidden="true">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <use href="{{ _sprite }}#scroll-text"></use>
-                                </svg>
-                            </span>
-                            <span class="settings-nav__meta">
-                                <span class="settings-nav__label">GV-Protokoll</span>
-                                <span class="settings-nav__description">Coming soon</span>
-                            </span>
-                        </div>
-                    </li>
+                    {% if can_manage_merch %}
+                    {{ nav_row(url_for('admin.merch'), 'warehouse', 'Merch-Verwaltung', 'Bestellungen und Artikel verwalten',
+                               status=(open_orders_count ~ ' offen') if open_orders_count else None, status_open=True) }}
+                    {% endif %}
                 </ul>
             </section>
         </div>

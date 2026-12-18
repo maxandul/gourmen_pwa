@@ -243,8 +243,8 @@
 {%- endmacro %}
 
 {% macro status_message(kind, text) -%}
+{# Wie auf der Seite Einstellungen: ohne Icon, weil pwa.js nur die Variante wechselt. #}
 <div class="alert alert--{{ kind }}" role="status">
-    {{ lucide_icon({'info': 'info', 'success': 'circle-check', 'error': 'circle-alert'}[kind], 'alert__icon') }}
     <div class="alert__content"><p class="alert__message">{{ text }}</p></div>
 </div>
 {%- endmacro %}

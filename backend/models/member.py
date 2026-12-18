@@ -174,6 +174,23 @@ class Member(db.Model, UserMixin):
         }
         return display_names.get(self.nationalitaet, self.nationalitaet)
     
+    FUNKTION_LABELS = {
+        'MEMBER': 'Member',
+        'VEREINSPRAESIDENT': 'Vereinspräsident',
+        'KOMMISSIONSPRAESIDENT': 'Kommissionspräsident',
+        'SCHATZMEISTER': 'Schatzmeister',
+        'MARKETINGCHEF': 'Marketingchef',
+        'REISEKOMMISSAR': 'Reisekommissar',
+        'RECHNUNGSPRUEFER': 'Rechnungsprüfer',
+    }
+
+    @property
+    def funktion_display(self):
+        """Anzeigename der Vereinsfunktion (wie in den Formularen)."""
+        if not self.funktion:
+            return None
+        return self.FUNKTION_LABELS.get(self.funktion.value, self.funktion.value)
+
     @property
     def zimmerwunsch_display(self):
         """Get display name for zimmerwunsch"""

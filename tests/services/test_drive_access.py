@@ -181,9 +181,10 @@ def test_admin_deactivation_cancels_invite_and_retains_failed_revoke(app, client
         assert not member.is_active and not member.google_email_verified
         assert DriveAccessTask.query.filter_by(action='invite', status='cancelled').count() == 1
         assert DriveAccessTask.query.filter_by(action='revoke', status='failed').count() == 1
-    response = client.get('/admin/')
+    # UX-4: offene Aufgaben stehen beim Mitglied (vorher Admin-Uebersicht)
+    response = client.get(f'/admin/members/{uid}')
     assert response.status_code == 200
-    assert 'Offene Drive-Aufgaben' in response.text
+    assert 'Drive-Aufgabe' in response.text
     assert 'do not leak' not in response.text
     external.reset_mock(side_effect=True)
     assert client.post(f'/admin/drive-access/{uid}/retry').status_code == 302
@@ -225,10 +226,12 @@ def test_admin_tasks_hidden_from_member_and_get_never_executes(app, client, case
     with app.app_context():
         change(uid)
     login(client, uid)
-    assert 'Offene Drive-Aufgaben' not in client.get('/admin/').text
+    assert 'Drive-Aufgabe' not in client.get(f'/admin/members/{uid}').text
+    assert 'Drive-Aufgabe' not in client.get('/admin/members').text
     assert client.post(f'/admin/drive-access/{uid}/retry').status_code == 403
     login(client, aid)
-    assert 'Offene Drive-Aufgaben' in client.get('/admin/').text
+    assert 'Drive-Aufgabe' in client.get(f'/admin/members/{uid}').text
+    assert 'Drive-Aufgabe offen' in client.get('/admin/members').text
     assert client.get(f'/admin/drive-access/{uid}/retry').status_code == 405
     app.config['WTF_CSRF_ENABLED'] = True
     assert client.post(f'/admin/drive-access/{uid}/retry').status_code == 400
@@ -254,7 +257,7 @@ def test_disabled_feature_preserves_visible_task_and_retry(app, client, case):
         change(uid)
         assert not DriveAccessService.process_member(uid)
     login(client, aid)
-    assert 'Offene Drive-Aufgaben' in client.get('/admin/').text
+    assert 'Drive-Aufgabe' in client.get(f'/admin/members/{uid}').text
     external.assert_not_called()
     app.config['DRIVE_FEATURE_ENABLED'] = True
     assert client.post(f'/admin/drive-access/{uid}/retry').status_code == 302
@@ -290,7 +293,7 @@ def test_valid_csrf_retry_records_actual_admin_and_no_external_details(app, clie
         change(uid)
     app.config['WTF_CSRF_ENABLED'] = True
     login(client, aid)
-    html = client.get('/admin/').text
+    html = client.get(f'/admin/members/{uid}').text
     token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
     external.side_effect = RuntimeError('SECRET_EXTERNAL_RESPONSE')
     response = client.post(f'/admin/drive-access/{uid}/retry', data={'csrf_token': token},

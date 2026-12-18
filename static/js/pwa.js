@@ -3,7 +3,7 @@
  * Verbesserte Version mit modernen Features
  */
 
-const PWA_VERSION = '3.18.0';
+const PWA_VERSION = '3.19.0';
 
 /** Wie lange nach manuellem Schliessen (X) bis Install-/Push-Banner erneut erscheinen. */
 const INSTALL_BANNER_DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -944,8 +944,8 @@ class PWA {
     }
     
     async testPushNotification() {
-        const statusDiv = document.getElementById('sw-status');
-        const statusText = document.querySelector('#sw-status .status-text');
+        const statusDiv = document.getElementById('push-test-status') || document.getElementById('sw-status');
+        const statusText = statusDiv ? statusDiv.querySelector('.status-text') : null;
         
         try {
             this.showUpdateStatus(statusDiv, statusText, 'Push-Benachrichtigung wird gesendet...', 'info');
@@ -1178,18 +1178,27 @@ class PWA {
         }
     }
 
+    // Meldung nach einem Knopf (A-119): ueber das hidden-Attribut zeigen, das die globale
+    // [hidden]-Regel respektiert; Meldungsboxen mit .alert bekommen die passende Variante.
     showUpdateStatus(statusDiv, statusText, message, type) {
         if (!statusDiv || !statusText) return;
-        
+
         statusText.textContent = message;
-        statusDiv.className = `update-status ${type}`;
-        statusDiv.style.display = 'block';
-        
-        // Auto-hide nach 5 Sekunden für Erfolgsmeldungen
+        if (statusDiv.classList.contains('alert')) {
+            const kind = type === 'success' || type === 'error' ? type : 'info';
+            statusDiv.className = `alert alert--${kind}`;
+        } else {
+            statusDiv.className = `update-status ${type}`;
+        }
+        statusDiv.hidden = false;
+        statusDiv.style.display = '';
+
+        clearTimeout(statusDiv._gourmenHideTimer);
+        // Erfolgsmeldungen verschwinden nach 8 Sekunden
         if (type === 'success') {
-            setTimeout(() => {
-                statusDiv.style.display = 'none';
-            }, 5000);
+            statusDiv._gourmenHideTimer = setTimeout(() => {
+                statusDiv.hidden = true;
+            }, 8000);
         }
     }
 
