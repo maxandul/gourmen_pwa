@@ -1191,7 +1191,7 @@ def claim_settle(claim_id: int):
 @login_required
 def claim_confirm(claim_id: int):
     """Retired compatibility endpoint; no private-payment mutation."""
-    return 'Private Zahlungen werden nicht mehr bestaetigt. Die eigene Erinnerung kann im Dashboard aus- oder wieder angezeigt werden.',410
+    return 'Private Zahlungen werden nicht mehr bestaetigt. Betrag und Empfaenger stehen im Event unter BillBro.',410
 
 
 # ---------------------------------------------------------------------------

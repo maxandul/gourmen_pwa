@@ -21,7 +21,8 @@ entscheiden willst. Details je Seite stehen in den vier Steckbriefen.
 | Profil, Sicherheit, Einstellungen | `/member/profile`, `/member/security`, `/member/technical` | 1 / Formular mit Tabs bzw. Hub (Statusgruppen) | [KONTO](KONTO.md) |
 
 Nicht in UX-4: Buchhaltung (UX-5), Merch-Shop und Merch-Verwaltung (UX-6),
-Dokumente (UX-7), Meine Belege und Private Erinnerungen (unverändert).
+Dokumente (UX-7), Meine Belege (unverändert). Private Erinnerungen sind in einem
+eigenen Paket am 18.12.2026 entfernt worden.
 
 ## Kernaussagen je Seite
 

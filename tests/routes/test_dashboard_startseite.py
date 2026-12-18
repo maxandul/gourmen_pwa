@@ -1,7 +1,7 @@
 """Dashboard als Startseite (UX-3, Steckbrief DASHBOARD, bestaetigt 18.12.2026).
 
 - Ohne Aufgaben steht «Alles erledigt.», nie «TBD».
-- Private Betragserinnerungen nur mit Inhalt.
+- Keine privaten Betragserinnerungen mehr (entfernt 18.12.2026).
 - Am Eventtag derselbe Hero wie auf Events; «Nächstes Event» ist dann das naechste
   nach heute, und die Zu-/Absage fuer heute steht nicht doppelt in «Zu erledigen».
 """
@@ -43,8 +43,11 @@ def test_quiet_dashboard_without_tasks_or_placeholders(app, member_client):
     assert 'TBD' not in body
     for sentence in ('Keines geplant', 'Noch keiner', 'Noch keine Punkte', 'Noch keine Bestellung'):
         assert sentence in body
+    # Private Betragserinnerungen sind entfernt (18.12.2026), auch unter «Erkunden».
     assert 'Private Betragserinnerungen' not in body
-    assert 'Private Erinnerungen' in body  # bleibt ueber «Erkunden» erreichbar
+    assert 'Private Erinnerungen' not in body and 'private-reminders' not in body
+    explore = body[body.index('dashboard-explore-heading'):]
+    assert 'Merch' in explore and 'Statistik' in explore
 
 
 def test_event_day_shows_hero_and_next_event_after_today(app, member_client):

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template
 from flask_login import login_required, current_user
 
 from backend.models.event import Event
@@ -9,7 +9,6 @@ from backend.models.merch_order import MerchOrder
 from backend.services.accounting import AccountingService
 from backend.services.event_today import hero_context, today_bounds
 from backend.services.ggl_rules import GGLService
-from backend.services.private_reminders import PrivateReminderService
 from backend.services.rating_prompt import get_rating_prompt_event_for_member
 from backend.services.retro_cleanup import RetroCleanupService
 
@@ -99,12 +98,8 @@ def index():
     if rsvp_prompt_event and rsvp_prompt_event in hero['today_events']:
         rsvp_prompt_event = None
 
-    # Vereinsposten und private Erinnerungen bleiben getrennt.
+    # Nur Vereinsposten; private Anteile kennt die App nicht als Zahlung.
     open_claims = AccountingService.get_open_claims_for_member(current_user)
-    private_reminders = PrivateReminderService.rows(current_user)
-    latest_bill_private_hidden = bool(latest_bill_event and PrivateReminderService.query(current_user).filter_by(
-        event_id=latest_bill_event.id, private_reminder_hidden=True).first())
-    reminder_undo = PrivateReminderService.undo_row(current_user, request.args.get('hidden_reminder', type=int))
 
     return render_template(
         'dashboard/index.html',
@@ -120,7 +115,4 @@ def index():
         open_claims=open_claims,
         open_claims_total_rappen=sum(c.open_rappen for c in open_claims),
         open_claims_recipient=_claims_recipient(open_claims) if open_claims else None,
-        private_reminders=private_reminders,
-        latest_bill_private_hidden=latest_bill_private_hidden,
-        reminder_undo=reminder_undo,
     )

@@ -570,6 +570,9 @@ class MemberClaim(db.Model):
     )
     expected_rappen = db.Column(db.Integer, nullable=False)
     paid_rappen = db.Column(db.Integer, nullable=False, default=0)
+    # Altfelder der privaten Betragserinnerung (U3-01/B02). Die Oberflaeche ist seit
+    # 18.12.2026 entfernt: nichts liest oder schreibt diese Felder mehr, alte Werte
+    # haben keine Wirkung. Die Spalten bleiben, bis eine eigene Migration sie entfernt.
     private_reminder_hidden = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     private_reminder_changed = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     private_reminder_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')

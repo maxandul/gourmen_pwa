@@ -693,3 +693,12 @@ eigene private Erinnerungen auf Dashboard, Event und eigener Liste. Keine neue
 CSS-Klasse. Ausblenden entfernt auch den Betrag aus der Dashboard-Kachel
 Letzter Anteil; direkte Wiederaufnahme und eigene Liste bleiben erreichbar.
 PWA 3.16.45 / pwa.9af46541.js. Funktionale Tests sind keine Geraeteabnahme.
+
+**Entfernt am 18.12.2026 (Nutzerentscheid):** Die Oberflaeche der privaten
+Betragserinnerungen gibt es nicht mehr, weder auf dem Dashboard (Abschnitt und
+Zeile unter «Erkunden») noch als eigene Liste noch am Event. Die Templates
+`member/private_reminders.html` und `member/_private_reminder.html` sind
+geloescht; `/member/private-reminders` leitet aufs Dashboard weiter. Die Kachel
+«Letzter Anteil» zeigt immer den Betrag, nie mehr «Betrag ausgeblendet». Der
+Hinweis «Jetzt zu tun: zahlen» am Event erscheint nur noch fuer Vereinsanteile.
+Keine CSS- oder JS-Aenderung, keine Klasse entfaellt. PWA 3.19.1 / pwa.251860aa.js.

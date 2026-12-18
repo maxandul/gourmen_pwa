@@ -1,5 +1,31 @@
 # U3-01 / B02: persoenliche private Betragserinnerung
 
+> **Vermerk 18.12.2026: Oberflaeche entfernt.** Der Nutzer hat beim Ansehen des
+> neuen Dashboards (UX-3) entschieden, dass er die Funktion nicht mehr will: Im
+> Info-Bereich steht der letzte eigene Anteil, das genuegt. Entfernt sind der
+> Abschnitt und die Erkunden-Zeile auf dem Dashboard, die eigene Seite
+> `/member/private-reminders` (leitet aufs Dashboard weiter, auch ein noch
+> offenes altes Formular), die Karte mit Ausblenden-Knopf im Tab BillBro und der
+> Hinweis «Dein Anteil … geht an …» fuer private Anteile am Event (Rueckfrage
+> beim Nutzer: «beides entfernen»). `PrivateReminderService` ist geloescht.
+>
+> **Was bleibt:** Private Anteile sind keine bestaetigbaren Zahlungen
+> (`settle_claim`, `confirm_private_payment`, HTTP 410) und keine Vereinsposten;
+> Berechnung der Anteile und Forderungen unveraendert. Betrag und Empfaenger
+> stehen im Tab BillBro unter «Dein Anteil», der letzte Anteil auf dem Dashboard,
+> auch bei frueher ausgeblendeten Eintraegen.
+>
+> **Daten:** Keine Migration. Die Spalten `private_reminder_hidden`,
+> `private_reminder_changed`, `private_reminder_version` bleiben in
+> `member_claims`, werden aber weder gelesen noch geschrieben; bestehende Werte
+> haben keine Wirkung. Vorschlag fuer spaeter, als getrennter Schritt: Spalten
+> per eigener Migration entfernen (dann auch `u30120261021`-Downgrade-Sperre und
+> `tests/services/test_private_reminder_migration.py` mitpruefen).
+>
+> Tests: `tests/services/test_private_shares_without_reminder.py` ersetzt
+> `test_private_reminders.py`. Der Text unten beschreibt den Stand vor dem
+> Entfernen und bleibt als Verlauf stehen.
+
 ## Vertrag vor Code (21.10.2026)
 
 Quellen: BUCHHALTUNG_PRAXISABGLEICH.md B01/B02/G1 und

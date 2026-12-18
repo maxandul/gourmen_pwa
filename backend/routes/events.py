@@ -518,24 +518,22 @@ def _claim_needs_payment(claim) -> bool:
     """«Jetzt zu tun: zahlen» nur fuer wirklich offene Anteile (B8).
 
     Vereinsanteil: offen und Restbetrag > 0 (erlassen/beglichen zaehlt nicht).
-    Privater Anteil: wird nie als bezahlt markiert; zeigen, bis das Mitglied die
-    private Erinnerung ausblendet (wie im Bereich «Private Erinnerungen»).
+    Privater Anteil: nie. Die App kennt private Zahlungen nicht und koennte den
+    Hinweis nie abschliessen (Entscheid 18.12.2026, private Erinnerungen entfernt);
+    Betrag und Empfaenger stehen im Tab BillBro unter «Dein Anteil».
     """
     from backend.models.accounting import ClaimStatus
 
     if claim is None or claim.status == ClaimStatus.ERLASSEN:
         return False
-    if claim.creditor_member_id is None:
-        return claim.is_open and claim.open_rappen > 0
-    if claim.creditor_member_id == claim.member_id:
+    if claim.creditor_member_id is not None:
         return False
-    return claim.expected_rappen > 0 and not claim.private_reminder_hidden
+    return claim.is_open and claim.open_rappen > 0
 
 
 def build_event_detail_context(event, active_tab=None, amount_error=None):
     """Kontext der Event-Detailseite (UX-2). Auch fuer Feldfehler aus BillBro genutzt."""
     from backend.models.accounting import ClaimType, MemberClaim
-    from backend.services.private_reminders import PrivateReminderService
 
     now = datetime.utcnow()
     today = now.date()
@@ -677,7 +675,6 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         query = Event.apply_audience_filter(Event.query.filter(Event.published == True, cond), current_user)
         return query.order_by(*order).first()
 
-    private_reminders = PrivateReminderService.rows(current_user, include_hidden=True, event_id=event.id)
     return dict(
         event=event,
         participation=participation,
@@ -703,7 +700,6 @@ def build_event_detail_context(event, active_tab=None, amount_error=None):
         can_access_billbro=can_access_billbro,
         own_claim=own_claim,
         has_own_billbro_claim=has_own_billbro_claim,
-        private_reminders=private_reminders,
         can_read_billbro_drafts=can_read_drafts,
         billbro_drafts_relevant=drafts_relevant,
         average_ratings=average_ratings,

@@ -6,7 +6,6 @@ from backend.services.navigation import nav_area_for
 
 @pytest.mark.parametrize('endpoint, area', [
     ('dashboard.index', 'dashboard'),
-    ('member.private_reminders', 'dashboard'),
     ('events.index', 'events'),
     ('events.detail', 'events'),
     ('billbro.correction', 'events'),
