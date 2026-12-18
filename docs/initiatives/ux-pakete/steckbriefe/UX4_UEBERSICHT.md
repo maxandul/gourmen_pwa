@@ -1,6 +1,6 @@
 # UX-4 Verein und Konto: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Bestätigt.** Empfehlungen V1–V15 vom Nutzer «wie empfohlen»
+Stand: 18.12.2026. **Bestätigt und umgesetzt (18.12.2026).** Empfehlungen V1–V15 vom Nutzer «wie empfohlen»
 (18.12.2026), V12 Variante A (Tab «Google-Konto» im Profil); V16: «passt so», kein
 offener Punkt. Branch `claude/ux4-verein-konto` (von master `5587ac1`, PWA 3.18.0).
 Form wie [UX-3](UX3_UEBERSICHT.md).

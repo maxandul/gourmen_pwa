@@ -1,6 +1,6 @@
 # Seitensteckbrief: Mitglieder (Liste)
 
-Stand: 18.12.2026. **UX-4, bestätigt 18.12.2026 (wie empfohlen).** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-4, bestätigt 18.12.2026 (wie empfohlen), umgesetzt 18.12.2026.** Form wie [Eventdetail](EVENTDETAIL.md).
 Seite: `/admin/members` (Template `templates/admin/members.html`, Route `admin.members`).
 Ebene 2, Seitentyp **Liste**, Muster «Finden und öffnen» (Konzept 2.4 und 5).
 Fragen tragen die Nummern der [Übersicht UX-4](UX4_UEBERSICHT.md).

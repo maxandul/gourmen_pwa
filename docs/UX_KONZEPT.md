@@ -89,12 +89,12 @@ markierter Bereich und Aufbau.
 
 | Seite | Adresse | Ebene | Seitentyp | Abweichung |
 |---|---|---|---|---|
-| Verein | `/member/` | 1 | Hub | Gruppe «Member» heisst künftig «Für mich» |
-| Admin-Bereich | `/admin/` | (2) | zweiter Hub | **entfällt**; Drive-Aufgaben → Mitglieder, Kennzahlen → jeweilige Bereiche |
-| Mitglieder | `/admin/members` | 2 | Liste | fünf Aktionsknöpfe pro Zeile statt Detailseite |
-| Mitglied (neu) | – | 3 | Detail | **fehlt**: bündelt Stammdaten, sensible Daten, Sicherheit, Zugriffe, Wiederherstellung, Einladung |
+| Verein | `/member/` | 1 | Hub | umgesetzt UX-4: «Für mich» und «Verwaltung», Status rechts in der Zeile |
+| Admin-Bereich | `/admin/` | (2) | zweiter Hub | **entfallen** (UX-4): leitet auf Verein; Drive-Aufgaben beim Mitglied, Kennzahlen weg bzw. in den Bereichen |
+| Mitglieder | `/admin/members` | 2 | Liste | umgesetzt UX-4: ohne Knöpfe pro Zeile, Ausgetretene im Aufklapper |
+| Mitglied | `/admin/members/<id>` | 3 | Detail | neu UX-4: bündelt Angaben, Zugang und Sicherheit, Vereins-Drive, Weitere Aktionen; ersetzt die Sicherheitsübersicht |
 | Mitglied anlegen / bearbeiten | `/admin/members/new`, `…/edit` | 4 | Formular | – |
-| Sensible Daten, Reisedokumente, Zugriffe, Sicherheit, Einladung, Wiederherstellungslinks, Reset Passwort/2FA | `/admin/members/<id>/…` | 4 | Formular | heute nur aus der Liste erreichbar |
+| Sensible Daten, Reisedokumente, Zugriffe, Einladung, Wiederherstellungslinks, Reset Passwort/2FA | `/admin/members/<id>/…` | 4 | Formular | seit UX-4 vom Mitglied aus, Rückweg «Zum Mitglied» |
 | Buchhaltung (9 Tabs) | `/accounting/` | 2 | Arbeitsbereich | **9 Tabs** → 3 Arbeitsbereiche (bestätigt 10/2026) |
 | Buchung | `/accounting/booking/<id>` | 3 | Detail | – |
 | Buchung erfassen, Beleg einreichen, Konto bearbeiten | `/accounting/booking/new`, `/receipt/upload`, `/accounts/<id>` | 4 | Formular | Beleg-Upload endet für Mitglieder auf gesperrter Seite |
@@ -387,7 +387,7 @@ Entscheidungslog (Abschnitt 9).
 |---|---|---|
 | **Events** | Neu-Knopf in Klappe; Tab «Heute» statt Hero; Event-Detail «Bearbeiten» als Klappe; Erfassen und Bearbeiten fast doppelt; Archiv-Seitenwechsel ohne Stil | U4: A-020, A-122. U3: A-027 optionale Felder nicht leerbar, A-038 Bearbeiten ändert Uhrzeit, A-039 Places-Felder, A-028 Bereinigung springt falsch, A-034 Jahresplanung, A-041 Bewertung vor Event, A-045/A-047 deaktivierte Bewertungen, A-044 RSVP-Reminder (teils U1e) |
 | **Dashboard und GGL** | Hero nur für Reise; Saisonwahl in Klappe; GGL-Rang im Dashboard anders als in der Tabelle; Linien für elf Mitglieder offen | U3: A-021 exakter Tipp falsch eingereiht, A-022 Ergebnisse nicht aktualisiert, A-032 Rang bei Gleichstand (= U3-02), A-040 unterschiedliche Teilnehmendenbestände. U4: A-016 |
-| **Verein, Mitglieder, Konto** | Hub im Hub; keine Mitglied-Detailseite; Kontoseiten-Rückwege; Technik-Status unsichtbar | U4: A-002, A-119. U3: A-084/A-085 (in U1l–U1n behandelt, beim Umbau nachprüfen), A-139 (U1x/U1y) |
+| **Verein, Mitglieder, Konto** | erledigt mit UX-4 (18.12.2026): ein Hub, Mitglied-Detailseite, Kontoseiten als Statusgruppen, Technik-Status sichtbar | U4: A-002, A-119. U3: A-084/A-085 (in U1l–U1n behandelt, beim Umbau nachprüfen), A-139 (U1x/U1y) |
 | **Buchhaltung** | 9 Tabs statt 3 Arbeitsbereiche; Beleg-Upload endet gesperrt; Importtabelle verdeckt auf dem Handy; alte Parallelseiten | U3: A-072. U4: A-123. Altlast: `accounts.html`, `stats.html` (U6) |
 | **Merch** | Zielversion v2 auf separatem Branch; Gruppierung verändert Filter; leere/doppelte Bestellung | U4: A-056. U3: A-048, A-052 (A-051/A-054 in U2-13/14). Abhängig von F7 und v2-Entscheid |
 | **Dokumente** | kein Bereich markiert; Suche vermischt Fehler und Leerzustand; Ordnerwahl | U3: A-091, A-092, A-127–A-132, A-134–A-136 (A-093 in U1-R04c). U4: A-126. Tiefe Priorität |
@@ -422,7 +422,7 @@ Desktop-Abschneiden, Flash, Theme: rein sichtbare Korrekturen) und **UX-1b**
 (375/1024/1280/1440 px, hell/dunkel), Staging-Test durch den Nutzer offen.
 Nicht enthalten und weiterhin offen: Rückwege anderer Bereiche ausser Konto
 (z.B. Bereinigung «Zurück zum Dashboard», UX-2), eigene Zugriffe aus
-Sicherheit markieren Verein (`admin.member_area_permissions`, UX-4).
+Sicherheit markieren Verein (`admin.member_area_permissions`, mit UX-4 erledigt).
 
 **UX-1b in drei Pakete geteilt (Nutzerentscheid 13.12.2026, Reihenfolge):**
 **UX-1b-1** unsichtbare Fehler in Bausteinen (Tabs A-003/A-004/A-015,
@@ -504,4 +504,5 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 13.12.2026 | Arbeitsregel Bausteininventur (Abschnitt 8, Schritt 3): noch nicht optimierte Elemente zuerst als Beispiel auf die Musterseite, bevor sie auf Seiten kommen | Nutzer |
 | 13.12.2026 | UX-2 Bausteinrunde 2 auf der Musterseite entschieden: Assistent als eigene Seite, Diagrammformen je Frage (keine Kuchen/Ringe, kein Vergrössern), Rangliste ohne «Du»-Zeichen, breite Tabellen seitlich wischbar und sortierbar, «Jetzt zu tun», Bewertung 1–5, Warteschlange, «Weitere Aktionen» zugeklappt, Geschichte aus den Zahlen (Abschnitte 2.5 und 5 angepasst) | Nutzer |
 | 18.12.2026 | UX-3 Steckbriefe Dashboard und GGL bestätigt (G1–G13 wie empfohlen). Musterseite 22–24: «Zu erledigen» als Liste, Saisonwahl sichtbar über den Tabs, GGL-Verlauf mit «Punkte im Verlauf» (Linie) und «Ø daneben je Schätzung» (Balken). GGL-Wertung: nur abgerechnete Events mit Punkten (abgeschlossene Saisons bleiben, «2024 bleibt»), Teilnahmepunkte 3 ab Saison 2027 | Nutzer |
+| 18.12.2026 | UX-4 Steckbriefe Verein, Mitglieder, Mitglied und Konto bestätigt (V1–V15 wie empfohlen, V12 A: Google-Adresse als Tab im Profil; V16 passt so). Musterseite 25–26 entschieden («wie gezeigt»). Admin-Bereich entfällt, Mitglied-Detailseite neu, Rechte je Adresse unverändert (Test `test_ux4_access_matrix.py`) | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

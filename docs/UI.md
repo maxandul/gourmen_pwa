@@ -167,7 +167,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.app-shell-banner__settings-hint`, `.app-shell-banner__settings-link` | – | Fusstext in PWA-Alerts mit Verweis auf **Einstellungen → Technik** (`member.technical`). |
 | `.app-shell-install-banner__steps` | mit `__body` (`.stack-vertical`), `__actions` | Struktur für Install-/Push-Alerts in `pwa.js`. |
 | `.user-menu` | – | mit `__summary`, `__panel`, `__list`, `__link`, `__link--danger`, `__sep`, `__badge` |
-| `.settings-nav` | – | mit `__section`, `__section-title`, `__list`, `__row`, `__icon`, `__meta`, `__label`, `__description`, `__chevron` |
+| `.settings-nav` | – | mit `__section`, `__section-title`, `__list`, `__row`, `__icon`, `__meta`, `__label`, `__description`, `__chevron`, `__status` (`--open`). `__status`: kurzer Wert rechts in der Zeile («2 offen», «hinterlegt», «keine»); `--open` hebt ihn hervor, wenn etwas zu tun ist (Konzept 2.2, UX-4, Musterseite 25). Zeilen über das Makro `nav_row(href, icon, label, description, status, status_open)` aus `partials/_settings_nav.html` |
 
 ### 5.3 Card-Familie
 
@@ -194,8 +194,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.data-table-wrap` | – | Wrapper um Tabellen (Scroll-Container) |
 | `.data-table` | `--sticky-first` | Standard-Tabelle (BEM-aligned); `--sticky-first`: erste Spalte horizontal sticky (Buchhaltung Journal/Budget/Statistik) |
 | `.data-table__group-row` | – | Gruppen-Zwischenzeile (`<tr>` mit `<th colspan>`), z. B. Budget nach Kontengruppe |
-| `.admin-members-table` | `__row--inactive`, `__col-email`, `__col-adresse`, `__col-kleider`, `__col-fuehrerschein`, `__col-status`, `__status-chips`, `__actions`, `__actions-inner` | Admin Mitgliederliste (`admin/members.html`): alle Mitgliedsfelder als Spalten; `data-table-scroll-*`; erste Spalte (Rufname) sticky; inaktive Zeilen gedimmt |
-| `.page-content--admin-members-table` | – | Modifier: `min-width: 0` auf Flex-Spalte + Scroll-Hülle, damit horizontale Tabelle nicht die Seitenbreite aufbläht |
 | `.page-content--merch-hub` | – | Merch-Admin Hub: `min-width: 0`; gemeinsamer `.tabs__content`-Panel unter Haupt-Tabs; Scroll-Hüllen/`overscroll-behavior-x` für Statistik-Tabellen; erste Toolbar-`.form-actions` ohne Oberstrich |
 | `.merch-hub-entity-row` | – | Zeilen-Wrapper Lieferanten/Sortiment im Hub: unterdrückt `border-top` auf verschachtelten `.form-actions` (keine Strich-Trennung vor Bearbeiten/Archiv) |
 | `.page-content--merch-shop-round` / `.merch-round-shop-variant-stack` / `.merch-round-shop-config` | – | Rundenshop (`round_shop`): **Konfigurator** pro Artikel (Dropdown «Ausführung» wenn mehrere `MerchRoundItem`, sonst verborgenes `round_item_id`); Styling für Warenkorb-Zeilenformular und Read-only-Liste |
@@ -209,7 +207,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.admin-hub`, `.admin-hub__hero`, `.admin-hub__metrics`, `.admin-hub__cta` | – | Wird in Merch-Cockpit und verwandten Admin-Seiten fuer **Hinweise** (`admin-hub__hint`) genutzt; es gibt keine separate Admin-**Uebersichts**-Seite mehr (`GET /admin` leitet zum Verein-Hub um). |
+| `.settings-nav` als Hub | – | Hubs (Verein, Mitglied «Zugang und Sicherheit») bestehen aus `.settings-nav__section`/`__list` mit Zeilen über `nav_row`. Kein zweiter Hub und keine Kennzahlen-Kacheln: der frühere Admin-Bereich (`.admin-hub*`) ist mit UX-4 entfallen, `GET /admin/` leitet auf den Verein-Hub. |
 
 ### 5.6 Forms
 
@@ -341,14 +339,11 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 | `.docs-detail` | mit `__meta`, `__meta-grid`, `__actions`, `__history` | Dokument-Detail (`docs/detail.html`): Metadaten, sekundaere Aktionen/Audit-Historie. |
 | `.docs-upload-modal` | mit `__dropzone`, `__dropzone--active`, `__hint`; `dialog` viewport-zentriert (`inset:0`, `margin:auto`) | Upload-Modal mit Drag-and-Drop-Zone und Datei-Picker. |
 | `.docs-action-modal` | –; `dialog` wie Upload-Modal zentriert | Sekundaere Modals fuer Rename/Move/Hard-Delete (eigenstaendige `<dialog>` pro Aktion). |
-| `.admin-hub__drive-resync` | mit `__drive-resync-head`, `__drive-resync-title`, `__drive-resync-lede` | **Entfernt (2026-05):** frueher Re-Sync-Karte auf der Admin-Uebersicht. CSS-Klassen duerfen noch in aelterem CSS vorkommen; keine aktive Verwendung. |
-| `.profile-google-section` | mit `__status-row`, `__status`, `__status--verified`, `__status--pending` | Karte im Member-Profil fuer die Google-Login-Adresse + Verifikations-Status. Eigene Form, separater POST. |
 | `.calendar-subscribe-card` | – | iCal-Abo; nutzt äussere `.card` |
 | `.calendar-subscribe__url-row` | mit `__url-input`, `__copy-btn` | HTTPS-Feed-URL + Kopieren |
-| `.calendar-subscribe__howto` | wie andere `disclosure` auf der Seite: Summary mit `chevron-down`, Inhalt in `disclosure__content` | Accordion «Wie binde ich den Kalender ein?» |
+| `.calendar-subscribe__howto` | wie andere `disclosure` auf der Seite: Summary mit `chevron-down`, Inhalt in `disclosure__content` | Aufklapper «Wie binde ich den Kalender ein?», seit UX-4 als `.disclosure-group` unter der Card |
 | `.calendar-subscribe__platform` | mit `__platform-title`, `__steps` | Plattform-Block (Apple / Google / Outlook) |
 | `.calendar-subscribe__hint` | – | Hinweis Polling/Push |
-| `.calendar-subscribe__actions` | – | Sekundäraktionen (Link neu / Abo aus); oben per Rand abgesetzt, unter 480px gestapelt |
 | `.calendar-subscribe-dialog` | mit `__panel`, `__title` | Bestätigungs-`<dialog>` für Link neu / Abo aus |
 
 #### Buchhaltung (Phase 04)
@@ -442,7 +437,7 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 - **Abstand:** zwischen Blöcken 24 px (`.flow` oder aktiver Tab mit `.tabs--flat`), innerhalb eines Blocks 16 px.
 - **Tabellen** auf dem Handy randlos (`--bleed`), am Computer Fläche mit Rahmen.
 - **Aufklapper** nur für Nebensachen; Titel mit Anzahl rechts (`.disclosure__count`); Personen als Zeilen (`.person-list`); einer oder mehrere stehen in `.disclosure-group` (Trennlinien, ganze Zeile tippbar); offen, wenn ein Fehler darin steht oder man dort arbeitet.
-- **Bewusst noch nicht umgestellt** (folgt im jeweiligen Bereichspaket, weil die Seiten dort ohnehin umgebaut werden): Filter als Aufklapper in `.card--filter` (Buchhaltung, Profil; Filterleiste in UX-5; GGL seit UX-3 umgestellt), Erklärungen in Cards unter Konto → Technik (UX-4), Card in Card bei Merch «Meine Bestellungen» (UX-6), Tabellen der Vereinskorrektur-Entwürfe (`_billbro_draft_summary.html`, stehen in Cards/Aufklappern).
+- **Bewusst noch nicht umgestellt** (folgt im jeweiligen Bereichspaket, weil die Seiten dort ohnehin umgebaut werden): Filter als Aufklapper in `.card--filter` (Buchhaltung; Filterleiste in UX-5; GGL seit UX-3, Profil seit UX-4 umgestellt), Card in Card bei Merch «Meine Bestellungen» (UX-6), Tabellen der Vereinskorrektur-Entwürfe (`_billbro_draft_summary.html`, stehen in Cards/Aufklappern).
 
 | Klasse | Modifikatoren / Teile | Zweck | Stand |
 |---|---|---|---|
@@ -468,11 +463,23 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 - **GGL:** Saison als `.stats-filter`, Kennzahlen `.metric-tiles`, Geschichte `.number-story` (Texte aus `GGLService._build_performance_story`), Rangliste `.ranking.data-table--sticky-start` mit `data-sortable-table`, Verlauf `.chart-panel` (Linie, `ggl-season.js`) und `.bar-list`. Punkte immer über den Filter `ggl_points` (57 bzw. 57.5).
 - **Sortierbare Tabellen:** Zellen ohne Wert (`data-value=""`, Anzeige «–») stehen beim Sortieren immer am Ende (`table-sort.js`).
 
+### 5.16 UX-4 Verein und Konto (Musterseite Abschnitte 25–26)
+
+**Entschieden am 18.12.2026.** Eine neue Klasse: `.settings-nav__status` (`--open`), siehe 5.2.
+
+- **Verein-Hub** (`member/index.html`): Gruppen «Für mich» und «Verwaltung» mit `nav_row`; offene Drive-Aufgaben (Admins) und offene Merch-Bestellungen (Merch-Recht) als Status rechts. Kein Platzhalter, keine Kennzahlen.
+- **Mitgliederliste** (`admin/members.html`): `.list-switch` (Handy `.item-list`, ab 650 px `.data-table` mit Name, Vorname, Nachname, Funktion, Telefon, E-Mail, Status), Ausgetretene im Aufklapper, kein Knopf pro Zeile. Admins sehen offene Drive-Aufgaben als `.alert--warning` über der Liste.
+- **Mitglied** (`admin/member_detail.html`, Seitentyp Detail): Cards mit `.summary-list` (leere Werte «–»), für Admins Abschnitt «Zugang und Sicherheit» (`.flow__title`, Werte-Card, `nav_row` mit Status, Aufklapper «Letzte Aktionen»), Card «Vereins-Drive» und «Weitere Aktionen».
+- **Kontoseiten**: Statusgruppen = Card mit Titel, zwei bis drei Werten in `.summary-list` und höchstens einem Knopf im Fuss; Anleitungen und Technik ohne Card als `.flow__title` + `.disclosure-group`. Gefährliches unter «Weitere Aktionen».
+- **Meldung nach einem Knopf** (Test-Push, Diagnose, App zurücksetzen): `.alert` mit `role="status"` und `hidden`, direkt beim Knopf. `showUpdateStatus` in `pwa.js` setzt `hidden` und die Variante `alert--info|success|error` (A-119).
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
 
 Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` bleibt, solange die Buchhaltung ihn nutzt.
+
+Mit UX-4 (18.12.2026) entfernt: `.admin-hub*` (samt `__drive-resync*`), `.admin-members-table*`, `.page-content--admin-members-table`, `.settings-nav__row--soon`, `.profile-google-section*`, `.calendar-subscribe__actions`; Templates `admin/index.html` und `admin/member_security_overview.html`.
 
 Mit UX-3 (18.12.2026) entfernt: `.dashboard-intent-tile*`, `.dashboard-intent__grid`, `.ggl-ranking-table*` (samt Spaltenmessung in `restaurants-table-scroll.js`), `.ggl-chart*` und `.ggl-chart-modal*` (Vollbild, A-016). `.metrics-spotlight` und `.metrics-insight-panel` bleiben, solange Landing und Buchhaltung sie nutzen.
 
@@ -487,7 +494,9 @@ keine neuen Klassen, Styles oder Icons. PWA-Version lokal auf 3.16.3 erhöht.
 
 ### Bestehende Komponenten: offene Drive-Aufgaben (U1s)
 
-Auf dem lokalen Auditbranch ist `admin/index.html` weiterhin die aktive
+**Seit UX-4 (18.12.2026)** stehen offene Drive-Aufgaben beim Mitglied (Card
+«Vereins-Drive» auf `admin/member_detail.html`, Hinweis über der Mitgliederliste);
+`admin/index.html` gibt es nicht mehr. Historisch: Auf dem lokalen Auditbranch war `admin/index.html` die aktive
 Adminübersicht (abweichende Aussagen zur späteren Hub-Zielversion oben sind hier
 historische Zielangaben). Sie zeigt Admins offene Entzüge/Invites als `card` mit
 `card__body`, Formular und `btn--outline`. Keine neuen Klassen oder Styles;
@@ -595,6 +604,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | 2026-12-17 | Gestaltungsgrundsätze 19–21 auf die Seiten ausgerollt: Seitenrand Handy 16 px auf allen Seiten, alle Bereichs-Tabs ohne Fläche (`.tabs--flat`), Tabellen direkt auf der Seite randlos (`--bleed`), Eventdetail «Teilnehmende» als Aufklapper-Gruppe mit Personenzeilen statt Card mit Fliesstext, Erklärung «So setzt sich der Anteil zusammen» unter statt in der Card, Anzahl rechts statt in Klammern («Weitere Aktionen», «Mehr Fakten»), Vereinskorrektur-Formular ohne Card um die Tabelle. Diagramme, Filter und Konto/Merch-Cards bleiben bis zu ihren Bereichspaketen | Nutzerentscheid 17.12.2026 auf die Bestandsaufnahme («wie empfohlen»); Karten auf den echten Seiten sahen noch nicht wie die Musterseite aus | `layout.css`, `components.css` (UX-2 Nachbesserung), `events/detail.html`, `events/index.html`, `_billbro_correction_form.html`, Tab-Seiten (GGL, Buchhaltung, Profil, Merch), alle Seiten mit Tabellen |
 | 2026-12-18 | UX-3: Dashboard als Startseite (Hero am Eventtag als gemeinsames Makro mit Events, «Zu erledigen» als Liste, «Zur Info» ohne Platzhalter), GGL mit sichtbarer Saisonwahl, Kacheln und Geschichte, Rangliste nach Musterseite 17, Verlauf ohne Card und Vollbild (Linie «Punkte im Verlauf», Balken «Ø daneben je Schätzung») | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 22–24 («wie empfohlen») | `dashboard/index.html`, `ggl/index.html`, `events/_today_hero.html`, `ggl-season.js`, `table-sort.js`, `accordion.js`, `components.css` (Altklassen entfernt) |
+| 2026-12-18 | UX-4: ein Verein-Hub (Admin-Bereich entfällt, `/admin/` leitet weiter), Mitgliederliste ohne Knöpfe pro Zeile, neue Seite Mitglied (Detail) bündelt Angaben, Zugang und Sicherheit, Drive und Weitere Aktionen; Kontoseiten als Statusgruppen, Google-Adresse als Tab im Profil, Meldungen sichtbar beim Knopf (A-119). Neu `.settings-nav__status` | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 25–26 («wie empfohlen», V12 A) | `member/index.html`, `admin/members.html`, `admin/member_detail.html`, `member/profile.html`, `member/security.html`, `member/technical.html`, `docs/index.html`, `partials/_settings_nav.html`, `pwa.js`, `app.js`, `components.css` (Altklassen entfernt) |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen
@@ -615,7 +625,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 
 `/demo/design-system` (Blueprint `demo`, nur angemeldet, ändert keine Daten) ist die Musterseite der gemeinsamen Bausteine (UX-Konzept Abschnitt 8, Schicht 1). **Stand 13.12.2026 (entschieden):** Seitenkopf, Tabs auf dem Handy, Filterleiste (kompakt) und Fehlerzusammenfassung (UX-1b-3) sowie Hero, Listenzeile, Kennzahlen, Bestätigungsdialog und Seitenwechsel (UX-2) in allen Zuständen, so wie sie gelten. Neue Bausteine und Varianten kommen zuerst hierher, bevor sie auf Seiten eingesetzt werden.
 
-`/demo/events-entwurf` zeigt die Entwürfe der Event-Seiten (UX-2), nur aus entschiedenen Bausteinen gebaut, bestätigt 13.12.2026. Gemeinsame Demo-Teile liegen in `templates/demo/_billbro_wizard.html` (Assistent) und `_demo_scripts.html` (Sortieren). Die Abschnitte 11–12 (BillBro abrechnen und Abrechnung korrigieren, neuer Ablauf; Macros in `_billbro_flow2.html`) sind am 15.12.2026 entschieden und umgesetzt; der Entwurf 11 zeigt den Ablauf noch als eigene Seite, in der App steht er seit 16.12.2026 im Tab BillBro. Die Abschnitte 19–21 der Musterseite (Grundsätze, `_grundsaetze.html`) sind entschieden und seit 17.12.2026 auf den Seiten ausgerollt; die Beispiele «Heute» zeigen dort den früheren Stand. Entwurfsseiten entfallen, sobald der Bereich umgesetzt ist.
+`/demo/events-entwurf` zeigt die Entwürfe der Event-Seiten (UX-2), nur aus entschiedenen Bausteinen gebaut, bestätigt 13.12.2026. Gemeinsame Demo-Teile liegen in `templates/demo/_billbro_wizard.html` (Assistent) und `_demo_scripts.html` (Sortieren). Die Abschnitte 11–12 (BillBro abrechnen und Abrechnung korrigieren, neuer Ablauf; Macros in `_billbro_flow2.html`) sind am 15.12.2026 entschieden und umgesetzt; der Entwurf 11 zeigt den Ablauf noch als eigene Seite, in der App steht er seit 16.12.2026 im Tab BillBro. Die Abschnitte 25–26 (Mitgliederliste und Mitglied, Statusgruppen der Kontoseiten; `_ux4.html`) sind am 18.12.2026 entschieden und mit UX-4 umgesetzt. Die Abschnitte 19–21 der Musterseite (Grundsätze, `_grundsaetze.html`) sind entschieden und seit 17.12.2026 auf den Seiten ausgerollt; die Beispiele «Heute» zeigen dort den früheren Stand. Entwurfsseiten entfallen, sobald der Bereich umgesetzt ist.
 
 ## 11. Quellen / Historie
 
