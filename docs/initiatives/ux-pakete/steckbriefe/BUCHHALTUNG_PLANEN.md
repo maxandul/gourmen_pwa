@@ -1,6 +1,6 @@
 # Seitensteckbrief: Buchhaltung, Tab Planen (Budget und Auswertung)
 
-Stand: 18.12.2026. **UX-5, Entwurf, Durchsicht offen.**
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).**
 Seite: `/accounting/?tab=planen` (heute Tabs `budget` und `statistik`, Templates
 `index.html`, `_tab_statistik.html`). Ebene 2, Seitentyp **Auswertung im Tab**
 (Konzept 2.5). Fragen: [Übersicht UX-5](UX5_UEBERSICHT.md).

@@ -1,6 +1,6 @@
 # Seitensteckbrief: Buchung (Detail, erfassen, bearbeiten)
 
-Stand: 18.12.2026. **UX-5, Entwurf, Durchsicht offen.**
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).**
 Seiten: `/accounting/booking/<id>` (`booking_detail.html`),
 `/accounting/booking/new` (`booking_new.html`), neu `/accounting/booking/<id>/edit`
 als Formularseite (heute nur Ziel des Formulars im Detail).

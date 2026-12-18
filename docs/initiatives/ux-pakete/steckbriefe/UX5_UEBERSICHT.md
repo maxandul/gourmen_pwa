@@ -1,6 +1,6 @@
 # UX-5 Buchhaltung: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Entwurf, Durchsicht durch den Nutzer offen.** Branch
+Stand: 18.12.2026. **Bestätigt 18.12.2026: B1–B18 wie empfohlen.** Branch
 `claude/ux5-buchhaltung` (von master `3db231f`, PWA 3.19.1). Form wie
 [UX-4](UX4_UEBERSICHT.md).
 

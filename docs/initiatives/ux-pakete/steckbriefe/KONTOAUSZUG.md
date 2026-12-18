@@ -1,6 +1,6 @@
 # Seitensteckbrief: Kontoauszug prüfen, Zahlung zuordnen, Zuordnung zurücknehmen
 
-Stand: 18.12.2026. **UX-5, Entwurf, Durchsicht offen.**
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).**
 Seiten: `/accounting/import/review` (`import_review.html`),
 `/accounting/import/tx/<id>/allocations` (`payment_allocations.html`),
 Zuordnung zurücknehmen (`allocation_reverse.html`).

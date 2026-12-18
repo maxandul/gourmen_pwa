@@ -1,6 +1,6 @@
 # Seitensteckbrief: Buchhaltung (Rahmen, Tab Buchen, Tab Journal)
 
-Stand: 18.12.2026. **UX-5, Entwurf, Durchsicht offen.** Form wie [Mitglieder](MITGLIEDER.md).
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).** Form wie [Mitglieder](MITGLIEDER.md).
 Seite: `/accounting/` (Template `templates/accounting/index.html`, Route `accounting.index`).
 Ebene 2, Seitentyp **Arbeitsbereich mit Tabs**. Fragen tragen die Nummern der
 [Übersicht UX-5](UX5_UEBERSICHT.md).
