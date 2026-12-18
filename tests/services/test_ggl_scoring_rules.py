@@ -187,3 +187,43 @@ def test_participation_count_only_counts_monatsessen(app, league):
     db.session.commit()
     assert GGLService.count_season_ggl_events(SEASON) == 1
     assert GGLService.get_member_season_stats(a.id, SEASON)['total_events_in_season'] == 1
+
+
+# ---------- Teilnahmepunkte ab Saison 2027 (Entscheid 18.12.2026, x noch offen) ----------
+
+def test_participation_points_default_is_zero():
+    assert GGLService.participation_points(2026) == 0
+    assert GGLService.participation_points(2027) == 0
+    assert GGLService.participation_points(None) == 0
+
+
+def test_participation_points_apply_from_start_season(app, league, monkeypatch):
+    monkeypatch.setattr(GGLService, 'PARTICIPATION_POINTS_FROM_SEASON', {2027: 5})
+    assert [GGLService.participation_points(y) for y in (2026, 2027, 2030)] == [0, 5, 5]
+    a, b, c = league
+    old = _scored_event(a, {a: 10000, b: 10100, c: 10200}, month=5)
+    new = Event(organisator_id=a.id, datum=datetime(2027, 1, 13, 19, 0), event_typ=EventType.MONATSESSEN,
+                season=2027, restaurant='Neu', published=True, rechnungsbetrag_rappen=10000)
+    db.session.add(new)
+    db.session.flush()
+    for member, guess in ((a, 10000), (b, 10050), (c, 10050 + 100)):
+        db.session.add(Participation(member_id=member.id, event_id=new.id, teilnahme=True,
+                                     esstyp=Esstyp.NORMAL, guess_bill_amount_rappen=guess))
+    db.session.flush()
+    GGLService.calculate_event_points(new.id)
+
+    def points(event):
+        return sorted(p.points for p in Participation.query.filter_by(event_id=event.id))
+    assert points(old) == [1, 2, 3]          # 2026 bleibt ohne Teilnahmepunkte
+    assert points(new) == [6, 7, 8]          # 2027: Platzpunkte 1-3 plus 5
+    assert _ranking(2027)[a.id]['total_points'] == 8
+
+
+def test_participation_points_with_tie(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(GGLService, 'PARTICIPATION_POINTS_FROM_SEASON', {2027: 3})
+    parts = [SimpleNamespace(id=i, member_id=i, teilnahme=True, billbro_attending=True,
+                             guess_bill_amount_rappen=g)
+             for i, g in enumerate([9900, 10100, 10500, None])]
+    projected = GGLService.project_points(parts, 10000, season=2027)
+    assert [projected[i]['points'] for i in range(4)] == [5.5, 5.5, 4, None]

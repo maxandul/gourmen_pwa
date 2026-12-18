@@ -108,3 +108,17 @@ Teilnahme bleibt ein davon getrenntes Schreibkriterium.
   mit Punkten.
 
 Fachregel nachgeführt in `docs/DOMAIN.md` (GGL, «Was zählt»).
+
+## Teilnahmepunkte – Nutzerentscheid 18.12.2026 (UX-3)
+
+- Ziel: Kleine Runden (wenige Tippende) sollen nicht viel weniger Punkte geben als
+  volle. Kein fixer Wert für Platz 1 (in kleinen Runden zu leicht).
+- Regel: Punkte = Platzpunkte (N − Rang + 1) + x Teilnahmepunkte je gewertetem Tipp.
+  Gilt ab Saison 2027; 2026 wird nicht neu gerechnet.
+- x offen: zuerst die Anzahl Tippender je Monatsessen 2026 lesend ermitteln
+  (Leitstelle), dann entscheiden. Faustregel aus der Vorlage: x ungefähr gleich dem
+  durchschnittlichen Platzwert, dann zählen Dabeisein und gutes Schätzen etwa gleich.
+- Bewusst nicht gewählt: Streichresultate (das Problem «wer fehlt, fällt zurück» ist
+  nicht Ziel der Regel; Teilnahmepunkte verstärken es etwas).
+- Technik: `GGLService.PARTICIPATION_POINTS_FROM_SEASON` (leer = 0), alle
+  Berechnungswege (Abrechnung, Anwesenheit, Korrektur, Entwürfe) übergeben die Saison.

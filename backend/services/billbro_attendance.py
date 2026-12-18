@@ -35,7 +35,7 @@ class BillBroAttendanceService:
             db.session.flush()
             if event.supports_ggl and event.rechnungsbetrag_rappen:
                 parts = Participation.query.filter_by(event_id=event_id).all()
-                projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen)
+                projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
                 for row in parts:
                     for field, value in projected[row.id].items():
                         setattr(row, field, value)

@@ -12,10 +12,27 @@ from backend.extensions import db
 
 class GGLService:
     """GGL (Gourmen Guessing League) service for points calculation and ranking"""
-    
-    @staticmethod
-    def project_points(participations, invoice):
-        """Pure projection: zero difference wins, ties share the average rank."""
+
+    # Teilnahmepunkte je gewertetem Tipp, ab der genannten Saison (Entscheid 18.12.2026:
+    # ab Saison 2027, zusaetzlich zu den Platzpunkten N bis 1). Der Wert x ist noch offen
+    # (erst Gruppengroessen 2026 ansehen); bis dahin kein Eintrag, also 0. Beispiel: {2027: 5}.
+    PARTICIPATION_POINTS_FROM_SEASON: dict[int, int] = {}
+
+    @classmethod
+    def participation_points(cls, season):
+        """Teilnahmepunkte fuer eine Saison: Wert der letzten Regel mit Start <= Saison."""
+        if season is None:
+            return 0
+        starts = [start for start in cls.PARTICIPATION_POINTS_FROM_SEASON if start <= season]
+        return cls.PARTICIPATION_POINTS_FROM_SEASON[max(starts)] if starts else 0
+
+    @classmethod
+    def project_points(cls, participations, invoice, season=None):
+        """Pure projection: zero difference wins, ties share the average rank.
+
+        Punkte = Platzpunkte (N - Rang + 1) plus Teilnahmepunkte der Saison.
+        """
+        bonus = cls.participation_points(season)
         if type(invoice) is not int or invoice <= 0:
             raise ValueError('Gültige Restaurantrechnung für GGL erforderlich.')
         result = {p.id: dict(diff_amount_rappen=None, rank=None, points=None) for p in participations}
@@ -37,7 +54,7 @@ class GGLService:
                 end += 1
             rank = (start + end + 1) / 2
             for _, _, part_id in ranked[start:end]:
-                result[part_id].update(rank=rank, points=len(ranked) - rank + 1)
+                result[part_id].update(rank=rank, points=len(ranked) - rank + 1 + bonus)
             start = end
         return result
 
@@ -46,7 +63,7 @@ class GGLService:
         """Legacy first-invoice caller; correction applies the pure projection itself."""
         event = db.session.get(Event, event_id)
         parts = Participation.query.filter_by(event_id=event_id).all()
-        projected = cls.project_points(parts, event.rechnungsbetrag_rappen)
+        projected = cls.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
         for part in parts:
             for field, value in projected[part.id].items():
                 setattr(part, field, value)

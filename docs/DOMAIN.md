@@ -152,6 +152,13 @@ Bestand: `GGLService.scored_participations_query`.
   Mitglieder ohne Punkte (am Schluss, 0 Punkte).
 - **Exakter Tipp:** Abweichung 0 ist der beste Tipp (seit 12.12.2026 korrekt).
   Ältere Events werden nicht neu gerechnet (Entscheid 18.12.2026, «alte Werte lassen»).
+- **Teilnahmepunkte ab Saison 2027** (Entscheid 18.12.2026): Jeder gewertete Tipp
+  erhält zusätzlich zu den Platzpunkten fix x Punkte. Zweck: Wer an einem Monatsessen
+  mit wenigen Tippenden dabei ist, holt sonst deutlich weniger Punkte als in einer
+  vollen Runde; ein fixer Punktwert für Platz 1 wäre in kleinen Runden zu leicht.
+  Punkte = N − Rang + 1 + x. Saison 2026 bleibt ohne Teilnahmepunkte, keine
+  Neuberechnung. **x ist noch offen** (erst Gruppengrössen 2026 ansehen); eingetragen
+  wird es in `GGLService.PARTICIPATION_POINTS_FROM_SEASON`, solange leer gilt x = 0.
 
 ## Spirit Animal
 

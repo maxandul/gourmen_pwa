@@ -210,7 +210,7 @@ class BillBroCorrectionService:
             raise CorrectionError(str(exc)) from None
         if cls.ggl_changes(event, parts, proposed):
             try:
-                GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice'])
+                GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice'], season=event.season)
             except ValueError as exc:
                 raise CorrectionError(str(exc)) from None
         return old_shares, shares
@@ -222,7 +222,7 @@ class BillBroCorrectionService:
         old_shares, shares = cls.validate(event, parts, claims, years, proposed)
         token = cls.serializer().dumps(dict(actor=actor.id, generation=actor.auth_generation,
             event=event.id, before=state_digest(state), proposed=proposed, nonce=uuid4().hex))
-        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice']) if cls.ggl_changes(event, parts, proposed) else None
+        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice'], season=event.season) if cls.ggl_changes(event, parts, proposed) else None
         return dict(token=token, proposed=proposed, old_invoice=event.rechnungsbetrag_rappen, old_total=event.gesamtbetrag_rappen,
                     ggl_rows=[dict(name=p.member.display_spirit_rufname, before=dict(rank=p.rank, points=p.points, diff_amount_rappen=p.diff_amount_rappen), after=ggl[p.id]) for p in parts] if ggl is not None else [],
                     old_paid_by=event.bill_paid_by.value if event.bill_paid_by else None,
@@ -233,7 +233,7 @@ class BillBroCorrectionService:
 
     @classmethod
     def apply_event(cls, event, parts, proposed):
-        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice']) if cls.ggl_changes(event, parts, proposed) else None
+        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice'], season=event.season) if cls.ggl_changes(event, parts, proposed) else None
         for part in parts:
             key = str(part.id)
             old_id = part.id

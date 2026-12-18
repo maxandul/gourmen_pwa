@@ -112,7 +112,7 @@ def _close_round(event):
     if event.supports_ggl and event.rechnungsbetrag_rappen:
         db.session.flush()
         parts = Participation.query.filter_by(event_id=event.id).all()
-        projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen)
+        projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
         for row in parts:
             for field, value in projected[row.id].items():
                 setattr(row, field, value)
