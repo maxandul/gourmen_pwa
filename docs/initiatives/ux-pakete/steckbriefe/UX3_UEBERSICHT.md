@@ -91,5 +91,24 @@ ohne Bedarf (A-016).
 
 1. ~~Durchsicht dieser Übersicht und der beiden Steckbriefe durch den Nutzer.~~ Erledigt 18.12.
 2. ~~Musterseite: Abschnitte 22, 23 und 24 als Beispiele; Entscheid.~~ Erledigt 18.12.
-3. Umsetzung auf dem Branch, Tests, Vorher/Nachher (Handy, Computer, hell, dunkel).
+3. ~~Umsetzung auf dem Branch, Tests, Vorher/Nachher (Handy, Computer, hell, dunkel).~~
+   Erledigt 18.12.2026, PWA 3.18.0, ohne Migration.
 4. Übergabe an die Leitstelle (Staging, Release).
+
+## Was Mitglieder nach dem Release sehen
+
+- **Dashboard:** am Eventtag oben derselbe Hero wie auf Events (Zusagen/Absagen,
+  BillBro oder Zum Event); «Zu erledigen» als Liste mit offenem Betrag (Posten
+  aufklappbar), Zu-/Absage, Restaurant ergänzen, Bereinigung und Bewertung, sonst
+  «Alles erledigt.»; «Zur Info» ohne «TBD», GGL «Rang 2 von 12 · 57 Punkte»;
+  private Erinnerungen nur, wenn es welche gibt.
+- **GGL:** Saison als sichtbares Feld (bei nur einer Saison als Text); Tab «Verlauf»
+  statt «Spielverlauf»; Performance mit vier Kacheln und kurzen Sätzen; Tabelle als
+  sortierbare Rangliste, Punkte ohne «.0», Mitglieder ohne Punkte am Ende mit «–»;
+  Verlauf mit «Punkte im Verlauf» (Linie, Werte als Tabelle) und «Ø daneben je
+  Schätzung» (Balken), ohne Vollbild.
+- **Ränge 2026** ändern sich nur, wo die neue Wertung greift (Ausgetretene mit Punkten
+  stehen wieder in der Tabelle; zurückgesetzte oder umgestellte Events zählen nicht
+  mehr). Teilnahmepunkte gelten erst ab Saison 2027.
+- Bewusst offen: Vergleichsperson im Verlauf (G12), Merch-Hero (G2, mit UX-6),
+  Diagrammbibliothek lokal ausliefern (G13).
