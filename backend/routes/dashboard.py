@@ -33,27 +33,11 @@ def index():
     season_ranking = GGLService.get_season_ranking(current_season)
     rank_total = len(season_ranking)
 
-    if ggl_stats:
-        user_rank = None
-        for i, member_stats in enumerate(season_ranking):
-            if member_stats['member_id'] == current_user.id:
-                user_rank = i + 1
-                break
+    # Rang aus der Saisontabelle, auch bei Gleichstand (A-032 / U3-02).
+    ggl_stats['rank'] = GGLService.get_member_rank(current_user.id, current_season, season_ranking)
+    ggl_stats['points'] = ggl_stats['total_points']
+    ggl_stats['rank_total'] = rank_total
 
-        ggl_stats['rank'] = user_rank
-        ggl_stats['points'] = ggl_stats['total_points']
-        ggl_stats['rank_total'] = rank_total
-    else:
-        ggl_stats = {
-            'season': current_season,
-            'total_points': 0,
-            'participation_count': 0,
-            'total_events_in_season': 0,
-            'rank': None,
-            'points': 0,
-            'rank_total': rank_total,
-        }
-    
     # Get latest event with bill for current user
     latest_bill_event = Event.query.join(Participation).filter(
         Participation.member_id == current_user.id,

@@ -91,3 +91,20 @@ und später deaktivierte Mitglieder separat abgleichen.
 Nutzerentscheidung fuer U1-R02: Alle Mitglieder mit Zugriff auf das Event duerfen
 Namen und Kommentare einzelner Bewertungen lesen. Einheitlich fuer HTML/API;
 Teilnahme bleibt ein davon getrenntes Schreibkriterium.
+
+## Restfragen A-021/A-022/A-032/A-040 – Nutzerentscheid 18.12.2026 (UX-3)
+
+- **A-021 exakter Tipp:** Seit 12.12.2026 (U2-17b2, `GGLService.project_points`)
+  korrekt. Monatsessen vor dem 12.12. werden **nicht** neu gerechnet («alte Werte
+  lassen»), auch keine nachträgliche Prüfung.
+- **A-022 und A-040 (Typwechsel):** Es zählen nur Monatsessen mit erfasster
+  Rechnung und Tipps mit Punkten, in allen Ansichten gleich.
+  «BillBro zurücksetzen» löscht auch die Punkte. Kein Sperren des Typwechsels.
+  Keine Migration, keine Datenänderung.
+- **A-032 Gleichstand:** Regel der Tabelle gilt überall (Punkte, dann Schnitt pro
+  Event; gleicher Rang nur bei beidem gleich). Dashboard übernimmt den Tabellenrang.
+- **A-040 Ausgetretene:** Tabelle zeigt alle mit Punkten in der Saison (auch
+  Ausgetretene) plus aktive Mitglieder ohne Punkte; Rennen zeigt dieselben Personen
+  mit Punkten.
+
+Fachregel nachgeführt in `docs/DOMAIN.md` (GGL, «Was zählt»).

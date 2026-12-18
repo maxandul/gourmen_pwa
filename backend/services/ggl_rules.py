@@ -6,7 +6,7 @@ from markupsafe import Markup, escape
 from sqlalchemy.orm import joinedload
 
 from backend.models.participation import Participation
-from backend.models.event import Event
+from backend.models.event import Event, GGL_EVENT_TYPES
 from backend.models.member import Member
 from backend.extensions import db
 
@@ -54,45 +54,51 @@ class GGLService:
         return sorted((p for p in parts if p.rank is not None), key=lambda p: (p.rank, p.member_id))
 
     @staticmethod
+    def scored_participations_query(season_year):
+        """Gemeinsamer Wertungsbestand aller GGL-Ansichten (Entscheid 18.12.2026, A-022/A-040).
+
+        Es zaehlen nur Monatsessen mit erfasster Restaurantrechnung und nur Tipps
+        mit vergebenen Punkten. Ein zurueckgesetztes oder spaeter zu einem anderen
+        Typ umgestelltes Event zaehlt nicht mehr; gespeicherte Werte bleiben, wie sie sind.
+        """
+        return (
+            db.session.query(Participation)
+            .join(Event, Participation.event_id == Event.id)
+            .filter(
+                Event.season == season_year,
+                Event.event_typ.in_(GGL_EVENT_TYPES),
+                Event.rechnungsbetrag_rappen.isnot(None),
+                Participation.billbro_attending.is_(True),
+                Participation.guess_bill_amount_rappen.isnot(None),
+                Participation.points.isnot(None),
+            )
+        )
+
+    @staticmethod
     def get_season_ranking(season_year):
-        """Saison-Rangliste (Tab Tabelle): Sortierung nach Gesamtpunkten, bei Gleichstand nach ØPkt (beides absteigend)."""
-        # Get all events in the season
-        events = Event.query.filter_by(season=season_year).all()
-        
-        # Collect all participations with valid guesses
+        """Saison-Rangliste: Gesamtpunkte, bei Gleichstand Ø Punkte je Event (beides absteigend).
+
+        Gleicher Rang nur bei gleichen Punkten und gleichem Schnitt (Entscheid 18.12.2026).
+        Aufgefuehrt sind alle, die in der Saison Punkte erhalten haben, auch spaeter
+        ausgetretene Mitglieder (F8), dazu alle aktiven Mitglieder ohne Wertung.
+        """
         member_points = defaultdict(list)
         member_diffs = defaultdict(list)
-        member_participation_count = defaultdict(int)
-        
-        for event in events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            for participation in participations:
-                if participation.points is not None:
-                    member_points[participation.member_id].append(participation.points)
-                    member_participation_count[participation.member_id] += 1
-                if participation.diff_amount_rappen is not None:
-                    member_diffs[participation.member_id].append(participation.diff_amount_rappen)
-        
-        # Alle aktiven Spieler aufführen (auch ohne Teilnahme = 0 Punkte / 0 Events)
-        active_members = Member.query.filter_by(is_active=True).all()
+        for participation in GGLService.scored_participations_query(season_year).all():
+            member_points[participation.member_id].append(participation.points)
+            if participation.diff_amount_rappen is not None:
+                member_diffs[participation.member_id].append(participation.diff_amount_rappen)
+
+        member_ids = set(member_points)
+        member_ids.update(m.id for m in Member.query.filter_by(is_active=True).all())
         season_stats = []
-        for member in active_members:
-            member_id = member.id
+        for member_id in sorted(member_ids):
             points_list = member_points.get(member_id, [])
             total_points = sum(points_list)
-            participation_count = member_participation_count.get(member_id, 0)
+            participation_count = len(points_list)
             avg_points = total_points / participation_count if participation_count > 0 else 0
-
-            # Calculate average difference
             diffs_list = member_diffs.get(member_id, [])
-            total_diff = sum(diffs_list)
-            avg_diff_rappen = total_diff / len(diffs_list) if len(diffs_list) > 0 else 0
+            avg_diff_rappen = sum(diffs_list) / len(diffs_list) if diffs_list else 0
 
             season_stats.append({
                 'member_id': member_id,
@@ -100,25 +106,40 @@ class GGLService:
                 'participation_count': participation_count,
                 'avg_points': avg_points,
                 'avg_diff_rappen': avg_diff_rappen,
-                'events_ranked': len(points_list)
+                'events_ranked': participation_count,
             })
-        
-        # Sort by total points (descending), then by average points (descending)
+
         season_stats.sort(key=lambda x: (x['total_points'], x['avg_points']), reverse=True)
-        
+
         # Tie-aware Ranking: gleiche (Punkte, ØPkt) => gleicher Rang
-        current_rank = 1
         prev_key = None
+        current_rank = 1
         for i, stats in enumerate(season_stats):
             key = (stats['total_points'], stats['avg_points'])
-            if prev_key is None:
-                current_rank = 1
-            elif key != prev_key:
+            if prev_key is not None and key != prev_key:
                 current_rank = i + 1
             stats['rank'] = current_rank
             prev_key = key
-        
+
         return season_stats
+
+    @staticmethod
+    def get_member_rank(member_id, season_year, ranking=None):
+        """Rang aus der Saisontabelle (A-032): Dashboard und Performance zeigen denselben Wert."""
+        ranking = GGLService.get_season_ranking(season_year) if ranking is None else ranking
+        return next((row['rank'] for row in ranking if row['member_id'] == member_id), None)
+
+    @staticmethod
+    def count_season_ggl_events(season_year, *, occurred_before=None):
+        """Monatsessen der Saison (veroeffentlicht), optional nur bereits stattgefundene."""
+        query = Event.query.filter(
+            Event.season == season_year,
+            Event.published == True,  # noqa: E712
+            Event.event_typ.in_(GGL_EVENT_TYPES),
+        )
+        if occurred_before is not None:
+            query = query.filter(Event.datum < occurred_before)
+        return query.count()
 
     @staticmethod
     def _ggl_season_table_sort_key(row: dict) -> tuple:
@@ -149,60 +170,26 @@ class GGLService:
     
     @staticmethod
     def get_member_season_stats(member_id, season_year):
-        """Get season statistics for a specific member"""
-        # Get all events in the season where member participated
-        participations = db.session.query(Participation).join(Event).filter(
-            Participation.member_id == member_id,
-            Participation.billbro_attending == True,
-            Participation.guess_bill_amount_rappen.isnot(None),
-            Event.season == season_year
-        ).all()
-        
-        if not participations:
-            total_events_in_season = Event.query.filter(
-                Event.season == season_year,
-                Event.published == True
-            ).count()
-            return {
-                'member_id': member_id,
-                'season': season_year,
-                'total_points': 0,
-                'participation_count': 0,
-                'avg_points': 0,
-                'avg_diff_rappen': 0,
-                'events_ranked': 0,
-                'total_events_in_season': total_events_in_season
-            }
-        
-        # Calculate statistics
-        total_points = sum(p.points for p in participations if p.points is not None)
-        participation_count = len(participations)
-        with_points = [p for p in participations if p.points is not None]
-        avg_points = total_points / len(with_points) if with_points else 0
-
-        # Ø Differenz nur über Schätzungen mit ausgewerteter Differenz (nicht Saison-Event-Anzahl)
-        with_diff = [p for p in participations if p.diff_amount_rappen is not None]
-        avg_diff = (
-            sum(p.diff_amount_rappen for p in with_diff) / len(with_diff) if with_diff else 0
+        """Saisonwerte eines Mitglieds aus dem gemeinsamen Wertungsbestand."""
+        participations = (
+            GGLService.scored_participations_query(season_year)
+            .filter(Participation.member_id == member_id)
+            .all()
         )
-        
-        # Get total number of events in the season
-        total_events_in_season = Event.query.filter(
-            Event.season == season_year,
-            Event.published == True
-        ).count()
-        
+        total_points = sum(p.points for p in participations)
+        participation_count = len(participations)
+        with_diff = [p.diff_amount_rappen for p in participations if p.diff_amount_rappen is not None]
         return {
             'member_id': member_id,
             'season': season_year,
             'total_points': total_points,
             'participation_count': participation_count,
-            'avg_points': avg_points,
-            'avg_diff_rappen': avg_diff,
-            'events_ranked': len([p for p in participations if p.points is not None]),
-            'total_events_in_season': total_events_in_season
+            'avg_points': total_points / participation_count if participation_count else 0,
+            'avg_diff_rappen': sum(with_diff) / len(with_diff) if with_diff else 0,
+            'events_ranked': participation_count,
+            'total_events_in_season': GGLService.count_season_ggl_events(season_year),
         }
-    
+
     @staticmethod
     def get_current_season():
         """Get current season year"""
@@ -216,184 +203,61 @@ class GGLService:
     
     @staticmethod
     def get_season_progression_data(season_year):
-        """Get season progression data for chart visualization"""
-        # Get all events in the season, ordered by date
-        all_events = Event.query.filter_by(season=season_year).order_by(Event.datum).all()
-        
-        if not all_events:
-            return {
-                'events': [],
-                'members': [],
-                'progression_data': {}
-            }
-        
-        # Filter events that have points awarded
-        events_with_points = []
-        for event in all_events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            valid_participations = [p for p in participations if p.points is not None]
-            if valid_participations:
-                events_with_points.append(event)
-        
-        if not events_with_points:
-            return {
-                'events': [],
-                'members': [],
-                'progression_data': {}
-            }
-        
-        # Get all members who participated in at least one event with points
-        member_ids = set()
-        for event in events_with_points:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            for participation in participations:
-                if participation.points is not None:
-                    member_ids.add(participation.member_id)
-        
-        # Get member details
-        members = Member.query.filter(Member.id.in_(member_ids)).all()
-        
-        # Build progression data
-        progression_data = {}
-        for member in members:
-            progression_data[member.id] = {
-                'member': member,
+        """Verlauf je Monatsessen (Rennen) aus dem gemeinsamen Wertungsbestand.
+
+        ``ranks`` enthaelt den gespeicherten Event-Rang (bei Gleichstand gemittelt)
+        oder None, wenn das Mitglied an diesem Event nicht gewertet wurde.
+        """
+        empty = {'events': [], 'members': [], 'progression_data': {}}
+        scored = (
+            GGLService.scored_participations_query(season_year)
+            .options(joinedload(Participation.event))
+            .all()
+        )
+        if not scored:
+            return empty
+
+        events_with_points = sorted({p.event for p in scored}, key=lambda e: (e.datum, e.id))
+        by_event = defaultdict(dict)
+        for participation in scored:
+            by_event[participation.event_id][participation.member_id] = participation
+
+        member_ids = {p.member_id for p in scored}
+        members = Member.query.filter(Member.id.in_(member_ids)).order_by(Member.id).all()
+        progression_data = {
+            member.id: {
+                'member': {'id': member.id, 'label': member.display_spirit_rufname},
                 'cumulative_points': [],
                 'cumulative_signed_diff_rappen': [],
                 'cumulative_abs_diff_rappen': [],
-                'ranks': []
+                'ranks': [],
             }
-        
-        # Calculate cumulative points and ranks for each event with points
-        for event in events_with_points:
-            # Get participations for this event
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            # Filter participations with points
-            valid_participations = [p for p in participations if p.points is not None]
-            
-            # Sort by points (descending) to calculate ranks
-            sorted_participations = sorted(valid_participations, key=lambda p: p.points, reverse=True)
-            
-            # Calculate ranks
-            ranks = {}
-            current_rank = 1
-            for i, participation in enumerate(sorted_participations):
-                if i > 0 and participation.points < sorted_participations[i-1].points:
-                    current_rank = i + 1
-                ranks[participation.member_id] = current_rank
-            
-            # Update progression data
-            for member_id in member_ids:
-                if member_id in ranks:
-                    # Member participated in this event
-                    participation = next(p for p in valid_participations if p.member_id == member_id)
-                    current_points = participation.points
-                    previous_total = progression_data[member_id]['cumulative_points'][-1] if progression_data[member_id]['cumulative_points'] else 0
-                    # Handle None values from previous events
-                    if previous_total is None:
-                        previous_total = 0
-                    new_total = previous_total + current_points
+            for member in members
+        }
 
-                    prev_diff = (
-                        progression_data[member_id]['cumulative_signed_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_signed_diff_rappen']
-                        else 0
-                    )
-                    if prev_diff is None:
-                        prev_diff = 0
-                    if (
-                        event.rechnungsbetrag_rappen is not None
-                        and participation.guess_bill_amount_rappen is not None
-                    ):
-                        event_signed = (
-                            participation.guess_bill_amount_rappen
-                            - event.rechnungsbetrag_rappen
-                        )
-                    else:
-                        event_signed = 0
-                    new_diff = prev_diff + event_signed
-                    prev_abs_diff = (
-                        progression_data[member_id]['cumulative_abs_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_abs_diff_rappen']
-                        else 0
-                    )
-                    if prev_abs_diff is None:
-                        prev_abs_diff = 0
-                    new_abs_diff = prev_abs_diff + abs(event_signed)
-                    
-                    progression_data[member_id]['cumulative_points'].append(new_total)
-                    progression_data[member_id]['cumulative_signed_diff_rappen'].append(new_diff)
-                    progression_data[member_id]['cumulative_abs_diff_rappen'].append(new_abs_diff)
-                    progression_data[member_id]['ranks'].append(ranks[member_id])
+        for event in events_with_points:
+            event_rows = by_event[event.id]
+            for member_id, series in progression_data.items():
+                total = series['cumulative_points'][-1] if series['cumulative_points'] else 0
+                signed = series['cumulative_signed_diff_rappen'][-1] if series['cumulative_signed_diff_rappen'] else 0
+                absolute = series['cumulative_abs_diff_rappen'][-1] if series['cumulative_abs_diff_rappen'] else 0
+                participation = event_rows.get(member_id)
+                if participation is None:
+                    series['ranks'].append(None)
                 else:
-                    # Member didn't participate in this event - keep previous total
-                    previous_total = progression_data[member_id]['cumulative_points'][-1] if progression_data[member_id]['cumulative_points'] else 0
-                    if previous_total is None:
-                        previous_total = 0
-                    prev_diff = (
-                        progression_data[member_id]['cumulative_signed_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_signed_diff_rappen']
-                        else 0
-                    )
-                    if prev_diff is None:
-                        prev_diff = 0
-                    prev_abs_diff = (
-                        progression_data[member_id]['cumulative_abs_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_abs_diff_rappen']
-                        else 0
-                    )
-                    if prev_abs_diff is None:
-                        prev_abs_diff = 0
-                    
-                    progression_data[member_id]['cumulative_points'].append(previous_total)
-                    progression_data[member_id]['cumulative_signed_diff_rappen'].append(prev_diff)
-                    progression_data[member_id]['cumulative_abs_diff_rappen'].append(prev_abs_diff)
-                    progression_data[member_id]['ranks'].append(None)
-        
-        # Convert members to serializable format
-        serializable_members = []
-        for member in members:
-            serializable_members.append({
-                'id': member.id,
-                'label': member.display_spirit_rufname,
-            })
-        
-        # Convert progression data to serializable format
-        serializable_progression_data = {}
-        for member_id, data in progression_data.items():
-            serializable_progression_data[member_id] = {
-                'member': {
-                    'id': data['member'].id,
-                    'label': data['member'].display_spirit_rufname,
-                },
-                'cumulative_points': data['cumulative_points'],
-                'cumulative_signed_diff_rappen': data['cumulative_signed_diff_rappen'],
-                'cumulative_abs_diff_rappen': data['cumulative_abs_diff_rappen'],
-                'ranks': data['ranks']
-            }
-        
+                    event_signed = participation.guess_bill_amount_rappen - event.rechnungsbetrag_rappen
+                    total += participation.points
+                    signed += event_signed
+                    absolute += abs(event_signed)
+                    series['ranks'].append(participation.rank)
+                series['cumulative_points'].append(total)
+                series['cumulative_signed_diff_rappen'].append(signed)
+                series['cumulative_abs_diff_rappen'].append(absolute)
+
         return {
             'events': events_with_points,
-            'members': serializable_members,
-            'progression_data': serializable_progression_data
+            'members': [{'id': m.id, 'label': m.display_spirit_rufname} for m in members],
+            'progression_data': progression_data,
         }
 
     @staticmethod
@@ -466,17 +330,10 @@ class GGLService:
 
     @staticmethod
     def _season_abs_diff_rows(season_year: int) -> list[Participation]:
-        """Alle Saison-Teilnahmen mit gültiger Schätzung und Rechnungsbetrag."""
+        """Alle gewerteten Saison-Tipps (gemeinsamer Wertungsbestand)."""
         return (
-            db.session.query(Participation)
+            GGLService.scored_participations_query(season_year)
             .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Event.season == season_year,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.rechnungsbetrag_rappen.isnot(None),
-            )
             .all()
         )
 
@@ -502,15 +359,9 @@ class GGLService:
         member_stats = GGLService.get_member_season_stats(member_id, season_year)
 
         participations = (
-            db.session.query(Participation)
+            GGLService.scored_participations_query(season_year)
             .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Participation.member_id == member_id,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.season == season_year,
-            )
+            .filter(Participation.member_id == member_id)
             .all()
         )
 
@@ -545,7 +396,7 @@ class GGLService:
             return [_label(r['member_id']) for r in leading]
 
         ctx = {
-            'has_participation': member_stats is not None,
+            'has_participation': bool(member_stats and member_stats['participation_count']),
             'user_points': user_points,
             'rank': ranking[user_idx]['rank'] if user_idx is not None else None,
             'rank_total': len(ranking),
@@ -592,7 +443,8 @@ class GGLService:
             elif gap_a == 0:
                 ctx['show_equal_above'] = True
                 ctx['equal_above_label'] = _label(above_row['member_id'])
-            if max_points is not None and user_points < max_points and user_idx != 1:
+            # Zur Spitze nur, wenn die naechste Gruppe nicht schon die Spitze ist (Gleichstand).
+            if max_points is not None and user_points < max_points and above_row['member_id'] not in leading_ids:
                 ctx['show_gap_leader'] = True
                 ctx['gap_leader_points'] = max_points - user_points
                 ctx['leader_peer_labels'] = _spitze_peer_labels()
@@ -768,6 +620,7 @@ class GGLService:
             Event.query.filter(
                 Event.season == season_year,
                 Event.published == True,  # noqa: E712
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.datum < now,
             )
             .order_by(Event.datum)
@@ -783,6 +636,7 @@ class GGLService:
             Event.query.filter(
                 Event.season == season_year,
                 Event.published == True,  # noqa: E712
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.datum >= today_start,
             )
             .order_by(Event.datum)

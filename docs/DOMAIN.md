@@ -134,6 +134,25 @@ Beispiel mit 5 Tippenden:
 
 Eine Saison entspricht einem Kalenderjahr (`Event.season` = Jahr aus `datum`). Saisonsieger ist, wer am Saisonende die meisten GGL-Punkte hat.
 
+### Was zählt (Entscheide 18.12.2026, UX-3)
+
+Alle GGL-Ansichten (Tabelle, Performance, Spielverlauf, Dashboard) lesen denselben
+Bestand: `GGLService.scored_participations_query`.
+
+- **Nur abgerechnete Monatsessen:** Es zählen Tipps mit vergebenen Punkten an
+  Monatsessen mit erfasster Restaurantrechnung. «BillBro zurücksetzen» löscht
+  Rechnung, Abweichungen, Ränge **und Punkte**; ein später zu Ausflug oder Sitzung
+  umgestelltes Event fällt aus der Wertung (gespeicherte Werte bleiben unverändert).
+- **Saisonrang:** Punkte absteigend; bei gleichen Punkten entscheidet der Schnitt
+  pro gewertetem Event. Gleicher Rang nur bei gleichen Punkten und gleichem Schnitt
+  (danach Lücke: 1, 1, 3). Das Dashboard zeigt denselben Rang wie die Tabelle
+  (`GGLService.get_member_rank`).
+- **Wer in der Tabelle steht:** Alle mit Punkten in der Saison, auch später
+  ausgetretene Mitglieder (F8: Ergebnisse bleiben erhalten), dazu alle aktiven
+  Mitglieder ohne Punkte (am Schluss, 0 Punkte).
+- **Exakter Tipp:** Abweichung 0 ist der beste Tipp (seit 12.12.2026 korrekt).
+  Ältere Events werden nicht neu gerechnet (Entscheid 18.12.2026, «alte Werte lassen»).
+
 ## Spirit Animal
 
 Optionale "Tier-Persönlichkeit" pro Mitglied (`Member.spirit_animal` = String, meist ein Emoji). Steht in der Namensanzeige vor dem Rufnamen (siehe [Namensanzeige](#namensanzeige)).
