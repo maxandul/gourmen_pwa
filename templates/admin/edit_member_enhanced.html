@@ -13,10 +13,9 @@
 {% block content %}
 <div class="container">
     {% set _page_title %}Mitglied bearbeiten · {{ member.display_spirit_rufname }}{% endset %}
-    {{ page_header(_page_title, icon='user', back_url=url_for('admin.members'), back_label='Zurück zur Mitgliederliste') }}
+    {{ page_header(_page_title, icon='user', back_url=url_for('admin.member_detail', member_id=member.id), back_label='Zum Mitglied') }}
     
     <div class="page-content">
-    <p><a href="{{ url_for('admin.onboarding', member_id=member.id) }}">Einladungsstatus und erneuter Versand</a></p>
     <form method="POST" class="form">
         {{ form.hidden_tag() }}
                     {{ action_confirmation('permissions', member, password=true, optional=true) }}
@@ -124,28 +123,9 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card__header"><h2 class="card__title">Persönlicher Kalender-Feed</h2></div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Kalender-Abo</span>
-                    <span class="info-row__value">
-                        {% if member.ical_token %}
-                            aktiv seit {% if calendar_feed_active_since %}{{ calendar_feed_active_since.strftime('%d.%m.%Y') }}{% else %}—{% endif %}
-                        {% else %}
-                            nicht aktiv
-                        {% endif %}
-                    </span>
-                </div>
-                <p class="card-description">
-                    Token und Feed-Link sind nur für das Mitglied selbst sichtbar.
-                </p>
-            </div>
-        </div>
-        
         <div class="form-actions">
             {{ form.submit(class="btn btn--primary") }}
-            <a href="{{ url_for('admin.members') }}" class="btn btn--outline">Abbrechen</a>
+            <a href="{{ url_for('admin.member_detail', member_id=member.id) }}" class="btn btn--outline">Abbrechen</a>
         </div>
     </form>
     </div>

@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_settings_nav.html' import nav_row %}
+
+{% block title %}{{ member.display_spirit_rufname }} - Mitglieder{% endblock %}
+
+{% macro value(v, suffix='') -%}{% if v is not none and v != '' %}{{ v }}{{ suffix }}{% else %}–{% endif %}{%- endmacro %}
+
+{% block content %}
+{% set is_admin = current_user.is_admin() %}
+{% set status_parts = [] %}
+{% if not member.is_active %}{% set _ = status_parts.append('Ausgetreten') %}{% endif %}
+{% if member.funktion and member.funktion.value != 'MEMBER' %}{% set _ = status_parts.append(member.funktion_display) %}{% endif %}
+{% if member.vorstandsmitglied %}{% set _ = status_parts.append('Vorstand') %}{% endif %}
+{% if member.is_admin() %}{% set _ = status_parts.append('Admin') %}{% endif %}
+{% set address_line -%}
+    {%- if member.strasse %}{{ member.strasse }}{% if member.hausnummer %} {{ member.hausnummer }}{% endif %}{% endif -%}
+    {%- if member.strasse and (member.plz or member.ort) %}, {% endif -%}
+    {%- if member.plz %}{{ member.plz }} {% endif %}{{ member.ort or '' }}
+{%- endset %}
+<div class="container">
+    {% call page_header(member.display_spirit_rufname, back_url=url_for('admin.members'), back_label='Zurück zu Mitglieder',
+                        status=status_parts|join(' · ') or None) %}
+        {% if is_admin %}
+        <a href="{{ url_for('admin.edit_member', member_id=member.id) }}" class="btn btn--outline">{{ lucide_icon('square-pen') }}<span>Bearbeiten</span></a>
+        {% endif %}
+    {% endcall %}
+
+    <div class="page-content flow">
+        <div class="card">
+            <div class="card__header"><h2 class="card__title">{{ lucide_icon('mail') }}Kontakt</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>E-Mail</dt><dd><a href="mailto:{{ member.email }}">{{ member.email }}</a></dd>
+                    <dt>Telefon</dt><dd>{% if member.telefon %}<a href="tel:{{ member.telefon|replace(' ', '') }}">{{ member.telefon }}</a>{% else %}–{% endif %}</dd>
+                    <dt>Adresse</dt><dd>{{ value(address_line|trim) }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__header"><h2 class="card__title">{{ lucide_icon('user') }}Person</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Vorname</dt><dd>{{ value(member.vorname) }}</dd>
+                    <dt>Nachname</dt><dd>{{ value(member.nachname) }}</dd>
+                    <dt>Geburtsdatum</dt><dd>{{ value(member.geburtsdatum.strftime('%d.%m.%Y') if member.geburtsdatum else None) }}</dd>
+                    <dt>Nationalität</dt><dd>{{ value(member.nationalitaet_display) }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__header"><h2 class="card__title">{{ lucide_icon('landmark') }}Verein</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Funktion</dt><dd>{{ value(member.funktion_display) }}</dd>
+                    <dt>Vorstand</dt><dd>{{ 'Ja' if member.vorstandsmitglied else 'Nein' }}</dd>
+                    <dt>Beitritt</dt><dd>{{ value(member.beitritt.strftime('%m.%Y') if member.beitritt else None) }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__header"><h2 class="card__title">{{ lucide_icon('shirt') }}Grössen und Vorlieben</h2></div>
+            <div class="card__body">
+                {% set clothes = [] %}
+                {% if member.kleider_oberteil %}{% set _ = clothes.append('Oberteil ' ~ member.kleider_oberteil) %}{% endif %}
+                {% if member.kleider_hosen %}{% set _ = clothes.append('Hosen ' ~ member.kleider_hosen) %}{% endif %}
+                {% if member.kleider_cap %}{% set _ = clothes.append('Cap ' ~ member.kleider_cap) %}{% endif %}
+                <dl class="summary-list">
+                    <dt>Körpergrösse</dt><dd>{{ value(member.koerpergroesse, ' cm') }}</dd>
+                    <dt>Gewicht</dt><dd>{{ value(member.koerpergewicht, ' kg') }}</dd>
+                    <dt>Schuhgrösse</dt><dd>{{ value(('%g' % member.schuhgroesse) if member.schuhgroesse else None) }}</dd>
+                    <dt>Kleider</dt><dd>{{ value(clothes|join(' · ')) }}</dd>
+                    <dt>Zimmerwunsch</dt><dd>{{ value(member.zimmerwunsch_display) }}</dd>
+                    <dt>Führerschein</dt><dd>{{ value(member.fuehrerschein) }}</dd>
+                </dl>
+            </div>
+        </div>
+
+        {% if can_read_travel %}
+        <ul class="settings-nav__list" role="list">
+            {{ nav_row(url_for('admin.member_travel_documents', member_id=member.id), 'file-text', 'Reisedokumente',
+                       'Pass und Identitätskarte; fragt nach deinem Passwort') }}
+        </ul>
+        {% endif %}
+
+        {% if is_admin %}
+        <section class="flow" aria-labelledby="member-access-title">
+            <h2 class="flow__title" id="member-access-title">{{ lucide_icon('shield') }}Zugang und Sicherheit</h2>
+            <div class="card">
+                <div class="card__body">
+                    <dl class="summary-list">
+                        <dt>Zwei-Faktor-Anmeldung</dt>
+                        <dd>{% if mfa_active %}aktiv{% if mfa.activated_at %} seit {{ mfa.activated_at.strftime('%d.%m.%Y') }}{% endif %}{% else %}aus{% endif %}</dd>
+                        {% if mfa_active %}<dt>Backup-Codes</dt><dd>{{ unused_backup_codes }} von 10 übrig</dd>{% endif %}
+                        <dt>Passwort geändert</dt><dd>{{ value(member.password_changed_at.strftime('%d.%m.%Y') if member.password_changed_at else None) }}</dd>
+                        <dt>Kalender-Abo</dt>
+                        <dd>{% if calendar_active_since %}aktiv seit {{ calendar_active_since.strftime('%d.%m.%Y') }}{% elif member.ical_token %}aktiv{% else %}aus{% endif %}</dd>
+                    </dl>
+                </div>
+            </div>
+            {% set invitation_labels = {'pending': 'Versand offen', 'accepted': 'Versendet', 'unconfirmed': 'Nicht bestätigt', 'obsolete': 'Abgelaufen'} %}
+            {% set invitation_status = invitation_labels.get(invitation.delivery_status, 'Versand offen') if invitation and invitation.delivery_status else 'keine' %}
+            <ul class="settings-nav__list" role="list">
+                {{ nav_row(url_for('admin.member_sensitive', member_id=member.id), 'lock', 'Sensible Daten',
+                           'Pass, Identitätskarte, Allergien; fragt nach deinem Passwort',
+                           status='hinterlegt' if sensitive_stored else 'leer') }}
+                {{ nav_row(url_for('admin.member_area_permissions', member_id=member.id), 'key-round', 'Zusätzliche Zugriffe',
+                           'Freigaben über die Vereinsfunktion hinaus',
+                           status=grant_labels|join(', ') if grant_labels else 'keine') }}
+                {{ nav_row(url_for('admin.onboarding', member_id=member.id), 'mail', 'Einladung',
+                           'Aktivierungslink per E-Mail', status=invitation_status,
+                           status_open=invitation_status in ('Nicht bestätigt', 'Versand offen')) }}
+                {{ nav_row(url_for('admin.recovery_links', member_id=member.id), 'history', 'Wiederherstellungslinks',
+                           'Passwort und 2FA zurücksetzen per E-Mail', status=recovery_count ~ '') }}
+            </ul>
+            <div class="disclosure-group">
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Letzte Aktionen <span class="disclosure__count">{{ recent_events|length }}</span></summary>
+                    <div class="disclosure__content">
+                        {% if recent_events %}
+                        <dl class="summary-list">
+                            {% for event in recent_events %}
+                            {% set extra = event.extra_json if event.extra_json is mapping else {} %}
+                            {% set by_admin = event_admins.get(extra.get('admin_id')) %}
+                            <dt>{{ event.at.strftime('%d.%m.%Y %H:%M') }}</dt>
+                            <dd>{{ event.display_action }}{% if by_admin %} · durch {{ by_admin.display_spirit_rufname }}{% endif %}{% if extra.get('ip') %} · IP {{ extra.get('ip') }}{% endif %}</dd>
+                            {% endfor %}
+                        </dl>
+                        {% else %}
+                        <p class="text-secondary">Noch keine Aktionen.</p>
+                        {% endif %}
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        {% if config.get('DRIVE_FEATURE_ENABLED') or member.google_email or drive_tasks %}
+        <div class="card" id="vereins-drive">
+            <div class="card__header"><h2 class="card__title">{{ lucide_icon('cloud') }}Vereins-Drive</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Google-Adresse</dt><dd>{{ value(member.google_email) }}</dd>
+                    <dt>Status</dt>
+                    <dd>{% if not member.google_email %}fehlt{% elif member.google_email_verified %}bestätigt{% else %}Bestätigung ausstehend{% endif %}</dd>
+                    {% for task in drive_tasks %}
+                    <dt>Drive-Aufgabe</dt>
+                    <dd>{{ drive_action_labels.get(task.action, task.action) }} · {{ drive_status_labels.get(task.status, task.status) }} · {{ task.attempts }} {{ 'Versuch' if task.attempts == 1 else 'Versuche' }}{% if task.last_attempt_at %} · zuletzt {{ task.last_attempt_at.strftime('%d.%m.%Y %H:%M') }} UTC{% endif %}
+                        {% if task.error_code == 'feature_disabled' %}<br>Drive ist in der App ausgeschaltet. Die Aufgabe bleibt gespeichert.
+                        {% elif task.error_code == 'missing_drive' %}<br>Das Ziel-Drive fehlt. Bitte die Zuordnung vor der Wiederholung prüfen.
+                        {% elif task.error_code %}<br>Drive konnte die Aktion nicht bestätigen. Bitte Dienstzugang und Berechtigungen prüfen.{% endif %}
+                    </dd>
+                    {% endfor %}
+                </dl>
+            </div>
+            {% if drive_tasks %}
+            <div class="card__footer">
+                <form method="POST" action="{{ url_for('admin.retry_drive_access', member_id=member.id) }}" class="flow">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if drive_tasks|selectattr('drive_id', 'none')|list and config.get('GOOGLE_DRIVE_ID') %}
+                    <div class="form-field">
+                        <label><input type="checkbox" name="bind_missing_drive" value="yes" required>
+                            Fehlende Drive-Zuordnungen mit dem Vereins-Drive {{ config.get('GOOGLE_DRIVE_ID') }} ergänzen.</label>
+                    </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn--outline">{{ lucide_icon('refresh-cw') }}Erneut ausführen</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">2</span></summary>
+                <div class="disclosure__content">
+                    <ul class="more-actions">
+                        <li class="more-actions__item">
+                            <a href="{{ url_for('admin.reset_member_password', member_id=member.id) }}" class="btn btn--outline btn--sm">{{ lucide_icon('key-round') }}Passwort zurücksetzen</a>
+                            <p class="more-actions__text">Erzeugt ein neues Passwort, das du einmal siehst. {{ member.anrede_name }} muss es beim nächsten Login ändern.</p>
+                        </li>
+                        <li class="more-actions__item">
+                            <a href="{{ url_for('admin.reset_member_2fa', member_id=member.id) }}" class="btn btn--outline btn--sm">{{ lucide_icon('shield-off') }}2FA zurücksetzen</a>
+                            <p class="more-actions__text">Löscht 2FA und Backup-Codes und meldet {{ member.anrede_name }} auf allen Geräten ab.</p>
+                        </li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

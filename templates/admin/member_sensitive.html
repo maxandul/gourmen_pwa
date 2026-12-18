@@ -11,7 +11,7 @@
 {% block content %}
 <div class="container">
     {% set _page_title %}Sensible Daten · {{ member.display_spirit_rufname }}{% endset %}
-    {{ page_header(_page_title, icon='lock', back_url=url_for('admin.members'), back_label='Zurück zur Mitgliederliste') }}
+    {{ page_header(_page_title, icon='lock', back_url=url_for('admin.member_detail', member_id=member.id), back_label='Zum Mitglied') }}
     
     <div class="page-content">
         <div class="card">
@@ -72,7 +72,7 @@
                     
                     <div class="form-actions">
                         <button type="submit" class="btn btn--primary">Speichern</button>
-                        <a href="{{ url_for('admin.members') }}" class="btn btn--outline">Abbrechen</a>
+                        <a href="{{ url_for('admin.member_detail', member_id=member.id) }}" class="btn btn--outline">Abbrechen</a>
                     </div>
                 </form>
             </div>

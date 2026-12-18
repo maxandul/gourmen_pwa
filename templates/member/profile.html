@@ -11,7 +11,7 @@
 
 {% block content %}
 <div class="container">
-    {{ page_header('Mein Profil', icon='user') }}
+    {{ page_header('Profil', icon='user') }}
     
     <div class="page-content">
         {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'profile') %}
@@ -31,6 +31,13 @@
                    aria-selected="{{ 'true' if tab_param == 'sensitive' else 'false' }}">
                     {{ lucide_icon('lock') }}
                     Sensible Daten
+                </a>
+                <a href="{{ url_for('member.profile', tab='google') }}"
+                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'google' else '' }}"
+                   role="tab"
+                   aria-selected="{{ 'true' if tab_param == 'google' else 'false' }}">
+                    {{ lucide_icon('cloud') }}
+                    Google-Konto
                 </a>
             </nav>
             
@@ -204,7 +211,7 @@
                             <div class="card__header">
                                 <h2 class="card__title">
                                     {{ lucide_icon('shirt') }}
-                                    Kleidergrößen
+                                    Kleidergrössen
                                 </h2>
                             </div>
                             <div class="card__body">
@@ -287,75 +294,6 @@
                         </div>
                     </form>
 
-                    <!-- Google-Login-Adresse fuer Vereins-Drive (eigener Form-POST) -->
-                    <form method="POST" action="{{ url_for('member.google_email_save') }}" class="form profile-google-section">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <div class="card">
-                            <div class="card__header">
-                                <h2 class="card__title">
-                                    {{ lucide_icon('cloud') }}
-                                    Google-Konto fuers Vereins-Drive
-                                </h2>
-                            </div>
-                            <div class="card__body">
-                                <p class="form-field__help">
-                                    Trage die E-Mail-Adresse ein, mit der du dich bei Google anmeldest –
-                                    es muss nicht zwingend eine Gmail sein. Diese Adresse wird ins
-                                    Vereins-Drive eingeladen und bleibt getrennt von deiner Kontakt-Mail.
-                                </p>
-
-                                <div class="profile-google-section__status-row">
-                                    <div class="info-row">
-                                        <span class="info-row__label">Kontakt-Mail (App-Login)</span>
-                                        <span class="info-row__value">{{ current_user.email }}</span>
-                                    </div>
-                                    <div class="info-row">
-                                        <span class="info-row__label">Status</span>
-                                        <span class="info-row__value">
-                                            {% if not current_user.google_email %}
-                                                <span class="profile-google-section__status profile-google-section__status--pending">
-                                                    {{ lucide_icon('circle-alert') }} noch nicht hinterlegt
-                                                </span>
-                                            {% elif current_user.google_email_verified %}
-                                                <span class="profile-google-section__status profile-google-section__status--verified">
-                                                    {{ lucide_icon('badge-check') }} verifiziert
-                                                </span>
-                                            {% else %}
-                                                <span class="profile-google-section__status profile-google-section__status--pending">
-                                                    {{ lucide_icon('clock') }} Bestaetigung ausstehend
-                                                </span>
-                                            {% endif %}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="form-field">
-                                    <label class="form-field__label" for="google_email">Google-Login-Adresse</label>
-                                    <input class="form-field__input" type="email" id="google_email" name="google_email"
-                                           value="{{ current_user.google_email or '' }}" required
-                                           placeholder="z.B. vorname.nachname@gmail.com"/>
-                                </div>
-                            </div>
-                            <div class="card__footer form-actions">
-                                <button type="submit" class="btn btn--primary">
-                                    {% if current_user.google_email_verified %}Adresse aendern{% else %}Speichern und verifizieren{% endif %}
-                                </button>
-                                {% if current_user.google_email and not current_user.google_email_verified %}
-                                <a href="#"
-                                   onclick="document.getElementById('google-email-resend').submit(); return false;"
-                                   class="btn btn--ghost">
-                                    Verifikationsmail erneut senden
-                                </a>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </form>
-                    {% if current_user.google_email and not current_user.google_email_verified %}
-                    <form id="google-email-resend" method="POST"
-                          action="{{ url_for('member.google_email_resend') }}" style="display:none;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    </form>
-                    {% endif %}
                 </div>
 
                 <!-- Tab 2: Sensible Daten -->
@@ -363,14 +301,10 @@
                      role="tabpanel">
                     {% if sensitive_form %}
                     
-                    <div class="card card--filter tool-surface">
-                        <div class="card__body">
-                            <p class="page-info">
-                                {{ lucide_icon('shield-check') }}
-                                Diese Informationen werden verschluesselt gespeichert.
-                            </p>
-                        </div>
-                    </div>
+                    <p class="page-info">
+                        {{ lucide_icon('shield-check') }}
+                        Diese Angaben werden verschlüsselt gespeichert.
+                    </p>
                     
                     <form method="POST" class="form">
                         {{ sensitive_form.hidden_tag() }}
@@ -413,12 +347,12 @@
                             </div>
                         </div>
                         
-                        <!-- Personalausweis Card -->
+                        <!-- Identitaetskarte Card -->
                         <div class="card">
                             <div class="card__header">
                                 <h2 class="card__title">
                                     {{ lucide_icon('id-card') }}
-                                    Personalausweis
+                                    Identitätskarte
                                 </h2>
                             </div>
                             <div class="card__body">
@@ -473,6 +407,49 @@
                         <div class="form-actions">
                             {{ sensitive_form.submit(class="btn btn--primary") }}
                         </div>
+                    </form>
+                    {% endif %}
+                </div>
+
+                <!-- Tab 3: Google-Konto fuers Vereins-Drive (eigener Form-POST, UX-4 V12) -->
+                <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'google' else '' }}"
+                     role="tabpanel">
+                    <form method="POST" action="{{ url_for('member.google_email_save') }}" class="form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                        <div class="card">
+                            <div class="card__header">
+                                <h2 class="card__title">{{ lucide_icon('cloud') }}Vereins-Drive</h2>
+                            </div>
+                            <div class="card__body flow">
+                                <p class="form-field__help">
+                                    Die Adresse, mit der du dich bei Google anmeldest (nicht zwingend Gmail).
+                                    Sie wird ins Vereins-Drive eingeladen und bleibt getrennt von deiner Kontakt-Mail.
+                                </p>
+                                <dl class="summary-list">
+                                    <dt>Kontakt-Mail (App-Login)</dt><dd>{{ current_user.email }}</dd>
+                                    <dt>Status</dt>
+                                    <dd>{% if not current_user.google_email %}noch nicht hinterlegt{% elif current_user.google_email_verified %}bestätigt{% else %}Bestätigung ausstehend{% endif %}</dd>
+                                </dl>
+                                <div class="form-field">
+                                    <label class="form-field__label" for="google_email">Google-Adresse</label>
+                                    <input class="form-field__input" type="email" id="google_email" name="google_email"
+                                           value="{{ current_user.google_email or '' }}" required autocomplete="email"
+                                           placeholder="z.B. vorname.nachname@gmail.com"/>
+                                </div>
+                            </div>
+                            <div class="card__footer form-actions">
+                                <button type="submit" class="btn btn--primary">
+                                    {% if current_user.google_email_verified %}Adresse ändern{% else %}Speichern und bestätigen{% endif %}
+                                </button>
+                                {% if current_user.google_email and not current_user.google_email_verified %}
+                                <button type="submit" form="google-email-resend" class="btn btn--outline">Bestätigungsmail erneut senden</button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </form>
+                    {% if current_user.google_email and not current_user.google_email_verified %}
+                    <form id="google-email-resend" method="POST" action="{{ url_for('member.google_email_resend') }}" hidden>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     </form>
                     {% endif %}
                 </div>

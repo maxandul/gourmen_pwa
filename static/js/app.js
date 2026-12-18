@@ -353,7 +353,7 @@ function wireTechnicalPushButtonWithoutServiceWorker() {
         return;
     }
     enableBtn.addEventListener('click', () => {
-        const msg = 'Auf localhost ist der Service Worker standardmäßig aus. Für Push dieselbe Seite mit ?pwa_sw=1 aufrufen oder localStorage PWA_SW_DEV auf "1" setzen, dann neu laden.';
+        const msg = 'Auf localhost ist der Service Worker standardmässig aus. Für Push dieselbe Seite mit ?pwa_sw=1 aufrufen oder localStorage PWA_SW_DEV auf "1" setzen, dann neu laden.';
         if (typeof Toast !== 'undefined') {
             Toast.warning('Service Worker fehlt', msg, { duration: 14000 });
         } else {
@@ -586,7 +586,19 @@ function showPushNotificationButton(registration, vapidPublicKey) {
     container.appendChild(button);
 }
 
+// Meldung des Test-Push direkt unter dem Knopf (Einstellungen, A-119); sonst als Toast.
+function showPushTestStatus(message, type) {
+    const box = document.getElementById('push-test-status');
+    const text = box ? box.querySelector('.status-text') : null;
+    if (box && text && window.gourmenPWA && typeof window.gourmenPWA.showUpdateStatus === 'function') {
+        window.gourmenPWA.showUpdateStatus(box, text, message, type);
+        return true;
+    }
+    return false;
+}
+
 async function testPushNotification() {
+    showPushTestStatus('Test-Push wird gesendet …', 'info');
     try {
         const csrf = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') || '';
         const response = await fetch('/api/push/test', {
@@ -601,14 +613,15 @@ async function testPushNotification() {
         const result = await response.json();
         
         if (result.success) {
-            showToast(result.message, 'success');
+            if (!showPushTestStatus(result.message, 'success')) showToast(result.message, 'success');
         } else {
             throw new Error(result.error || 'Test fehlgeschlagen');
         }
         
     } catch (error) {
         console.error('Error testing push notification:', error);
-        showToast(`Push-Test fehlgeschlagen: ${error.message}`, 'error');
+        const failMessage = `Push-Test fehlgeschlagen: ${error.message}`;
+        if (!showPushTestStatus(failMessage, 'error')) showToast(failMessage, 'error');
     }
 }
 

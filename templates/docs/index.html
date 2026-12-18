@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'events/_event_macros.html' import confirm_dialog %}
 {% set _sprite = url_for('static', filename='icons/lucide-sprite.491ba593.svg') %}
 
 {% block title %}Dokumente – Gourmen{% endblock %}
@@ -114,6 +115,26 @@
         {% endif %}
       </section>
     {% endif %}
+
+    {% if current_user.is_admin() %}
+    {# Drive abgleichen (UX-4, frueher im Admin-Bereich): nur Admins, Bestaetigungsdialog statt confirm(). #}
+    <div class="disclosure-group">
+      <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+        <div class="disclosure__content">
+          <ul class="more-actions">
+            <li class="more-actions__item">
+              <button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-drive-resync">{{ lucide_icon('refresh-cw') }}<span>Drive abgleichen</span></button>
+              <p class="more-actions__text">Gleicht das Vereins-Drive mit der App ab: übernimmt Dateien, die direkt im Drive abgelegt wurden, und räumt verschobene oder gelöschte Einträge auf. Nur nötig, wenn jemand ausserhalb der App im Drive gearbeitet hat.</p>
+            </li>
+          </ul>
+        </div>
+      </details>
+    </div>
+    {{ confirm_dialog('dialog-drive-resync', 'Drive abgleichen?',
+                      'Der Abgleich kann je nach Inhalt einige Minuten dauern. Dateien im Drive bleiben unverändert.',
+                      url_for('docs.admin_resync'), 'Abgleichen', 'Abbrechen', danger=False) }}
+    {% endif %}
   </div>
 </div>
 
@@ -127,4 +148,6 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/v2/docs-folder-picker.js') }}?v=3.16.15" defer></script>
 <script src="{{ url_for('static', filename='js/v2/docs-upload-modal.js') }}?v=3.12.0" defer></script>
+{# Oeffnet den Bestaetigungsdialog (data-dialog-open), wie auf dem Eventdetail. #}
+{% if current_user.is_admin() %}<script src="{{ url_for('static', filename='js/v2/event-detail.js') }}?v=1.0.0" defer></script>{% endif %}
 {% endblock %}

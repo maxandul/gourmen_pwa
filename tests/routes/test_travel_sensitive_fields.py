@@ -40,7 +40,8 @@ def test_travel_view_projects_only_allowed_fields(app,client,travel_data,actor):
         assert hidden not in body
     assert 'no-store' in response.headers['Cache-Control']
     assert response.headers['Referrer-Policy']=='no-referrer'
-    assert f'/admin/members/{members[0]}/travel-documents' in client.get('/admin/members').get_data(as_text=True)
+    # UX-4: der Einstieg steht auf der Seite des Mitglieds (vorher Knopf in der Liste)
+    assert f'/admin/members/{members[0]}/travel-documents' in client.get(f'/admin/members/{members[0]}').get_data(as_text=True)
 
 
 @pytest.mark.parametrize('funktion',[f for f in Funktion if f != Funktion.REISEKOMMISSAR])

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="container">
     {% set _page_title %}Zusätzliche Zugriffe · {{ member.display_spirit_rufname }}{% endset %}
-    {{ page_header(_page_title, back_url=url_for('admin.members') if current_user.is_admin() else url_for('member.security'), back_label='Zurück') }}
+    {{ page_header(_page_title, back_url=url_for('admin.member_detail', member_id=member.id) if current_user.is_admin() else url_for('member.security'), back_label='Zum Mitglied' if current_user.is_admin() else 'Zurück zu Sicherheit') }}
     <div class="page-content">
         <div class="card">
             <div class="card__header"><h2 class="card__title">Gezielte Bereichsfreigaben</h2></div>

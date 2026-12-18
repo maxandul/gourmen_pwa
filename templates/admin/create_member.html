@@ -8,11 +8,11 @@
 {%- endmacro %}
 {% from 'partials/_form_macros.html' import required_mark, field_errors %}
 
-{% block title %}Neues Mitglied erstellen - Admin{% endblock %}
+{% block title %}Mitglied erfassen - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    {{ page_header('Neues Mitglied erstellen', icon='user-plus', back_url=url_for('admin.members'), back_label='Zurück zur Mitgliederliste') }}
+    {{ page_header('Mitglied erfassen', icon='user-plus', back_url=url_for('admin.members'), back_label='Zurück zu Mitglieder') }}
     
     <div class="page-content">
         <form method="POST" class="form">

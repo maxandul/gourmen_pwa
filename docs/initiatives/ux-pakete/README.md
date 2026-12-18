@@ -18,7 +18,7 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | Gestaltungsgrundsätze | Grundsätze 19–21 der Musterseite (A6–A8: Cards, Tabellen, Aufklapper) auf die Seiten: Seitenrand Handy 16 px, Tabs ohne Fläche, Tabellen randlos, Aufklapper als Gruppe; Eventdetail «Teilnehmende» als Personenzeilen | umgesetzt 17.12.2026 auf Branch `claude/reverent-lovelace-5cc535`, PWA 3.17.8, ohne Migration ([Stand](steckbriefe/UX2_NACHBESSERUNG.md), Abschnitt 2). Staging-Test und Release offen. Diagramme, Filter und Konto/Merch-Cards folgen in UX-3 bis UX-6 |
 | Kostenträger Verein | «Verein übernimmt aus Budget» bei BillBro | Konzept offen ([Stand](steckbriefe/UX2_NACHBESSERUNG.md), Abschnitt 3) |
 | UX-3 | Dashboard und GGL | **umgesetzt 18.12.2026** auf Branch `claude/ux3-dashboard-ggl`, PWA 3.18.0, ohne Migration. Wertung entschieden (A-022, A-032, A-040; A-021 alte Werte bleiben; Teilnahmepunkte 3 ab Saison 2027). Steckbriefe und Musterseite 22–24 bestätigt ([Übersicht](steckbriefe/UX3_UEBERSICHT.md)). Staging-Test und Release offen |
-| UX-4 | Verein und Konto | pending |
+| UX-4 | Verein und Konto | **umgesetzt 18.12.2026** auf Branch `claude/ux4-verein-konto`, PWA 3.19.0, ohne Migration. Ein Verein-Hub (`/admin/` leitet weiter), Mitgliederliste ohne Knöpfe pro Zeile, neue Seite Mitglied, Kontoseiten als Statusgruppen, Google-Adresse als Tab im Profil, A-119 behoben. Rechte je Adresse unverändert (`tests/routes/test_ux4_access_matrix.py`). Steckbriefe und Musterseite 25–26 bestätigt ([Übersicht](steckbriefe/UX4_UEBERSICHT.md)). Staging-Test und Release offen |
 | UX-5 | Buchhaltung | pending |
 | UX-6 | Merch | blocked (v1/v2-Entscheid, F7) |
 | UX-7 | Dokumente | pending (tiefe Priorität) |
@@ -39,5 +39,10 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | **UX-3 Übersicht** (Wertung, Bausteine, Fragen G1–G13) | [steckbriefe/UX3_UEBERSICHT.md](steckbriefe/UX3_UEBERSICHT.md) | bestätigt 18.12.2026 |
 | Dashboard | [steckbriefe/DASHBOARD.md](steckbriefe/DASHBOARD.md) | bestätigt und umgesetzt 18.12.2026 |
 | GGL | [steckbriefe/GGL.md](steckbriefe/GGL.md) | bestätigt und umgesetzt 18.12.2026 |
+| **UX-4 Übersicht** (Rechte vorher/nachher, Fragen V1–V16) | [steckbriefe/UX4_UEBERSICHT.md](steckbriefe/UX4_UEBERSICHT.md) | bestätigt 18.12.2026 |
+| Verein-Hub (und entfallener Admin-Bereich) | [steckbriefe/VEREIN_HUB.md](steckbriefe/VEREIN_HUB.md) | bestätigt und umgesetzt 18.12.2026 |
+| Mitglieder | [steckbriefe/MITGLIEDER.md](steckbriefe/MITGLIEDER.md) | bestätigt und umgesetzt 18.12.2026 |
+| Mitglied (Detail) und Unterseiten | [steckbriefe/MITGLIED_DETAIL.md](steckbriefe/MITGLIED_DETAIL.md) | bestätigt und umgesetzt 18.12.2026 |
+| Konto: Profil, Sicherheit, Einstellungen | [steckbriefe/KONTO.md](steckbriefe/KONTO.md) | bestätigt und umgesetzt 18.12.2026 |
 
 Pro Paket ein eigener Branch, Staging-Test durch den Nutzer vor jedem Release.

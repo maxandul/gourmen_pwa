@@ -12,7 +12,7 @@
 {% block content %}
 <div class="container">
     {% set _page_title %}2FA zurücksetzen · {{ member.display_spirit_rufname }}{% endset %}
-    {{ page_header(_page_title, icon='shield-off', back_url=url_for('admin.member_security_overview', member_id=member.id), back_label='Zurück zur Sicherheitsübersicht') }}
+    {{ page_header(_page_title, icon='shield-off', back_url=url_for('admin.member_detail', member_id=member.id), back_label='Zum Mitglied') }}
     
     <div class="page-content">
         <div class="card">
@@ -63,7 +63,7 @@
                             {{ lucide_icon('shield-off') }}
                             2FA zurücksetzen
                         </button>
-                        <a href="{{ url_for('admin.member_security_overview', member_id=member.id) }}" class="btn btn--outline">
+                        <a href="{{ url_for('admin.member_detail', member_id=member.id) }}" class="btn btn--outline">
                             {{ lucide_icon('arrow-left') }}
                             Abbrechen
                         </a>

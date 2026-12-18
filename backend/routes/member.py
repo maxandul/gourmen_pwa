@@ -48,7 +48,7 @@ class ProfileForm(FlaskForm):
     zimmerwunsch = SelectField('Zimmerwunsch', choices=ZIMMERWUNSCH_CHOICES, validators=[Optional()])
     
     # Address data
-    strasse = StringField('Straße')
+    strasse = StringField('Strasse')
     hausnummer = StringField('Hausnummer')
     plz = StringField('PLZ')
     ort = StringField('Ort')
@@ -59,9 +59,9 @@ class ProfileForm(FlaskForm):
     schuhgroesse = optional_member_float('Schuhgrösse (EU)')
     
     # Clothing data
-    kleider_oberteil = StringField('Kleidergröße Oberteil')
-    kleider_hosen = StringField('Kleidergröße Hosen')
-    kleider_cap = StringField('Kleidergröße Cap')
+    kleider_oberteil = StringField('Kleidergrösse Oberteil')
+    kleider_hosen = StringField('Kleidergrösse Hosen')
+    kleider_cap = StringField('Kleidergrösse Cap')
     
     # Preferences
     spirit_animal = StringField('Spirit Animal')
@@ -91,9 +91,21 @@ class SensitiveDataForm(FlaskForm):
 def index():
     """Member main overview page (Verein-Hub)."""
     from backend.services.area_permissions import AreaPermissionService
+    can_manage_merch = AreaPermissionService.has_scope(current_user, 'merch_manage')
+    drive_tasks_count = 0
+    if current_user.is_admin():
+        from backend.models.drive_access_task import DriveAccessTask
+        from backend.services.drive_access import OPEN_STATUSES
+        drive_tasks_count = DriveAccessTask.query.filter(DriveAccessTask.status.in_(OPEN_STATUSES)).count()
+    open_orders_count = 0
+    if can_manage_merch:
+        from backend.models.merch_order import MerchOrder, OrderStatus
+        open_orders_count = MerchOrder.query.filter_by(status=OrderStatus.BESTELLT).count()
     return render_template('member/index.html',
-                           can_manage_merch=AreaPermissionService.has_scope(current_user, 'merch_manage'),
-                           can_read_accounting=AreaPermissionService.has_scope(current_user, 'accounting_read'))
+                           can_manage_merch=can_manage_merch,
+                           can_read_accounting=AreaPermissionService.has_scope(current_user, 'accounting_read'),
+                           drive_tasks_count=drive_tasks_count,
+                           open_orders_count=open_orders_count)
 
 
 @bp.route('/receipts')
@@ -225,7 +237,7 @@ def profile():
                 AuditAction.UPDATE_SENSITIVE_SELF, 'member_sensitive', current_user.id
             )
             
-            flash('Sensible Daten erfolgreich gespeichert', 'success')
+            flash('Sensible Daten gespeichert.', 'success')
             return redirect(url_for('member.profile', tab='sensitive'))
     
     # Handle Profile Tab form submission
@@ -234,10 +246,8 @@ def profile():
         
         if not is_valid:
             # Show validation errors
+            # Fehler stehen am Feld; oben nur eine Zusammenfassung (UX-4, Konzept 4).
             flash('Bitte überprüfe deine Eingaben. Es gibt Fehler im Formular.', 'error')
-            for field, errors in form.errors.items():
-                for error in errors:
-                    flash(f'{field}: {error}', 'error')
         else:
             locked_member = SecurityService.lock_credential_member(current_user.id)
             if not locked_member or not locked_member.is_active:
@@ -282,7 +292,7 @@ def profile():
                 else:
                     flash('Profil konnte nicht gespeichert werden. Bitte versuche es erneut.', 'error')
             else:
-                flash('Profil erfolgreich aktualisiert', 'success')
+                flash('Profil gespeichert.', 'success')
                 return redirect(url_for('member.profile', tab='profile'))
     
     return render_template('member/profile.html', 
@@ -295,8 +305,15 @@ def profile():
 @bp.route('/security')
 @login_required
 def security():
-    """Security settings page"""
-    return render_template('member/security.html')
+    """Sicherheit (Kontomenue): Statusgruppen 2FA, Passwort, Backup-Codes, Zugriffe."""
+    from backend.models.member_area_grant import MemberAreaGrant
+    from backend.services.area_permissions import AreaPermissionService
+    grants = MemberAreaGrant.query.filter_by(member_id=current_user.id, revoked_at=None).all()
+    return render_template(
+        'member/security.html',
+        grant_labels=[AreaPermissionService.SCOPES.get(g.scope, g.scope) for g in grants],
+        unused_backup_codes=sum(1 for code in (current_user.backup_codes or []) if code.is_valid),
+    )
 
 @bp.route('/technical')
 @login_required
@@ -508,13 +525,13 @@ def google_email_save():
     """Setze google_email; bei Aenderung Verifikations-Mail an die Adresse."""
     form = GoogleEmailForm()
     if not form.validate_on_submit():
-        flash('Bitte gib eine gueltige E-Mail-Adresse ein.', 'error')
-        return redirect(url_for('member.profile', tab='profile'))
+        flash('Bitte gib eine gültige E-Mail-Adresse ein.', 'error')
+        return redirect(url_for('member.profile', tab='google'))
 
     new_email = (form.google_email.data or '').strip().lower()
     if not new_email:
-        flash('Bitte gib eine gueltige E-Mail-Adresse ein.', 'error')
-        return redirect(url_for('member.profile', tab='profile'))
+        flash('Bitte gib eine gültige E-Mail-Adresse ein.', 'error')
+        return redirect(url_for('member.profile', tab='google'))
 
     delivery, error = GoogleEmailVerificationService.issue(
         current_user.id, email=new_email, request_ip=request.remote_addr,
@@ -522,16 +539,16 @@ def google_email_save():
     if error:
         flash('Die Google-Login-Adresse ist bereits verifiziert.' if error == 'verified'
               else 'Die Verifikation konnte nicht gestartet werden.', 'info')
-        return redirect(url_for('member.profile', tab='profile'))
+        return redirect(url_for('member.profile', tab='google'))
 
     DriveAccessService.process_member(delivery.id)
     _send_google_email_verification(delivery)
     flash(
         'Wir haben eine Verifikationsmail an «' + new_email + '» geschickt. '
-        'Klicke den Link in der Mail, um die Adresse zu bestaetigen.',
+        'Klicke den Link in der Mail, um die Adresse zu bestätigen.',
         'success',
     )
-    return redirect(url_for('member.profile', tab='profile'))
+    return redirect(url_for('member.profile', tab='google'))
 
 
 @bp.route('/google-email/resend', methods=['POST'])
@@ -543,10 +560,10 @@ def google_email_resend():
     if error:
         flash('Die Adresse ist bereits verifiziert.' if error == 'verified'
               else 'Bitte trage zuerst eine Google-Login-Adresse ein.', 'info')
-        return redirect(url_for('member.profile', tab='profile'))
+        return redirect(url_for('member.profile', tab='google'))
     _send_google_email_verification(delivery)
     flash('Verifikationsmail wurde erneut gesendet.', 'success')
-    return redirect(url_for('member.profile', tab='profile'))
+    return redirect(url_for('member.profile', tab='google'))
 
 
 @bp.route('/google-email/verify/<token>')
@@ -554,7 +571,7 @@ def google_email_verify(token):
     """Bestaetige die Google-Login-Adresse und richte Drive-Mitgliedschaft ein."""
     user, error = GoogleEmailVerificationService.consume(token)
     if error == 'missing':
-        flash('Ungueltiger oder abgelaufener Verifikations-Link.', 'error')
+        flash('Ungültiger oder abgelaufener Verifikations-Link.', 'error')
         return redirect(url_for('auth.login'))
     if error == 'used':
         flash('Dieser Verifikations-Link wurde bereits verwendet.', 'error')
@@ -583,7 +600,7 @@ def google_email_verify(token):
         'Deine Google-Login-Adresse wurde verifiziert.' + invited_message,
         'success',
     )
-    return redirect(url_for('member.profile', tab='profile'))
+    return redirect(url_for('member.profile', tab='google'))
 
 
 def _send_google_email_verification(user) -> None:

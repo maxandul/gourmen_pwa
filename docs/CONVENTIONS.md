@@ -455,8 +455,9 @@ Wiederholung prüft zuerst vorhandene Freigaben, kein blindes Create-Retry. Rohe
 Fehlerantworten weder anzeigen noch speichern/loggen. Bei API-Erfolg/DB-Fehler
 bleibt die Aufgabe offen und wird idempotent wiederholt.
 
-Offene Aufgaben bleiben in `admin.index` auch ohne Drive-Feature sichtbar, nur für
-Admins. Wiederholung per CSRF-geschütztem POST für aktive Admins. Fehlende Drive-ID
+Offene Aufgaben bleiben auf der Seite des Mitglieds (`admin.member_detail`, Card
+«Vereins-Drive») und als Hinweis über der Mitgliederliste auch ohne Drive-Feature sichtbar, nur für
+Admins (seit UX-4; vorher `admin.index`). Wiederholung per CSRF-geschütztem POST für aktive Admins. Fehlende Drive-ID
 wird ausschliesslich mit ausdrücklicher Checkbox-Zuordnung auf das konfigurierte
 Vereins-Drive gesetzt; vorhandene IDs bleiben unverändert. Kein automatischer Cron
 oder neuer externer Dienst. PostgreSQL-Nebenläufigkeit und echte Drive-Fehler müssen

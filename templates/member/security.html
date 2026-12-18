@@ -1,153 +1,122 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{# Sicherheit (Kontomenue, UX-4 Steckbrief KONTO.md B): Statusgruppen mit Status als Text
+   und hoechstens einem Knopf; 2FA ausschalten unter «Weitere Aktionen» (Musterseite 26). #}
 
 {% block title %}Sicherheit - Gourmen{% endblock %}
 
 {% block content %}
+{% set mfa_active = current_user.mfa and current_user.mfa.is_totp_enabled %}
 <div class="container">
-    {{ page_header('Sicherheit & 2FA', icon='shield') }}
+    {{ page_header('Sicherheit', icon='shield') }}
 
-    <div class="page-content">
-        <p><a href="{{ url_for('admin.member_area_permissions', member_id=current_user.id) }}">Meine zusätzlichen Zugriffe</a></p>
-        <!-- 2FA Status Card -->
+    <div class="page-content flow">
         <div class="card">
             <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('shield') }}
-                    Zwei-Faktor-Authentifizierung
-                </h2>
+                <h2 class="card__title">{{ lucide_icon('shield') }}Zwei-Faktor-Anmeldung</h2>
             </div>
+            {% if mfa_active %}
+            {% set since = current_user.mfa.activated_at or current_user.mfa.created_at %}
             <div class="card__body">
-                {% if current_user.mfa and current_user.mfa.is_totp_enabled %}
-                <div class="info-row">
-                    <span class="info-row__label">Status</span>
-                    <span class="info-row__value">Aktiv</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Aktiviert am</span>
-                    <span class="info-row__value">{{ current_user.mfa.created_at.strftime('%d.%m.%Y %H:%M') if current_user.mfa.created_at else 'Unbekannt' }}</span>
-                </div>
-                {% else %}
-                <div class="info-row">
-                    <span class="info-row__label">Status</span>
-                    <span class="info-row__value">Nicht aktiv</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Sicherheit</span>
-                    <span class="info-row__value">Niedrig</span>
-                </div>
-                {% endif %}
+                <dl class="summary-list">
+                    <dt>Status</dt><dd>Aktiv</dd>
+                    {% if since %}<dt>Aktiv seit</dt><dd>{{ since.strftime('%d.%m.%Y') }}</dd>{% endif %}
+                </dl>
+            </div>
+            {% else %}
+            <div class="card__body flow">
+                <dl class="summary-list"><dt>Status</dt><dd>Aus</dd></dl>
+                <p class="text-secondary">Wir empfehlen die Zwei-Faktor-Anmeldung: Ein Code vom Handy schützt dein Konto, auch wenn jemand dein Passwort kennt.</p>
             </div>
             <div class="card__footer">
-                {% if current_user.mfa and current_user.mfa.is_totp_enabled %}
-                <a href="{{ url_for('auth.disable_2fa') }}" class="btn btn--danger">
-                    {{ lucide_icon('x') }}
-                    2FA deaktivieren
-                </a>
-                {% else %}
-                <a href="{{ url_for('auth.enroll_2fa') }}" class="btn btn--primary">
-                    {{ lucide_icon('shield') }}
-                    2FA aktivieren
-                </a>
-                {% endif %}
+                <a href="{{ url_for('auth.enroll_2fa') }}" class="btn btn--primary">{{ lucide_icon('shield-check') }}<span>2FA einrichten</span></a>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card__header">
+                <h2 class="card__title">{{ lucide_icon('key-round') }}Passwort</h2>
+            </div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Zuletzt geändert</dt>
+                    <dd>{{ current_user.password_changed_at.strftime('%d.%m.%Y') if current_user.password_changed_at else 'nie' }}</dd>
+                    <dt>Status</dt>
+                    <dd>{{ 'Änderung erforderlich' if current_user.needs_password_change else 'Aktuell' }}</dd>
+                </dl>
+            </div>
+            <div class="card__footer">
+                <a href="{{ url_for('auth.change_password') }}" class="btn btn--outline">{{ lucide_icon('key-round') }}<span>Passwort ändern</span></a>
             </div>
         </div>
 
-        <!-- Passwort Card -->
+        {% if mfa_active %}
         <div class="card">
             <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('key-round') }}
-                    Passwort
-                </h2>
+                <h2 class="card__title">{{ lucide_icon('lock') }}Backup-Codes</h2>
             </div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Letzte Änderung</span>
-                    <span class="info-row__value">
-                        {% if current_user.password_changed_at %}
-                            {{ current_user.password_changed_at.strftime('%d.%m.%Y %H:%M') }}
-                        {% else %}
-                            Nie geändert
-                        {% endif %}
-                    </span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Status</span>
-                    <span class="info-row__value">
-                        {% if current_user.needs_password_change %}
-                            Änderung erforderlich
-                        {% else %}
-                            Aktuell
-                        {% endif %}
-                    </span>
-                </div>
+            <div class="card__body flow">
+                <dl class="summary-list">
+                    <dt>Übrig</dt><dd>{{ unused_backup_codes }} von 10</dd>
+                </dl>
+                {% if not unused_backup_codes %}
+                <p class="text-secondary">Keine Codes mehr übrig. Erzeuge neue, damit du dich auch ohne Handy anmelden kannst.</p>
+                {% endif %}
             </div>
             <div class="card__footer">
-                <a href="{{ url_for('auth.change_password') }}" class="btn btn--primary">
-                    {{ lucide_icon('key-round') }}
-                    Passwort ändern
-                </a>
-            </div>
-        </div>
-
-        <!-- Backup Codes Card -->
-        {% if current_user.mfa and current_user.mfa.is_totp_enabled %}
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('shield') }}
-                    Backup-Codes
-                </h2>
-            </div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Verfügbare Codes</span>
-                    <span class="info-row__value">{{ current_user.backup_codes|length if current_user.backup_codes else 0 }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Status</span>
-                    <span class="info-row__value">
-                        {% if current_user.backup_codes and current_user.backup_codes|length > 0 %}
-                            Verfügbar
-                        {% else %}
-                            Nicht verfügbar
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
-            <div class="card__footer">
-                <a href="{{ url_for('auth.backup_codes') }}" class="btn btn--primary">
-                    {{ lucide_icon('key-round') }}
-                    Backup-Codes anzeigen
-                </a>
+                <a href="{{ url_for('auth.backup_codes') }}" class="btn btn--outline">{{ lucide_icon('lock') }}<span>Backup-Codes anzeigen</span></a>
             </div>
         </div>
         {% endif %}
 
-        <!-- Sicherheitshinweise Card -->
         <div class="card">
             <div class="card__header">
-                <h2 class="card__title">
-                    {{ lucide_icon('triangle-alert') }}
-                    Sicherheitshinweise
-                </h2>
+                <h2 class="card__title">{{ lucide_icon('key-round') }}Zusätzliche Zugriffe</h2>
             </div>
-            <div class="card__body">
-                <ul class="security-tips">
-                    <li>Verwende ein starkes, einzigartiges Passwort</li>
-                    <li>Aktiviere 2FA für zusätzliche Sicherheit</li>
-                    <li>Speichere Backup-Codes sicher</li>
-                    <li>Melde verdächtige Aktivitäten sofort</li>
-                    <li>Teile niemals deine 2FA-Codes</li>
-                </ul>
+            <div class="card__body flow">
+                <dl class="summary-list">
+                    <dt>Freigaben</dt><dd>{{ grant_labels|join(', ') if grant_labels else 'keine' }}</dd>
+                </dl>
+                <p class="text-secondary">Freigaben über deine Vereinsfunktion hinaus. Ein Admin vergibt sie.</p>
+            </div>
+            <div class="card__footer">
+                <a href="{{ url_for('admin.member_area_permissions', member_id=current_user.id) }}" class="btn btn--outline">{{ lucide_icon('history') }}<span>Verlauf ansehen</span></a>
             </div>
         </div>
+
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Tipps</summary>
+                <div class="disclosure__content">
+                    <ul class="security-tips">
+                        <li>Verwende ein starkes Passwort, das du nirgends sonst brauchst.</li>
+                        <li>Richte die Zwei-Faktor-Anmeldung ein.</li>
+                        <li>Bewahre die Backup-Codes sicher auf.</li>
+                        <li>Melde verdächtige Aktivitäten sofort.</li>
+                        <li>Gib deine 2FA-Codes nie weiter.</li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+
+        {% if mfa_active %}
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+                <div class="disclosure__content">
+                    <ul class="more-actions">
+                        <li class="more-actions__item">
+                            <a href="{{ url_for('auth.disable_2fa') }}" class="btn btn--outline btn--sm">{{ lucide_icon('shield-off') }}<span>2FA ausschalten</span></a>
+                            <p class="more-actions__text">Danach meldest du dich nur mit dem Passwort an; die Backup-Codes verfallen.</p>
+                        </li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
