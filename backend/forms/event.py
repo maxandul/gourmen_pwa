@@ -166,9 +166,16 @@ def apply_event_form(event, form, *, keep_time=None):
     keep_time: Uhrzeit des bestehenden Termins (Bearbeiten). Neue Events
     bekommen wie bisher 23:59:59, damit «heute» den ganzen Tag gilt.
     """
+    old_type = event.event_typ
     event.datum = datetime.combine(form.datum.data, keep_time or time(23, 59, 59))
     event.beginn = form.beginn.data or None
     event.event_typ = EventType(form.event_typ.data)
+    event.season = form.datum.data.year
+    if old_type is not None and old_type != event.event_typ:
+        # GGL-Ergebnisse folgen dem Typ (Entscheid 18.12.2026): weg vom Monatsessen
+        # loescht die Punkte, zurueck berechnet sie neu.
+        from backend.services.ggl_rules import GGLService
+        GGLService.apply_type_change(event, old_type)
     event.audience = event.resolve_audience_for_type(event.event_typ, form.audience.data)
     event.organisator_id = form.organisator_id.data
     event.season = form.datum.data.year

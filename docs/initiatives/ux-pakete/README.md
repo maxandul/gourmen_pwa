@@ -17,7 +17,7 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | Namen einheitlich | Mitglieder überall als [Spirit-Animal] [Rufname] (`docs/DOMAIN.md`) | **live** 17.12.2026 (PR #34) |
 | Gestaltungsgrundsätze | Grundsätze 19–21 der Musterseite (A6–A8: Cards, Tabellen, Aufklapper) auf die Seiten: Seitenrand Handy 16 px, Tabs ohne Fläche, Tabellen randlos, Aufklapper als Gruppe; Eventdetail «Teilnehmende» als Personenzeilen | umgesetzt 17.12.2026 auf Branch `claude/reverent-lovelace-5cc535`, PWA 3.17.8, ohne Migration ([Stand](steckbriefe/UX2_NACHBESSERUNG.md), Abschnitt 2). Staging-Test und Release offen. Diagramme, Filter und Konto/Merch-Cards folgen in UX-3 bis UX-6 |
 | Kostenträger Verein | «Verein übernimmt aus Budget» bei BillBro | Konzept offen ([Stand](steckbriefe/UX2_NACHBESSERUNG.md), Abschnitt 3) |
-| UX-3 | Dashboard und GGL | pending |
+| UX-3 | Dashboard und GGL | **umgesetzt 18.12.2026** auf Branch `claude/ux3-dashboard-ggl`, PWA 3.18.0, ohne Migration. Wertung entschieden (A-022, A-032, A-040; A-021 alte Werte bleiben; Teilnahmepunkte 3 ab Saison 2027). Steckbriefe und Musterseite 22–24 bestätigt ([Übersicht](steckbriefe/UX3_UEBERSICHT.md)). Staging-Test und Release offen |
 | UX-4 | Verein und Konto | pending |
 | UX-5 | Buchhaltung | pending |
 | UX-6 | Merch | blocked (v1/v2-Entscheid, F7) |
@@ -36,5 +36,8 @@ stammen aus der Initiative [app-audit](../app-audit/README.md).
 | Jahresplanung | [steckbriefe/JAHRESPLANUNG.md](steckbriefe/JAHRESPLANUNG.md) | bestätigt 13.12.2026 · umgesetzt |
 | BillBro-Seiten (Korrektur, Entwürfe, Prüfung, Zahlungsstand, Betrag prüfen) | [steckbriefe/BILLBRO_SEITEN.md](steckbriefe/BILLBRO_SEITEN.md) | bestätigt 13.12.2026 · umgesetzt |
 | Vereinsreise Hamburg 2026 | [steckbriefe/HAMBURG2026.md](steckbriefe/HAMBURG2026.md) | bestätigt 13.12.2026 · entfernt |
+| **UX-3 Übersicht** (Wertung, Bausteine, Fragen G1–G13) | [steckbriefe/UX3_UEBERSICHT.md](steckbriefe/UX3_UEBERSICHT.md) | bestätigt 18.12.2026 |
+| Dashboard | [steckbriefe/DASHBOARD.md](steckbriefe/DASHBOARD.md) | bestätigt und umgesetzt 18.12.2026 |
+| GGL | [steckbriefe/GGL.md](steckbriefe/GGL.md) | bestätigt und umgesetzt 18.12.2026 |
 
 Pro Paket ein eigener Branch, Staging-Test durch den Nutzer vor jedem Release.

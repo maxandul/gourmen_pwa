@@ -123,7 +123,7 @@ def test_dashboard_preserves_claims_without_hidden_event_details(app,client,visi
     body=response.get_data(as_text=True)
     assert 'board-past-private-marker' not in body and 'board-future-private-marker' not in body
     assert f'/events/{events[2]}' not in body
-    assert '123.45' in body and 'Geschuetztes Event' in body
+    assert '123.45' in body and 'Geschütztes Event' in body
     with app.app_context():
         claim=MemberClaim.query.one(); assert claim.open_rappen==12345
 

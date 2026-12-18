@@ -112,7 +112,7 @@ def _close_round(event):
     if event.supports_ggl and event.rechnungsbetrag_rappen:
         db.session.flush()
         parts = Participation.query.filter_by(event_id=event.id).all()
-        projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen)
+        projected = GGLService.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
         for row in parts:
             for field, value in projected[row.id].items():
                 setattr(row, field, value)
@@ -794,11 +794,12 @@ def reset_bill(event_id):
     event.betrag_normal_rappen = None
     event.betrag_allin_rappen = None
 
-    # Clear per-participation derived values
+    # Clear per-participation derived values; Punkte gehoeren zur aufgehobenen Auswertung (A-022).
     participations = Participation.query.filter_by(event_id=event_id).all()
     for participation in participations:
         participation.diff_amount_rappen = None
         participation.rank = None
+        participation.points = None
         participation.calculated_share_rappen = None
 
     db.session.commit()

@@ -6,16 +6,33 @@ from markupsafe import Markup, escape
 from sqlalchemy.orm import joinedload
 
 from backend.models.participation import Participation
-from backend.models.event import Event
+from backend.models.event import Event, GGL_EVENT_TYPES
 from backend.models.member import Member
 from backend.extensions import db
 
 class GGLService:
     """GGL (Gourmen Guessing League) service for points calculation and ranking"""
-    
-    @staticmethod
-    def project_points(participations, invoice):
-        """Pure projection: zero difference wins, ties share the average rank."""
+
+    # Teilnahmepunkte je gewertetem Tipp, ab der genannten Saison, zusaetzlich zu den
+    # Platzpunkten N bis 1 (Entscheid 18.12.2026: 3 Punkte ab Saison 2027; Grundlage
+    # 2026: im Schnitt 6.8 Tippende, 4.4 Platzpunkte je Tipp). Vor 2027 gilt 0.
+    PARTICIPATION_POINTS_FROM_SEASON: dict[int, int] = {2027: 3}
+
+    @classmethod
+    def participation_points(cls, season):
+        """Teilnahmepunkte fuer eine Saison: Wert der letzten Regel mit Start <= Saison."""
+        if season is None:
+            return 0
+        starts = [start for start in cls.PARTICIPATION_POINTS_FROM_SEASON if start <= season]
+        return cls.PARTICIPATION_POINTS_FROM_SEASON[max(starts)] if starts else 0
+
+    @classmethod
+    def project_points(cls, participations, invoice, season=None):
+        """Pure projection: zero difference wins, ties share the average rank.
+
+        Punkte = Platzpunkte (N - Rang + 1) plus Teilnahmepunkte der Saison.
+        """
+        bonus = cls.participation_points(season)
         if type(invoice) is not int or invoice <= 0:
             raise ValueError('Gültige Restaurantrechnung für GGL erforderlich.')
         result = {p.id: dict(diff_amount_rappen=None, rank=None, points=None) for p in participations}
@@ -37,7 +54,7 @@ class GGLService:
                 end += 1
             rank = (start + end + 1) / 2
             for _, _, part_id in ranked[start:end]:
-                result[part_id].update(rank=rank, points=len(ranked) - rank + 1)
+                result[part_id].update(rank=rank, points=len(ranked) - rank + 1 + bonus)
             start = end
         return result
 
@@ -46,53 +63,86 @@ class GGLService:
         """Legacy first-invoice caller; correction applies the pure projection itself."""
         event = db.session.get(Event, event_id)
         parts = Participation.query.filter_by(event_id=event_id).all()
-        projected = cls.project_points(parts, event.rechnungsbetrag_rappen)
+        projected = cls.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
         for part in parts:
             for field, value in projected[part.id].items():
                 setattr(part, field, value)
         db.session.commit()
         return sorted((p for p in parts if p.rank is not None), key=lambda p: (p.rank, p.member_id))
 
+    @classmethod
+    def apply_type_change(cls, event, old_type):
+        """Typwechsel beim Bearbeiten (Entscheid 18.12.2026, A-040 und «2024 bleibt»).
+
+        Vom Monatsessen weg: GGL-Ergebnisse (Abweichung, Rang, Punkte) loeschen, die
+        Tipps bleiben. Zurueck zum Monatsessen mit erfasster Rechnung: Ergebnisse nach
+        der Fachregel neu berechnen. Ohne Commit; der Aufrufer speichert.
+        """
+        was_ggl = old_type in GGL_EVENT_TYPES
+        is_ggl = event.event_typ in GGL_EVENT_TYPES
+        if was_ggl == is_ggl:
+            return
+        parts = list(event.participations or [])
+        if not is_ggl:
+            for part in parts:
+                part.diff_amount_rappen = None
+                part.rank = None
+                part.points = None
+            return
+        if event.rechnungsbetrag_rappen:
+            projected = cls.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
+            for part in parts:
+                for field, value in projected[part.id].items():
+                    setattr(part, field, value)
+
+    @staticmethod
+    def scored_participations_query(season_year):
+        """Gemeinsamer Wertungsbestand aller GGL-Ansichten (Entscheide 18.12.2026, A-022/A-040).
+
+        Es zaehlen abgerechnete Events (Restaurantrechnung erfasst) und nur Tipps mit
+        vergebenen Punkten. Kein Filter nach Typ beim Lesen: abgeschlossene Saisons
+        bleiben, wie sie waren («2024 bleibt», auch der Ausflug vom 12.10.2024). Neue
+        Punkte vergibt die App nur fuer Monatsessen; wird ein Event spaeter zu einem
+        anderen Typ umgestellt, loescht ``apply_type_change`` seine Punkte. Ein
+        zurueckgesetztes Event zaehlt nicht mehr (Punkte geloescht, A-022).
+        """
+        return (
+            db.session.query(Participation)
+            .join(Event, Participation.event_id == Event.id)
+            .filter(
+                Event.season == season_year,
+                Event.rechnungsbetrag_rappen.isnot(None),
+                Participation.billbro_attending.is_(True),
+                Participation.guess_bill_amount_rappen.isnot(None),
+                Participation.points.isnot(None),
+            )
+        )
+
     @staticmethod
     def get_season_ranking(season_year):
-        """Saison-Rangliste (Tab Tabelle): Sortierung nach Gesamtpunkten, bei Gleichstand nach ØPkt (beides absteigend)."""
-        # Get all events in the season
-        events = Event.query.filter_by(season=season_year).all()
-        
-        # Collect all participations with valid guesses
+        """Saison-Rangliste: Gesamtpunkte, bei Gleichstand Ø Punkte je Event (beides absteigend).
+
+        Gleicher Rang nur bei gleichen Punkten und gleichem Schnitt (Entscheid 18.12.2026).
+        Aufgefuehrt sind alle, die in der Saison Punkte erhalten haben, auch spaeter
+        ausgetretene Mitglieder (F8), dazu alle aktiven Mitglieder ohne Wertung.
+        """
         member_points = defaultdict(list)
         member_diffs = defaultdict(list)
-        member_participation_count = defaultdict(int)
-        
-        for event in events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            for participation in participations:
-                if participation.points is not None:
-                    member_points[participation.member_id].append(participation.points)
-                    member_participation_count[participation.member_id] += 1
-                if participation.diff_amount_rappen is not None:
-                    member_diffs[participation.member_id].append(participation.diff_amount_rappen)
-        
-        # Alle aktiven Spieler aufführen (auch ohne Teilnahme = 0 Punkte / 0 Events)
-        active_members = Member.query.filter_by(is_active=True).all()
+        for participation in GGLService.scored_participations_query(season_year).all():
+            member_points[participation.member_id].append(participation.points)
+            if participation.diff_amount_rappen is not None:
+                member_diffs[participation.member_id].append(participation.diff_amount_rappen)
+
+        member_ids = set(member_points)
+        member_ids.update(m.id for m in Member.query.filter_by(is_active=True).all())
         season_stats = []
-        for member in active_members:
-            member_id = member.id
+        for member_id in sorted(member_ids):
             points_list = member_points.get(member_id, [])
             total_points = sum(points_list)
-            participation_count = member_participation_count.get(member_id, 0)
+            participation_count = len(points_list)
             avg_points = total_points / participation_count if participation_count > 0 else 0
-
-            # Calculate average difference
             diffs_list = member_diffs.get(member_id, [])
-            total_diff = sum(diffs_list)
-            avg_diff_rappen = total_diff / len(diffs_list) if len(diffs_list) > 0 else 0
+            avg_diff_rappen = sum(diffs_list) / len(diffs_list) if diffs_list else 0
 
             season_stats.append({
                 'member_id': member_id,
@@ -100,25 +150,40 @@ class GGLService:
                 'participation_count': participation_count,
                 'avg_points': avg_points,
                 'avg_diff_rappen': avg_diff_rappen,
-                'events_ranked': len(points_list)
+                'events_ranked': participation_count,
             })
-        
-        # Sort by total points (descending), then by average points (descending)
+
         season_stats.sort(key=lambda x: (x['total_points'], x['avg_points']), reverse=True)
-        
+
         # Tie-aware Ranking: gleiche (Punkte, ØPkt) => gleicher Rang
-        current_rank = 1
         prev_key = None
+        current_rank = 1
         for i, stats in enumerate(season_stats):
             key = (stats['total_points'], stats['avg_points'])
-            if prev_key is None:
-                current_rank = 1
-            elif key != prev_key:
+            if prev_key is not None and key != prev_key:
                 current_rank = i + 1
             stats['rank'] = current_rank
             prev_key = key
-        
+
         return season_stats
+
+    @staticmethod
+    def get_member_rank(member_id, season_year, ranking=None):
+        """Rang aus der Saisontabelle (A-032): Dashboard und Performance zeigen denselben Wert."""
+        ranking = GGLService.get_season_ranking(season_year) if ranking is None else ranking
+        return next((row['rank'] for row in ranking if row['member_id'] == member_id), None)
+
+    @staticmethod
+    def count_season_ggl_events(season_year, *, occurred_before=None):
+        """Monatsessen der Saison (veroeffentlicht), optional nur bereits stattgefundene."""
+        query = Event.query.filter(
+            Event.season == season_year,
+            Event.published == True,  # noqa: E712
+            Event.event_typ.in_(GGL_EVENT_TYPES),
+        )
+        if occurred_before is not None:
+            query = query.filter(Event.datum < occurred_before)
+        return query.count()
 
     @staticmethod
     def _ggl_season_table_sort_key(row: dict) -> tuple:
@@ -149,60 +214,26 @@ class GGLService:
     
     @staticmethod
     def get_member_season_stats(member_id, season_year):
-        """Get season statistics for a specific member"""
-        # Get all events in the season where member participated
-        participations = db.session.query(Participation).join(Event).filter(
-            Participation.member_id == member_id,
-            Participation.billbro_attending == True,
-            Participation.guess_bill_amount_rappen.isnot(None),
-            Event.season == season_year
-        ).all()
-        
-        if not participations:
-            total_events_in_season = Event.query.filter(
-                Event.season == season_year,
-                Event.published == True
-            ).count()
-            return {
-                'member_id': member_id,
-                'season': season_year,
-                'total_points': 0,
-                'participation_count': 0,
-                'avg_points': 0,
-                'avg_diff_rappen': 0,
-                'events_ranked': 0,
-                'total_events_in_season': total_events_in_season
-            }
-        
-        # Calculate statistics
-        total_points = sum(p.points for p in participations if p.points is not None)
-        participation_count = len(participations)
-        with_points = [p for p in participations if p.points is not None]
-        avg_points = total_points / len(with_points) if with_points else 0
-
-        # Ø Differenz nur über Schätzungen mit ausgewerteter Differenz (nicht Saison-Event-Anzahl)
-        with_diff = [p for p in participations if p.diff_amount_rappen is not None]
-        avg_diff = (
-            sum(p.diff_amount_rappen for p in with_diff) / len(with_diff) if with_diff else 0
+        """Saisonwerte eines Mitglieds aus dem gemeinsamen Wertungsbestand."""
+        participations = (
+            GGLService.scored_participations_query(season_year)
+            .filter(Participation.member_id == member_id)
+            .all()
         )
-        
-        # Get total number of events in the season
-        total_events_in_season = Event.query.filter(
-            Event.season == season_year,
-            Event.published == True
-        ).count()
-        
+        total_points = sum(p.points for p in participations)
+        participation_count = len(participations)
+        with_diff = [p.diff_amount_rappen for p in participations if p.diff_amount_rappen is not None]
         return {
             'member_id': member_id,
             'season': season_year,
             'total_points': total_points,
             'participation_count': participation_count,
-            'avg_points': avg_points,
-            'avg_diff_rappen': avg_diff,
-            'events_ranked': len([p for p in participations if p.points is not None]),
-            'total_events_in_season': total_events_in_season
+            'avg_points': total_points / participation_count if participation_count else 0,
+            'avg_diff_rappen': sum(with_diff) / len(with_diff) if with_diff else 0,
+            'events_ranked': participation_count,
+            'total_events_in_season': GGLService.count_season_ggl_events(season_year),
         }
-    
+
     @staticmethod
     def get_current_season():
         """Get current season year"""
@@ -216,245 +247,86 @@ class GGLService:
     
     @staticmethod
     def get_season_progression_data(season_year):
-        """Get season progression data for chart visualization"""
-        # Get all events in the season, ordered by date
-        all_events = Event.query.filter_by(season=season_year).order_by(Event.datum).all()
-        
-        if not all_events:
-            return {
-                'events': [],
-                'members': [],
-                'progression_data': {}
-            }
-        
-        # Filter events that have points awarded
-        events_with_points = []
-        for event in all_events:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            valid_participations = [p for p in participations if p.points is not None]
-            if valid_participations:
-                events_with_points.append(event)
-        
-        if not events_with_points:
-            return {
-                'events': [],
-                'members': [],
-                'progression_data': {}
-            }
-        
-        # Get all members who participated in at least one event with points
-        member_ids = set()
-        for event in events_with_points:
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            for participation in participations:
-                if participation.points is not None:
-                    member_ids.add(participation.member_id)
-        
-        # Get member details
-        members = Member.query.filter(Member.id.in_(member_ids)).all()
-        
-        # Build progression data
-        progression_data = {}
-        for member in members:
-            progression_data[member.id] = {
-                'member': member,
+        """Verlauf je Monatsessen (Rennen) aus dem gemeinsamen Wertungsbestand.
+
+        ``ranks`` enthaelt den gespeicherten Event-Rang (bei Gleichstand gemittelt)
+        oder None, wenn das Mitglied an diesem Event nicht gewertet wurde.
+        """
+        empty = {'events': [], 'members': [], 'progression_data': {}}
+        scored = (
+            GGLService.scored_participations_query(season_year)
+            .options(joinedload(Participation.event))
+            .all()
+        )
+        if not scored:
+            return empty
+
+        events_with_points = sorted({p.event for p in scored}, key=lambda e: (e.datum, e.id))
+        by_event = defaultdict(dict)
+        for participation in scored:
+            by_event[participation.event_id][participation.member_id] = participation
+
+        member_ids = {p.member_id for p in scored}
+        members = Member.query.filter(Member.id.in_(member_ids)).order_by(Member.id).all()
+        progression_data = {
+            member.id: {
+                'member': {'id': member.id, 'label': member.display_spirit_rufname},
                 'cumulative_points': [],
                 'cumulative_signed_diff_rappen': [],
                 'cumulative_abs_diff_rappen': [],
-                'ranks': []
+                'ranks': [],
             }
-        
-        # Calculate cumulative points and ranks for each event with points
-        for event in events_with_points:
-            # Get participations for this event
-            participations = Participation.query.filter_by(
-                event_id=event.id,
-                billbro_attending=True
-            ).filter(
-                Participation.guess_bill_amount_rappen.isnot(None)
-            ).all()
-            
-            # Filter participations with points
-            valid_participations = [p for p in participations if p.points is not None]
-            
-            # Sort by points (descending) to calculate ranks
-            sorted_participations = sorted(valid_participations, key=lambda p: p.points, reverse=True)
-            
-            # Calculate ranks
-            ranks = {}
-            current_rank = 1
-            for i, participation in enumerate(sorted_participations):
-                if i > 0 and participation.points < sorted_participations[i-1].points:
-                    current_rank = i + 1
-                ranks[participation.member_id] = current_rank
-            
-            # Update progression data
-            for member_id in member_ids:
-                if member_id in ranks:
-                    # Member participated in this event
-                    participation = next(p for p in valid_participations if p.member_id == member_id)
-                    current_points = participation.points
-                    previous_total = progression_data[member_id]['cumulative_points'][-1] if progression_data[member_id]['cumulative_points'] else 0
-                    # Handle None values from previous events
-                    if previous_total is None:
-                        previous_total = 0
-                    new_total = previous_total + current_points
+            for member in members
+        }
 
-                    prev_diff = (
-                        progression_data[member_id]['cumulative_signed_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_signed_diff_rappen']
-                        else 0
-                    )
-                    if prev_diff is None:
-                        prev_diff = 0
-                    if (
-                        event.rechnungsbetrag_rappen is not None
-                        and participation.guess_bill_amount_rappen is not None
-                    ):
-                        event_signed = (
-                            participation.guess_bill_amount_rappen
-                            - event.rechnungsbetrag_rappen
-                        )
-                    else:
-                        event_signed = 0
-                    new_diff = prev_diff + event_signed
-                    prev_abs_diff = (
-                        progression_data[member_id]['cumulative_abs_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_abs_diff_rappen']
-                        else 0
-                    )
-                    if prev_abs_diff is None:
-                        prev_abs_diff = 0
-                    new_abs_diff = prev_abs_diff + abs(event_signed)
-                    
-                    progression_data[member_id]['cumulative_points'].append(new_total)
-                    progression_data[member_id]['cumulative_signed_diff_rappen'].append(new_diff)
-                    progression_data[member_id]['cumulative_abs_diff_rappen'].append(new_abs_diff)
-                    progression_data[member_id]['ranks'].append(ranks[member_id])
+        for event in events_with_points:
+            event_rows = by_event[event.id]
+            for member_id, series in progression_data.items():
+                total = series['cumulative_points'][-1] if series['cumulative_points'] else 0
+                signed = series['cumulative_signed_diff_rappen'][-1] if series['cumulative_signed_diff_rappen'] else 0
+                absolute = series['cumulative_abs_diff_rappen'][-1] if series['cumulative_abs_diff_rappen'] else 0
+                participation = event_rows.get(member_id)
+                if participation is None:
+                    series['ranks'].append(None)
                 else:
-                    # Member didn't participate in this event - keep previous total
-                    previous_total = progression_data[member_id]['cumulative_points'][-1] if progression_data[member_id]['cumulative_points'] else 0
-                    if previous_total is None:
-                        previous_total = 0
-                    prev_diff = (
-                        progression_data[member_id]['cumulative_signed_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_signed_diff_rappen']
-                        else 0
-                    )
-                    if prev_diff is None:
-                        prev_diff = 0
-                    prev_abs_diff = (
-                        progression_data[member_id]['cumulative_abs_diff_rappen'][-1]
-                        if progression_data[member_id]['cumulative_abs_diff_rappen']
-                        else 0
-                    )
-                    if prev_abs_diff is None:
-                        prev_abs_diff = 0
-                    
-                    progression_data[member_id]['cumulative_points'].append(previous_total)
-                    progression_data[member_id]['cumulative_signed_diff_rappen'].append(prev_diff)
-                    progression_data[member_id]['cumulative_abs_diff_rappen'].append(prev_abs_diff)
-                    progression_data[member_id]['ranks'].append(None)
-        
-        # Convert members to serializable format
-        serializable_members = []
-        for member in members:
-            serializable_members.append({
-                'id': member.id,
-                'label': member.display_spirit_rufname,
-            })
-        
-        # Convert progression data to serializable format
-        serializable_progression_data = {}
-        for member_id, data in progression_data.items():
-            serializable_progression_data[member_id] = {
-                'member': {
-                    'id': data['member'].id,
-                    'label': data['member'].display_spirit_rufname,
-                },
-                'cumulative_points': data['cumulative_points'],
-                'cumulative_signed_diff_rappen': data['cumulative_signed_diff_rappen'],
-                'cumulative_abs_diff_rappen': data['cumulative_abs_diff_rappen'],
-                'ranks': data['ranks']
-            }
-        
+                    event_signed = participation.guess_bill_amount_rappen - event.rechnungsbetrag_rappen
+                    total += participation.points
+                    signed += event_signed
+                    absolute += abs(event_signed)
+                    series['ranks'].append(participation.rank)
+                series['cumulative_points'].append(total)
+                series['cumulative_signed_diff_rappen'].append(signed)
+                series['cumulative_abs_diff_rappen'].append(absolute)
+
         return {
             'events': events_with_points,
-            'members': serializable_members,
-            'progression_data': serializable_progression_data
+            'members': [{'id': m.id, 'label': m.display_spirit_rufname} for m in members],
+            'progression_data': progression_data,
         }
 
     @staticmethod
-    def _format_signed_chf_rappen(rappen: int) -> str:
-        """Format signed Rappen as CHF with sign (e.g. +12.50 CHF / −3.40 CHF)."""
-        if rappen is None:
-            return ''
-        sign = '−' if rappen < 0 else '+'
-        body = f'{abs(rappen) / 100:.2f}'
-        return f'{sign}{body} CHF'
+    def format_points(value) -> str:
+        """Punkte ohne «.0»: 57 bzw. 57.5 (halbe Punkte bei Gleichstand)."""
+        value = round(float(value or 0), 1)
+        return str(int(value)) if value.is_integer() else f'{value:.1f}'
 
     @staticmethod
-    def _insight_val(val) -> Markup:
-        """Hervorhebung für Kennzahlen im Insight-Panel (CSS: .metrics-insight-panel__value)."""
-        return Markup(
-            '<span class="metrics-insight-panel__value">'
-            f'{escape(str(val))}'
-            '</span>'
-        )
+    def _diff_words(signed_rappen: int) -> str:
+        """Schaetzabweichung als Wort statt Vorzeichen: «4.00 CHF zu tief», «genau»."""
+        if signed_rappen == 0:
+            return 'genau getroffen'
+        direction = 'zu hoch' if signed_rappen > 0 else 'zu tief'
+        return f'{abs(signed_rappen) / 100:.2f} CHF {direction}'
 
     @staticmethod
-    def _insight_abstand_line(prefix: str, name_phrase: str, n: int) -> Markup:
-        """prefix: „Zum nächsten Rang“ oder „Zur Spitze“; name_phrase ohne HTML."""
-        v = GGLService._insight_val
-        if n == 1:
-            return (
-                Markup(prefix)
-                + Markup(' (')
-                + escape(name_phrase)
-                + Markup(') fehlt dir ')
-                + v(1)
-                + Markup(' Punkt.')
-            )
-        return (
-            Markup(prefix)
-            + Markup(' (')
-            + escape(name_phrase)
-            + Markup(') fehlen dir ')
-            + v(n)
-            + Markup(' Punkte.')
-        )
+    def _story_val(val) -> Markup:
+        """Hervorgehobener Wert in der Geschichte aus den Zahlen (.number-story__value)."""
+        return Markup('<span class="number-story__value">') + escape(str(val)) + Markup('</span>')
 
     @staticmethod
-    def _insight_section(title: str, items: list[Markup]) -> Markup:
-        """Überschrift + Fliesstext-Zeilen für das Performance-Insight-Panel."""
-        if not items:
-            return Markup('')
-        out = (
-            Markup('<section class="metrics-insight-panel__section">')
-            + Markup('<h3 class="metrics-insight-panel__heading">')
-            + escape(title)
-            + Markup('</h3>')
-        )
-        for it in items:
-            out += (
-                Markup('<p class="metrics-insight-panel__item">')
-                + it
-                + Markup('</p>')
-            )
-        out += Markup('</section>')
-        return out
+    def _points_phrase(n) -> Markup:
+        v = GGLService._story_val
+        return v(GGLService.format_points(n)) + Markup(' Punkt' if n == 1 else ' Punkte')
 
     @staticmethod
     def _names_phrase(labels: list[str]) -> str:
@@ -466,17 +338,10 @@ class GGLService:
 
     @staticmethod
     def _season_abs_diff_rows(season_year: int) -> list[Participation]:
-        """Alle Saison-Teilnahmen mit gültiger Schätzung und Rechnungsbetrag."""
+        """Alle gewerteten Saison-Tipps (gemeinsamer Wertungsbestand)."""
         return (
-            db.session.query(Participation)
+            GGLService.scored_participations_query(season_year)
             .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Event.season == season_year,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.rechnungsbetrag_rappen.isnot(None),
-            )
             .all()
         )
 
@@ -502,15 +367,9 @@ class GGLService:
         member_stats = GGLService.get_member_season_stats(member_id, season_year)
 
         participations = (
-            db.session.query(Participation)
+            GGLService.scored_participations_query(season_year)
             .options(joinedload(Participation.event))
-            .join(Event)
-            .filter(
-                Participation.member_id == member_id,
-                Participation.billbro_attending.is_(True),
-                Participation.guess_bill_amount_rappen.isnot(None),
-                Event.season == season_year,
-            )
+            .filter(Participation.member_id == member_id)
             .all()
         )
 
@@ -545,7 +404,7 @@ class GGLService:
             return [_label(r['member_id']) for r in leading]
 
         ctx = {
-            'has_participation': member_stats is not None,
+            'has_participation': bool(member_stats and member_stats['participation_count']),
             'user_points': user_points,
             'rank': ranking[user_idx]['rank'] if user_idx is not None else None,
             'rank_total': len(ranking),
@@ -563,9 +422,10 @@ class GGLService:
             'best_signed_rappen': None,
             'worst_signed_rappen': None,
             'avg_signed_rappen': None,
-            'best_diff_display': None,
-            'worst_diff_display': None,
-            'insight_paragraphs': [],
+            'avg_points': member_stats['avg_points'] if member_stats else 0,
+            'participation_count': member_stats['participation_count'] if member_stats else 0,
+            'season_event_count': len({p.event_id for p in GGLService._season_abs_diff_rows(season_year)}),
+            'story': {'you': [], 'more': [], 'season': []},
         }
 
         if not ranking:
@@ -592,7 +452,8 @@ class GGLService:
             elif gap_a == 0:
                 ctx['show_equal_above'] = True
                 ctx['equal_above_label'] = _label(above_row['member_id'])
-            if max_points is not None and user_points < max_points and user_idx != 1:
+            # Zur Spitze nur, wenn die naechste Gruppe nicht schon die Spitze ist (Gleichstand).
+            if max_points is not None and user_points < max_points and above_row['member_id'] not in leading_ids:
                 ctx['show_gap_leader'] = True
                 ctx['gap_leader_points'] = max_points - user_points
                 ctx['leader_peer_labels'] = _spitze_peer_labels()
@@ -618,215 +479,100 @@ class GGLService:
             ctx['worst_signed_rappen'] = worst_s
             avg_sr = sum(signed_pairs) / len(signed_pairs)
             ctx['avg_signed_rappen'] = avg_sr
-            ctx['best_diff_display'] = GGLService._format_signed_chf_rappen(best_s)
-            ctx['worst_diff_display'] = GGLService._format_signed_chf_rappen(worst_s)
 
-        ctx['insight_paragraphs'] = GGLService._build_performance_insight_paragraphs(
+        ctx['story'] = GGLService._build_performance_story(
             ctx=ctx,
-            member_stats=member_stats,
+            member_id=member_id,
             participations=participations,
             season_year=season_year,
+            ranking=ranking,
+            label=_label,
         )
 
         return ctx
 
     @staticmethod
-    def _build_performance_insight_paragraphs(
-        *,
-        ctx: dict,
-        member_stats,
-        participations: list,
-        season_year: int,
-    ) -> list[Markup]:
-        paragraphs: list[Markup] = []
-        if member_stats is None:
-            return paragraphs
+    def _build_performance_story(*, ctx: dict, member_id: int, participations: list,
+                                 season_year: int, ranking: list, label) -> dict:
+        """Geschichte aus den Zahlen (Konzept 2.5, Steckbrief GGL G9): zuerst du, dann die Saison.
 
-        v = GGLService._insight_val
+        Je Abschnitt hoechstens drei Saetze; weitere eigene Fakten unter «Mehr Fakten».
+        Fehlende Daten lassen den Satz weg.
+        """
+        v = GGLService._story_val
+        pts = GGLService._points_phrase
+        names = GGLService._names_phrase
+        you: list[Markup] = []
 
-        # — Abstände —
-        bits: list[Markup] = []
-        if ctx.get('show_equal_above') and ctx.get('equal_above_label'):
-            bits.append(
-                Markup('Du bist gleichauf mit ')
-                + v(ctx['equal_above_label'])
-                + Markup('.')
-            )
-        if ctx.get('show_gap_above') and ctx.get('above_label') and ctx.get('gap_above_points'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zum nächsten Rang',
-                    ctx['above_label'],
-                    ctx['gap_above_points'],
-                )
-            )
-        if ctx.get('show_gap_leader') and ctx.get('leader_peer_labels'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zur Spitze',
-                    GGLService._names_phrase(ctx['leader_peer_labels']),
-                    ctx['gap_leader_points'],
-                )
-            )
+        # — Abstand —
         if ctx.get('show_lead_next_tier') and ctx.get('next_tier_peer_labels'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zum nächsten Rang',
-                    GGLService._names_phrase(ctx['next_tier_peer_labels']),
-                    ctx['lead_next_tier_points'],
-                )
-            )
-        if bits:
-            paragraphs.append(
-                GGLService._insight_section('Abstände', bits)
-            )
+            you.append(Markup('Du führst, ') + pts(ctx['lead_next_tier_points'])
+                       + Markup(' vor ') + v(names(ctx['next_tier_peer_labels'])) + Markup('.'))
+        if ctx.get('show_equal_above') and ctx.get('equal_above_label'):
+            you.append(Markup('Du bist gleichauf mit ') + v(ctx['equal_above_label']) + Markup('.'))
+        if ctx.get('show_gap_above') and ctx.get('above_label'):
+            you.append(Markup('Zum nächsten Rang fehlen dir ') + pts(ctx['gap_above_points'])
+                       + Markup(' (') + escape(ctx['above_label']) + Markup(').'))
+        if ctx.get('show_gap_leader') and ctx.get('leader_peer_labels'):
+            you.append(Markup('Zur Spitze fehlen dir ') + pts(ctx['gap_leader_points'])
+                       + Markup(' (') + escape(names(ctx['leader_peer_labels'])) + Markup(').'))
 
-        # — Schätz-Differenzen (beste / schlechteste Schätzung) —
-        signed_pairs: list[int] = []
-        for p in participations:
-            ev = p.event
-            if ev is None or ev.rechnungsbetrag_rappen is None:
-                continue
-            signed_pairs.append(p.guess_bill_amount_rappen - ev.rechnungsbetrag_rappen)
+        # — Beste und schwaechste eigene Schaetzung, eingeordnet in alle Tipps der Saison —
+        season_rows = GGLService._season_abs_diff_rows(season_year)
+        all_abs = sorted(d for d in (GGLService._abs_diff_rappen(p) for p in season_rows) if d is not None)
+        ordinals = {1: 'beste', 2: 'zweitbeste', 3: 'drittbeste'}
+        worst_ordinals = {1: 'schwächste', 2: 'zweitschwächste', 3: 'drittschwächste'}
+        best_s, worst_s = ctx.get('best_signed_rappen'), ctx.get('worst_signed_rappen')
+        if best_s is not None:
+            place = 1 + sum(1 for x in all_abs if x < abs(best_s))
+            tail = Markup(', ') + escape(ordinals[place]) + Markup(' der Saison. Nice!') if place in ordinals else Markup('.')
+            you.append(Markup('Deine beste Schätzung: ') + v(GGLService._diff_words(best_s)) + tail)
+        if worst_s is not None and len(participations) > 1:
+            place = 1 + sum(1 for x in all_abs if x > abs(worst_s))
+            tail = Markup(', ') + escape(worst_ordinals[place]) + Markup(' der Saison. Buuh!') if place in worst_ordinals else Markup('.')
+            you.append(Markup('Deine schwächste: ') + v(GGLService._diff_words(worst_s)) + tail)
 
-        if signed_pairs:
-            by_abs = [(abs(s), s) for s in signed_pairs]
-            _, best_s = min(by_abs, key=lambda x: x[0])
-            _, worst_s = max(by_abs, key=lambda x: x[0])
-
-            best_disp = GGLService._format_signed_chf_rappen(best_s)
-            worst_disp = GGLService._format_signed_chf_rappen(worst_s)
-
-            best_abs_r = abs(best_s)
-            worst_abs_r = abs(worst_s)
-
-            season_rows = GGLService._season_abs_diff_rows(season_year)
-            all_abs_r = []
-            for p in season_rows:
-                ad = GGLService._abs_diff_rappen(p)
-                if ad is not None:
-                    all_abs_r.append(ad)
-            all_abs_r.sort()
-
-            def _rank_small(val: int) -> int:
-                return 1 + sum(1 for x in all_abs_r if x < val)
-
-            def _rank_large(val: int) -> int:
-                return 1 + sum(1 for x in all_abs_r if x > val)
-
-            n_all = len(all_abs_r)
-            rb = _rank_small(best_abs_r) if n_all else None
-            rw = _rank_large(worst_abs_r) if n_all else None
-
-            if rb is not None and rb <= 3:
-                if rb == 1:
-                    best_tail = 'Damit hast du bisher die beste Schätzung — Nice!'
-                elif rb == 2:
-                    best_tail = 'Damit hast du bisher die zweitbeste Schätzung — Nice!'
-                else:
-                    best_tail = 'Damit hast du bisher die drittbeste Schätzung — Nice!'
-            elif rb is not None and n_all:
-                best_tail = f'Rang {rb} von {n_all}.'
-            else:
-                best_tail = ''
-
-            if rw is not None and rw <= 3:
-                if rw == 1:
-                    worst_tail = 'Das ist bisher die schlechteste Schätzung — Buuh!'
-                elif rw == 2:
-                    worst_tail = 'Das ist bisher die zweitschlechteste Schätzung — Buuh!'
-                else:
-                    worst_tail = 'Das ist bisher die drittschlechteste Schätzung — Buuh!'
-            elif rw is not None and n_all:
-                worst_tail = (
-                    f'Rang {rw} von {n_all} vom schlechtesten her '
-                    f'(alle Schätzungen der Saison).'
-                )
-            else:
-                worst_tail = ''
-
-            guess_items: list[Markup] = [
-                Markup('Deine beste Schätzung: ')
-                + v(best_disp)
-                + (Markup('. ') + escape(best_tail) if best_tail else Markup('.')),
-                Markup('Deine schlechteste Schätzung: ')
-                + v(worst_disp)
-                + (Markup('. ') + escape(worst_tail) if worst_tail else Markup('.')),
-            ]
-
-            paragraphs.append(
-                GGLService._insight_section('Schätz-Differenzen', guess_items)
-            )
-
-        # — Abschnitt Teilnahme —
-        guessed_event_ids = {p.event_id for p in participations}
-        now = datetime.utcnow()
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        member_id = member_stats.get('member_id') if isinstance(member_stats, dict) else None
-        # Nur bereits stattgefundene Events (wie in der laufenden Saison erwartet), nicht alle erfassten Termine.
-        pub_events = (
+        # — Aufholjagd: kommende Monatsessen der Saison ohne Absage —
+        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        upcoming = (
             Event.query.filter(
                 Event.season == season_year,
                 Event.published == True,  # noqa: E712
-                Event.datum < now,
-            )
-            .order_by(Event.datum)
-            .all()
-        )
-        occurred_ids = {e.id for e in pub_events}
-        y_possible = len(pub_events)
-        x_guess = len(guessed_event_ids & occurred_ids)
-
-        # "Aufholjagd"-Events: angesetzte (publizierte) Events von heute bis Saisonende,
-        # exklusive bereits explizit abgemeldeter Teilnahmen (teilnahme=False).
-        upcoming_events = (
-            Event.query.filter(
-                Event.season == season_year,
-                Event.published == True,  # noqa: E712
+                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.datum >= today_start,
-            )
-            .order_by(Event.datum)
-            .all()
-        )
-        remaining = 0
-        if upcoming_events and member_id is not None:
-            upcoming_ids = [e.id for e in upcoming_events]
-            parts = Participation.query.filter(
-                Participation.member_id == member_id,
-                Participation.event_id.in_(upcoming_ids),
             ).all()
-            parts_by_event_id = {p.event_id: p for p in parts}
-            remaining = sum(
-                1
-                for e in upcoming_events
-                if not (
-                    parts_by_event_id.get(e.id) is not None
-                    and parts_by_event_id[e.id].teilnahme is False
+        )
+        if upcoming:
+            declined = {
+                p.event_id for p in Participation.query.filter(
+                    Participation.member_id == member_id,
+                    Participation.event_id.in_([e.id for e in upcoming]),
+                    Participation.teilnahme.is_(False),
                 )
-            )
+            }
+            remaining = sum(1 for e in upcoming if e.id not in declined)
+            if remaining:
+                you.append(Markup('Dir bleibt noch ' if remaining == 1 else 'Dir bleiben noch ') + v(remaining)
+                           + Markup(' Monatsessen in dieser Saison.'))
 
-        if y_possible > 0:
-            teil_items: list[Markup] = [
-                Markup('Du hast an ')
-                + v(x_guess)
-                + Markup(' von ')
-                + v(y_possible)
-                + Markup(' Events dieser Saison mitgeschätzt.')
-            ]
-            if remaining == 1:
-                teil_items.append(
-                    Markup('Dir bleibt noch ')
-                    + v(1)
-                    + Markup(' Event für deine Aufholjagd.')
-                )
-            else:
-                teil_items.append(
-                    Markup('Dir bleiben noch ')
-                    + v(remaining)
-                    + Markup(' Events für deine Aufholjagd.')
-                )
-            paragraphs.append(
-                GGLService._insight_section('Teilnahme an Events', teil_items)
-            )
+        # — Saison: Spitze, beste Schaetzung aller, meiste Punkte an einem Abend —
+        season: list[Markup] = []
+        scored_ranking = [r for r in ranking if r['participation_count']]
+        if scored_ranking:
+            leaders = GGLService._ggl_leading_tie_group(scored_ranking)
+            season.append(Markup('An der Spitze: ') + v(names([label(r['member_id']) for r in leaders]))
+                          + Markup(' mit ') + pts(leaders[0]['total_points']) + Markup('.'))
+        with_diff = [(GGLService._abs_diff_rappen(p), p) for p in season_rows]
+        with_diff = [(d, p) for d, p in with_diff if d is not None]
+        if with_diff:
+            d, p = min(with_diff, key=lambda item: (item[0], item[1].event.datum))
+            season.append(Markup('Beste Schätzung der Saison: ') + v(label(p.member_id)) + Markup(', ')
+                          + v('genau getroffen' if d == 0 else f'{d / 100:.2f} CHF daneben')
+                          + Markup(' bei ') + escape(p.event.restaurant or 'einem Monatsessen') + Markup('.'))
+        if season_rows:
+            p = max(season_rows, key=lambda row: (row.points or 0, -row.event.datum.timestamp()))
+            season.append(Markup('Meiste Punkte an einem Abend: ') + v(label(p.member_id)) + Markup(' mit ')
+                          + pts(p.points) + Markup(' bei ') + escape(p.event.restaurant or 'einem Monatsessen')
+                          + Markup('.'))
 
-        return paragraphs
+        return {'you': you[:3], 'more': you[3:], 'season': season[:3]}

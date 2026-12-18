@@ -1,0 +1,40 @@
+{# Hero «Heute» (Konzept 2.3, Entwurf UX-2 1): nur am Eventtag, oben auf Events und
+   Dashboard. Ein Makro fuer beide Seiten (UX-3 G1). Kontext aus
+   backend/services/event_today.hero_context. Import mit «with context» (current_user). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'events/_event_macros.html' import type_label, restaurant_label, rsvp_buttons %}
+
+{% macro today_hero(event, billbro_started_ids, next_url) -%}
+{% set mine = event.participations|selectattr('member_id', 'equalto', current_user.id)|first %}
+{% set joined_ok = (not current_user.beitritt) or (event.datum.date() >= current_user.beitritt) %}
+{# Wer organisiert, ist dabei und wird nicht nach Zu- oder Absage gefragt.
+   BillBro abrechnen ist nur Sache der Organisation (auch nicht von Admins). #}
+{% set organizes = event.organisator_id == current_user.id %}
+{# Kein «BillBro läuft»: es gibt keinen offiziellen Start (Entscheid 17.12.2026).
+   Eigene Angaben: bei Monatsessen ab dem Eventtag, sonst erst wenn BillBro begonnen
+   hat (billbro_started in services/event_today.py). #}
+{% set own_inputs_open = mine and mine.teilnahme and not event.billbro_closed and (event.supports_ggl or event.id in billbro_started_ids) %}
+<section class="hero" aria-label="Heute: {{ type_label(event) }}">
+    <p class="hero__eyebrow">{{ lucide_icon('calendar-clock') }}Heute{% if event.beginn %} ab {{ event.beginn_label }}{% endif %} · {{ type_label(event) }}{% if event.is_board_only %} · Nur Vorstand{% endif %}</p>
+    <div class="hero__body">
+        <p class="hero__title">{{ restaurant_label(event) }}</p>
+        <p class="hero__meta">{% if event.place_locality %}{{ event.place_locality }} · {% endif %}Organisation {{ event.organisator.display_spirit_rufname }}</p>
+        <p class="hero__status">
+            {%- if not joined_ok %}Vor deinem Beitritt, keine Teilnahme möglich.
+            {%- elif organizes and not (mine and mine.responded_at and not mine.teilnahme) %}Du organisierst dieses Event.
+            {%- elif not (mine and mine.responded_at) %}Du hast noch nicht geantwortet.
+            {%- elif mine.teilnahme %}Du bist dabei.
+            {%- else %}Du hast abgesagt.{% endif -%}
+        </p>
+    </div>
+    <div class="hero__actions">
+        {%- if joined_ok and not organizes and not (mine and mine.responded_at) %}
+        {{ rsvp_buttons(event, next_url) }}
+        {%- elif own_inputs_open or (organizes and not event.billbro_closed) %}
+        <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro') }}" class="btn btn--billbro">{{ lucide_icon('receipt') }}<span>BillBro</span></a>
+        {%- else %}
+        <a href="{{ url_for('events.detail', event_id=event.id) }}" class="btn btn--primary"><span>Zum Event</span>{{ lucide_icon('chevron-right') }}</a>
+        {%- endif %}
+    </div>
+</section>
+{%- endmacro %}

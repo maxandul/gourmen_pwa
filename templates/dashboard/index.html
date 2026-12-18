@@ -1,46 +1,57 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
+{% from 'events/_event_macros.html' import type_label, date_label, restaurant_label %}
+{% from 'events/_today_hero.html' import today_hero with context %}
+{% from 'member/_private_reminder.html' import private_reminder with context %}
+
+{# UX-3 Startseite (Steckbrief DASHBOARD, bestaetigt 18.12.2026): Hero am Eventtag,
+   «Zu erledigen» als Liste (Musterseite 22, Variante B), «Zur Info» ohne Platzhalter,
+   private Erinnerungen nur mit Inhalt, «Erkunden». #}
+
+{% macro todo_row(href, icon_id, title, meta, status=None) -%}
+<li class="item-list__item">
+    <a class="item-list__link" href="{{ href }}">
+        <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon_id) }}</span>
+        <span class="item-list__body">
+            <span class="item-list__head">
+                <span class="item-list__title">{{ title }}</span>
+                {% if status %}<span class="item-list__status item-list__status--open">{{ status }}</span>{% endif %}
+            </span>
+            <span class="item-list__meta">{{ meta }}</span>
+        </span>
+        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+    </a>
+</li>
 {%- endmacro %}
 
-{% macro dashboard_intent_tile(href, icon_id, title, meta=None) -%}
-<a class="dashboard-intent-tile" href="{{ href }}">
-    <span class="dashboard-intent-tile__icon" aria-hidden="true">{{ lucide_icon(icon_id, 'icon') }}</span>
-    <span class="dashboard-intent-tile__body">
-        <span class="dashboard-intent-tile__title">{{ title }}</span>
-        {% if meta %}<span class="dashboard-intent-tile__meta">{{ meta }}</span>{% endif %}
-    </span>
-    {{ lucide_icon('chevron-right', 'icon dashboard-intent-tile__chev') }}
-</a>
-{%- endmacro %}
-
-{% macro dashboard_info_tile(label, line1, line2=None, href=None, line2_class=None) -%}
-{% if href %}
+{% macro info_tile(label, line1, line2, href) -%}
 <a class="dashboard-info-tile" href="{{ href }}">
     <span class="dashboard-info-tile__content">
         <span class="dashboard-info-tile__label">{{ label }}</span>
         <span class="dashboard-info-tile__value">
             <span class="dashboard-info-tile__line">{{ line1 }}</span>
-            {% if line2 %}<span class="dashboard-info-tile__line dashboard-info-tile__line--subtle{% if line2_class %} {{ line2_class }}{% endif %}">{{ line2 }}</span>{% endif %}
+            {% if line2 %}<span class="dashboard-info-tile__line dashboard-info-tile__line--subtle dashboard-info-tile__line--hint">{{ line2 }}</span>{% endif %}
         </span>
     </span>
     {{ lucide_icon('chevron-right', 'icon dashboard-info-tile__chev') }}
 </a>
-{% else %}
-<div class="dashboard-info-tile dashboard-info-tile--static" role="status">
-    <span class="dashboard-info-tile__content">
-        <span class="dashboard-info-tile__label">{{ label }}</span>
-        <span class="dashboard-info-tile__value">
-            <span class="dashboard-info-tile__line">{{ line1 }}</span>
-            {% if line2 %}<span class="dashboard-info-tile__line dashboard-info-tile__line--subtle{% if line2_class %} {{ line2_class }}{% endif %}">{{ line2 }}</span>{% endif %}
-        </span>
-    </span>
-</div>
-{% endif %}
 {%- endmacro %}
+
+{% macro explore_row(href, icon_id, label, description) -%}
+<li>
+    <a href="{{ href }}" class="settings-nav__row">
+        <span class="settings-nav__icon" aria-hidden="true">{{ lucide_icon(icon_id) }}</span>
+        <span class="settings-nav__meta">
+            <span class="settings-nav__label">{{ label }}</span>
+            <span class="settings-nav__description">{{ description }}</span>
+        </span>
+        {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
+    </a>
+</li>
+{%- endmacro %}
+
+{% macro chf(rappen) -%}CHF {{ "%.2f"|format(rappen / 100) }}{%- endmacro %}
 
 {% block title %}Dashboard - Gourmen{% endblock %}
 
@@ -49,164 +60,126 @@
     {{ page_header('Dashboard', icon='layout-dashboard') }}
 
     <div class="page-content">
+        {# ---------- Hero, nur am Eventtag (G1), derselbe Baustein wie auf Events ---------- #}
+        {% for event in today_events %}{{ today_hero(event, billbro_started_ids, url_for('dashboard.index')) }}{% endfor %}
 
-
-        {% if today_billbro_event or retro_cleanup_progress.pending > 0 or rsvp_prompt_event or restaurant_due_event %}
+        {# ---------- Zu erledigen (G3) ---------- #}
         <section class="dashboard-intent" aria-labelledby="dashboard-todo-heading">
             <h2 id="dashboard-todo-heading" class="dashboard-intent__heading">Zu erledigen</h2>
-            <div class="dashboard-intent__grid">
-                {% if today_billbro_event %}
-                {{ dashboard_intent_tile(
-                    url_for('events.detail', event_id=today_billbro_event.id, tab='billbro'),
-                    'receipt',
-                    'BillBro',
-                    'Heutiges Event'
-                ) }}
-                {% endif %}
-                {% if retro_cleanup_progress.pending > 0 %}
-                {{ dashboard_intent_tile(
-                    url_for('events.cleanup'),
-                    'brush-cleaning',
-                    'Bereinigung',
-                    ('1 fehlende Angabe' if retro_cleanup_progress.pending == 1 else (retro_cleanup_progress.pending ~ ' fehlende Angaben'))
-                ) }}
+            {% set cleanup_pending = retro_cleanup_progress.pending %}
+            {% if open_claims or rsvp_prompt_event or restaurant_due_event or cleanup_pending > 0 or rating_prompt_event %}
+            <ul class="item-list">
+                {% if open_claims %}
+                {{ todo_row('#offene-posten', 'hand-coins', 'Offener Betrag',
+                    open_claims_recipient ~ ' · ' ~ ('1 Posten' if open_claims|length == 1 else open_claims|length ~ ' Posten'),
+                    chf(open_claims_total_rappen)) }}
                 {% endif %}
                 {% if rsvp_prompt_event %}
-                {{ dashboard_intent_tile(
-                    url_for('events.detail', event_id=rsvp_prompt_event.id),
-                    'calendar',
-                    'Zu-/Absage',
-                    (rsvp_prompt_event.event_typ.value ~ ' am ' ~ rsvp_prompt_event.display_date)
-                ) }}
+                {{ todo_row(url_for('events.detail', event_id=rsvp_prompt_event.id), 'calendar', 'Zu-/Absage',
+                    type_label(rsvp_prompt_event) ~ ' am ' ~ date_label(rsvp_prompt_event), 'Antwort offen') }}
                 {% endif %}
                 {% if restaurant_due_event %}
-                {{ dashboard_intent_tile(
-                    url_for('events.edit', event_id=restaurant_due_event.id),
-                    'chef-hat',
-                    'Restaurant ergänzen',
-                    ('Dein Essen am ' ~ restaurant_due_event.display_date)
-                ) }}
+                {{ todo_row(url_for('events.edit', event_id=restaurant_due_event.id), 'chef-hat', 'Restaurant ergänzen',
+                    'Dein ' ~ type_label(restaurant_due_event) ~ ' am ' ~ date_label(restaurant_due_event)) }}
                 {% endif %}
+                {% if cleanup_pending > 0 %}
+                {{ todo_row(url_for('events.cleanup'), 'brush-cleaning', 'Bereinigung',
+                    '1 fehlende Angabe' if cleanup_pending == 1 else cleanup_pending ~ ' fehlende Angaben') }}
+                {% endif %}
+                {% if rating_prompt_event %}
+                {{ todo_row(url_for('events.detail', event_id=rating_prompt_event.id, tab='ratings'), 'star', 'Bewerten',
+                    restaurant_label(rating_prompt_event) ~ ' vom ' ~ rating_prompt_event.display_date) }}
+                {% endif %}
+            </ul>
+            {% if open_claims %}
+            <div class="disclosure-group">
+                <details class="disclosure" id="offene-posten">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Offene Posten <span class="disclosure__count">{{ open_claims|length }}</span></summary>
+                    <div class="disclosure__content">
+                        <dl class="summary-list">
+                            {% for claim in open_claims %}
+                            <div>
+                                <dt>{{ claim.type_display }}
+                                    {%- if claim.event %} {% if claim.event.is_visible_to(current_user) %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}{% else %}Geschütztes Event{% endif %}
+                                    {%- elif claim.fiscal_year %} {{ claim.fiscal_year.year }}{% endif %}
+                                    {%- if claim.status.value == 'teilweise' %} <span class="chip chip--info">Teilweise bezahlt</span>{% endif %}
+                                    {%- if not claim.is_club_claim and claim.creditor %}<br><span class="text-secondary">Direkt an {{ claim.creditor.display_spirit_rufname }} überweisen.</span>{% endif %}
+                                </dt>
+                                <dd>{{ chf(claim.open_rappen) }}</dd>
+                            </div>
+                            {% endfor %}
+                        </dl>
+                        {% if open_claims|selectattr('is_club_claim')|list %}
+                        <p class="text-secondary">Aufs Vereinskonto überweisen. Der Posten wird nach dem Kontoauszug-Import automatisch beglichen.</p>
+                        {% endif %}
+                    </div>
+                </details>
             </div>
+            {% endif %}
+            {% else %}
+            <p>Alles erledigt.</p>
+            {% endif %}
         </section>
-        {% endif %}
 
+        {# ---------- Zur Info (G4): nie «TBD» ---------- #}
         <section class="dashboard-intent" aria-labelledby="dashboard-info-heading">
             <h2 id="dashboard-info-heading" class="dashboard-intent__heading">Zur Info</h2>
             <div class="dashboard-info-grid">
-                {% set next_event_restaurant = (next_event.restaurant if next_event and next_event.restaurant else (next_event.place_name if next_event and next_event.place_name else 'TBD')) %}
-                {{ dashboard_info_tile(
-                    'Nächstes Event',
-                    next_event_restaurant if next_event else 'TBD',
-                    next_event.display_date if next_event else 'TBD',
-                    url_for('events.detail', event_id=next_event.id) if next_event else None,
-                    'dashboard-info-tile__line--hint'
-                ) }}
+                {% if next_event %}
+                {{ info_tile('Nächstes Event', restaurant_label(next_event), date_label(next_event), url_for('events.detail', event_id=next_event.id)) }}
+                {% else %}
+                {{ info_tile('Nächstes Event', 'Keines geplant', None, url_for('events.index')) }}
+                {% endif %}
 
-                {{ dashboard_info_tile(
-                    'Letzter Anteil',
-                    'Betrag ausgeblendet' if latest_bill_private_hidden else latest_bill_participation.display_share if (latest_bill_event and latest_bill_participation and latest_bill_participation.calculated_share_rappen) else 'CHF TBD',
-                    (latest_bill_event.display_date if latest_bill_event.is_visible_to(current_user) else 'Geschuetztes Event') if (latest_bill_event and latest_bill_participation and latest_bill_participation.calculated_share_rappen) else 'TBD',
-                    url_for('events.detail', event_id=latest_bill_event.id, tab='billbro') if (latest_bill_event and latest_bill_event.is_visible_to(current_user) and latest_bill_participation and latest_bill_participation.calculated_share_rappen) else None,
-                    'dashboard-info-tile__line--hint'
-                ) }}
+                {% set has_share = latest_bill_event and latest_bill_participation and latest_bill_participation.calculated_share_rappen %}
+                {% if has_share %}
+                {% set share_visible = latest_bill_event.is_visible_to(current_user) %}
+                {{ info_tile('Letzter Anteil',
+                    'Betrag ausgeblendet' if latest_bill_private_hidden else latest_bill_participation.display_share,
+                    latest_bill_event.display_date if share_visible else 'Geschütztes Event',
+                    url_for('events.detail', event_id=latest_bill_event.id, tab='billbro') if share_visible else url_for('events.index', tab='archiv')) }}
+                {% else %}
+                {{ info_tile('Letzter Anteil', 'Noch keiner', None, url_for('events.index', tab='archiv')) }}
+                {% endif %}
 
-                {% set ggl_rank_value = ('Rang ' ~ ggl_stats.rank) if ggl_stats.rank else 'Rang TBD' %}
-                {{ dashboard_info_tile(
-                    'GGL Rang',
-                    ggl_rank_value,
-                    None,
-                    url_for('ggl.index', tab='tabelle', season=ggl_stats.season)
-                ) }}
+                {% if ggl_info.rank %}
+                {{ info_tile('GGL', 'Rang ' ~ ggl_info.rank ~ ' von ' ~ ggl_info.rank_total,
+                    ggl_info.points|ggl_points ~ ' Punkte · Saison ' ~ ggl_info.season,
+                    url_for('ggl.index', tab='tabelle', season=ggl_info.season)) }}
+                {% else %}
+                {{ info_tile('GGL', 'Noch keine Punkte', 'Saison ' ~ ggl_info.season, url_for('ggl.index', season=ggl_info.season)) }}
+                {% endif %}
 
-                {% set merch_status_value = merch_last_order.status_display if merch_last_order else 'TBD' %}
-                {% set merch_date_line = merch_last_order.created_at.strftime('%d.%m.%Y') if merch_last_order else 'TBD' %}
-                {{ dashboard_info_tile(
-                    'Merch-Status',
-                    merch_status_value,
-                    merch_date_line,
-                    url_for('member.merch', tab='orders', order_id=merch_last_order.id) if merch_last_order else url_for('member.merch'),
-                    'dashboard-info-tile__line--hint'
-                ) }}
+                {% if merch_last_order %}
+                {{ info_tile('Merch', merch_last_order.status_display, merch_last_order.created_at.strftime('%d.%m.%Y'),
+                    url_for('member.merch', tab='orders', order_id=merch_last_order.id)) }}
+                {% else %}
+                {{ info_tile('Merch', 'Noch keine Bestellung', 'Zum Shop', url_for('member.merch')) }}
+                {% endif %}
             </div>
         </section>
 
-        {% if open_claims %}
-        <section class="dashboard-intent" aria-labelledby="dashboard-claims-heading">
-            <h2 id="dashboard-claims-heading" class="dashboard-intent__heading">Offene Posten</h2>
-            {% if open_claims %}
-            <div class="card">
-                <div class="card__header">
-                    <h3 class="card__title">
-                        {{ lucide_icon('hand-coins') }}
-                        Du schuldest CHF {{ "%.2f"|format(open_claims_total_rappen / 100) }}
-                    </h3>
-                </div>
-                <div class="card__body">
-                    {% for claim in open_claims %}
-                    <div class="info-row">
-                        <span class="info-row__label">
-                            {{ claim.type_display }}
-                            {% if claim.event %}<br><span class="text-secondary">{% if claim.event.is_visible_to(current_user) %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}{% else %}Geschuetztes Event{% endif %}</span>
-                            {% elif claim.fiscal_year %}<br><span class="text-secondary">{{ claim.fiscal_year.year }}</span>{% endif %}
-                        </span>
-                        <span class="info-row__value">
-                            CHF {{ "%.2f"|format(claim.open_rappen / 100) }}
-                            {% if claim.status.value == 'teilweise' %}
-                            <span class="chip chip--info">Teilweise bezahlt</span>
-                            {% endif %}
-                            {% if claim.is_club_claim %}
-                            <br><span class="text-secondary">Aufs Vereinskonto überweisen – wird nach dem Kontoauszug-Import automatisch beglichen.</span>
-                            {% elif claim.creditor %}
-                            <br><span class="text-secondary">Direkt an {{ claim.creditor.display_spirit_rufname }} überweisen.</span>
-                            {% endif %}
-                        </span>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
+        {# ---------- Private Erinnerungen, nur mit Inhalt (G5) ---------- #}
+        {% if private_reminders or reminder_undo %}
+        <section class="dashboard-intent" aria-labelledby="private-reminders-heading">
+            <h2 id="private-reminders-heading" class="dashboard-intent__heading">Private Betragserinnerungen</h2>
+            {% if reminder_undo %}<form method="POST" class="form" action="{{ url_for('member.private_reminder_toggle', claim_id=reminder_undo.claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="reminder_token" value="{{ reminder_undo.token }}"><input type="hidden" name="return_to" value="dashboard"><button class="btn btn--outline" type="submit" name="action" value="show">Rückgängig: Erinnerung wieder anzeigen</button></form>{% endif %}
+            {% for row in private_reminders %}{{ private_reminder(row, 'dashboard') }}{% endfor %}
+            <p><a href="{{ url_for('member.private_reminders') }}">Alle Erinnerungen</a></p>
         </section>
         {% endif %}
 
-        {% from 'member/_private_reminder.html' import private_reminder with context %}
-        <section class="dashboard-intent" aria-labelledby="private-reminders-heading"><h2 id="private-reminders-heading" class="dashboard-intent__heading">Private Betragserinnerungen</h2>
-        {% if reminder_undo %}<form method="POST" class="form" action="{{ url_for('member.private_reminder_toggle',claim_id=reminder_undo.claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="reminder_token" value="{{ reminder_undo.token }}"><input type="hidden" name="return_to" value="dashboard"><button class="btn btn--outline" type="submit" name="action" value="show">Rückgängig: Erinnerung wieder anzeigen</button></form>{% endif %}
-        {% for row in private_reminders %}{{ private_reminder(row,'dashboard') }}{% endfor %}
-        <p><a href="{{ url_for('member.private_reminders') }}">Meine Erinnerungen einschliesslich ausgeblendeter ansehen</a></p>
-        </section>
-
+        {# ---------- Erkunden (G6) ---------- #}
         <section class="dashboard-intent" aria-labelledby="dashboard-explore-heading">
             <h2 id="dashboard-explore-heading" class="dashboard-intent__heading">Erkunden</h2>
             <div class="settings-nav dashboard-explore-nav">
-                <section class="settings-nav__section" aria-labelledby="dashboard-explore-list">
-                    <ul id="dashboard-explore-list" class="settings-nav__list" role="list">
-                        <li>
-                            <a href="{{ url_for('member.merch') }}" class="settings-nav__row">
-                                <span class="settings-nav__icon" aria-hidden="true">{{ lucide_icon('shirt', 'icon') }}</span>
-                                <span class="settings-nav__meta">
-                                    <span class="settings-nav__label">Merch</span>
-                                    <span class="settings-nav__description">Shop und Bestellungen</span>
-                                </span>
-                                {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ url_for('events.index', tab='stats') }}" class="settings-nav__row">
-                                <span class="settings-nav__icon" aria-hidden="true">{{ lucide_icon('chart-column', 'icon') }}</span>
-                                <span class="settings-nav__meta">
-                                    <span class="settings-nav__label">Statistiken</span>
-                                    <span class="settings-nav__description">KPIs und Charts</span>
-                                </span>
-                                {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
-                            </a>
-                        </li>
-                    </ul>
-                </section>
+                <ul class="settings-nav__list" role="list">
+                    {{ explore_row(url_for('member.merch'), 'shirt', 'Merch', 'Shop und Bestellungen') }}
+                    {{ explore_row(url_for('events.index', tab='stats'), 'chart-column', 'Statistik', 'Statistik der Monatsessen') }}
+                    {{ explore_row(url_for('member.private_reminders'), 'bell', 'Private Erinnerungen', 'Auch ausgeblendete') }}
+                </ul>
             </div>
         </section>
-
     </div>
 </div>
-
 {% endblock %}

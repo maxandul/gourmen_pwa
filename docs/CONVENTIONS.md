@@ -783,10 +783,11 @@ Dashboard zeigt dann keine Eventmetadaten oder gesperrten Links.
   Neue Routen des Ablaufs vor dem Abschluss pruefen `can_settle_billbro`.
   Tests: `tests/routes/test_billbro_settle_permission.py` (je Route).
 - **«BillBro hat begonnen» (eine Definition):** `billbro_started(event)` in
-  `backend/routes/events.py`: Runde geschlossen, Rechnung erfasst oder jemand
+  `backend/services/event_today.py`: Runde geschlossen, Rechnung erfasst oder jemand
   Anwesendes hat Ess-Typ oder Schaetzung angegeben. Die Eventseite
-  (`billbro_started` im Kontext) und die «Heute»-Karte der Eventliste
-  (`billbro_started_ids`) nutzen dieselbe Funktion. Einen offiziellen Start gibt
+  (`billbro_started` im Kontext) und der Hero «Heute» auf Events und Dashboard
+  (`billbro_started_ids` aus `hero_context`, Makro `events/_today_hero.html`,
+  seit UX-3) nutzen dieselbe Funktion. Einen offiziellen Start gibt
   es nicht; darum steht nirgends «BillBro läuft» (Entscheid 17.12.2026, kein
   Ersatztext). Die Statuszeile der Eventseite nennt die Phase («BillBro:
   Angaben») erst, wenn BillBro begonnen hat. Mitglieder sehen den Knopf

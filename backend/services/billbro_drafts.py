@@ -60,7 +60,7 @@ class BillBroDraftService(BillBroCorrectionService):
     @classmethod
     def display(cls, event, parts, claims, years, proposed, state):
         old, new = cls.validate(event, parts, claims, years, proposed, state)
-        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice']) if cls.ggl_changes(event, parts, proposed) else None
+        ggl = GGLService.project_points(cls.projected_parts(parts, proposed), proposed['invoice'], season=event.season) if cls.ggl_changes(event, parts, proposed) else None
         claims_by_member = {c.member_id: c for c in claims}
         rows = []
         for part in parts:

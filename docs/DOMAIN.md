@@ -134,6 +134,38 @@ Beispiel mit 5 Tippenden:
 
 Eine Saison entspricht einem Kalenderjahr (`Event.season` = Jahr aus `datum`). Saisonsieger ist, wer am Saisonende die meisten GGL-Punkte hat.
 
+### Was zählt (Entscheide 18.12.2026, UX-3)
+
+Alle GGL-Ansichten (Tabelle, Performance, Verlauf, Dashboard) lesen denselben
+Bestand: `GGLService.scored_participations_query`.
+
+- **Nur abgerechnete Events mit Punkten:** Es zählen Tipps mit vergebenen Punkten an
+  Events mit erfasster Restaurantrechnung. Neue Punkte vergibt die App nur für
+  Monatsessen. Beim Lesen wird **nicht** nach Typ gefiltert: abgeschlossene Saisons
+  bleiben, wie sie waren (Nutzerentscheid 18.12.2026 «2024 bleibt»; der abgerechnete
+  Ausflug vom 12.10.2024 zählt weiter zur Saison 2024).
+- **Zurücksetzen und Typwechsel:** «BillBro zurücksetzen» löscht Rechnung,
+  Abweichungen, Ränge **und Punkte**. Wird ein Monatsessen beim Bearbeiten zu einem
+  anderen Typ umgestellt, löscht die App Abweichungen, Ränge und Punkte (die Tipps
+  bleiben; `GGLService.apply_type_change`); das Event fällt damit aus der Wertung.
+  Zurück zum Monatsessen mit erfasster Rechnung rechnet sie nach der Fachregel neu.
+- **Saisonrang:** Punkte absteigend; bei gleichen Punkten entscheidet der Schnitt
+  pro gewertetem Event. Gleicher Rang nur bei gleichen Punkten und gleichem Schnitt
+  (danach Lücke: 1, 1, 3). Das Dashboard zeigt denselben Rang wie die Tabelle
+  (`GGLService.get_member_rank`).
+- **Wer in der Tabelle steht:** Alle mit Punkten in der Saison, auch später
+  ausgetretene Mitglieder (F8: Ergebnisse bleiben erhalten), dazu alle aktiven
+  Mitglieder ohne Punkte (am Schluss, 0 Punkte).
+- **Exakter Tipp:** Abweichung 0 ist der beste Tipp (seit 12.12.2026 korrekt).
+  Ältere Events werden nicht neu gerechnet (Entscheid 18.12.2026, «alte Werte lassen»).
+- **Teilnahmepunkte ab Saison 2027** (Entscheid 18.12.2026): Jeder gewertete Tipp
+  erhält zusätzlich zu den Platzpunkten fix x Punkte. Zweck: Wer an einem Monatsessen
+  mit wenigen Tippenden dabei ist, holt sonst deutlich weniger Punkte als in einer
+  vollen Runde; ein fixer Punktwert für Platz 1 wäre in kleinen Runden zu leicht.
+  Punkte = N − Rang + 1 + x, **x = 3** (Entscheid 18.12.2026). Saison 2026 bleibt ohne
+  Teilnahmepunkte, keine Neuberechnung. Eingetragen in
+  `GGLService.PARTICIPATION_POINTS_FROM_SEASON` (`{2027: 3}`).
+
 ## Spirit Animal
 
 Optionale "Tier-Persönlichkeit" pro Mitglied (`Member.spirit_animal` = String, meist ein Emoji). Steht in der Namensanzeige vor dem Rufnamen (siehe [Namensanzeige](#namensanzeige)).

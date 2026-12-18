@@ -91,3 +91,45 @@ und später deaktivierte Mitglieder separat abgleichen.
 Nutzerentscheidung fuer U1-R02: Alle Mitglieder mit Zugriff auf das Event duerfen
 Namen und Kommentare einzelner Bewertungen lesen. Einheitlich fuer HTML/API;
 Teilnahme bleibt ein davon getrenntes Schreibkriterium.
+
+## Restfragen A-021/A-022/A-032/A-040 – Nutzerentscheid 18.12.2026 (UX-3)
+
+- **A-021 exakter Tipp:** Seit 12.12.2026 (U2-17b2, `GGLService.project_points`)
+  korrekt. Monatsessen vor dem 12.12. werden **nicht** neu gerechnet («alte Werte
+  lassen»), auch keine nachträgliche Prüfung.
+- **A-022 und A-040 (Typwechsel):** Es zählen Events mit erfasster Rechnung und
+  Tipps mit Punkten, in allen Ansichten gleich. «BillBro zurücksetzen» löscht auch
+  die Punkte. Kein Sperren des Typwechsels. Keine Migration, keine Datenänderung.
+- **«2024 bleibt» (Nutzerentscheid 18.12.2026, nach Prüfung der Leitstelle gegen
+  Production):** Der erste Stand filterte beim Lesen nach Typ «Monatsessen». Damit
+  wäre der abgerechnete Ausflug vom 12.10.2024 (8 gewertete Tipps) aus der Saison
+  2024 gefallen; Rang 1 und 2 hätten getauscht. Entscheid: abgeschlossene Saisons
+  bleiben, wie sie waren. Umsetzung: kein Typfilter beim Lesen; stattdessen löscht
+  das Umstellen eines Monatsessens auf einen anderen Typ dessen Abweichungen, Ränge
+  und Punkte (Tipps bleiben), zurück zum Monatsessen wird neu gerechnet
+  (`GGLService.apply_type_change` aus `apply_event_form`). Gewählt, weil es nur
+  künftige Bearbeitungen betrifft und gespeicherte Ergebnisse unangetastet lässt;
+  eine Saisongrenze für den Typfilter hätte einen willkürlichen Stichtag gebraucht.
+  Ergebnis: alle Saisons wie auf master, 2026 unverändert.
+- **A-032 Gleichstand:** Regel der Tabelle gilt überall (Punkte, dann Schnitt pro
+  Event; gleicher Rang nur bei beidem gleich). Dashboard übernimmt den Tabellenrang.
+- **A-040 Ausgetretene:** Tabelle zeigt alle mit Punkten in der Saison (auch
+  Ausgetretene) plus aktive Mitglieder ohne Punkte; Rennen zeigt dieselben Personen
+  mit Punkten.
+
+Fachregel nachgeführt in `docs/DOMAIN.md` (GGL, «Was zählt»).
+
+## Teilnahmepunkte – Nutzerentscheid 18.12.2026 (UX-3)
+
+- Ziel: Kleine Runden (wenige Tippende) sollen nicht viel weniger Punkte geben als
+  volle. Kein fixer Wert für Platz 1 (in kleinen Runden zu leicht).
+- Regel: Punkte = Platzpunkte (N − Rang + 1) + x Teilnahmepunkte je gewertetem Tipp.
+  Gilt ab Saison 2027; 2026 wird nicht neu gerechnet.
+- **x = 3** (Nutzerentscheid 18.12.2026). Grundlage: Production lesend, 10 gewertete
+  Monatsessen 2026, 68 Tipps, im Schnitt 6.8 Tippende (Median 7.5, Spanne 2–11),
+  im Schnitt 4.4 Platzpunkte je Tipp. Mit x = 3 zählt das Schätzen klar mehr als das
+  Dabeisein; der Sieger einer 2er-Runde erhält 5 statt 2, der Sieger einer 11er-Runde 14.
+- Bewusst nicht gewählt: Streichresultate (das Problem «wer fehlt, fällt zurück» ist
+  nicht Ziel der Regel; Teilnahmepunkte verstärken es etwas).
+- Technik: `GGLService.PARTICIPATION_POINTS_FROM_SEASON = {2027: 3}`, alle
+  Berechnungswege (Abrechnung, Anwesenheit, Korrektur, Entwürfe) übergeben die Saison.
