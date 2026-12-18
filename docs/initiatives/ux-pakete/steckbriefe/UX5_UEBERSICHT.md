@@ -1,6 +1,6 @@
 # UX-5 Buchhaltung: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Bestätigt 18.12.2026: B1–B18 wie empfohlen.** Branch
+Stand: 18.12.2026. **Bestätigt 18.12.2026: B1–B18 wie empfohlen. Umgesetzt 18.12.2026** (Abweichungen siehe «Umsetzung» am Ende). Branch
 `claude/ux5-buchhaltung` (von master `3db231f`, PWA 3.19.1). Form wie
 [UX-4](UX4_UEBERSICHT.md).
 
@@ -175,10 +175,27 @@ Beim Durchsehen aufgefallen; nur gemeldet, damit du entscheiden kannst:
    (`reviewer_name`) und folgt deshalb nicht der Namensregel; UX-5 zeigt ihn
    unverändert.
 
+## Umsetzung (18.12.2026)
+
+Umgesetzt wie bestätigt, ohne Migration und ohne Änderung an Buchungslogik,
+Abgleich, Forderungen, Geschäftsjahren oder Berechnungen. Kleine Abweichungen
+von Steckbrief und Musterseite:
+
+- **Budget:** keine Gesamtzeile «Ergebnis» unter der Tabelle (wäre eine neue
+  Rechnung); es bleiben die Totalzeilen je Gruppe wie bisher.
+- **Kontenplan:** Nummer und Name stehen zusammen in der festen ersten Spalte
+  (ein Link), damit sie auf dem Handy lesbar bleibt; Art, Gruppe, Status rechts.
+- **Zahlung zuordnen:** Rückweg «Zur Buchhaltung» statt zum Kontoauszug, weil die
+  Revision die Seite lesen darf, die Prüfschlange aber nicht.
+- **Statusanzeigen** in Listen als Text rechts («offen», «verbucht») statt Chip.
+
+Rechte: dieselben Rollen wie vorher (`tests/routes/test_ux5_access_matrix.py`,
+Vorher-Tabelle auf master `3db231f`). Geändert hat sich nur, wohin Berechtigte
+gelangen: `?tab=kontenplan` leitet auf `/accounting/accounts` (jetzt eine Seite),
+neu sind die Formularseiten `GET /accounting/accounts/new` und
+`GET /accounting/booking/<id>/edit` mit derselben Prüfung wie das Speichern.
+
 ## Nächste Schritte
 
-1. Durchsicht dieser Übersicht und der sechs Steckbriefe durch den Nutzer.
-2. Musterseite: Abschnitte 27 (Budget bearbeiten), 28 (Prüfanmerkungen),
-   29 (Buchhaltung als Ganzes); Entscheid.
-3. Umsetzung auf dem Branch, Rechte-Test, Vorher/Nachher (Handy, Computer, hell, dunkel).
-4. Übergabe an die Leitstelle (Staging, Release).
+1. Staging-Test durch den Nutzer (Leitstelle).
+2. Release.

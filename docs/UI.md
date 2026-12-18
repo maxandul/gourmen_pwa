@@ -317,7 +317,6 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 
 | Klasse | Zweck |
 |---|---|
-| `.cleanup-step-nav` | Schritt-Navigation mit `__counter`, `__actions` |
 
 #### Errors / PWA
 
@@ -346,21 +345,12 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 | `.calendar-subscribe__hint` | – | Hinweis Polling/Push |
 | `.calendar-subscribe-dialog` | mit `__panel`, `__title` | Bestätigungs-`<dialog>` für Link neu / Abo aus |
 
-#### Buchhaltung (Phase 04)
+#### Buchhaltung (Phase 04, Stand UX-5)
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.budget-meter` | mit `__header`, `__label`, `__value`, `__track`, `__fill`, `__fill--over` | Fortschrittsbalken Budget-Auslastung pro Kontengruppe (`accounting/stats.html`). Füllgrad via Custom Property `--budget-meter-fill` (inline, da dynamischer Wert); `--over` bei >100%. Erstes Progressbar-Pattern im System. |
-| `.accounting-budget-table` | – | Budget/Kontenplan/Statistik-Tabellen: erste Spalte `max-width` + Textumbruch, übrige Spalten `nowrap` + horizontaler Scroll |
 | `.accounting-receipt-capture` | `__actions`, `__preview`, `__preview-img` | Beleg-Upload: getrennte Buttons «Foto aufnehmen» / «Datei wählen» + Bildvorschau |
 | `.accounting-receipt-upload__picker-panel` | – | Scrollbare Hülle für optionale Event/Kategorie-Selects (max-height, Touch-Scroll) |
-| `.accounting-year-create` | – | Admin-Block «Geschäftsjahr eröffnen» unter dem Filter-Disclosure |
-| `.accounting-index-actions` | `__action` | Aktionen-Block im Geschäftsjahr-Tool-Strip (`accounting/index.html`): `section-subtitle` + `tool-strip__actions`; Klick auf `__action` klappt Disclosure ein. Wandert mit UX-5 in den Seitenkopf. |
-| `.accounting-stats-block` | `__heading` | Statistik-Sektion mit Heading + Tabelle direkt im Flow (kein Card), analog `.events-stats-restaurant-block` |
-| `.accounting-chart` | `__scroll`, `__container`, `__pie-wrap`, `--pie`, `--fullscreen` | Chart-Hülle Buchhaltungs-Statistik, analog `.events-stats-chart`; `--fullscreen` im Vollbild-Modal |
-| `.accounting-chart-expand-btn` | – | Vollbild-Button im `card__actions` der Chart-Cards (`data-chart-target`, `data-chart-canvas-id`) |
-| `.accounting-chart-modal__container` / `__body` | – | Grössen-Constraints des Chart-Vollbild-`.modal` |
-| `.accounting-tab-actions` | – | Aktions-Leiste zwischen Filter-Card und Tabelle/Liste innerhalb eines Tabs (z. B. «Buchung erfassen» im Journal-Tab, «Beleg einreichen» im Belege-Tab, «Beleg erfassen» im Buchungsdetail) |
 | `.data-table__link` | mit `__link-label`, `__chev` | Klickbare erste Zelle in `.data-table` (Datum/Beleg): Label + `chevron-right` als ein Link (nowrap), generisches Pendant zu `.events-index-table__event-link` |
 | `.data-table__sub` | – | Sekundäre, gedämpfte Zusatzzeile in einer Tabellenzelle (z. B. langer Drive-Dateiname unter dem Beleg-Anzeigenamen); `--text-xs`, umbruchfähig |
 | `.form-row--inline-submit` | – | Feld + Text-Submit-Button in einer Zeile (Budget «Speichern», Beleg «Verknüpfen»); anders als `--inline-remove` behält der Button seine Textbreite |
@@ -373,7 +363,7 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 |---|---|---|
 | `partials/_page_header.html` | Makro `page_header(title, icon, back_url, back_label, status, heading_id)`; Aktionen per `{% call %}` | **Einziger Weg zum Seitenkopf** (Konzept 2): Zurück-Link → `h1` → Statuszeile → Hauptaktion. Alle Seiten nutzen das Makro, keine eigenen `div.page-header` mehr (Ausnahme: Fehlerseiten 403/404/500 mit Fehlercode). Icon immer als Literal an `icon=`, `scripts/build_icon_sprite.py` scannt es. Titel oder Statuszeile mit Ausdrücken/Markup per `{% set %}…{% endset %}`. Bleibt der `{% call %}`-Inhalt leer (z. B. fehlende Rechte), entfällt der Aktionsbereich. Höchstens eine Hauptaktion (`btn--primary`), weitere Knöpfe `btn--outline`. |
 | `.page-header` | `--with-action` (setzt das Makro); `__main`, `__title`, `__status`, `__actions` | Handy: Aktionen volle Breite unter dem Titel; ab 641 px rechts neben dem Titel. |
-| `.tabs__nav` (Handy) | – | Bis 4 Tabs teilen sich unter 641 px die Breite, Icon über Text, nichts scrollt; ab 5 Tabs (nur Buchhaltung bis UX-5) bleibt die scrollbare Leiste. `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
+| `.tabs__nav` (Handy) | – | Bis 4 Tabs teilen sich unter 641 px die Breite, Icon über Text, nichts scrollt; ab 5 Tabs bliebe die scrollbare Leiste (seit UX-5 hat keine Seite mehr als 4 Tabs). `tabs.js` verschiebt nur noch die Tab-Leiste, nie die Seite. |
 | `.filter-bar` | `__search`, `__query`, `__submit`, `__panel`, `__fields`, `__active`, `__chip`, `__reset` | Kompakte Filterleiste direkt über der Liste, getrennt von Aktionen (A-005/A-019): Suche sichtbar, Status/Sortierung/seltene Filter in der Klappe `__panel` («Filter (N aktiv)»), aktive Filter als Chips mit «Filter zurücksetzen». Zusammen mit `.tool-surface`. **Seiten stellen erst UX-2 ff. um**; bis dahin nur auf der Musterseite. |
 | `.error-summary` | `__title`, `__list`; zusammen mit `.alert.alert--error` | Fehlerzusammenfassung oben im Formular, erzeugt von `app.js` (`initializeFieldErrors`) aus allen `.form-field__error` eines Formulars; bekommt den Fokus. Links springen zum Feld (öffnen Klappe/Tab). Templates brauchen nichts weiter als `.form-field__error`. |
 | `.design-demo` | `__section`, `__heading`, `__lead`, `__variant`, `__state-label`, `__frame`, `__frame--page`, `__toc` | Nur Musterseite und Entwurfsseiten: Rahmen um Beispiele; `__frame--page` stapelt eine ganze Seite im Rahmen, `__toc` ist die Sprungliste. |
@@ -473,15 +463,34 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 - **Kontoseiten**: Statusgruppen = Card mit Titel, zwei bis drei Werten in `.summary-list` und höchstens einem Knopf im Fuss; Anleitungen und Technik ohne Card als `.flow__title` + `.disclosure-group`. Gefährliches unter «Weitere Aktionen».
 - **Meldung nach einem Knopf** (Test-Push, Diagnose, App zurücksetzen): `.alert` mit `role="status"` und `hidden`, direkt beim Knopf. `showUpdateStatus` in `pwa.js` setzt `hidden` und die Variante `alert--info|success|error` (A-119).
 
+### 5.17 UX-5 Buchhaltung (Musterseite Abschnitte 27–29)
+
+**Entschieden am 18.12.2026** (B1–B18 wie empfohlen, Musterseite «so umsetzen»).
+
+| Klasse | Modifikatoren | Zweck |
+|---|---|---|
+| `.data-table--compare` | `.data-table__total-row`, `__flag`, `__edit`, `__text` | Vergleichstabelle (Budget, Ergebnis je Jahr, Kontenplan, Prüfunterlagen) in `.data-table-scroll-outer` + `--scroll`: Zahlen rechts und ohne Umbruch, erste Spalte fest links mit fester Breite (9rem, ab 650 px 16rem) und Wortumbruch. Ersetzt `.accounting-budget-table` (Ursache des Spaltenfehlers auf dem Handy). `__total-row` Totalzeile einer Gruppe, `__flag` kurzer Hinweis unter dem Wert («über Budget»), `__edit` Eingabefeld + Speichern in einer Zelle (Bearbeitungsmodus), `__text` linksbündige Textspalte (Art, Gruppe, Status). Link in der ersten Spalte darf umbrechen. |
+| `.flow__head` | – | Abschnittstitel mit einem kleinen Knopf rechts («Budget bearbeiten», «Buchung erfassen»). |
+| `.note-list` | `__item`, `__head`, `__kind`, `__status`, `__status--open`, `__text`, `__meta`, `__actions` | Prüfanmerkungen als Liste: Art (Hinweis/Beanstandung) und Status rechts, Text, Autor · Datum · Fassung · Buchung, «Als erledigt markieren». Abschluss-Tab, Buchung, Prüffassungen. |
+| `button.item-list__link` | – | Zeile der `.item-list`, die einen Bestätigungsdialog öffnet statt zu verlinken («Beitrags-Posten anlegen»). |
+
+- **Buchhaltung** (`accounting/index.html` + `_tab_*.html`, `_macros.html`): Seitenkopf mit Status «Geschäftsjahr · Stand» und einer Hauptaktion (Schatzmeister: Bewegungen prüfen oder Kontoauszug importieren), Jahreswahl sofort wirksam (`.stats-filter`, `data-autosubmit`), vier Tabs Buchen, Journal, Planen, Abschluss. Alte Tab-Adressen leiten auf den neuen Tab (`?tab=budget` → Planen usw.), `?tab=kontenplan` auf die Seite Kontenplan.
+- **Beträge** mit Tausendertrennzeichen (`CHF 11’355.00`, Makro `acc.chf`), Eingabefelder ohne (`acc.chf_input`).
+- **Dialoge** der Buchhaltung über das Makro `acc.dialog` (Konzept 3) mit eigenen Feldern per `{% call %}` (Grund, Fassung); Öffner `data-dialog-open` in `accounting.js`.
+- **Warteschlange** Kontoauszug: eine Bewegung, `?pos=` in der Adresse, «Verbuchen und weiter», «Überspringen», «Vorherige»; Ignorieren und Teilbeträge unter «Weitere Möglichkeiten».
+- **Formulare** Buchung erfassen/bearbeiten und Beleg einreichen auf einer Seite statt in Schritten; Bearbeiten und Konto anlegen sind eigene Seiten (GET auf dieselbe Adresse wie das Speichern).
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
 
-Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` bleibt, solange die Buchhaltung ihn nutzt.
+Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` ist mit UX-5 entfernt.
 
 Mit UX-4 (18.12.2026) entfernt: `.admin-hub*` (samt `__drive-resync*`), `.admin-members-table*`, `.page-content--admin-members-table`, `.settings-nav__row--soon`, `.profile-google-section*`, `.calendar-subscribe__actions`; Templates `admin/index.html` und `admin/member_security_overview.html`.
 
-Mit UX-3 (18.12.2026) entfernt: `.dashboard-intent-tile*`, `.dashboard-intent__grid`, `.ggl-ranking-table*` (samt Spaltenmessung in `restaurants-table-scroll.js`), `.ggl-chart*` und `.ggl-chart-modal*` (Vollbild, A-016). `.metrics-spotlight` und `.metrics-insight-panel` bleiben, solange Landing und Buchhaltung sie nutzen.
+Mit UX-3 (18.12.2026) entfernt: `.dashboard-intent-tile*`, `.dashboard-intent__grid`, `.ggl-ranking-table*` (samt Spaltenmessung in `restaurants-table-scroll.js`), `.ggl-chart*` und `.ggl-chart-modal*` (Vollbild, A-016). `.metrics-spotlight` bleibt für die Landing-Seite; `.metrics-insight-panel` ist mit UX-5 entfernt.
+
+Mit UX-5 (18.12.2026) entfernt: `.accounting-budget-table`, `.accounting-year-create`, `.accounting-stats-block*`, `.accounting-chart*` (samt Vollbild-Modal), `.accounting-tab-actions`, `.budget-meter*`, `.billbro-workflow*`, `.metrics-insight-panel*`, `.cleanup-step-nav*`; Templates `accounting/stats.html`, `_tab_statistik.html`, `_tab_kontenplan.html`.
 
 Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** prüfen: Klasse wörtlich in `templates/`, `static/js/`, `backend/` suchen **und** dynamisch zusammengesetzte Namen (`flash-{{ … }}`, `toast--${…}`, `chip-select--{{ … }}`, `alert--' + …`) berücksichtigen. Ein Wort, das nur als Variablenname vorkommt (z. B. `breadcrumbs`), zählt nicht als Verwendung.
 
@@ -605,6 +614,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-12-17 | Gestaltungsgrundsätze 19–21 auf die Seiten ausgerollt: Seitenrand Handy 16 px auf allen Seiten, alle Bereichs-Tabs ohne Fläche (`.tabs--flat`), Tabellen direkt auf der Seite randlos (`--bleed`), Eventdetail «Teilnehmende» als Aufklapper-Gruppe mit Personenzeilen statt Card mit Fliesstext, Erklärung «So setzt sich der Anteil zusammen» unter statt in der Card, Anzahl rechts statt in Klammern («Weitere Aktionen», «Mehr Fakten»), Vereinskorrektur-Formular ohne Card um die Tabelle. Diagramme, Filter und Konto/Merch-Cards bleiben bis zu ihren Bereichspaketen | Nutzerentscheid 17.12.2026 auf die Bestandsaufnahme («wie empfohlen»); Karten auf den echten Seiten sahen noch nicht wie die Musterseite aus | `layout.css`, `components.css` (UX-2 Nachbesserung), `events/detail.html`, `events/index.html`, `_billbro_correction_form.html`, Tab-Seiten (GGL, Buchhaltung, Profil, Merch), alle Seiten mit Tabellen |
 | 2026-12-18 | UX-3: Dashboard als Startseite (Hero am Eventtag als gemeinsames Makro mit Events, «Zu erledigen» als Liste, «Zur Info» ohne Platzhalter), GGL mit sichtbarer Saisonwahl, Kacheln und Geschichte, Rangliste nach Musterseite 17, Verlauf ohne Card und Vollbild (Linie «Punkte im Verlauf», Balken «Ø daneben je Schätzung») | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 22–24 («wie empfohlen») | `dashboard/index.html`, `ggl/index.html`, `events/_today_hero.html`, `ggl-season.js`, `table-sort.js`, `accordion.js`, `components.css` (Altklassen entfernt) |
 | 2026-12-18 | UX-4: ein Verein-Hub (Admin-Bereich entfällt, `/admin/` leitet weiter), Mitgliederliste ohne Knöpfe pro Zeile, neue Seite Mitglied (Detail) bündelt Angaben, Zugang und Sicherheit, Drive und Weitere Aktionen; Kontoseiten als Statusgruppen, Google-Adresse als Tab im Profil, Meldungen sichtbar beim Knopf (A-119). Neu `.settings-nav__status` | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 25–26 («wie empfohlen», V12 A) | `member/index.html`, `admin/members.html`, `admin/member_detail.html`, `member/profile.html`, `member/security.html`, `member/technical.html`, `docs/index.html`, `partials/_settings_nav.html`, `pwa.js`, `app.js`, `components.css` (Altklassen entfernt) |
+| 2026-12-18 | UX-5: Buchhaltung mit vier Tabs (Buchen, Journal, Planen, Abschluss) statt neun, Kennzahlen und «Jetzt zu tun» im Tab Buchen, Budget als Vergleichstabelle mit Bearbeitungsmodus (behebt den Spaltenfehler auf dem Handy), Auswertung ohne Kuchen (Linie, Balken), Abschluss mit Schrittleiste und einer Hauptaktion je Rolle, Kontoauszug als Warteschlange, Kontenplan als eigene Seite, Formulare ohne Schritte, Beträge mit Tausendertrennzeichen. Neu `.data-table--compare`, `.flow__head`, `.note-list` | Nutzerentscheid 18.12.2026 auf Steckbriefe B1–B18 und Musterseite 27–29 («wie empfohlen», «so umsetzen») | `accounting/*.html`, `member/receipts.html`, `backend/routes/accounting.py` (nur Darstellung und Adressen), `accounting.js`, `components.css` (Altklassen entfernt) |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen

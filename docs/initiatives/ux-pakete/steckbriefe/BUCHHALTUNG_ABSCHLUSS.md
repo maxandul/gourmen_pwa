@@ -1,6 +1,6 @@
 # Seitensteckbrief: Buchhaltung, Tab Abschluss und Prüffassungen
 
-Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).**
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen), umgesetzt 18.12.2026.**
 Seiten: `/accounting/?tab=abschluss` (Template `index.html`) und
 `/accounting/year/<id>/revisions` (Template `revisions.html`).
 Ebene 2 (Tab) bzw. 3 (Detail). Fragen: [Übersicht UX-5](UX5_UEBERSICHT.md).

@@ -1,6 +1,6 @@
 # Seitensteckbrief: Beleg einreichen, Meine Belege, Kontenplan
 
-Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen).**
+Stand: 18.12.2026. **UX-5, bestätigt 18.12.2026 (wie empfohlen), umgesetzt 18.12.2026.**
 Fragen: [Übersicht UX-5](UX5_UEBERSICHT.md).
 
 ## A. Beleg einreichen
