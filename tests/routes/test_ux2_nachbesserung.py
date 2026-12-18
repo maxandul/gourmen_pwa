@@ -157,7 +157,9 @@ def test_waived_claim_shows_no_pay(app, client, final_round):
 
 
 @pytest.mark.parametrize('hidden', [False, True])
-def test_private_claim_pay_respects_hidden_reminder(app, client, final_round, hidden):
+def test_private_claim_never_shows_pay(app, client, final_round, hidden):
+    """Private Anteile kennt die App nicht als Zahlung (Entscheid 18.12.2026); das
+    fruehere Ausblenden der privaten Erinnerung hat keine Wirkung mehr."""
     _past(app, final_round[1])
     with app.app_context():
         claim = _own_claim(app, final_round)
@@ -167,4 +169,5 @@ def test_private_claim_pay_respects_hidden_reminder(app, client, final_round, hi
         claim.private_reminder_hidden = hidden
         db.session.commit()
     page = client.get(f'/events/{final_round[1]}').get_data(as_text=True)
-    assert (PAY_TEXT in page) is not hidden
+    assert PAY_TEXT not in page and 'geht an' not in page
+    assert 'Bewerten' in page  # die naechste Aufgabe kommt wieder zum Zug

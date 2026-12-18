@@ -16,8 +16,6 @@ _ENDPOINT_AREAS: dict[str, str | None] = {
     'member.profile': None,
     'member.security': None,
     'member.technical': None,
-    # Ebene 2 unter Dashboard
-    'member.private_reminders': 'dashboard',
     # Event erfassen gehoert zu Events, obwohl die Route unter /admin liegt
     'admin.create_event': 'events',
     'events.new': 'events',

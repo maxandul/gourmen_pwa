@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% from 'member/_private_reminder.html' import private_reminder with context %}
 {% import 'events/_event_macros.html' as em %}
 
 {# Eventdetail (UX-2, Steckbrief EVENTDETAIL.md): Titel und Statuszeile, eine Karte
@@ -127,14 +126,15 @@
             {{ em.next_step('Deine Angaben sind gespeichert. Warten auf die Abrechnung.' if todo.phase == 2 else 'Warten auf die Abrechnung durch die Organisation.', quiet=True) }}
         {% elif k == 'pay' %}
             {% set claim = todo.claim %}
-            {% set _text %}Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an {{ claim.creditor.display_spirit_rufname if claim.creditor else 'den Verein' }}.{% if claim.creditor_member_id is none %} Noch offen: {{ em.chf(claim.open_rappen) }}.{% endif %}{% endset %}
+            {# Nur Vereinsanteile: private Anteile loesen diesen Hinweis nicht aus (events._claim_needs_payment). #}
+            {% set _text %}Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an den Verein. Noch offen: {{ em.chf(claim.open_rappen) }}.{% endset %}
             {% call em.next_step(_text) %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='billbro', _anchor='billbro-anteil') }}" class="btn btn--primary">{{ lucide_icon('receipt') }}<span>Zahlungsstand ansehen</span></a>
             {% endcall %}
         {% elif k == 'rate' %}
             {# Bewerten geht direkt nach dem Abschluss; ein offener Anteil steht als zweiter Knopf dabei. #}
             {% set claim = todo.claim %}
-            {% set _text %}Wie war es im {{ em.restaurant_label(event) }}?{% if claim %} Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an {{ claim.creditor.display_spirit_rufname if claim.creditor else 'den Verein' }}.{% endif %}{% endset %}
+            {% set _text %}Wie war es im {{ em.restaurant_label(event) }}?{% if claim %} Dein Anteil von {{ em.chf(claim.expected_rappen) }} geht an den Verein.{% endif %}{% endset %}
             {% call em.next_step(_text) %}
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='ratings', _anchor='event-ratings-form') }}" class="btn btn--primary">{{ lucide_icon('star') }}<span>Bewerten</span></a>
                 {% if claim %}
@@ -367,7 +367,6 @@
                                 </div>
                             </details>
                     </div>
-                    {% for row in private_reminders %}{{ private_reminder(row, 'event') }}{% endfor %}
 
                     {% if event.supports_ggl and has_bill %}
                     {% set ranked = event.participations|selectattr('billbro_attending', 'equalto', True)|rejectattr('guess_bill_amount_rappen', 'equalto', none)|list|sort(attribute='diff_amount_rappen') %}

@@ -3,11 +3,10 @@
 {% from 'partials/_page_header.html' import page_header %}
 {% from 'events/_event_macros.html' import type_label, date_label, restaurant_label %}
 {% from 'events/_today_hero.html' import today_hero with context %}
-{% from 'member/_private_reminder.html' import private_reminder with context %}
 
 {# UX-3 Startseite (Steckbrief DASHBOARD, bestaetigt 18.12.2026): Hero am Eventtag,
    «Zu erledigen» als Liste (Musterseite 22, Variante B), «Zur Info» ohne Platzhalter,
-   private Erinnerungen nur mit Inhalt, «Erkunden». #}
+   «Erkunden». Private Betragserinnerungen am 18.12.2026 entfernt. #}
 
 {% macro todo_row(href, icon_id, title, meta, status=None) -%}
 <li class="item-list__item">
@@ -135,7 +134,7 @@
                 {% if has_share %}
                 {% set share_visible = latest_bill_event.is_visible_to(current_user) %}
                 {{ info_tile('Letzter Anteil',
-                    'Betrag ausgeblendet' if latest_bill_private_hidden else latest_bill_participation.display_share,
+                    latest_bill_participation.display_share,
                     latest_bill_event.display_date if share_visible else 'Geschütztes Event',
                     url_for('events.detail', event_id=latest_bill_event.id, tab='billbro') if share_visible else url_for('events.index', tab='archiv')) }}
                 {% else %}
@@ -159,16 +158,6 @@
             </div>
         </section>
 
-        {# ---------- Private Erinnerungen, nur mit Inhalt (G5) ---------- #}
-        {% if private_reminders or reminder_undo %}
-        <section class="dashboard-intent" aria-labelledby="private-reminders-heading">
-            <h2 id="private-reminders-heading" class="dashboard-intent__heading">Private Betragserinnerungen</h2>
-            {% if reminder_undo %}<form method="POST" class="form" action="{{ url_for('member.private_reminder_toggle', claim_id=reminder_undo.claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="reminder_token" value="{{ reminder_undo.token }}"><input type="hidden" name="return_to" value="dashboard"><button class="btn btn--outline" type="submit" name="action" value="show">Rückgängig: Erinnerung wieder anzeigen</button></form>{% endif %}
-            {% for row in private_reminders %}{{ private_reminder(row, 'dashboard') }}{% endfor %}
-            <p><a href="{{ url_for('member.private_reminders') }}">Alle Erinnerungen</a></p>
-        </section>
-        {% endif %}
-
         {# ---------- Erkunden (G6) ---------- #}
         <section class="dashboard-intent" aria-labelledby="dashboard-explore-heading">
             <h2 id="dashboard-explore-heading" class="dashboard-intent__heading">Erkunden</h2>
@@ -176,7 +165,6 @@
                 <ul class="settings-nav__list" role="list">
                     {{ explore_row(url_for('member.merch'), 'shirt', 'Merch', 'Shop und Bestellungen') }}
                     {{ explore_row(url_for('events.index', tab='stats'), 'chart-column', 'Statistik', 'Statistik der Monatsessen') }}
-                    {{ explore_row(url_for('member.private_reminders'), 'bell', 'Private Erinnerungen', 'Auch ausgeblendete') }}
                 </ul>
             </div>
         </section>

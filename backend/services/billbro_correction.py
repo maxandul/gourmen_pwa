@@ -287,8 +287,6 @@ class BillBroCorrectionService:
                         claim_type=ClaimType.ESSENSANTEIL, expected_rappen=share,
                         fiscal_year_id=next((c.fiscal_year_id for c in claims if c.member_id == mid), None),
                         note=f'Essensanteil {event.display_date} (korrigiert)')
-                    from backend.services.private_reminders import PrivateReminderService
-                    PrivateReminderService.copy_for_correction(next((c for c in claims if c.member_id==mid),None),replacement)
                     db.session.add(replacement)
             db.session.flush()
             for claim in claims:

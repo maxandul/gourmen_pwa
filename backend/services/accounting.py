@@ -672,8 +672,6 @@ class AccountingService:
                 if existing.paid_rappen == 0 and existing.status in (
                     ClaimStatus.OFFEN, ClaimStatus.TEILWEISE,
                 ):
-                    from backend.services.private_reminders import PrivateReminderService
-                    PrivateReminderService.before_sync(existing,share,creditor_id)
                     existing.creditor_member_id = creditor_id
                     existing.expected_rappen = share
                     existing.note = note
@@ -745,7 +743,7 @@ class AccountingService:
         """Posten manuell abschliessen: beglichen oder erlassen."""
         claim = cls.get_claim(claim_id, lock=True)
         if not claim.is_club_claim:
-            raise AccountingValidationError('Private Betraege sind persoenliche Erinnerungen, keine bestaetigbaren Zahlungseingaenge.')
+            raise AccountingValidationError('Private Anteile laufen nicht ueber den Verein und sind keine bestaetigbaren Zahlungseingaenge.')
         if not claim.is_open:
             raise AccountingValidationError("Dieser Posten ist bereits abgeschlossen.")
         if waive:
@@ -759,7 +757,7 @@ class AccountingService:
     @classmethod
     def confirm_private_payment(cls, claim_id: int, creditor: Member) -> MemberClaim:
         """Retired compatibility entry point: no private payment tracking."""
-        raise AccountingValidationError('Private Zahlungen werden nicht bestaetigt. Nur eigene Erinnerung aus- oder wieder anzeigen.')
+        raise AccountingValidationError('Private Zahlungen werden nicht bestaetigt.')
 
     @classmethod
     def get_claims_overview(cls) -> list[dict]:
