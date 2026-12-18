@@ -9,7 +9,7 @@
 
 {% block content %}
 <div class="container">
-    {{ page_header('Konto ' ~ account.code ~ ' bearbeiten' if account else 'Konto anlegen', icon='pencil' if account else 'plus', back_url=url_for('accounting.accounts'), back_label='Zum Kontenplan') }}
+    {{ page_header('Konto ' ~ account.code ~ ' bearbeiten' if account else 'Konto anlegen', icon='pencil', back_url=url_for('accounting.accounts'), back_label='Zum Kontenplan') }}
 
     <div class="page-content">
         <form method="POST" action="{{ url_for('accounting.account_edit', account_id=account.id) if account else url_for('accounting.accounts') }}" class="form flow">
