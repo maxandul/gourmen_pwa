@@ -1,7 +1,7 @@
 # UX-3 Dashboard und GGL: Übersicht der Seitensteckbriefe
 
 Stand: 18.12.2026. **Empfehlungen G1–G13 vom Nutzer bestätigt (18.12.2026, «wie empfohlen»).**
-Branch `claude/ux3-dashboard-ggl`. Neu dazu: Teilnahmepunkte ab 2027 (x offen) und
+Branch `claude/ux3-dashboard-ggl`. Neu dazu: Teilnahmepunkte ab 2027 (3 Punkte) und
 Diagrammwahl GGL über die Musterseite (G11 wieder offen, Abschnitt 24).
 
 ## Seiten des Bereichs
@@ -30,10 +30,8 @@ Tabelle; wer hinter ihm liegt, rückt einen Rang nach hinten. Die übrigen Werte
 Monatsessen zu einem anderen Typ umgestellt wurde.
 
 **Teilnahmepunkte (Entscheid 18.12.2026):** Ab Saison 2027 erhält jeder gewertete Tipp
-zusätzlich zu den Platzpunkten fix x Punkte, damit kleine Runden nicht viel weniger
-geben. x ist offen, bis die Leitstelle die Anzahl Tippender je Monatsessen 2026
-lesend geliefert hat. Code vorbereitet (`PARTICIPATION_POINTS_FROM_SEASON`, leer = 0),
-Commit `5655dcd`.
+zusätzlich zu den Platzpunkten fix **3 Punkte**, damit kleine Runden nicht viel weniger
+geben (Grundlage: 2026 im Schnitt 6.8 Tippende). Saison 2026 unverändert.
 
 ## Kernaussagen je Seite
 

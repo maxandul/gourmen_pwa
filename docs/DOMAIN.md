@@ -156,9 +156,9 @@ Bestand: `GGLService.scored_participations_query`.
   erhält zusätzlich zu den Platzpunkten fix x Punkte. Zweck: Wer an einem Monatsessen
   mit wenigen Tippenden dabei ist, holt sonst deutlich weniger Punkte als in einer
   vollen Runde; ein fixer Punktwert für Platz 1 wäre in kleinen Runden zu leicht.
-  Punkte = N − Rang + 1 + x. Saison 2026 bleibt ohne Teilnahmepunkte, keine
-  Neuberechnung. **x ist noch offen** (erst Gruppengrössen 2026 ansehen); eingetragen
-  wird es in `GGLService.PARTICIPATION_POINTS_FROM_SEASON`, solange leer gilt x = 0.
+  Punkte = N − Rang + 1 + x, **x = 3** (Entscheid 18.12.2026). Saison 2026 bleibt ohne
+  Teilnahmepunkte, keine Neuberechnung. Eingetragen in
+  `GGLService.PARTICIPATION_POINTS_FROM_SEASON` (`{2027: 3}`).
 
 ## Spirit Animal
 

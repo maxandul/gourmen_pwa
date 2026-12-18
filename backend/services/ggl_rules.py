@@ -13,10 +13,10 @@ from backend.extensions import db
 class GGLService:
     """GGL (Gourmen Guessing League) service for points calculation and ranking"""
 
-    # Teilnahmepunkte je gewertetem Tipp, ab der genannten Saison (Entscheid 18.12.2026:
-    # ab Saison 2027, zusaetzlich zu den Platzpunkten N bis 1). Der Wert x ist noch offen
-    # (erst Gruppengroessen 2026 ansehen); bis dahin kein Eintrag, also 0. Beispiel: {2027: 5}.
-    PARTICIPATION_POINTS_FROM_SEASON: dict[int, int] = {}
+    # Teilnahmepunkte je gewertetem Tipp, ab der genannten Saison, zusaetzlich zu den
+    # Platzpunkten N bis 1 (Entscheid 18.12.2026: 3 Punkte ab Saison 2027; Grundlage
+    # 2026: im Schnitt 6.8 Tippende, 4.4 Platzpunkte je Tipp). Vor 2027 gilt 0.
+    PARTICIPATION_POINTS_FROM_SEASON: dict[int, int] = {2027: 3}
 
     @classmethod
     def participation_points(cls, season):

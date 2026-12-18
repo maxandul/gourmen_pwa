@@ -189,11 +189,12 @@ def test_participation_count_only_counts_monatsessen(app, league):
     assert GGLService.get_member_season_stats(a.id, SEASON)['total_events_in_season'] == 1
 
 
-# ---------- Teilnahmepunkte ab Saison 2027 (Entscheid 18.12.2026, x noch offen) ----------
+# ---------- Teilnahmepunkte ab Saison 2027 (Entscheid 18.12.2026: 3 Punkte) ----------
 
-def test_participation_points_default_is_zero():
+def test_participation_points_three_from_2027():
     assert GGLService.participation_points(2026) == 0
-    assert GGLService.participation_points(2027) == 0
+    assert GGLService.participation_points(2027) == 3
+    assert GGLService.participation_points(2031) == 3
     assert GGLService.participation_points(None) == 0
 
 

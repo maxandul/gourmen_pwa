@@ -115,10 +115,11 @@ Fachregel nachgeführt in `docs/DOMAIN.md` (GGL, «Was zählt»).
   volle. Kein fixer Wert für Platz 1 (in kleinen Runden zu leicht).
 - Regel: Punkte = Platzpunkte (N − Rang + 1) + x Teilnahmepunkte je gewertetem Tipp.
   Gilt ab Saison 2027; 2026 wird nicht neu gerechnet.
-- x offen: zuerst die Anzahl Tippender je Monatsessen 2026 lesend ermitteln
-  (Leitstelle), dann entscheiden. Faustregel aus der Vorlage: x ungefähr gleich dem
-  durchschnittlichen Platzwert, dann zählen Dabeisein und gutes Schätzen etwa gleich.
+- **x = 3** (Nutzerentscheid 18.12.2026). Grundlage: Production lesend, 10 gewertete
+  Monatsessen 2026, 68 Tipps, im Schnitt 6.8 Tippende (Median 7.5, Spanne 2–11),
+  im Schnitt 4.4 Platzpunkte je Tipp. Mit x = 3 zählt das Schätzen klar mehr als das
+  Dabeisein; der Sieger einer 2er-Runde erhält 5 statt 2, der Sieger einer 11er-Runde 14.
 - Bewusst nicht gewählt: Streichresultate (das Problem «wer fehlt, fällt zurück» ist
   nicht Ziel der Regel; Teilnahmepunkte verstärken es etwas).
-- Technik: `GGLService.PARTICIPATION_POINTS_FROM_SEASON` (leer = 0), alle
+- Technik: `GGLService.PARTICIPATION_POINTS_FROM_SEASON = {2027: 3}`, alle
   Berechnungswege (Abrechnung, Anwesenheit, Korrektur, Entwürfe) übergeben die Saison.
