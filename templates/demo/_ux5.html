@@ -1,0 +1,333 @@
+{# Musterseite Abschnitte 27-29 (UX-5 Buchhaltung, Steckbriefe bestaetigt 18.12.2026).
+   27: Budget als Vergleichstabelle mit Bearbeiten. 28: Abschluss mit Schrittleiste und
+   Pruefanmerkungen. 29: Buchhaltung als Ganzes (Tab Buchen). Neu sind nur
+   .data-table--compare (+ __total-row, __flag, __edit), .flow__head und .note-list;
+   alles andere sind entschiedene Bausteine. Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% macro budget_table(edit=False) -%}
+{% set groups = [
+    ('Mitgliederbeiträge · Einnahmen', [
+        ('3000', 'Mitgliederbeiträge', '7’200.00', '6’600.00', '−600.00', '')]),
+    ('Essen · Ausgaben', [
+        ('4000', 'Monatsessen Vereinsanteil', '3’000.00', '3’420.00', '+420.00', 'über Budget'),
+        ('4010', 'Jahresessen', '2’500.00', '0.00', '−2’500.00', '')]),
+    ('Reisen · Ausgaben', [
+        ('4200', 'Zuschuss Vereinsreise Hamburg', '4’000.00', '1’250.00', '−2’750.00', '')]),
+] %}
+<div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Budget 2026{{ ' bearbeiten' if edit else '' }}">
+        <table class="data-table data-table--compare">
+            <caption class="sr-only">Budget 2026{{ ', Bearbeitungsmodus' if edit else '' }} (Beispiel)</caption>
+            <thead><tr>
+                <th scope="col">Konto</th>
+                <th scope="col">Budget</th>
+                <th scope="col">Ist</th>
+                {% if not edit %}<th scope="col">Abweichung</th>{% endif %}
+            </tr></thead>
+            <tbody>
+                {%- for group, rows in groups %}
+                <tr class="data-table__group-row"><th scope="rowgroup">{{ group }}</th><td colspan="{{ 2 if edit else 3 }}"></td></tr>
+                {%- for nr, name, budget, ist, diff, flag in rows %}
+                <tr id="demo-budget-{{ nr }}{{ '-edit' if edit else '' }}">
+                    <td>{{ nr }} {{ name }}</td>
+                    <td>
+                        {%- if edit %}
+                        <form class="data-table__edit" action="#budget-bearbeiten" onsubmit="return false;">
+                            <label class="sr-only" for="demo-budget-input-{{ nr }}">Budget {{ nr }} {{ name }}</label>
+                            <input id="demo-budget-input-{{ nr }}" class="form-field__input" inputmode="decimal" value="{{ budget|replace('’', '') }}">
+                            <button type="submit" class="btn btn--outline btn--sm">Speichern</button>
+                        </form>
+                        {%- else %}{{ budget }}{% endif -%}
+                    </td>
+                    <td>{{ ist }}</td>
+                    {% if not edit %}<td>{{ diff }}{% if flag %}<span class="data-table__flag">{{ flag }}</span>{% endif %}</td>{% endif %}
+                </tr>
+                {%- endfor %}
+                {%- endfor %}
+                <tr class="data-table__total-row">
+                    <td>Ergebnis</td>
+                    <td>−2’300.00</td>
+                    <td>1’930.00</td>
+                    {% if not edit %}<td>+4’230.00</td>{% endif %}
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro budget_section() -%}
+<section class="design-demo__section" id="budget-bearbeiten" aria-labelledby="demo-h-budget">
+    <h2 class="design-demo__heading" id="demo-h-budget">27. Buchhaltung: Budget vergleichen und bearbeiten (neu, zur Entscheidung)</h2>
+    <p class="design-demo__lead">
+        Das Budget ist eine Tabelle zum Vergleichen: Konto links (bleibt beim Wischen stehen,
+        bricht nur zwischen Wörtern um), Beträge rechtsbündig, Totalzeile. «über Budget» steht
+        als Text unter der Abweichung. Formulare gibt es nur im Bearbeitungsmodus: Der
+        Schatzmeister tippt «Budget bearbeiten», dann steht in jeder Zeile ein Feld mit
+        «Speichern»; nach dem Speichern bleibt man an derselben Zeile. «Fertig» kehrt zur
+        Ansicht zurück. Dieselbe Tabelle (ohne Bearbeiten) zeigt «Ergebnis je Jahr» und den
+        Kontenplan. Am besten auf dem Handy ansehen.
+    </p>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Ansicht (alle Finanzrollen; Knopf nur Schatzmeister)</p>
+            <div class="design-demo__frame flow">
+                <div class="flow__head">
+                    <h3 class="flow__title">Budget 2026</h3>
+                    <a href="#budget-bearbeiten" class="btn btn--outline btn--sm">{{ lucide_icon('pencil') }}<span>Budget bearbeiten</span></a>
+                </div>
+                {{ budget_table() }}
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Bearbeitungsmodus (Schatzmeister)</p>
+            <div class="design-demo__frame flow">
+                <div class="flow__head">
+                    <h3 class="flow__title">Budget 2026 bearbeiten</h3>
+                    <a href="#budget-bearbeiten" class="btn btn--primary btn--sm">{{ lucide_icon('check') }}<span>Fertig</span></a>
+                </div>
+                {{ budget_table(edit=True) }}
+            </div>
+        </div>
+    </div>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Früher: Formular in jeder Zeile, Kontospalte auf dem Handy ein Zeichen breit</p>
+            <div class="design-demo__frame">
+                <p class="text-secondary">Siehe Vorher-Bild «Budget, Handy». Ursache: Die erste Spalte durfte nach jedem Zeichen umbrechen.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
+
+{% macro closing_stepper(current) -%}
+{% set labels = ['Offen', 'In Prüfung', 'Abgeschlossen'] %}
+<nav class="stepper" aria-label="Jahresabschluss">
+    <ol class="stepper__list">
+        {%- for label in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+</nav>
+{%- endmacro %}
+
+{% macro note_list(can_resolve=True) -%}
+<ul class="note-list">
+    <li class="note-list__item">
+        <div class="note-list__head">
+            <span class="note-list__kind">Beanstandung</span>
+            <span class="note-list__status note-list__status--open">offen</span>
+        </div>
+        <p class="note-list__text">Beleg zur Rechnung Weinhandlung fehlt.</p>
+        <p class="note-list__meta">Luchs Reto · 12.12.2026 · <a href="#abschluss-muster">Buchung 14.11.2026 Weinhandlung</a></p>
+        {% if can_resolve %}<div class="note-list__actions"><button type="button" class="btn btn--outline btn--sm">{{ lucide_icon('check') }}<span>Als erledigt markieren</span></button></div>{% endif %}
+    </li>
+    <li class="note-list__item">
+        <div class="note-list__head">
+            <span class="note-list__kind">Hinweis</span>
+            <span class="note-list__status note-list__status--open">offen</span>
+        </div>
+        <p class="note-list__text">Bitte Spendenquittung fürs Jahresessen beilegen, falls vorhanden.</p>
+        <p class="note-list__meta">Luchs Reto · 12.12.2026 · zum ganzen Jahr</p>
+        {% if can_resolve %}<div class="note-list__actions"><button type="button" class="btn btn--outline btn--sm">{{ lucide_icon('check') }}<span>Als erledigt markieren</span></button></div>{% endif %}
+    </li>
+</ul>
+{%- endmacro %}
+
+{% macro closing_section() -%}
+<section class="design-demo__section" id="abschluss-muster" aria-labelledby="demo-h-abschluss">
+    <h2 class="design-demo__heading" id="demo-h-abschluss">28. Buchhaltung: Abschluss und Prüfanmerkungen (neu, zur Entscheidung)</h2>
+    <p class="design-demo__lead">
+        Der Abschluss zeigt mit der Schrittleiste, wo das Jahr steht, und darunter «Jetzt zu
+        tun» mit genau einer Hauptaktion je Rolle. Zurückziehen und Rückgängig stehen unter
+        «Weitere Aktionen» (mit Grund). Prüfanmerkungen sind eine Liste: Art und Status oben,
+        der Text, darunter wer und wann und die Buchung als Link; «Als erledigt markieren» für
+        Berechtigte. Erledigte stehen zugeklappt darunter. Dieselbe Liste steht auf der Buchung.
+    </p>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Schatzmeister, Jahr offen</p>
+            <div class="design-demo__frame flow">
+                {{ closing_stepper(1) }}
+                <section class="next-step" aria-label="Jetzt zu tun">
+                    <p class="next-step__label">Jetzt zu tun</p>
+                    <p class="next-step__text">Wenn alle Bewegungen und Belege verbucht sind, gibst du das Jahr der Revision frei.</p>
+                    <div class="next-step__actions"><a href="#abschluss-muster" class="btn btn--primary">{{ lucide_icon('send') }}<span>Jahr zur Prüfung freigeben</span></a></div>
+                </section>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Revisor, Jahr in Prüfung</p>
+            <div class="design-demo__frame flow">
+                {{ closing_stepper(2) }}
+                <section class="next-step" aria-label="Jetzt zu tun">
+                    <p class="next-step__label">Jetzt zu tun</p>
+                    <p class="next-step__text">Das Jahr 2026 ist zur Prüfung freigegeben. 2 Anmerkungen sind offen.</p>
+                    <div class="next-step__actions"><a href="#abschluss-muster" class="btn btn--primary">{{ lucide_icon('badge-check') }}<span>Jahr bestätigen</span></a></div>
+                </section>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Schatzmeister, Jahr in Prüfung (wartet)</p>
+            <div class="design-demo__frame flow">
+                {{ closing_stepper(2) }}
+                <section class="next-step next-step--quiet" aria-label="Jetzt zu tun">
+                    <p class="next-step__label">Gerade nichts zu tun</p>
+                    <p class="next-step__text">Wartet auf die Bestätigung durch die Revision.</p>
+                </section>
+            </div>
+        </div>
+    </div>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Prüfanmerkungen</p>
+            <div class="design-demo__frame flow">
+                <h3 class="flow__title">Prüfanmerkungen</h3>
+                {{ note_list() }}
+                <div class="disclosure-group">
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Erledigt <span class="disclosure__count">3</span></summary>
+                        <div class="disclosure__content"><p>…</p></div>
+                    </details>
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Anmerkung erfassen</summary>
+                        <div class="disclosure__content"><p>Formular wie heute (Art, Text).</p></div>
+                    </details>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Unterlagen und Weitere Aktionen</p>
+            <div class="design-demo__frame flow">
+                <h3 class="flow__title">Unterlagen</h3>
+                <ul class="item-list">
+                    {%- for icon, title, meta in [('file-spreadsheet', 'Journal als CSV', 'Alle Buchungen 2026'), ('file-text', 'Jahresbericht als PDF', 'Erfolgsrechnung und Budgetvergleich'), ('history', 'Prüffassungen', '2 Fassungen')] %}
+                    <li class="item-list__item">
+                        <a class="item-list__link" href="#abschluss-muster">
+                            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+                            <span class="item-list__body"><span class="item-list__head"><span class="item-list__title">{{ title }}</span></span><span class="item-list__meta">{{ meta }}</span></span>
+                            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+                        </a>
+                    </li>
+                    {%- endfor %}
+                </ul>
+                <div class="disclosure-group">
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+                        <div class="disclosure__content">
+                            <ul class="more-actions">
+                                <li class="more-actions__item">
+                                    <a href="#abschluss-muster" class="btn btn--danger-text">{{ lucide_icon('undo-2') }}<span>Freigabe zurückziehen</span></a>
+                                    <p class="more-actions__text">Das Jahr ist danach wieder offen und kann geändert werden. Ein Grund ist nötig; die Revision sieht ihn.</p>
+                                </li>
+                            </ul>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
+
+{% macro overview_section() -%}
+<section class="design-demo__section" id="buchhaltung-ganzes" aria-labelledby="demo-h-buchhaltung">
+    <h2 class="design-demo__heading" id="demo-h-buchhaltung">29. Buchhaltung als Ganzes: Tab Buchen (neu, zur Entscheidung)</h2>
+    <p class="design-demo__lead">
+        So sieht der Schatzmeister die Buchhaltung beim Öffnen: Kopf mit Status und einer
+        Hauptaktion, Jahr sichtbar, vier Tabs, vier Kennzahlen, dann «Jetzt zu tun» (wie auf
+        der Startseite), offene Belege als Zeilen und offene Posten je Mitglied als Aufklapper.
+        Der Revisor sieht dieselbe Seite ohne Hauptaktion und ohne Knöpfe zum Ändern.
+    </p>
+    <div class="design-demo__variant">
+        <div class="design-demo__frame flow">
+            {% call page_header('Buchhaltung', icon='landmark', back_url='#buchhaltung-ganzes', back_label='Zurück zu Verein', status='Geschäftsjahr 2026 · Offen', heading_tag='h3') %}
+                <a href="#buchhaltung-ganzes" class="btn btn--primary">{{ lucide_icon('list-checks') }}<span>3 Bewegungen prüfen</span></a>
+            {% endcall %}
+            <form class="form-row stats-filter" method="get" action="#buchhaltung-ganzes" aria-label="Geschäftsjahr">
+                <div class="form-field">
+                    <label class="form-field__label" for="demo-fy">Geschäftsjahr</label>
+                    <select id="demo-fy" name="year" class="form-field__select"><option selected>2026</option><option>2025</option></select>
+                </div>
+            </form>
+            <div class="tabs tabs--panel tabs--flat" aria-label="Buchhaltung (Beispiel)">
+                <nav class="tabs__nav" role="tablist">
+                    {% for icon, label in [('wallet', 'Buchen'), ('book-open', 'Journal'), ('chart-column', 'Planen'), ('shield-check', 'Abschluss')] %}
+                    <a href="#buchhaltung-ganzes" class="tabs__tab{{ ' tabs__tab--active' if loop.first else '' }}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ lucide_icon(icon) }}{{ label }}</a>
+                    {% endfor %}
+                </nav>
+            </div>
+            <dl class="metric-tiles">
+                <div class="metric-tile"><dt class="metric-tile__label">Jahresergebnis</dt><dd class="metric-tile__value">1’930.00</dd></div>
+                <div class="metric-tile"><dt class="metric-tile__label">Einnahmen</dt><dd class="metric-tile__value">8’600.00</dd></div>
+                <div class="metric-tile"><dt class="metric-tile__label">Ausgaben</dt><dd class="metric-tile__value">6’670.00</dd></div>
+                <div class="metric-tile"><dt class="metric-tile__label">Budget genutzt</dt><dd class="metric-tile__value">52 % <span class="metric-tile__unit">der Ausgaben</span></dd></div>
+            </dl>
+            <h3 class="flow__title">Jetzt zu tun</h3>
+            <ul class="item-list">
+                {%- for icon, title, status, meta in [('landmark', 'Bankbewegungen prüfen', '3', 'Kontoauszug vom 30.11.2026'), ('receipt', 'Belege verbuchen', '2', 'Eingereicht von Mitgliedern'), ('hand-coins', 'Beitrags-Posten 2026 anlegen', '', 'Für 12 aktive Mitglieder, je CHF 600.00')] %}
+                <li class="item-list__item">
+                    <a class="item-list__link" href="#buchhaltung-ganzes">
+                        <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+                        <span class="item-list__body">
+                            <span class="item-list__head"><span class="item-list__title">{{ title }}</span>{% if status %}<span class="item-list__status item-list__status--open">{{ status }}</span>{% endif %}</span>
+                            <span class="item-list__meta">{{ meta }}</span>
+                        </span>
+                        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+                    </a>
+                </li>
+                {%- endfor %}
+            </ul>
+            <h3 class="flow__title">Offene Belege</h3>
+            <ul class="item-list">
+                {%- for title, status, meta in [('Quittung Apéro Herbstwanderung.jpg', 'Verbuchen', '03.12.2026 · Otter Nico · Vorschlag 4000 Monatsessen'), ('Rechnung_Druckerei_Vereinsbroschuere_2026_final_v3.pdf', 'Verbuchen', '28.11.2026 · Dachs Luca')] %}
+                <li class="item-list__item">
+                    <a class="item-list__link" href="#buchhaltung-ganzes">
+                        <span class="item-list__body">
+                            <span class="item-list__head"><span class="item-list__title">{{ title }}</span><span class="item-list__status">{{ status }}</span></span>
+                            <span class="item-list__meta">{{ meta }}</span>
+                        </span>
+                        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+                    </a>
+                </li>
+                {%- endfor %}
+            </ul>
+            <div class="disclosure-group">
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Verbuchte Belege <span class="disclosure__count">12</span></summary>
+                    <div class="disclosure__content"><p>…</p></div>
+                </details>
+            </div>
+            <h3 class="flow__title">Offene Posten</h3>
+            <div class="disclosure-group">
+                <details class="disclosure" open>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Otter Nico <span class="disclosure__count">CHF 600.00</span></summary>
+                    <div class="disclosure__content">
+                        <dl class="summary-list">
+                            <dt>Mitgliederbeitrag 2026</dt><dd>CHF 600.00 offen</dd>
+                        </dl>
+                        <div class="next-step__actions"><button type="button" class="btn btn--outline btn--sm" data-demo-dialog="demo-dialog">{{ lucide_icon('check') }}<span>Als beglichen markieren</span></button></div>
+                    </div>
+                </details>
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Wiesel Marco <span class="disclosure__count">CHF 300.00</span></summary>
+                    <div class="disclosure__content"><dl class="summary-list"><dt>Mitgliederbeitrag 2026</dt><dd>CHF 300.00 von 600.00 offen</dd></dl></div>
+                </details>
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Beglichen und erlassen <span class="disclosure__count">10</span></summary>
+                    <div class="disclosure__content"><p>…</p></div>
+                </details>
+            </div>
+            <h3 class="flow__title">Kontoauszüge</h3>
+            <p class="text-secondary">Upload-Formular wie heute (CSV der Bank), darunter «Frühere Importe» zugeklappt.</p>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
