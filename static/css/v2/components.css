@@ -3361,6 +3361,22 @@ a.btn:active {
   color: var(--color-text-secondary);
 }
 
+/* Status rechts in der Hub-Zeile (Konzept 2.2: «3 offen», «aktiv»); UX-4.
+   Nur Text, nie nur Farbe; --open, wenn man handeln muss (wie .item-list__status--open). */
+.settings-nav__status {
+  flex-shrink: 0;
+  max-width: 45%;
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.settings-nav__status--open {
+  color: var(--color-text-link-hover);
+  font-weight: var(--font-semibold);
+}
+
 /* Platzhalter ohne Link (Vorbereitung, z. B. „Coming soon“) */
 .settings-nav__row--soon {
   cursor: default;

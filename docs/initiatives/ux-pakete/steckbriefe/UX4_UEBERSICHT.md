@@ -1,7 +1,9 @@
 # UX-4 Verein und Konto: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Entwurf zur Durchsicht.** Branch `claude/ux4-verein-konto`
-(von master `5587ac1`, PWA 3.18.0). Form wie [UX-3](UX3_UEBERSICHT.md).
+Stand: 18.12.2026. **Bestätigt.** Empfehlungen V1–V15 vom Nutzer «wie empfohlen»
+(18.12.2026), V12 Variante A (Tab «Google-Konto» im Profil); V16: «passt so», kein
+offener Punkt. Branch `claude/ux4-verein-konto` (von master `5587ac1`, PWA 3.18.0).
+Form wie [UX-3](UX3_UEBERSICHT.md).
 
 So liest man ihn: Die Kernaussagen sagen in wenigen Sätzen, was sich ändert. Die
 Fragen V1–V16 unten haben je eine Empfehlung; du antwortest nur dort, wo du anders
@@ -124,7 +126,7 @@ Keine Migration, keine Änderung an Verschlüsselung oder Anmeldung.
 | V13 | Sicherheit: Statusgruppen 2FA, Passwort, Backup-Codes bleiben; neu Gruppe «Zusätzliche Zugriffe» statt Link oben; «2FA ausschalten» unter «Weitere Aktionen»; Sicherheitshinweise als Aufklapper «Tipps» statt Card. Muster auf der Musterseite 26. | Ja |
 | V14 | Einstellungen: Reihenfolge Push, Kalender-Abo, App auf dem Homescreen, Technik; Anleitungen (Kalender einbinden, iPhone, Android) als Aufklapper-Gruppe statt in Cards; «App auf dem Homescreen» und «Technik» ohne Card; Verweis auf Sicherheit oben entfällt (steht im Kontomenü). | Ja |
 | V15 | Profil «Sensible Daten»: Hinweis «verschlüsselt gespeichert» als Satz statt Card; «Personalausweis» heisst «Identitätskarte» wie in den Reisedokumenten. | Ja |
-| V16 | Nur Hinweis, keine Änderung in UX-4: Alle aktiven Mitglieder sehen heute Geburtsdatum, Adresse, Körpergrösse, Gewicht, Kleider- und Schuhgrösse aller Mitglieder. Soll das als eigene Frage (Vorstand) geprüft werden? | Ja, separat; UX-4 ändert keine Leserechte |
+| V16 | Nur Hinweis, keine Änderung in UX-4: Alle aktiven Mitglieder sehen heute Geburtsdatum, Adresse, Körpergrösse, Gewicht, Kleider- und Schuhgrösse aller Mitglieder. Soll das als eigene Frage (Vorstand) geprüft werden? | **Entschieden 18.12.:** passt so, kein offener Punkt; UX-4 ändert keine Leserechte |
 
 ## Nebenbei nachgeführt
 
@@ -134,7 +136,7 @@ Reisekommissar. Seit 17.12.2026 rechnet nur die Organisation ab (`docs/DOMAIN.md
 
 ## Nächste Schritte
 
-1. Durchsicht dieser Übersicht und der vier Steckbriefe durch den Nutzer.
+1. ~~Durchsicht dieser Übersicht und der vier Steckbriefe durch den Nutzer.~~ Erledigt 18.12.
 2. Musterseite: Abschnitte 25 (Mitglied-Detail und Mitgliederliste) und 26
    (Statusgruppen der Kontoseiten, Meldung A-119); Entscheid.
 3. Umsetzung auf dem Branch, Rechte-Test, Vorher/Nachher (Handy, Computer, hell, dunkel).

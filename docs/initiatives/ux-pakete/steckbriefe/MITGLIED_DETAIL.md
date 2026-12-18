@@ -1,6 +1,6 @@
 # Seitensteckbrief: Mitglied (Detail, neu) und seine Unterseiten
 
-Stand: 18.12.2026. **UX-4, Entwurf zur Durchsicht.** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-4, bestätigt 18.12.2026 (wie empfohlen).** Form wie [Eventdetail](EVENTDETAIL.md).
 Seite: `/admin/members/<id>` (neu, Route `admin.member_detail`, Template
 `templates/admin/member_detail.html`). Ebene 3, Seitentyp **Detail** (Konzept 2.6).
 Fragen tragen die Nummern der [Übersicht UX-4](UX4_UEBERSICHT.md).

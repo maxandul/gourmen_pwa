@@ -1,6 +1,6 @@
 # Seitensteckbrief: Verein (Hub) und Admin-Bereich
 
-Stand: 18.12.2026. **UX-4, Entwurf zur Durchsicht.** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-4, bestätigt 18.12.2026 (wie empfohlen).** Form wie [Eventdetail](EVENTDETAIL.md).
 Seiten: `/member/` (Template `templates/member/index.html`, Route `member.index`) und
 `/admin/` (`templates/admin/index.html`, `admin.index`, entfällt).
 Ebene 1, Seitentyp **Hub** (Konzept 2.2). Fragen tragen die Nummern der

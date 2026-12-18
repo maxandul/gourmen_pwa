@@ -1,0 +1,343 @@
+{# Musterseite Abschnitte 25-26 (UX-4 Verein und Konto, Steckbriefe bestaetigt 18.12.2026).
+   25: Mitgliederliste und Mitglied-Detail. 26: Statusgruppen der Kontoseiten mit
+   sichtbarer Meldung (A-119). Nur entschiedene Bausteine plus .settings-nav__status
+   (Status rechts in der Hub-Zeile, Konzept 2.2). Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% macro nav_row(label, description, status=None, status_open=False) -%}
+<li>
+    <a href="#mitglied-detail" class="settings-nav__row">
+        <span class="settings-nav__icon" aria-hidden="true">{{ caller() }}</span>
+        <span class="settings-nav__meta">
+            <span class="settings-nav__label">{{ label }}</span>
+            {% if description %}<span class="settings-nav__description">{{ description }}</span>{% endif %}
+        </span>
+        {% if status %}<span class="settings-nav__status{{ ' settings-nav__status--open' if status_open else '' }}">{{ status }}</span>{% endif %}
+        {{ lucide_icon('chevron-right', 'icon settings-nav__chevron') }}
+    </a>
+</li>
+{%- endmacro %}
+
+{% macro member_rows(rows) -%}
+<div class="list-switch">
+    <ul class="item-list list-switch__narrow">
+        {% for name, funktion, phone, mail, chips in rows %}
+        <li class="item-list__item">
+            <a class="item-list__link" href="#mitglied-detail">
+                <span class="item-list__body">
+                    <span class="item-list__head">
+                        <span class="item-list__title">{{ name }}</span>
+                        <span class="item-list__status">{{ funktion }}</span>
+                    </span>
+                    <span class="item-list__meta">{{ phone }} · {{ mail }}</span>
+                </span>
+                <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+    <div class="data-table-wrap list-switch__wide">
+        <table class="data-table">
+            <caption class="sr-only">Mitglieder (Beispiel)</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Nachname</th>
+                    <th scope="col">Funktion</th><th scope="col">Telefon</th><th scope="col">E-Mail</th><th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, funktion, phone, mail, chips in rows %}
+                <tr>
+                    <td><a class="data-table__link" href="#mitglied-detail"><span class="data-table__link-label">{{ name }}</span>{{ lucide_icon('chevron-right', 'icon data-table__chev') }}</a></td>
+                    <td>{{ name.split(' ')[1] }}</td><td>Muster</td>
+                    <td>{{ funktion }}</td><td>{{ phone }}</td><td>{{ mail }}</td>
+                    <td>{% for chip in chips %}<span class="chip chip--info">{{ chip }}</span> {% endfor %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro member_section() -%}
+{% set active_rows = [
+    ('Fuchs Max', 'Vereinspräsident', '079 000 00 10', 'max@example.test', ['Admin', 'Vorstand']),
+    ('Dachs Luca', 'Schatzmeister', '079 000 00 11', 'luca@example.test', ['Vorstand']),
+    ('Luchs Reto', 'Mitglied', '079 000 00 12', 'reto@example.test', []),
+] %}
+<section class="design-demo__section" id="mitglied-detail" aria-labelledby="demo-h-mitglied">
+    <h2 class="design-demo__heading" id="demo-h-mitglied">25. Verein: Mitgliederliste und Mitglied (entschieden 18.12.2026)</h2>
+    <p class="design-demo__lead">
+        Die Liste dient zum Finden und Öffnen: Name, Funktion, Telefon und E-Mail, keine
+        Knöpfe pro Zeile. Alles Weitere steht auf der Seite des Mitglieds, in Cards mit
+        Wertelisten. Admins sehen dort zusätzlich «Zugang und Sicherheit» als Zeilen mit
+        Status rechts (wie im Verein-Hub, neu: Status statt nur Pfeil) und ganz unten
+        «Weitere Aktionen». Mitglieder ohne Adminrecht sehen nur die Angaben, die sie heute
+        schon in der Liste sehen.
+    </p>
+
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Mitgliederliste, Sicht Admin (Handy Liste, ab 650 px Tabelle)</p>
+            <div class="design-demo__frame design-demo__frame--page">
+                {% call page_header('Mitglieder', icon='id-card', back_url='#mitglied-detail', back_label='Zurück zu Verein', status='9 aktiv · 1 ausgetreten', heading_tag='h3') %}
+                    <a href="#mitglied-detail" class="btn btn--primary">{{ lucide_icon('user-plus') }}Mitglied erfassen</a>
+                {% endcall %}
+                <div class="flow">
+                    <div class="alert alert--warning" role="status">
+                        {{ lucide_icon('triangle-alert', 'alert__icon') }}
+                        <div class="alert__content">
+                            <p class="alert__title">Drive-Aufgabe offen</p>
+                            <p class="alert__message">Zugang einrichten für <a href="#mitglied-detail">Biber Sandro</a>: Drive hat die Einladung noch nicht bestätigt.</p>
+                        </div>
+                    </div>
+                    {{ member_rows(active_rows) }}
+                    <div class="disclosure-group">
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Ausgetreten <span class="disclosure__count">1</span></summary>
+                            <div class="disclosure__content">
+                                {{ member_rows([('Hirsch Jonas', 'Mitglied', '079 000 00 19', 'jonas@example.test', ['Ausgetreten'])]) }}
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Mitglied, Sicht Admin</p>
+            <div class="design-demo__frame design-demo__frame--page">
+                {% call page_header('Fuchs Max', back_url='#mitglied-detail', back_label='Zurück zu Mitglieder', status='Vereinspräsident · Vorstand · Admin', heading_tag='h3') %}
+                    <a href="#mitglied-detail" class="btn btn--outline">{{ lucide_icon('pencil') }}Bearbeiten</a>
+                {% endcall %}
+                <div class="flow">
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('mail') }}Kontakt</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>E-Mail</dt><dd><a href="#mitglied-detail">max@example.test</a></dd>
+                                <dt>Telefon</dt><dd><a href="#mitglied-detail">079 000 00 10</a></dd>
+                                <dt>Adresse</dt><dd>Musterweg 1, 8000 Zürich</dd>
+                            </dl>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('user') }}Person</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>Vorname</dt><dd>Max</dd><dt>Nachname</dt><dd>Muster</dd>
+                                <dt>Geburtsdatum</dt><dd>10.01.1985</dd><dt>Nationalität</dt><dd>Schweiz</dd>
+                            </dl>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('landmark') }}Verein</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>Funktion</dt><dd>Vereinspräsident</dd><dt>Vorstand</dt><dd>Ja</dd><dt>Beitritt</dt><dd>01.2015</dd>
+                            </dl>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('shirt') }}Grössen und Vorlieben</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>Körpergrösse</dt><dd>180 cm</dd><dt>Gewicht</dt><dd>–</dd><dt>Schuhgrösse</dt><dd>43</dd>
+                                <dt>Kleider</dt><dd>Oberteil L · Hosen 32/32 · Cap M</dd>
+                                <dt>Zimmerwunsch</dt><dd>Einzelzimmer</dd><dt>Führerschein</dt><dd>B</dd>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <section class="flow" aria-labelledby="demo-zugang-title">
+                        <h4 class="flow__title" id="demo-zugang-title">{{ lucide_icon('shield') }}Zugang und Sicherheit</h4>
+                        <div class="card">
+                            <div class="card__body">
+                                <dl class="summary-list">
+                                    <dt>Zwei-Faktor-Anmeldung</dt><dd>aktiv seit 01.03.2026</dd>
+                                    <dt>Backup-Codes</dt><dd>7 von 10 übrig</dd>
+                                    <dt>Passwort geändert</dt><dd>01.01.2026</dd>
+                                    <dt>Kalender-Abo</dt><dd>aus</dd>
+                                </dl>
+                            </div>
+                        </div>
+                        <ul class="settings-nav__list" role="list">
+                            {% call nav_row('Sensible Daten', 'Pass, Identitätskarte, Allergien; fragt nach deinem Passwort', 'hinterlegt') %}{{ lucide_icon('lock') }}{% endcall %}
+                            {% call nav_row('Zusätzliche Zugriffe', 'Freigaben über die Vereinsfunktion hinaus', 'keine') %}{{ lucide_icon('key-round') }}{% endcall %}
+                            {% call nav_row('Einladung', 'Aktivierungslink per E-Mail', 'Nicht angenommen', True) %}{{ lucide_icon('mail') }}{% endcall %}
+                            {% call nav_row('Wiederherstellungslinks', 'Passwort und 2FA zurücksetzen per E-Mail', '2') %}{{ lucide_icon('history') }}{% endcall %}
+                        </ul>
+                        <div class="disclosure-group">
+                            <details class="disclosure">
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Letzte Aktionen <span class="disclosure__count">3</span></summary>
+                                <div class="disclosure__content">
+                                    <dl class="summary-list">
+                                        <dt>17.12.2026 21:04</dt><dd>Anmeldung</dd>
+                                        <dt>12.12.2026 19:40</dt><dd>Profil geändert</dd>
+                                        <dt>01.03.2026 08:12</dt><dd>2FA eingerichtet</dd>
+                                    </dl>
+                                </div>
+                            </details>
+                        </div>
+                    </section>
+
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('cloud') }}Vereins-Drive</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>Google-Adresse</dt><dd>max.muster@gmail.example</dd>
+                                <dt>Status</dt><dd>verifiziert</dd>
+                                <dt>Drive-Aufgabe</dt><dd>Zugang einrichten · fehlgeschlagen · 2 Versuche</dd>
+                            </dl>
+                        </div>
+                        <div class="card__footer">
+                            <button type="button" class="btn btn--outline">{{ lucide_icon('refresh-cw') }}Erneut ausführen</button>
+                        </div>
+                    </div>
+
+                    <div class="disclosure-group">
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">2</span></summary>
+                            <div class="disclosure__content">
+                                <ul class="more-actions">
+                                    <li class="more-actions__item">
+                                        <a href="#mitglied-detail" class="btn btn--outline btn--sm">{{ lucide_icon('key-round') }}Passwort zurücksetzen</a>
+                                        <p class="more-actions__text">Erzeugt ein neues Passwort, das du einmal siehst. Max muss es beim nächsten Login ändern.</p>
+                                    </li>
+                                    <li class="more-actions__item">
+                                        <a href="#mitglied-detail" class="btn btn--outline btn--sm">{{ lucide_icon('shield-off') }}2FA zurücksetzen</a>
+                                        <p class="more-actions__text">Löscht 2FA und Backup-Codes und meldet Max auf allen Geräten ab.</p>
+                                    </li>
+                                </ul>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Mitglied, Sicht Mitglied (ohne Adminrecht)</p>
+            <div class="design-demo__frame design-demo__frame--page">
+                {{ page_header('Luchs Reto', back_url='#mitglied-detail', back_label='Zurück zu Mitglieder', status='Mitglied', heading_tag='h3') }}
+                <div class="flow">
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('mail') }}Kontakt</h4></div>
+                        <div class="card__body">
+                            <dl class="summary-list">
+                                <dt>E-Mail</dt><dd><a href="#mitglied-detail">reto@example.test</a></dd>
+                                <dt>Telefon</dt><dd><a href="#mitglied-detail">079 000 00 12</a></dd>
+                                <dt>Adresse</dt><dd>–</dd>
+                            </dl>
+                        </div>
+                    </div>
+                    <p class="text-secondary">… Person, Verein, Grössen und Vorlieben wie links; keine Abschnitte zu Zugang, Drive oder Weitere Aktionen.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
+
+{% macro status_message(kind, text) -%}
+<div class="alert alert--{{ kind }}" role="status">
+    {{ lucide_icon({'info': 'info', 'success': 'circle-check', 'error': 'circle-alert'}[kind], 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message">{{ text }}</p></div>
+</div>
+{%- endmacro %}
+
+{% macro account_section() -%}
+<section class="design-demo__section" id="konto-status" aria-labelledby="demo-h-konto">
+    <h2 class="design-demo__heading" id="demo-h-konto">26. Konto: Statusgruppen und Meldungen (entschieden 18.12.2026)</h2>
+    <p class="design-demo__lead">
+        Sicherheit und Einstellungen bestehen aus Statusgruppen: eine Card mit Titel, zwei
+        bis drei Werten (Status immer als Text) und höchstens einem Knopf unten. Anleitungen
+        stehen nicht in Cards, sondern als Aufklapper-Gruppe unter einem Abschnittstitel.
+        Gefährliches («2FA ausschalten») steht unter «Weitere Aktionen». Meldungen nach einem
+        Knopf (Test-Push, Diagnose) erscheinen direkt darunter und werden vorgelesen
+        (Befund A-119: heute bleiben sie unsichtbar).
+    </p>
+
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Statusgruppe, 2FA aus</p>
+            <div class="design-demo__frame">
+                <div class="card">
+                    <div class="card__header"><h4 class="card__title">{{ lucide_icon('shield') }}Zwei-Faktor-Anmeldung</h4></div>
+                    <div class="card__body flow">
+                        <dl class="summary-list"><dt>Status</dt><dd>Aus</dd></dl>
+                        <p class="text-secondary">Wir empfehlen die Zwei-Faktor-Anmeldung: Ein Code vom Handy schützt dein Konto, auch wenn jemand dein Passwort kennt.</p>
+                    </div>
+                    <div class="card__footer"><a href="#konto-status" class="btn btn--primary">{{ lucide_icon('shield-check') }}2FA einrichten</a></div>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Statusgruppe, 2FA an; Ausschalten unter «Weitere Aktionen»</p>
+            <div class="design-demo__frame">
+                <div class="flow">
+                    <div class="card">
+                        <div class="card__header"><h4 class="card__title">{{ lucide_icon('shield') }}Zwei-Faktor-Anmeldung</h4></div>
+                        <div class="card__body"><dl class="summary-list"><dt>Status</dt><dd>Aktiv</dd><dt>Aktiv seit</dt><dd>01.03.2026</dd></dl></div>
+                    </div>
+                    <div class="disclosure-group">
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+                            <div class="disclosure__content">
+                                <ul class="more-actions">
+                                    <li class="more-actions__item">
+                                        <a href="#konto-status" class="btn btn--outline btn--sm">{{ lucide_icon('shield-off') }}2FA ausschalten</a>
+                                        <p class="more-actions__text">Danach meldest du dich nur mit dem Passwort an; die Backup-Codes verfallen.</p>
+                                    </li>
+                                </ul>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Statusgruppe Push mit Meldung direkt unter dem Knopf (alle drei Zustände)</p>
+            <div class="design-demo__frame">
+                <div class="card">
+                    <div class="card__header"><h4 class="card__title">{{ lucide_icon('bell') }}Push-Benachrichtigungen</h4></div>
+                    <div class="card__body">
+                        <dl class="summary-list"><dt>Auf diesem Gerät</dt><dd>Aktiv</dd><dt>Browser erlaubt</dt><dd>Ja</dd></dl>
+                    </div>
+                    <div class="card__footer"><button type="button" class="btn btn--outline">{{ lucide_icon('bell') }}Test-Push senden</button></div>
+                </div>
+                <div class="flow">
+                    {{ status_message('info', 'Test-Push wird gesendet …') }}
+                    {{ status_message('success', 'Test-Push gesendet. Er sollte gleich erscheinen.') }}
+                    {{ status_message('error', 'Test-Push fehlgeschlagen: Benachrichtigungen sind im Browser blockiert.') }}
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Anleitungen ohne Card: Abschnittstitel, Satz, Aufklapper-Gruppe</p>
+            <div class="design-demo__frame">
+                <section class="flow" aria-labelledby="demo-homescreen-title">
+                    <h4 class="flow__title" id="demo-homescreen-title">{{ lucide_icon('smartphone') }}App auf dem Homescreen</h4>
+                    <p class="text-secondary">Installiere Gourmen wie eine App: schneller Zugriff und zuverlässigere Push-Zustellung.</p>
+                    <div class="disclosure-group">
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}iPhone / iPad (Safari)</summary>
+                            <div class="disclosure__content"><p>Teilen-Symbol tippen, «Zum Home-Bildschirm», «Hinzufügen».</p></div>
+                        </details>
+                        <details class="disclosure">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Android (Chrome)</summary>
+                            <div class="disclosure__content"><p>Menü, «App installieren».</p></div>
+                        </details>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}

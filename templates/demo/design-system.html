@@ -4,6 +4,7 @@
 {% from 'demo/_billbro_wizard.html' import demo_wizard_page, wizard_script %}
 {% from 'demo/_demo_scripts.html' import sort_script %}
 {% import 'demo/_grundsaetze.html' as grundsaetze %}
+{% import 'demo/_ux4.html' as ux4 %}
 
 {% block title %}Musterseite Bausteine - Gourmen{% endblock %}
 
@@ -1230,6 +1231,10 @@
             </div>
             </div>
         </section>
+
+        {# ================= 25-26. Verein und Konto (UX-4) ================= #}
+        {{ ux4.member_section() }}
+        {{ ux4.account_section() }}
 
         {# ================= 19-21. Grundsaetze (entschieden 15.12.2026, Nachbesserung UX-2) ================= #}
         {{ grundsaetze.cards_section() }}

@@ -1,6 +1,6 @@
 # Seitensteckbrief: Kontoseiten Profil, Sicherheit, Einstellungen
 
-Stand: 18.12.2026. **UX-4, Entwurf zur Durchsicht.** Form wie [Eventdetail](EVENTDETAIL.md).
+Stand: 18.12.2026. **UX-4, bestätigt 18.12.2026 (wie empfohlen).** Form wie [Eventdetail](EVENTDETAIL.md).
 Seiten im Kontomenü, Ebene 1, ohne markierten Bereich und ohne Zurück-Link (Regel 5):
 
 | Seite | Adresse | Template / Route | Seitentyp |
