@@ -1,0 +1,84 @@
+{# Tab Journal (UX-5, B5): Liste «Finden und öffnen», Filterleiste ohne Suche. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+{% set filter_count = (1 if filter_account else 0) + (1 if filter_direction else 0) %}
+
+<form class="filter-bar tool-surface" method="get" action="{{ url_for('accounting.index') }}" aria-label="Journal filtern">
+    <input type="hidden" name="year" value="{{ fiscal_year.id }}">
+    <input type="hidden" name="tab" value="journal">
+    <details class="disclosure filter-bar__panel">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Filter{% if filter_count %} ({{ filter_count }} aktiv){% endif %}</summary>
+        <div class="disclosure__content">
+            <div class="filter-bar__fields">
+                <div class="form-field">
+                    <label class="form-field__label" for="filter-konto">Konto</label>
+                    <select name="konto" id="filter-konto" class="form-field__select">
+                        <option value="">Alle</option>
+                        {% for account in accounts %}<option value="{{ account.id }}" {{ 'selected' if filter_account_id == account.id else '' }}>{{ account.code }} {{ account.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label class="form-field__label" for="filter-richtung">Richtung</label>
+                    <select name="richtung" id="filter-richtung" class="form-field__select">
+                        <option value="">Alle</option>
+                        <option value="in" {{ 'selected' if filter_direction == 'in' else '' }}>Einnahmen</option>
+                        <option value="out" {{ 'selected' if filter_direction == 'out' else '' }}>Ausgaben</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-actions form-actions--start">
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('funnel') }}<span>Anwenden</span></button>
+            </div>
+        </div>
+    </details>
+    {% if filter_count %}
+    <div class="filter-bar__active">
+        <span>Aktive Filter:</span>
+        {% if filter_account %}<a class="chip chip--info filter-bar__chip" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal', richtung=filter_direction) }}" aria-label="Filter {{ filter_account.name }} entfernen">{{ filter_account.code }} {{ filter_account.name }} {{ lucide_icon('x') }}</a>{% endif %}
+        {% if filter_direction %}<a class="chip chip--info filter-bar__chip" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal', konto=filter_account_id) }}" aria-label="Filter Richtung entfernen">{{ 'Einnahmen' if filter_direction == 'in' else 'Ausgaben' }} {{ lucide_icon('x') }}</a>{% endif %}
+        <a class="filter-bar__reset" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='journal') }}">Filter zurücksetzen</a>
+    </div>
+    {% endif %}
+</form>
+
+<div class="flow__head">
+    <h2 class="flow__title">{{ bookings|length }} {{ 'Buchung' if bookings|length == 1 else 'Buchungen' }}</h2>
+    {% if is_treasurer and fiscal_year.is_open %}
+    <a href="{{ url_for('accounting.booking_new', year=fiscal_year.id) }}" class="btn btn--outline btn--sm">{{ lucide_icon('plus') }}<span>Buchung erfassen</span></a>
+    {% endif %}
+</div>
+
+{% if bookings %}
+<div class="list-switch">
+    <ul class="item-list list-switch__narrow">
+        {% for booking in bookings %}
+        {{ acc.item_row(url_for('accounting.booking_detail', booking_id=booking.id), booking.description,
+            booking.booking_date.strftime('%d.%m.%Y') ~ ' · ' ~ booking.account.code ~ ' ' ~ booking.account.name ~ (' · Beleg' if booking.receipts else ''),
+            ('+' if booking.is_income else '−') ~ chf(booking.amount_rappen)) }}
+        {% endfor %}
+    </ul>
+    <div class="data-table-wrap data-table-wrap--bleed list-switch__wide">
+        <table class="data-table">
+            <caption class="sr-only">Buchungsjournal {{ fiscal_year.year }}</caption>
+            <thead><tr>
+                <th scope="col">Datum</th><th scope="col">Beschreibung</th><th scope="col">Konto</th>
+                <th scope="col">Beleg</th><th scope="col">Betrag</th>
+            </tr></thead>
+            <tbody>
+                {% for booking in bookings %}
+                <tr>
+                    <td><a class="data-table__link" href="{{ url_for('accounting.booking_detail', booking_id=booking.id) }}" aria-label="Buchung vom {{ booking.booking_date.strftime('%d.%m.%Y') }} öffnen"><span class="data-table__link-label">{{ booking.booking_date.strftime('%d.%m.%Y') }}</span>{{ lucide_icon('chevron-right', 'icon data-table__chev') }}</a></td>
+                    <td>{{ booking.description }}</td>
+                    <td>{{ booking.account.code }} {{ booking.account.name }}</td>
+                    <td>{% if booking.receipts %}{{ lucide_icon('paperclip') }}<span class="sr-only">Beleg vorhanden</span>{% else %}<span class="text-secondary">–</span>{% endif %}</td>
+                    <td>{{ '+' if booking.is_income else '−' }}{{ chf(booking.amount_rappen) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<p class="text-secondary">{% if filter_count %}Keine Buchungen für diese Filter.{% else %}Noch keine Buchungen in {{ fiscal_year.year }}.{% endif %}</p>
+{% endif %}

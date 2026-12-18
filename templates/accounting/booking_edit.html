@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{# Buchung bearbeiten (UX-5, B13): eigene Seite statt Karte auf dem Detail. #}
+
+{% block title %}Buchung bearbeiten - Gourmen{% endblock %}
+
+{% block content %}
+<div class="container">
+    {{ page_header('Buchung bearbeiten', icon='pencil', back_url=url_for('accounting.booking_detail', booking_id=booking.id), back_label='Zur Buchung', status='Geschäftsjahr ' ~ fiscal_year.year) }}
+
+    <div class="page-content">
+        <form method="POST" action="{{ url_for('accounting.booking_edit', booking_id=booking.id) }}" class="form flow">
+            {{ form.hidden_tag() }}
+            {{ acc.booking_fields(form) }}
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('check') }}<span>Speichern</span></button>
+                <a href="{{ url_for('accounting.booking_detail', booking_id=booking.id) }}" class="btn btn--outline">Abbrechen</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

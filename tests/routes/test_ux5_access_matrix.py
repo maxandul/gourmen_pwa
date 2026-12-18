@@ -111,6 +111,9 @@ def get_urls(ids):
         'export_csv': f"/accounting/export/{ids['fy']}/csv",
         'export_pdf': f"/accounting/export/{ids['fy']}/pdf",
         'my_receipts': '/member/receipts',
+        # neu mit UX-5 (vorher nur POST bzw. nicht vorhanden)
+        'account_new': '/accounting/accounts/new',
+        'booking_edit_get': f"/accounting/booking/{ids['booking']}/edit",
     }
 
 
@@ -248,8 +251,18 @@ BEFORE_POST = {
     'bank_import_delete': _P_WRITE,
 }
 
-# Stand nach UX-5: Adressen und Rechte unveraendert.
-AFTER_GET = dict(BEFORE_GET)
+# Stand nach UX-5: dieselben Rollen kommen hinein wie vorher. Geaendert hat sich
+# nur, wohin berechtigte Rollen gelangen: Kontenplan ist eine eigene Seite
+# (alter Tab leitet dorthin weiter), Konto anlegen und Buchung bearbeiten haben
+# eine eigene Formularseite (GET) mit derselben Pruefung wie das Speichern.
+_WRITE_ROLES = ('treasurer', 'write_grant', 'admin')
+AFTER_GET = {
+    **BEFORE_GET,
+    'tab_kontenplan': {**_WRITE, **{r: '302>/accounting/accounts' for r in _WRITE_ROLES}},
+    'accounts': _WRITE,
+    'account_new': _WRITE,
+    'booking_edit_get': _WRITE,
+}
 AFTER_POST = dict(BEFORE_POST)
 
 
@@ -274,3 +287,9 @@ def test_same_roles_have_access_as_before():
         after = {r for r in ROLES if has_access(AFTER_GET[key][r])}
         assert before == after, key
     assert AFTER_POST == BEFORE_POST
+
+
+def test_new_form_pages_use_the_save_guard():
+    """Neue GET-Seiten lassen genau die Rollen hinein, die auch speichern duerfen."""
+    for get_key, post_key in (('account_new', 'account_create'), ('booking_edit_get', 'booking_edit')):
+        assert {r for r in ROLES if has_access(AFTER_GET[get_key][r])} == AFTER_POST[post_key], get_key

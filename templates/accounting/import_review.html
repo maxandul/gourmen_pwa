@@ -1,89 +1,61 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
-{% macro chf(rappen) -%}{{ "%.2f"|format((rappen or 0) / 100) }}{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+{# Kontoauszug pruefen als Warteschlange (UX-5, B16, Konzept 2.9): eine Bewegung
+   im Fokus, Position in der Adresse (?pos=). Formulare senden an dieselben
+   Adressen wie bisher; nur die Ruecksprungadresse bekommt die Position. #}
 
 {% block title %}Kontoauszug prüfen - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    {% set _page_status %}{% if statement %}{{ statement.filename }} · importiert am {{ statement.imported_at.strftime('%d.%m.%Y %H:%M') }} · {{ statement.new_count }} neu, {{ statement.duplicate_count }} Duplikate{% else %}Alle offenen Transaktionen aus sämtlichen Importen.{% endif %}{% endset %}
-    {{ page_header('Kontoauszug prüfen', icon='landmark', back_url=url_for('accounting.index', tab='import', _anchor='gourmen-tabs'), back_label='Zurück zur Buchhaltung', status=_page_status) }}
-    {% if statement %}
-    {% if statement.can_delete %}
-    <form method="POST"
-          action="{{ url_for('accounting.bank_import_delete', import_id=statement.id) }}"
-          class="form-actions form-actions--start"
-          onsubmit="return confirm('Import «{{ statement.filename }}» wirklich löschen? Alle noch nicht verbuchten Zeilen entfallen; die Datei kann danach erneut hochgeladen werden.');">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn--danger btn--sm">
-            {{ lucide_icon('trash-2') }} Import löschen
-        </button>
-    </form>
-    {% endif %}
-    {% endif %}
+    {% set _page_status %}{% if statement %}{{ statement.filename }} · importiert am {{ statement.imported_at.strftime('%d.%m.%Y') }} · {{ statement.new_count }} neu, {{ statement.duplicate_count }} bekannt{% else %}Offene Bewegungen aus allen Importen{% endif %}{% endset %}
+    {{ page_header('Kontoauszug prüfen', icon='landmark', back_url=url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'), back_label='Zur Buchhaltung', status=_page_status) }}
 
     <div class="page-content">
-        {% if not pending %}
-        <div class="alert alert--success" role="status">
-            <svg class="alert__icon" aria-hidden="true">
-                <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#circle-check"></use>
-            </svg>
-            <div class="alert__content">
-                <div class="alert__message">
-                    Alle Transaktionen sind verarbeitet.
-                </div>
-            </div>
-        </div>
+        {% if not current_tx %}
+        <section class="next-step next-step--quiet" aria-label="Stand">
+            <p class="next-step__label">Erledigt</p>
+            <p class="next-step__text">Alle Bewegungen geprüft.</p>
+            <div class="next-step__actions"><a href="{{ url_for('accounting.index', tab='buchen') }}" class="btn btn--outline">{{ lucide_icon('wallet') }}<span>Zur Buchhaltung</span></a></div>
+        </section>
         {% else %}
-        <p class="section-subtitle">{{ pending|length }} offene Transaktionen</p>
+        {% set tx = current_tx %}
+        {% macro queue_url(pos) -%}
+            {%- if statement %}{{ url_for('accounting.bank_import_review', import_id=statement.id, pos=pos) }}{% else %}{{ url_for('accounting.bank_review_all', pos=pos) }}{% endif -%}
+        {%- endmacro %}
+        {% macro queue_hidden() -%}
+            {% if not statement %}<input type="hidden" name="all" value="1">{% endif %}
+            <input type="hidden" name="pos" value="{{ queue_pos }}">
+        {%- endmacro %}
 
-        {% for tx in pending %}
-        <div class="card">
+        <div class="queue-head">
+            <p class="queue-head__status"><strong>Bewegung {{ queue_pos }} von {{ queue_total }}</strong></p>
+            <div class="queue-head__bar" aria-hidden="true"><span class="queue-head__fill" style="width: {{ ((queue_pos - 1) / queue_total * 100)|round(1) }}%"></span></div>
+        </div>
+
+        <section class="card" aria-labelledby="tx-title">
             <div class="card__header">
-                <h2 class="card__title">
-                    {% if tx.is_income %}
-                    {{ lucide_icon('arrow-down-left') }} + CHF {{ chf(tx.amount_rappen) }}
-                    {% else %}
-                    {{ lucide_icon('arrow-up-right') }} − CHF {{ chf(tx.amount_rappen) }}
-                    {% endif %}
-                    · {{ tx.booked_date.strftime('%d.%m.%Y') }}
-                </h2>
+                <h2 class="card__title" id="tx-title">{{ '+' if tx.is_income else '−' }} CHF {{ chf(tx.amount_rappen) }} · {{ tx.booked_date.strftime('%d.%m.%Y') }}</h2>
             </div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Buchungstext</span>
-                    <span class="info-row__value">{{ tx.buchungstext }}</span>
-                </div>
-                {% if tx.zahlungszweck %}
-                <div class="info-row">
-                    <span class="info-row__label">Zahlungszweck</span>
-                    <span class="info-row__value">{{ tx.zahlungszweck }}</span>
-                </div>
-                {% endif %}
-                {% if tx.amount_original %}
-                <div class="info-row">
-                    <span class="info-row__label">Originalbetrag</span>
-                    <span class="info-row__value">{{ tx.amount_original }} (anteilig aus Sammelbuchung)</span>
-                </div>
-                {% endif %}
-                {% if tx.parent %}
-                <div class="info-row">
-                    <span class="info-row__label">Sammelbuchung</span>
-                    <span class="info-row__value">{{ tx.parent.buchungstext }}</span>
-                </div>
-                {% endif %}
+            <div class="card__body flow">
+                <dl class="summary-list">
+                    <dt>Buchungstext</dt><dd>{{ tx.buchungstext }}</dd>
+                    {% if tx.zahlungszweck %}<dt>Zahlungszweck</dt><dd>{{ tx.zahlungszweck }}</dd>{% endif %}
+                    {% if tx.amount_original %}<dt>Originalbetrag</dt><dd>{{ tx.amount_original }} (anteilig aus Sammelbuchung)</dd>{% endif %}
+                    {% if tx.parent %}<dt>Sammelbuchung</dt><dd>{{ tx.parent.buchungstext }}</dd>{% endif %}
+                </dl>
 
+                {% if allocation_summaries[tx.id].rows %}
+                {# Teilzuordnung laeuft: der Zuordnungsstand ist die Arbeit #}
                 {% include 'accounting/_payment_allocation.html' %}
-                <p><a href="{{ url_for('accounting.payment_allocations',tx_id=tx.id) }}">Zuordnungsstand öffnen</a></p>
-                {% if not allocation_summaries[tx.id].rows %}
+                <p><a href="{{ url_for('accounting.payment_allocations', tx_id=tx.id) }}">Zuordnungsstand öffnen</a></p>
+                {% else %}
                 <form method="POST" action="{{ url_for('accounting.bank_tx_book', tx_id=tx.id) }}" class="form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    {% if not statement %}<input type="hidden" name="all" value="1">{% endif %}
+                    {{ queue_hidden() }}
                     <div class="form-row">
                         <div class="form-field">
                             <label class="form-field__label" for="tx-{{ tx.id }}-account">Konto</label>
@@ -150,29 +122,57 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="form-actions form-actions--start">
-                        <button type="submit" class="btn btn--primary btn--sm">
-                            {{ lucide_icon('check') }} Verbuchen
-                        </button>
-                    </div>
-                </form>
-                {% endif %}
-                {% if not allocation_summaries[tx.id].rows %}
-                <form method="POST" action="{{ url_for('accounting.bank_tx_ignore', tx_id=tx.id) }}" class="form"
-                      onsubmit="return confirm('Transaktion ignorieren? Sie wird nicht verbucht, bleibt aber im Import sichtbar.');">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    {% if not statement %}<input type="hidden" name="all" value="1">{% endif %}
-                    <div class="form-actions form-actions--start">
-                        <button type="submit" class="btn btn--outline btn--sm">
-                            {{ lucide_icon('eye-off') }} Ignorieren
-                        </button>
+                    <div class="queue-actions">
+                        <button type="submit" class="btn btn--primary">{{ lucide_icon('check') }}<span>Verbuchen und weiter</span></button>
+                        {% if queue_pos < queue_total %}<a href="{{ queue_url(queue_pos + 1) }}" class="btn btn--outline">Überspringen</a>{% endif %}
+                        {% if queue_pos > 1 %}<a href="{{ queue_url(queue_pos - 1) }}" class="btn btn--outline">{{ lucide_icon('chevron-left') }}<span>Vorherige</span></a>{% endif %}
                     </div>
                 </form>
                 {% endif %}
             </div>
+        </section>
+
+        {% if not allocation_summaries[tx.id].rows %}
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Möglichkeiten</summary>
+                <div class="disclosure__content">
+                    {% include 'accounting/_payment_allocation.html' %}
+                    <ul class="more-actions">
+                        <li class="more-actions__item">
+                            <button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-tx-ignore">{{ lucide_icon('eye-off') }}<span>Ignorieren</span></button>
+                            <p class="more-actions__text">Wird nicht verbucht, bleibt aber im Import sichtbar.</p>
+                        </li>
+                    </ul>
+                </div>
+            </details>
         </div>
-        {% endfor %}
+        {% call acc.dialog('dialog-tx-ignore', 'Bewegung ignorieren?', 'Sie wird nicht verbucht, bleibt aber im Import sichtbar.', url_for('accounting.bank_tx_ignore', tx_id=tx.id), 'Ignorieren', 'Abbrechen', icon='eye-off') %}
+            {{ queue_hidden() }}
+        {% endcall %}
+        {% endif %}
+        {% endif %}
+
+        {% if statement and statement.can_delete %}
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+                <div class="disclosure__content">
+                    <ul class="more-actions">
+                        <li class="more-actions__item">
+                            <button type="button" class="btn btn--danger-text" data-dialog-open="dialog-import-delete">{{ lucide_icon('trash-2') }}<span>Import löschen</span></button>
+                            <p class="more-actions__text">Alle noch nicht verbuchten Zeilen entfallen; die Datei kann danach erneut hochgeladen werden.</p>
+                        </li>
+                    </ul>
+                </div>
+            </details>
+        </div>
+        {{ acc.dialog('dialog-import-delete', 'Import löschen?', 'Import «' ~ statement.filename ~ '»: alle noch nicht verbuchten Zeilen entfallen; die Datei kann danach erneut hochgeladen werden.', url_for('accounting.bank_import_delete', import_id=statement.id), 'Import löschen', 'Abbrechen', danger=True, icon='trash-2') }}
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/v2/accounting.js') }}?v=1.0.0" defer></script>
 {% endblock %}

@@ -1,79 +1,56 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{# Meine Belege (UX-5, B18): Handy Zeilen, Computer Tabelle (A-123). #}
 
 {% block title %}Meine Belege - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
     {% call page_header('Meine Belege', icon='receipt', back_url=url_for('member.index'), back_label='Zurück zu Verein') %}
-        <a href="{{ url_for('accounting.receipt_upload') }}" class="btn btn--primary">{{ lucide_icon('plus') }} Beleg einreichen</a>
+        <a href="{{ url_for('accounting.receipt_upload') }}" class="btn btn--primary">{{ lucide_icon('plus') }}<span>Beleg einreichen</span></a>
     {% endcall %}
 
     <div class="page-content">
         {% if receipts %}
-            <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
-            <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Meine Belege">
-                <table class="data-table data-table--sticky-first">
-                    <thead>
-                        <tr>
-                            <th scope="col">Beleg</th>
-                            <th scope="col">Datum</th>
-                            <th scope="col">Vorschlag</th>
-                            <th scope="col">Status</th>
-                        </tr>
-                    </thead>
+        <div class="list-switch">
+            <ul class="item-list list-switch__narrow">
+                {% for receipt in receipts %}
+                {% set hint = receipt.suggested_account.name if receipt.suggested_account else (receipt.suggested_event.display_date if receipt.suggested_event else '') %}
+                {{ acc.item_row(url_for('accounting.receipt_view', receipt_id=receipt.id), receipt.label,
+                    receipt.uploaded_at.strftime('%d.%m.%Y') ~ ((' · ' ~ hint) if hint else ''),
+                    'verbucht' if receipt.is_booked else 'offen', None, not receipt.is_booked, '_blank') }}
+                {% endfor %}
+            </ul>
+            <div class="data-table-wrap data-table-wrap--bleed list-switch__wide">
+                <table class="data-table">
+                    <caption class="sr-only">Meine Belege</caption>
+                    <thead><tr>
+                        <th scope="col">Beleg</th><th scope="col">Datum</th><th scope="col">Vorschlag</th><th scope="col">Status</th>
+                    </tr></thead>
                     <tbody>
                         {% for receipt in receipts %}
                         <tr>
                             <td>
-                                <a class="data-table__link" href="{{ url_for('accounting.receipt_view', receipt_id=receipt.id) }}"
-                                   target="_blank" rel="noopener" aria-label="Beleg {{ receipt.label }} anzeigen">
-                                    <span class="data-table__link-label">{{ receipt.label }}</span>
-                                    {{ lucide_icon('chevron-right', 'icon data-table__chev') }}
-                                </a>
-                                <span class="data-table__sub">{{ receipt.drive_file_name }}</span>
+                                <a class="data-table__link" href="{{ url_for('accounting.receipt_view', receipt_id=receipt.id) }}" target="_blank" rel="noopener" aria-label="Beleg {{ receipt.label }} anzeigen"><span class="data-table__link-label">{{ receipt.label }}</span>{{ lucide_icon('chevron-right', 'icon data-table__chev') }}</a>
+                                {% if receipt.label != receipt.drive_file_name %}<span class="data-table__sub">{{ receipt.drive_file_name }}</span>{% endif %}
                             </td>
                             <td>{{ receipt.uploaded_at.strftime('%d.%m.%Y') }}</td>
                             <td>
                                 {% if receipt.suggested_account %}{{ receipt.suggested_account.name }}{% endif %}
-                                {% if receipt.suggested_event %}
-                                <span class="data-table__sub">{{ receipt.suggested_event.display_date }} {{ receipt.suggested_event.restaurant or receipt.suggested_event.event_typ.value }}</span>
-                                {% endif %}
+                                {% if receipt.suggested_event %}<span class="data-table__sub">{{ receipt.suggested_event.display_date }} {{ receipt.suggested_event.restaurant or receipt.suggested_event.event_typ.value }}</span>{% endif %}
                                 {% if not receipt.suggested_account and not receipt.suggested_event %}<span class="text-secondary">–</span>{% endif %}
                             </td>
-                            <td>
-                                {% if receipt.is_booked %}
-                                <span class="chip chip--success">{{ receipt.status_display }}</span>
-                                {% else %}
-                                <span class="chip chip--warning">{{ receipt.status_display }}</span>
-                                {% endif %}
-                            </td>
+                            <td>{{ 'verbucht' if receipt.is_booked else 'offen' }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            </div>
+        </div>
         {% else %}
-            <div class="card">
-                <div class="card__header">
-                    <h2 class="card__title">Keine Belege</h2>
-                </div>
-                <div class="card__body">
-                    <p>Du hast noch keine Belege eingereicht. Quittungen von Vereins-Ausgaben kannst du hier direkt als Foto oder PDF hochladen.</p>
-                </div>
-                <div class="card__footer">
-                    <a href="{{ url_for('accounting.receipt_upload') }}" class="btn btn--primary">
-                        {{ lucide_icon('upload') }}
-                        Ersten Beleg einreichen
-                    </a>
-                </div>
-            </div>
+        <p class="text-secondary">Du hast noch keine Belege eingereicht. Quittungen von Vereins-Ausgaben kannst du als Foto oder PDF hochladen.</p>
         {% endif %}
     </div>
 </div>
