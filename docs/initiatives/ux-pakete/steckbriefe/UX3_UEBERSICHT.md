@@ -82,7 +82,7 @@ ohne Bedarf (A-016).
 | G8 | Tab «Spielverlauf» heisst künftig «Verlauf»? | Ja |
 | G9 | Performance: vier Kacheln (Rang, Punkte, Ø Punkte, gewertet) und Geschichte «Du» / «Saison» mit Saisonrekorden? | Ja |
 | G10 | Tabelle als Rangliste nach Musterseite 17; Ausgetretene ohne Zusatz; Mitglieder ohne Punkte am Ende mit «–»? | Ja |
-| G11 | ~~bestätigt, dann wegen der Teilnahmepunkte wieder geöffnet: Auswahl auf der Musterseite Abschnitt 24~~ Verlauf: zwei Diagramme («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
+| G11 | **Wieder offen (18.12.):** wegen der Teilnahmepunkte Auswahl auf der Musterseite, Abschnitt 24. Ursprüngliche Frage: Verlauf mit zwei Diagrammen («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
 | G12 | Eine **Vergleichsperson** wählen können (dritte hervorgehobene Linie)? | Nein, vorerst nicht: die Werte-Tabelle zeigt alle; bei Wunsch später als Auswahl über dem Diagramm |
 | G13 | Diagrammbibliothek weiter vom CDN laden (lokal ausliefern als eigener technischer Schritt für Events, GGL und Buchhaltung)? | Ja, nicht in UX-3 |
 
