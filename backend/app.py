@@ -267,10 +267,8 @@ def register_context_processors(app):
     @app.template_filter('ggl_points')
     def ggl_points(value):
         """GGL-Punkte ohne «.0»: 57 bzw. 57.5 (halbe Punkte bei Gleichstand), None als «–»."""
-        if value is None:
-            return '–'
-        value = round(float(value), 1)
-        return str(int(value)) if value.is_integer() else f'{value:.1f}'
+        from backend.services.ggl_rules import GGLService
+        return '–' if value is None else GGLService.format_points(value)
 
     @app.template_filter('cuisine_type_mapper')
     def cuisine_type_mapper(place_type):

@@ -145,7 +145,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.public-topnav__brand` | – | Cluster links: Logo + Hamburger-Button (`public-topnav__menu-btn`). |
 | `.public-topnav__nav--desktop` | – | Zentrierte Pill-Navigation nur ab 1024px (kein horizontales Scrollen). |
 | `.public-drawer` | mit `__panel`, `__header`, `__title`, `__close`, `__nav`, `__list`, `__link`; Schliessen-Controls mit `data-drawer-close` | Modal-Dialog-Drawer unter 1024px; JS: `static/js/v2/public-drawer.js`. Schliesst sich beim Wechsel auf ≥1024px selbst, damit der unsichtbare Modal-Dialog die Desktop-Links nicht blockiert (A-100). |
-| (Data-Table Scroll-Hinweis) | `.data-table-scroll-outer` / `.data-table-scroll-inner` | JS: `static/js/v2/restaurants-table-scroll.js` — rechter Edge-Fade; `gourmenInitDataTableScroll` / `gourmenTeardownDataTableScroll` (Alias: `gourmenInitRestaurantsTableScroll` fuer AJAX auf `/restaurants`). GGL: Breite der # Spalte messen, `--ggl-rank-col-outer` fuer zweite Sticky-Spalte. |
+| (Data-Table Scroll-Hinweis) | `.data-table-scroll-outer` / `.data-table-scroll-inner` | JS: `static/js/v2/restaurants-table-scroll.js` — rechter Edge-Fade; `gourmenInitDataTableScroll` / `gourmenTeardownDataTableScroll` (Alias: `gourmenInitRestaurantsTableScroll` fuer AJAX auf `/restaurants`). |
 | `.pill-tabs` | `--row` fuer horizontale Reihe | Oeffentliche Nav-Pills: Start → `public.landing`, Über uns → `public.about` (`/ueber-uns`), Hitlist → `public.restaurants` (`/restaurants`); `__tab`, `__tab--active`. |
 | `.landing-hitlist-intro` | – | Einleitung unter dem Seitentitel auf `public.restaurants` (Kontext zur Voll-Hitlist). |
 | `.landing-hitlist-meta` | mit `landing-hitlist-meta__sep` | Treffer- bzw. Gesamtzahl-Zeile über der Tabelle auf `public.restaurants` (`aria-live`). |
@@ -156,7 +156,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.landing-hitlist-filter__field--grow` | – | Flexible Breite des Suchfeldblocks neben dem Label «Suche» (Toolbar). |
 | `.landing-restaurants--page` | – | Zusaetzlicher Abschnitts-Modifier auf `public.restaurants` fuer Layout-Feintuning. |
 | `.landing-restaurants-table__col-kueche` | – | Kuechen-Spalte in der Hitlist-Tabelle (≤768px ausgeblendet). |
-| `.data-table-scroll-outer` | `--fade-right` | Huellte um scrollbare `data-table-wrap` (Hitlist, `events.index` Kommend/Archiv, `ggl.index` Tabelle). Edge-Fade in `public.css` + `components.css`. |
+| `.data-table-scroll-outer` | `--fade-right` | Huellte um scrollbare `data-table-wrap` (Hitlist, `events.index` Kommend/Archiv, `ggl.index` Tabelle und «Werte als Tabelle»). Edge-Fade in `public.css` + `components.css`. |
 | `.data-table-scroll-inner` | – | Scrollport (`table-responsive data-table-wrap`). |
 | `.landing-hitlist-cta` | – | Zentrierter CTA unter der Top-5-Tabelle auf der Landing (`public.landing`) und auf `public.about` (Link zur Hitlist). |
 | `.landing-section-title--page` | – | Pagetitle (`h1.landing-section-title`) auf `public.restaurants` und `public.about`. |
@@ -292,9 +292,8 @@ Verhalten:
 
 | Klasse | Zweck |
 |---|---|
-| `.dashboard-intent` | Container mit `__heading`, `__grid` |
+| `.dashboard-intent` | Container mit `__heading` (Blöcke «Zu erledigen», «Zur Info», «Erkunden» des Dashboards; Aufgaben als `.item-list`, Posten in `.disclosure-group`, UX-3) |
 | `.dashboard-intent__heading` | Kleine Grossbuchstaben-Zeile; Modifier `--section-gap` erhoeht `margin-top` (weil die Basis `margin`-Shorthand sonst Utilities wie `mt-*` ueberschreibt) |
-| `.dashboard-intent-tile` | Kachel mit `__icon`, `__body`, `__title`, `__meta`, `__chev`, `--static` |
 | `.dashboard-info-grid` | 2-Spalten-Raster fuer Event-Uebersichts-Kacheln (`--full` = eine Zeile volle Breite) |
 | `.dashboard-info-tile` | Kachel mit `__content`, `__label`, `__value`, `__line`, `__line--multiline`; Modifier `--static`, `--full` (volle Rasterbreite unter `dashboard-info-grid`) |
 
@@ -306,7 +305,6 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 
 | Klasse | Zweck |
 |---|---|
-| `.ggl-ranking-table` | GGL-Rangliste: # Spalte inhaltsbreit (`width:1%`, `nowrap`); `--ggl-rank-col-outer` (Fallback `3ch`) setzt JS nach Messung der Rang-Zellen; zweite Spalte `left: calc(var(...) - 1px)` + `padding-left` +1px gegen durchscheinende Luecke; Trennlinie `#` / Member: `border-right` auf Rang. |
 
 #### BillBro
 
@@ -426,14 +424,14 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 | `.number-story` | `__section`, `__heading`, `__fact`, `__value` | Geschichte aus den Zahlen unter den Kennzahlen (Event-Statistik, GGL): zuerst du, dann Rekorde; ein Fakt je Satz, höchstens drei je Abschnitt, Rest in «Mehr Fakten»; fehlende Daten lassen den Satz weg. Löst `.metrics-insight-panel` ab. |
 | `.list-switch` | `__narrow`, `__wide` | Dieselbe Liste als Karten auf dem Handy und als Tabelle ab 650 px (Events Kommend/Archiv). Nur eine Variante ist sichtbar. |
 | `.rsvp-form` | – | Formular um einen Zusagen/Absagen-Knopf; `display: contents`, damit beide Knöpfe in der umgebenden Aktionszeile stehen (Eventliste, «Jetzt zu tun», Bereinigung). |
-| `.stats-filter` | – | Filterzeile Jahr/Organisator über den Kennzahlen der Event-Statistik. |
+| `.stats-filter` | – | Sichtbare Auswahl über den Kennzahlen, wechselt sofort (`data-autosubmit`): Jahr/Organisator der Event-Statistik, Saison der GGL über den Tabs (Musterseite 23, UX-3). Nie in einer Klappe. |
 | `.event-links` | – | Links unter dem Restaurant im Eventdetail («Karte öffnen», «Website»), mit Icon, umbrechend. |
 | `.event-notes` | – | Notizen des Events: Zeilenumbrüche wie eingegeben (`pre-line`), lange Wörter brechen. |
 | `.event-highlights` | – | Abstand der Highlight-Liste unter der Bewertungstabelle. |
 | `.billbro-refresh` | – | Hinweis «Neue Werte da · Aktualisieren» im Tab BillBro (`.alert`); `event-detail.js` blendet ihn ein, statt während einer Eingabe neu zu laden (#43). |
 | `.event-form` | – | Formular «Event erfassen/bearbeiten»: Abstand der übernommenen Adresse (`.summary-list`) unter dem Restaurant. Places-Vorschläge über `event-form.js` (ersetzt das Inline-Skript). |
 
-**Diagrammregeln (Abschnitt 11):** Vergleich → `.bar-list`; Anteile → `.bar-list--share`; Verlauf über die Zeit → Linie mit Chart.js im `.chart-panel__canvas`, Durchschnitt gestrichelt; Verlauf mit vielen Personen → nur «Du» (Orange) und Erster (Textfarbe) hervorgehoben, alle anderen dünn in Grau. Umsetzung je Bereich: Events in UX-2, GGL und Buchhaltung in ihren Paketen.
+**Diagrammregeln (Abschnitt 11):** Vergleich → `.bar-list`; Anteile → `.bar-list--share`; Verlauf über die Zeit → Linie mit Chart.js im `.chart-panel__canvas`, Durchschnitt gestrichelt; Verlauf mit vielen Personen → nur «Du» (Orange) und Erster (Textfarbe) hervorgehoben, alle anderen dünn in Grau. Umsetzung je Bereich: Events in UX-2, GGL in UX-3 (Musterseite 24: «Punkte im Verlauf» als Linie, «Ø daneben je Schätzung» als `.bar-list`), Buchhaltung in ihrem Paket.
 
 ### 5.14 Bausteine UX-2 Nachbesserung (Entwürfe 11–12, Musterseite Abschnitte 19–21)
 
@@ -444,7 +442,7 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 - **Abstand:** zwischen Blöcken 24 px (`.flow` oder aktiver Tab mit `.tabs--flat`), innerhalb eines Blocks 16 px.
 - **Tabellen** auf dem Handy randlos (`--bleed`), am Computer Fläche mit Rahmen.
 - **Aufklapper** nur für Nebensachen; Titel mit Anzahl rechts (`.disclosure__count`); Personen als Zeilen (`.person-list`); einer oder mehrere stehen in `.disclosure-group` (Trennlinien, ganze Zeile tippbar); offen, wenn ein Fehler darin steht oder man dort arbeitet.
-- **Bewusst noch nicht umgestellt** (folgt im jeweiligen Bereichspaket, weil die Seiten dort ohnehin umgebaut werden): Diagramme in Cards (GGL Spielverlauf, UX-3), Filter als Aufklapper in `.card--filter` (GGL, Buchhaltung, Profil; Filterleiste in UX-3/UX-5), Erklärungen in Cards unter Konto → Technik (UX-4), Card in Card bei Merch «Meine Bestellungen» (UX-6), Tabellen der Vereinskorrektur-Entwürfe (`_billbro_draft_summary.html`, stehen in Cards/Aufklappern).
+- **Bewusst noch nicht umgestellt** (folgt im jeweiligen Bereichspaket, weil die Seiten dort ohnehin umgebaut werden): Filter als Aufklapper in `.card--filter` (Buchhaltung, Profil; Filterleiste in UX-5; GGL seit UX-3 umgestellt), Erklärungen in Cards unter Konto → Technik (UX-4), Card in Card bei Merch «Meine Bestellungen» (UX-6), Tabellen der Vereinskorrektur-Entwürfe (`_billbro_draft_summary.html`, stehen in Cards/Aufklappern).
 
 | Klasse | Modifikatoren / Teile | Zweck | Stand |
 |---|---|---|---|
@@ -461,11 +459,22 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 
 **Wo der Assistent steht (Entscheid 16.12.2026):** BillBro abrechnen steht im Tab BillBro des Events, nicht auf einer eigenen Seite (`events/_billbro_wizard.html`, Rahmen `.tabs--wizard`). Was zu einem Tab gehört, findet in diesem Tab statt; eine eigene Seite bekommt nur, was selten ist und unter «Weitere Aktionen» hängt (Abrechnung korrigieren). In der Schrittleiste trennt «Anwesen&shy;heit» auf schmalen Bildschirmen sauber (weiches Trennzeichen im Makro `billbro_stepper`).
 
+### 5.15 UX-3 Dashboard und GGL (Musterseite Abschnitte 22–24)
+
+**Entschieden am 18.12.2026.** Keine neuen CSS-Klassen; beide Seiten setzen bestehende Bausteine ein.
+
+- **Hero «Heute»** als gemeinsames Makro `events/_today_hero.html` (`today_hero(event, billbro_started_ids, next_url)`, Import `with context`), Daten aus `backend/services/event_today.py` (`hero_context`). Events und Dashboard zeigen denselben Hero.
+- **Dashboard:** «Zu erledigen» als `.item-list` (Betrag bzw. «Antwort offen» rechts, `__status--open`), ohne Aufgaben der Satz «Alles erledigt.». Der offene Betrag springt auf den Aufklapper «Offene Posten» (`#offene-posten`); ein Link auf ein `<details>` öffnet es (`accordion.js`). «Zur Info» bleibt `.dashboard-info-tile`, nie «TBD».
+- **GGL:** Saison als `.stats-filter`, Kennzahlen `.metric-tiles`, Geschichte `.number-story` (Texte aus `GGLService._build_performance_story`), Rangliste `.ranking.data-table--sticky-start` mit `data-sortable-table`, Verlauf `.chart-panel` (Linie, `ggl-season.js`) und `.bar-list`. Punkte immer über den Filter `ggl_points` (57 bzw. 57.5).
+- **Sortierbare Tabellen:** Zellen ohne Wert (`data-value=""`, Anzeige «–») stehen beim Sortieren immer am Ende (`table-sort.js`).
+
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
 
 Mit UX-2 (13.12.2026) entfernt: `.events-index-table*`, `.events-today-hero*`, `.events-participants-table*`, `.events-ratings-others-table*`, `.event-ratings-all*`/`-toolbar*`, `.events-stats-*` (Diagramme, Sortierknöpfe, Restaurantblock), `.events-cleanup-*`, `.cleanup-undo-form`, `.events-year-planning-list`, `.dashboard-trip-hero*` (Hamburg 2026) sowie `events-monatsessen-stats.js`. `.billbro-workflow` bleibt, solange die Buchhaltung ihn nutzt.
+
+Mit UX-3 (18.12.2026) entfernt: `.dashboard-intent-tile*`, `.dashboard-intent__grid`, `.ggl-ranking-table*` (samt Spaltenmessung in `restaurants-table-scroll.js`), `.ggl-chart*` und `.ggl-chart-modal*` (Vollbild, A-016). `.metrics-spotlight` und `.metrics-insight-panel` bleiben, solange Landing und Buchhaltung sie nutzen.
 
 Komponenten ohne Verwendung in Templates können ohne Diskussion gelöscht werden – aber **erst** prüfen: Klasse wörtlich in `templates/`, `static/js/`, `backend/` suchen **und** dynamisch zusammengesetzte Namen (`flash-{{ … }}`, `toast--${…}`, `chip-select--{{ … }}`, `alert--' + …`) berücksichtigen. Ein Wort, das nur als Variablenname vorkommt (z. B. `breadcrumbs`), zählt nicht als Verwendung.
 
@@ -585,6 +594,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-12-13 | Bausteine UX-2: Hero als Karte (A), Listenzeile als Fläche mit Trennlinien (A), Kennzahl-Kacheln (A), Bestätigungsdialog auf dem Handy unten angedockt (B), Seitenwechsel Zurück/Weiter mit «Seite x von y» (A) | Nutzerentscheid auf der Musterseite nach Empfehlung; grosse Tippflächen, ruhige Listen, Daumenbereich | `components.css` Abschnitt UX-2, `demo/design-system.html` Abschnitte 5–9 |
 | 2026-12-13 | Gemeinsame Bausteine UX-1b-3: Seitenkopf-Makro mit Aktion rechts (Computer) bzw. darunter (Handy), Tabs mit Icon über Text, Filterleiste kompakt, Fokus auf Fehlerzusammenfassung | Nutzerentscheid auf der Musterseite (je Baustein A/B); kompakte Filter sparen Höhe auf dem Handy | `partials/_page_header.html`, alle Seitenköpfe, `components.css` Abschnitt UX-1b-3, `app.js` |
 | 2026-12-17 | Gestaltungsgrundsätze 19–21 auf die Seiten ausgerollt: Seitenrand Handy 16 px auf allen Seiten, alle Bereichs-Tabs ohne Fläche (`.tabs--flat`), Tabellen direkt auf der Seite randlos (`--bleed`), Eventdetail «Teilnehmende» als Aufklapper-Gruppe mit Personenzeilen statt Card mit Fliesstext, Erklärung «So setzt sich der Anteil zusammen» unter statt in der Card, Anzahl rechts statt in Klammern («Weitere Aktionen», «Mehr Fakten»), Vereinskorrektur-Formular ohne Card um die Tabelle. Diagramme, Filter und Konto/Merch-Cards bleiben bis zu ihren Bereichspaketen | Nutzerentscheid 17.12.2026 auf die Bestandsaufnahme («wie empfohlen»); Karten auf den echten Seiten sahen noch nicht wie die Musterseite aus | `layout.css`, `components.css` (UX-2 Nachbesserung), `events/detail.html`, `events/index.html`, `_billbro_correction_form.html`, Tab-Seiten (GGL, Buchhaltung, Profil, Merch), alle Seiten mit Tabellen |
+| 2026-12-18 | UX-3: Dashboard als Startseite (Hero am Eventtag als gemeinsames Makro mit Events, «Zu erledigen» als Liste, «Zur Info» ohne Platzhalter), GGL mit sichtbarer Saisonwahl, Kacheln und Geschichte, Rangliste nach Musterseite 17, Verlauf ohne Card und Vollbild (Linie «Punkte im Verlauf», Balken «Ø daneben je Schätzung») | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 22–24 («wie empfohlen») | `dashboard/index.html`, `ggl/index.html`, `events/_today_hero.html`, `ggl-season.js`, `table-sort.js`, `accordion.js`, `components.css` (Altklassen entfernt) |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen

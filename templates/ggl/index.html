@@ -1,331 +1,205 @@
 {% extends "base.html" %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
+
+{# UX-3 GGL (Steckbrief GGL, bestaetigt 18.12.2026): Saison sichtbar ueber den Tabs (G7),
+   Tabs Performance / Tabelle / Verlauf (G8), Kacheln und Geschichte (G9), Rangliste nach
+   Musterseite 17 (G10), Verlauf nach Musterseite 24 A und B (G11). Kein Vollbild, keine
+   Card um Tabellen, Diagramme oder Filter (Grundsatz 19). #}
+
+{% macro story_section(icon_id, heading, facts, more=[]) -%}
+{% if facts %}
+<div class="number-story__section">
+    <h3 class="number-story__heading">{{ lucide_icon(icon_id) }}{{ heading }}</h3>
+    {% for fact in facts %}<p class="number-story__fact">{{ fact }}</p>{% endfor %}
+    {% if more %}
+    <div class="disclosure-group">
+        <details class="disclosure">
+            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Mehr Fakten <span class="disclosure__count">{{ more|length }}</span></summary>
+            <div class="disclosure__content">
+                {% for fact in more %}<p class="number-story__fact">{{ fact }}</p>{% endfor %}
+            </div>
+        </details>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
 {%- endmacro %}
 
 {% block title %}GGL - Gourmen Guessing League{% endblock %}
 
 {% block content %}
 <div class="container">
-  {{ page_header('Guessing League', icon='trophy') }}
+    {{ page_header('Guessing League', icon='trophy') }}
 
-  {% set tab_param = active_tab if active_tab is defined else request.args.get('tab', 'performance') %}
-  {% set perf = performance_context %}
-  <div class="page-content">
-    <div class="card card--filter tool-surface">
-      <div class="card__body">
-        <details id="ggl-filter-disclosure" class="disclosure">
-          <summary class="disclosure__summary">
-            {{ lucide_icon('chevron-down') }}
-            Saison
-            <span class="chip chip--info">{{ selected_season }}</span>
-          </summary>
-          <div class="disclosure__content">
-            <form method="GET" class="form">
-              <input type="hidden" name="tab" value="{{ tab_param }}">
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="season" class="form-field__label">Saison</label>
-                  <select id="season" name="season" class="form-field__select">
-                    {% for season in available_seasons %}
-                    <option value="{{ season }}" {% if selected_season == season %}selected{% endif %}>{{ season }}</option>
-                    {% endfor %}
-                  </select>
-                </div>
-              </div>
-              <div class="form-actions form-actions--start">
-                <button type="submit" class="btn btn--primary">
-                  {{ lucide_icon('funnel') }}
-                  Filtern
-                </button>
-                <a class="btn btn--outline" href="{{ url_for('ggl.index', tab=tab_param, _anchor='gourmen-tabs') }}">Zurücksetzen</a>
-              </div>
-            </form>
-          </div>
-        </details>
-      </div>
-    </div>
-    <div class="tabs tabs--panel tabs--flat" id="gourmen-tabs" aria-label="Guessing League — Ansichten">
-      <nav class="tabs__nav" role="tablist">
-        <a href="{{ url_for('ggl.index', tab='performance', season=selected_season, _anchor='gourmen-tabs') }}"
-           data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'performance' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'performance' else 'false' }}">
-          {{ lucide_icon('gauge') }}
-          Performance
-        </a>
-        <a href="{{ url_for('ggl.index', tab='tabelle', season=selected_season, _anchor='gourmen-tabs') }}"
-           data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'tabelle' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'tabelle' else 'false' }}">
-          {{ lucide_icon('table-2') }}
-          Tabelle
-        </a>
-        <a href="{{ url_for('ggl.index', tab='rennen', season=selected_season, _anchor='gourmen-tabs') }}"
-           data-force-navigation="true"
-           class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'rennen' else '' }}"
-           role="tab"
-           aria-selected="{{ 'true' if tab_param == 'rennen' else 'false' }}">
-          {{ lucide_icon('chart-line') }}
-          Spielverlauf
-        </a>
-      </nav>
+    <div class="page-content">
+        {# ---------- Saison, sichtbar und sofort wirksam (G7) ---------- #}
+        {% if available_seasons|length > 1 %}
+        <form class="form-row stats-filter" method="get" action="{{ url_for('ggl.index') }}" aria-label="Saison">
+            <input type="hidden" name="tab" value="{{ active_tab }}">
+            <div class="form-field">
+                <label class="form-field__label" for="ggl-season">Saison</label>
+                <select id="ggl-season" name="season" class="form-field__select" data-autosubmit>
+                    {% for season in available_seasons %}<option value="{{ season }}" {% if season == selected_season %}selected{% endif %}>{{ season }}</option>{% endfor %}
+                </select>
+            </div>
+            <noscript><button type="submit" class="btn btn--outline">Anzeigen</button></noscript>
+        </form>
+        {% else %}
+        <p class="text-secondary">Saison {{ selected_season }}</p>
+        {% endif %}
 
-      <div class="tabs__content">
-        <!-- Tab: Performance (tab=performance; tab=aktuell → Redirect) -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'performance' else '' }}" role="tabpanel">
-          {% if current_stats %}
-          <div class="metrics-spotlight">
-            <p class="metrics-spotlight__context">Saison <strong>{{ selected_season }}</strong></p>
-            <div class="metrics-spotlight__hero" aria-label="Rang und Punkte für die gewählte Saison">
-              <div class="metrics-spotlight__metric">
-                <span class="metrics-spotlight__metric-label">Dein Rang</span>
-                <span class="metrics-spotlight__metric-value">{{ perf.rank or '—' }}</span>
-                {% if perf.rank and perf.rank_total > 0 %}
-                <span class="metrics-spotlight__metric-hint">von {{ perf.rank_total }}</span>
+        <div class="tabs tabs--panel tabs--flat" id="gourmen-tabs" aria-label="Guessing League, Ansichten">
+            <nav class="tabs__nav" role="tablist">
+                {% for key, icon, label in [('performance', 'gauge', 'Performance'), ('tabelle', 'table-2', 'Tabelle'), ('verlauf', 'chart-line', 'Verlauf')] %}
+                <a href="{{ url_for('ggl.index', tab=key, season=selected_season) }}" data-force-navigation="true"
+                   class="tabs__tab {{ 'tabs__tab--active' if active_tab == key else '' }}" role="tab"
+                   aria-selected="{{ 'true' if active_tab == key else 'false' }}">
+                    {{ lucide_icon(icon) }}
+                    {{ label }}
+                </a>
+                {% endfor %}
+            </nav>
+
+            <div class="tabs__content">
+                <div class="tabs__panel tabs__panel--active" role="tabpanel">
+                {% if not has_scored %}
+                    <p>In der Saison {{ selected_season }} gibt es noch keine gewerteten Monatsessen.</p>
+
+                {# ---------- Performance (G9) ---------- #}
+                {% elif active_tab == 'performance' %}
+                    {% set perf = performance %}
+                    {% if perf.has_participation %}
+                    <dl class="metric-tiles">
+                        <div class="metric-tile"><dt class="metric-tile__label">Rang</dt><dd class="metric-tile__value">{{ perf.rank }} <span class="metric-tile__unit">von {{ perf.rank_total }}</span></dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Punkte</dt><dd class="metric-tile__value">{{ perf.user_points|ggl_points }}</dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Ø Punkte je Monatsessen</dt><dd class="metric-tile__value">{{ '%.1f'|format(perf.avg_points) }}</dd></div>
+                        <div class="metric-tile"><dt class="metric-tile__label">Gewertet</dt><dd class="metric-tile__value">{{ perf.participation_count }} <span class="metric-tile__unit">von {{ perf.season_event_count }}</span></dd></div>
+                    </dl>
+                    {% else %}
+                    <p>Du hast in der Saison {{ selected_season }} noch keine Punkte.</p>
+                    {% endif %}
+                    <section class="number-story" aria-label="Geschichte aus den Zahlen">
+                        {{ story_section('user', 'Du', perf.story.you, perf.story.more) }}
+                        {{ story_section('trophy', 'Saison', perf.story.season) }}
+                    </section>
+
+                {# ---------- Tabelle (G10): Rangliste nach Musterseite 17 ---------- #}
+                {% elif active_tab == 'tabelle' %}
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+                        <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="GGL-Rangliste">
+                            <table class="data-table ranking data-table--sticky-start" data-sortable-table>
+                                <caption class="sr-only">GGL-Rangliste Saison {{ selected_season }}, sortierbar</caption>
+                                <thead><tr>
+                                    <th scope="col" class="ranking__rank">{{ lucide_icon('trophy', 'ranking__rank-icon') }}<span class="sr-only">Rang</span></th>
+                                    <th scope="col">Name</th>
+                                    {% for short, full, best in [('Pkt', 'Punkte', 'desc'), ('Ev.', 'Monatsessen', 'desc'), ('Ø Pkt', 'Punkte je Monatsessen', 'desc'), ('Ø ±', 'Daneben je Schätzung in CHF', 'asc')] %}
+                                    <th scope="col" class="ranking__value"{% if loop.first %} aria-sort="descending"{% endif %}>
+                                        <button type="button" class="sort-button" data-sort-col="{{ loop.index + 1 }}" data-sort-best="{{ best }}" aria-label="Nach {{ full }} sortieren">{{ short }}{{ lucide_icon('chevron-down') }}</button>
+                                    </th>
+                                    {% endfor %}
+                                </tr></thead>
+                                <tbody>
+                                    {% for entry in season_ranking %}
+                                    {% set me = entry.member_id == current_user.id %}
+                                    {% set scored_row = entry.participation_count > 0 %}
+                                    <tr{% if me %} class="ranking__row--self"{% endif %}>
+                                        <td class="ranking__rank">{{ entry.rank if scored_row else '–' }}</td>
+                                        <td><span class="data-table__truncate" title="{{ entry.member.display_spirit_rufname if entry.member else '' }}">{{ entry.member.display_spirit_rufname if entry.member else '–' }}</span>{% if me %}<span class="sr-only"> (du)</span>{% endif %}</td>
+                                        {% if scored_row %}
+                                        <td class="ranking__value" data-value="{{ entry.total_points }}">{{ entry.total_points|ggl_points }}</td>
+                                        <td class="ranking__value" data-value="{{ entry.participation_count }}">{{ entry.participation_count }}</td>
+                                        <td class="ranking__value" data-value="{{ entry.avg_points }}">{{ '%.1f'|format(entry.avg_points) }}</td>
+                                        <td class="ranking__value" data-value="{{ entry.avg_diff_rappen / 100 }}">{{ '%.2f'|format(entry.avg_diff_rappen / 100) }}</td>
+                                        {% else %}
+                                        {% for _ in range(4) %}<td class="ranking__value" data-value="">–</td>{% endfor %}
+                                        {% endif %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <p class="data-table-legend">Pkt Punkte · Ev. Monatsessen · Ø Pkt Punkte je Monatsessen · Ø ± daneben je Schätzung in CHF<span class="data-table-legend__swipe"> · seitlich wischen für mehr</span></p>
+
+                {# ---------- Verlauf (G11, Musterseite 24 A und B) ---------- #}
+                {% elif active_tab == 'verlauf' %}
+                    {% set prog = progression_data %}
+                    {% set leaders = season_ranking|selectattr('participation_count')|selectattr('rank', 'equalto', 1)|list %}
+                    {% set leader_ids = leaders|map(attribute='member_id')|list %}
+                    {% set leader_names = leaders|map(attribute='member')|map(attribute='display_spirit_rufname')|join(', ') %}
+                    {% set labels = [] %}{% for event in prog.events %}{% set _ = labels.append(event.datum.day ~ '.' ~ event.datum.month ~ '.') %}{% endfor %}
+                    {% set series = prog.progression_data.values()|sort(attribute='cumulative_points', reverse=True) %}
+                    <section class="chart-panel" aria-labelledby="ggl-points-title">
+                        <div class="chart-panel__head"><div>
+                            <h3 class="chart-panel__title" id="ggl-points-title">Punkte im Verlauf</h3>
+                            <p class="chart-panel__meta">Summe nach jedem Monatsessen, Saison {{ selected_season }}</p>
+                        </div></div>
+                        <ul class="chart-legend">
+                            {% if current_user.id in prog.progression_data %}<li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--self"></span>Du</li>{% endif %}
+                            {% if leader_ids and current_user.id not in leader_ids %}<li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--strong"></span>{{ leader_names }} (1. Rang)</li>{% endif %}
+                            <li class="chart-legend__item"><span class="chart-legend__swatch"></span>Alle anderen</li>
+                        </ul>
+                        <div class="chart-panel__canvas"><canvas id="ggl-points-chart" role="img" aria-label="Liniendiagramm Punkte im Verlauf, Werte in der Tabelle darunter"></canvas></div>
+                        <p class="chart-panel__empty" id="ggl-points-offline" hidden>Das Diagramm konnte nicht geladen werden. Die Werte stehen in der Tabelle.</p>
+                        <details class="disclosure chart-panel__table">
+                            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Werte als Tabelle</summary>
+                            <div class="disclosure__content">
+                                <div class="data-table-scroll-outer">
+                                    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Punkte im Verlauf als Tabelle">
+                                        <table class="data-table">
+                                            <caption class="sr-only">Punktesumme nach jedem Monatsessen</caption>
+                                            <thead><tr><th scope="col">Name</th>{% for label in labels %}<th scope="col" class="ranking__value">{{ label }}</th>{% endfor %}</tr></thead>
+                                            <tbody>
+                                                {% for row in series %}
+                                                <tr{% if row.member.id == current_user.id %} class="ranking__row--self"{% endif %}>
+                                                    <th scope="row"><span class="data-table__truncate">{{ row.member.label }}</span>{% if row.member.id == current_user.id %}<span class="sr-only"> (du)</span>{% endif %}</th>
+                                                    {% for value in row.cumulative_points %}<td class="ranking__value">{{ value|ggl_points }}</td>{% endfor %}
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                        <script type="application/json" id="ggl-points-data">{{ {
+                            'labels': labels,
+                            'restaurants': prog.events|map(attribute='restaurant')|list,
+                            'series': series|map(attribute='member')|list,
+                            'values': series|map(attribute='cumulative_points')|list,
+                            'selfId': current_user.id,
+                            'leaderIds': leader_ids,
+                        }|tojson }}</script>
+                    </section>
+
+                    {% set top = diff_rows|map(attribute='value')|max %}
+                    <section class="chart-panel" aria-labelledby="ggl-diff-title">
+                        <div class="chart-panel__head"><div>
+                            <h3 class="chart-panel__title" id="ggl-diff-title">Ø daneben je Schätzung</h3>
+                            <p class="chart-panel__meta">In CHF, Saison {{ selected_season }}, kleiner ist besser</p>
+                        </div></div>
+                        <ul class="bar-list">
+                            {% for row in diff_rows %}
+                            {% set me = row.id == current_user.id %}
+                            <li class="bar-list__row{{ ' bar-list__row--self' if me else '' }}">
+                                <span class="bar-list__label">{{ row.label }}{% if me %}<span class="sr-only"> (du)</span>{% endif %}</span>
+                                <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ ((row.value / top * 100) if top else 0)|round(1) }}%"></span></span>
+                                <span class="bar-list__value">{{ '%.2f'|format(row.value) }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
                 {% endif %}
-              </div>
-              <div class="metrics-spotlight__metric">
-                <span class="metrics-spotlight__metric-label">Punkte</span>
-                <span class="metrics-spotlight__metric-value">{{ current_stats.total_points or 0 }}</span>
-              </div>
-            </div>
-            {% if perf.insight_paragraphs %}
-            <div class="metrics-insight-panel" aria-label="Einordnung in Abschnitten">
-              {% for paragraph in perf.insight_paragraphs %}
-              {{ paragraph|safe }}
-              {% endfor %}
-            </div>
-            {% endif %}
-          </div>
-          {% else %}
-          <p class="text-secondary">Du hast in der ausgewählten Saison noch an keinem Event mit BillBro teilgenommen.</p>
-          {% endif %}
-        </div>
-
-        <!-- Tab: Tabelle -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'tabelle' else '' }}" role="tabpanel">
-          {% if season_ranking %}
-          <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
-          <div class="table-responsive data-table-wrap data-table-scroll-inner">
-            <table class="data-table ggl-ranking-table">
-              <thead>
-                <tr>
-                  <th scope="col" class="ggl-ranking-table__col-rank">#</th>
-                  <th scope="col" class="ggl-ranking-table__col-name">Member</th>
-                  <th scope="col" class="ggl-ranking-table__col-num">Punkte</th>
-                  <th scope="col" class="ggl-ranking-table__col-num">Events</th>
-                  <th scope="col" class="ggl-ranking-table__col-num">durchschn.&nbsp;Punkte</th>
-                  <th scope="col" class="ggl-ranking-table__col-num">durchschn.&nbsp;Differenz</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for entry in season_ranking %}
-                <tr class="{% if entry.member_id == current_user.id %}ggl-ranking-table__row--current{% endif %} {% if entry.rank == 1 %}ggl-ranking-table__row--rank-1{% elif entry.rank == 2 %}ggl-ranking-table__row--rank-2{% elif entry.rank == 3 %}ggl-ranking-table__row--rank-3{% endif %}">
-                  <td class="ggl-ranking-table__col-rank">{{ entry.rank }}</td>
-                  <td class="ggl-ranking-table__col-name">{{ entry.member.display_spirit_rufname }}</td>
-                  <td class="ggl-ranking-table__col-num">{{ entry.total_points }}</td>
-                  <td class="ggl-ranking-table__col-num">{{ entry.participation_count }}</td>
-                  <td class="ggl-ranking-table__col-num">{{ "%.1f"|format(entry.avg_points) }}</td>
-                  <td class="ggl-ranking-table__col-num">{{ "%.1f"|format(entry.avg_diff_rappen / 100) }} CHF</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          </div>
-          {% else %}
-          <div class="alert alert--info" role="status">
-            <svg class="alert__icon" aria-hidden="true">
-              <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#info"></use>
-            </svg>
-            <div class="alert__content">
-              <div class="alert__message">
-                Noch keine Daten für Saison {{ selected_season }} verfügbar.
-              </div>
-            </div>
-          </div>
-          {% endif %}
-        </div>
-
-        <!-- Tab: Rennen -->
-        <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'rennen' else '' }}" role="tabpanel">
-          {% if progression_data and progression_data.events|length > 0 %}
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">
-                {{ lucide_icon('trophy') }}
-                Ranking
-              </h2>
-              <div class="card__actions">
-                <button
-                  type="button"
-                  class="btn btn--outline btn--sm ggl-chart-expand-btn"
-                  data-chart-target="ggl-chart-ranking"
-                  data-chart-canvas-id="ggl-progression-chart"
-                  aria-label="Ranking-Chart im Vollbild anzeigen">
-                  {{ lucide_icon('expand') }}
-                </button>
-              </div>
-            </div>
-            <div class="card__body">
-              <p class="ggl-chart__intro">Kumulierte Punkte je Event.</p>
-              <div class="ggl-chart" id="ggl-chart-ranking">
-                <div class="ggl-chart__scroll">
-                  <div class="ggl-chart__container">
-                    <canvas id="ggl-progression-chart" width="400" height="200" aria-label="Kumulierte Punkte — Verlauf über die Saison" role="img"></canvas>
-                  </div>
-                  <div id="ggl-chart-labels" class="ggl-chart__labels"></div>
                 </div>
-              </div>
-              <div class="ggl-chart__note">Mobile: Tippe auf eine Linie, um Tooltips zu togglen.</div>
             </div>
-          </div>
-
-          <div class="card">
-            <div class="card__header">
-              <h2 class="card__title">
-                {{ lucide_icon('target') }}
-                Differenz
-              </h2>
-              <div class="card__actions">
-                <button
-                  type="button"
-                  class="btn btn--outline btn--sm ggl-chart-expand-btn"
-                  data-chart-target="ggl-chart-diff"
-                  data-chart-canvas-id="ggl-diff-chart"
-                  aria-label="Differenz-Chart im Vollbild anzeigen">
-                  {{ lucide_icon('expand') }}
-                </button>
-              </div>
-            </div>
-            <div class="card__body">
-              <p class="ggl-chart__intro">Entwicklung der durchschnittlichen Schätz-Differenz.</p>
-              <div class="ggl-chart" id="ggl-chart-diff">
-                <div class="ggl-chart__scroll">
-                  <div class="ggl-chart__container">
-                    <canvas id="ggl-diff-chart" width="400" height="200" aria-label="Durchschnittliche absolute Schätzdifferenz in CHF — Verlauf über die Saison" role="img"></canvas>
-                  </div>
-                  <div id="ggl-diff-chart-labels" class="ggl-chart__labels"></div>
-                </div>
-              </div>
-              <div class="ggl-chart__note">Mobile: Tippe auf eine Linie, um Tooltips zu togglen.</div>
-            </div>
-          </div>
-
-          <div
-            id="ggl-chart-fullscreen-modal"
-            class="modal"
-            data-open="false"
-            hidden
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ggl-chart-fullscreen-title">
-            <div class="modal__backdrop" data-ggl-chart-modal-close></div>
-            <div class="modal__container ggl-chart-modal__container">
-              <div class="modal__header">
-                <h2 class="modal__title" id="ggl-chart-fullscreen-title">Chart-Vollbild</h2>
-                <button type="button" class="modal__close" data-ggl-chart-modal-close aria-label="Vollbild schliessen">
-                  {{ lucide_icon('x') }}
-                </button>
-              </div>
-              <div class="modal__body ggl-chart-modal__body" data-ggl-modal-body></div>
-            </div>
-          </div>
-
-          <script type="application/json" id="ggl-progression-data">
-            {
-              "labels": [
-                {% for event in progression_data.events %}
-                "{{ event.datum.strftime('%b') }}"{% if not loop.last %},{% endif %}
-                {% endfor %}
-              ],
-              "members": {{ progression_data.members|map(attribute='id')|list|tojson }},
-              "data": {{ progression_data.progression_data|tojson }},
-              "currentUserId": {{ current_user.id }}
-            }
-          </script>
-          <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-          <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
-          <script src="{{ url_for('static', filename='js/v2/ggl-season.js') }}?v=2.0.16" defer></script>
-          {% else %}
-          <div class="alert alert--info" role="status">
-            <svg class="alert__icon" aria-hidden="true">
-              <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#info"></use>
-            </svg>
-            <div class="alert__content">
-              <div class="alert__message">
-                Noch keine Verlaufsdaten für Saison {{ selected_season }} verfügbar.
-              </div>
-            </div>
-          </div>
-          {% endif %}
         </div>
-      </div>
     </div>
-  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-(function () {
-  function bindDisclosure(id, key, defaultOpen) {
-    var el = document.getElementById(id);
-    if (!el) return;
-    var stored = sessionStorage.getItem(key);
-    if (stored === '1') {
-      el.open = true;
-    } else if (stored === '0') {
-      el.open = false;
-    } else {
-      el.open = defaultOpen;
-    }
-    el.addEventListener('toggle', function () {
-      try {
-        sessionStorage.setItem(key, el.open ? '1' : '0');
-      } catch (e) { /* private mode etc. */ }
-    });
-  }
-  function collapseDisclosureOnFilterSubmit(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var form = details.querySelector('form');
-    if (!form) return;
-    var method = (form.getAttribute('method') || 'get').toLowerCase();
-    if (method !== 'get') return;
-    form.addEventListener('submit', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  function collapseDisclosureOnFilterReset(detailsId, storageKey) {
-    var details = document.getElementById(detailsId);
-    if (!details) return;
-    var resetLink = details.querySelector('.form-actions a.btn');
-    if (!resetLink) return;
-    resetLink.addEventListener('click', function () {
-      try {
-        sessionStorage.setItem(storageKey, '0');
-      } catch (e) { /* private mode */ }
-      details.open = false;
-    });
-  }
-  bindDisclosure('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen', false);
-  collapseDisclosureOnFilterSubmit('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen');
-  collapseDisclosureOnFilterReset('ggl-filter-disclosure', 'gourmen:gglFilterDisclosureOpen');
-
-  /*
-   * Tab-Wechsel: volle Seiten-Navigation (data-force-navigation in tabs.js).
-   * Kein fetch + innerHTML: eingefügte <script>-Tags würden nicht laufen — Charts blieben leer.
-   */
-})();
-</script>
+{% if active_tab == 'verlauf' and has_scored %}<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>{% endif %}
+{% if active_tab == 'tabelle' %}<script src="{{ url_for('static', filename='js/v2/table-sort.js') }}?v=1.0.0" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/v2/ggl-season.js') }}?v=3.0.0" defer></script>
 {% endblock %}

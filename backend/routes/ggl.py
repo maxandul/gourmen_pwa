@@ -1,90 +1,75 @@
 from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import login_required, current_user
-from backend.services.ggl_rules import GGLService
+
 from backend.models.member import Member
+from backend.services.ggl_rules import GGLService
 
 bp = Blueprint('ggl', __name__)
 
-def _attach_member_to_ranking(ranking):
-    """Attach Member object to each ranking entry."""
-    for rank_entry in ranking:
-        member = Member.query.get(rank_entry['member_id'])
-        rank_entry['member'] = member
+GGL_TABS = ('performance', 'tabelle', 'verlauf')
+# Alte Tab-Namen: «aktuell» (vor UX-1) und «rennen» (Spielverlauf, bis UX-3).
+LEGACY_TABS = {'aktuell': 'performance', 'rennen': 'verlauf'}
+
+
+def _attach_members(ranking):
+    members = {m.id: m for m in Member.query.filter(Member.id.in_([r['member_id'] for r in ranking])).all()}
+    for row in ranking:
+        row['member'] = members.get(row['member_id'])
 
 
 @bp.route('/')
 @login_required
 def index():
-    """GGL main page with tabs (Performance, Tabelle, Rennen)."""
-    if request.args.get('tab') == 'aktuell':
-        q = request.args.to_dict()
-        q['tab'] = 'performance'
-        return redirect(url_for('ggl.index', **q))
+    """GGL (Steckbrief UX-3): Saison sichtbar ueber den Tabs Performance / Tabelle / Verlauf."""
+    tab = request.args.get('tab') or 'performance'
+    if tab in LEGACY_TABS:
+        params = request.args.to_dict()
+        params['tab'] = LEGACY_TABS[tab]
+        return redirect(url_for('ggl.index', **params))
+    if tab not in GGL_TABS:
+        tab = 'performance'
 
-    tab = request.args.get('tab', 'performance')
-
-    # Get current season
     current_season = GGLService.get_current_season()
-    selected_season = request.args.get('season', type=int) or current_season
+    available_seasons = [s for s in GGLService.get_available_seasons() if s <= current_season]
+    if current_season not in available_seasons:
+        available_seasons.insert(0, current_season)
+    selected_season = request.args.get('season', type=int)
+    if selected_season not in available_seasons:
+        selected_season = current_season
 
-    # Get available seasons (only past and current, no future seasons)
-    available_seasons = GGLService.get_available_seasons()
-    available_seasons = [season for season in available_seasons if season <= current_season]
+    ranking = GGLService.get_season_ranking(selected_season)
+    _attach_members(ranking)
+    scored = [row for row in ranking if row['participation_count']]
 
-    # Get user's stats for each season
-    season_stats = {}
-    for season in available_seasons:
-        stats = GGLService.get_member_season_stats(current_user.id, season)
-        if stats:
-            # Calculate rank for this season
-            season_ranking_for_stat = GGLService.get_season_ranking(season)
-            user_rank = None
-            for member_stats in season_ranking_for_stat:
-                if member_stats['member_id'] == current_user.id:
-                    user_rank = member_stats['rank']
-                    break
+    context = {
+        'active_tab': tab,
+        'current_season': current_season,
+        'selected_season': selected_season,
+        'available_seasons': available_seasons,
+        'season_ranking': ranking,
+        'has_scored': bool(scored),
+        'performance': None,
+        'progression_data': None,
+        'diff_rows': [],
+    }
+    if tab == 'performance':
+        context['performance'] = GGLService.get_member_performance_view_context(current_user.id, selected_season)
+    elif tab == 'verlauf' and scored:
+        context['progression_data'] = GGLService.get_season_progression_data(selected_season)
+        context['diff_rows'] = sorted(
+            ({'id': r['member_id'], 'label': r['member'].display_spirit_rufname if r['member'] else '–',
+              'value': r['avg_diff_rappen'] / 100} for r in scored),
+            key=lambda row: row['value'],
+        )
+    return render_template('ggl/index.html', **context)
 
-            # Add rank to stats
-            stats['rank'] = user_rank
-            season_stats[season] = stats
-
-    current_stats = season_stats.get(selected_season) or season_stats.get(current_season)
-
-    season_ranking = None
-    table_selected_season = selected_season
-    if tab in ('tabelle', 'performance'):
-        season_ranking = GGLService.get_season_ranking(selected_season)
-        _attach_member_to_ranking(season_ranking)
-
-    performance_context = GGLService.get_member_performance_view_context(
-        current_user.id, selected_season
-    )
-
-    progression_data = None
-    race_selected_season = selected_season
-    if tab == 'rennen':
-        progression_data = GGLService.get_season_progression_data(selected_season)
-
-    return render_template(
-        'ggl/index.html',
-        current_season=current_season,
-        selected_season=selected_season,
-        available_seasons=available_seasons,
-        season_stats=season_stats,
-        current_stats=current_stats,
-        season_ranking=season_ranking,
-        performance_context=performance_context,
-        progression_data=progression_data,
-        table_selected_season=table_selected_season,
-        race_selected_season=race_selected_season,
-        active_tab=tab
-    )
 
 @bp.route('/season/<int:season_year>')
 @login_required
 def season(season_year):
-    """Redirect legacy season view to new index tabs (canonical query: season=)."""
+    """Alte Saison-Adresse auf die Tabs umleiten (kanonisch: season=)."""
     tab = request.args.get('tab', 'tabelle')
-    if tab not in ('performance', 'tabelle', 'rennen'):
+    tab = LEGACY_TABS.get(tab, tab)
+    if tab not in GGL_TABS:
         tab = 'tabelle'
     return redirect(url_for('ggl.index', tab=tab, season=season_year))

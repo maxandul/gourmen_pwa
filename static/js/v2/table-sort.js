@@ -1,7 +1,8 @@
 /* Sortierbare Tabellen (UX-2, Musterseite Abschnitt 13).
  * Tabelle mit data-sortable-table; Kopf-Knopf .sort-button mit data-sort-col
  * (Zellindex) und data-sort-best (asc|desc). Werte aus data-value der Zellen.
- * Erster Klick sortiert in die beste Richtung der Spalte, der zweite dreht. */
+ * Erster Klick sortiert in die beste Richtung der Spalte, der zweite dreht.
+ * Zellen mit leerem data-value stehen immer am Ende. */
 (function () {
     'use strict';
 
@@ -21,9 +22,15 @@
         th.setAttribute('aria-sort', dir);
         var body = table.tBodies[0];
         var rows = Array.prototype.slice.call(body.rows);
+        function value(row) {
+            var raw = row.cells[col].getAttribute('data-value');
+            return raw === null || raw === '' ? null : Number(raw);
+        }
         rows.sort(function (a, b) {
-            var va = Number(a.cells[col].getAttribute('data-value'));
-            var vb = Number(b.cells[col].getAttribute('data-value'));
+            var va = value(a);
+            var vb = value(b);
+            // Ohne Wert («–», z. B. GGL ohne Punkte) immer ans Ende, in beiden Richtungen.
+            if (va === null || vb === null) { return (va === null) - (vb === null); }
             return dir === 'ascending' ? va - vb : vb - va;
         });
         rows.forEach(function (row) { body.appendChild(row); });

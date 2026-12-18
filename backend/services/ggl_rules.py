@@ -278,64 +278,28 @@ class GGLService:
         }
 
     @staticmethod
-    def _format_signed_chf_rappen(rappen: int) -> str:
-        """Format signed Rappen as CHF with sign (e.g. +12.50 CHF / −3.40 CHF)."""
-        if rappen is None:
-            return ''
-        sign = '−' if rappen < 0 else '+'
-        body = f'{abs(rappen) / 100:.2f}'
-        return f'{sign}{body} CHF'
+    def format_points(value) -> str:
+        """Punkte ohne «.0»: 57 bzw. 57.5 (halbe Punkte bei Gleichstand)."""
+        value = round(float(value or 0), 1)
+        return str(int(value)) if value.is_integer() else f'{value:.1f}'
 
     @staticmethod
-    def _insight_val(val) -> Markup:
-        """Hervorhebung für Kennzahlen im Insight-Panel (CSS: .metrics-insight-panel__value)."""
-        return Markup(
-            '<span class="metrics-insight-panel__value">'
-            f'{escape(str(val))}'
-            '</span>'
-        )
+    def _diff_words(signed_rappen: int) -> str:
+        """Schaetzabweichung als Wort statt Vorzeichen: «4.00 CHF zu tief», «genau»."""
+        if signed_rappen == 0:
+            return 'genau getroffen'
+        direction = 'zu hoch' if signed_rappen > 0 else 'zu tief'
+        return f'{abs(signed_rappen) / 100:.2f} CHF {direction}'
 
     @staticmethod
-    def _insight_abstand_line(prefix: str, name_phrase: str, n: int) -> Markup:
-        """prefix: „Zum nächsten Rang“ oder „Zur Spitze“; name_phrase ohne HTML."""
-        v = GGLService._insight_val
-        if n == 1:
-            return (
-                Markup(prefix)
-                + Markup(' (')
-                + escape(name_phrase)
-                + Markup(') fehlt dir ')
-                + v(1)
-                + Markup(' Punkt.')
-            )
-        return (
-            Markup(prefix)
-            + Markup(' (')
-            + escape(name_phrase)
-            + Markup(') fehlen dir ')
-            + v(n)
-            + Markup(' Punkte.')
-        )
+    def _story_val(val) -> Markup:
+        """Hervorgehobener Wert in der Geschichte aus den Zahlen (.number-story__value)."""
+        return Markup('<span class="number-story__value">') + escape(str(val)) + Markup('</span>')
 
     @staticmethod
-    def _insight_section(title: str, items: list[Markup]) -> Markup:
-        """Überschrift + Fliesstext-Zeilen für das Performance-Insight-Panel."""
-        if not items:
-            return Markup('')
-        out = (
-            Markup('<section class="metrics-insight-panel__section">')
-            + Markup('<h3 class="metrics-insight-panel__heading">')
-            + escape(title)
-            + Markup('</h3>')
-        )
-        for it in items:
-            out += (
-                Markup('<p class="metrics-insight-panel__item">')
-                + it
-                + Markup('</p>')
-            )
-        out += Markup('</section>')
-        return out
+    def _points_phrase(n) -> Markup:
+        v = GGLService._story_val
+        return v(GGLService.format_points(n)) + Markup(' Punkt' if n == 1 else ' Punkte')
 
     @staticmethod
     def _names_phrase(labels: list[str]) -> str:
@@ -431,9 +395,10 @@ class GGLService:
             'best_signed_rappen': None,
             'worst_signed_rappen': None,
             'avg_signed_rappen': None,
-            'best_diff_display': None,
-            'worst_diff_display': None,
-            'insight_paragraphs': [],
+            'avg_points': member_stats['avg_points'] if member_stats else 0,
+            'participation_count': member_stats['participation_count'] if member_stats else 0,
+            'season_event_count': len({p.event_id for p in GGLService._season_abs_diff_rows(season_year)}),
+            'story': {'you': [], 'more': [], 'season': []},
         }
 
         if not ranking:
@@ -487,217 +452,100 @@ class GGLService:
             ctx['worst_signed_rappen'] = worst_s
             avg_sr = sum(signed_pairs) / len(signed_pairs)
             ctx['avg_signed_rappen'] = avg_sr
-            ctx['best_diff_display'] = GGLService._format_signed_chf_rappen(best_s)
-            ctx['worst_diff_display'] = GGLService._format_signed_chf_rappen(worst_s)
 
-        ctx['insight_paragraphs'] = GGLService._build_performance_insight_paragraphs(
+        ctx['story'] = GGLService._build_performance_story(
             ctx=ctx,
-            member_stats=member_stats,
+            member_id=member_id,
             participations=participations,
             season_year=season_year,
+            ranking=ranking,
+            label=_label,
         )
 
         return ctx
 
     @staticmethod
-    def _build_performance_insight_paragraphs(
-        *,
-        ctx: dict,
-        member_stats,
-        participations: list,
-        season_year: int,
-    ) -> list[Markup]:
-        paragraphs: list[Markup] = []
-        if member_stats is None:
-            return paragraphs
+    def _build_performance_story(*, ctx: dict, member_id: int, participations: list,
+                                 season_year: int, ranking: list, label) -> dict:
+        """Geschichte aus den Zahlen (Konzept 2.5, Steckbrief GGL G9): zuerst du, dann die Saison.
 
-        v = GGLService._insight_val
+        Je Abschnitt hoechstens drei Saetze; weitere eigene Fakten unter «Mehr Fakten».
+        Fehlende Daten lassen den Satz weg.
+        """
+        v = GGLService._story_val
+        pts = GGLService._points_phrase
+        names = GGLService._names_phrase
+        you: list[Markup] = []
 
-        # — Abstände —
-        bits: list[Markup] = []
-        if ctx.get('show_equal_above') and ctx.get('equal_above_label'):
-            bits.append(
-                Markup('Du bist gleichauf mit ')
-                + v(ctx['equal_above_label'])
-                + Markup('.')
-            )
-        if ctx.get('show_gap_above') and ctx.get('above_label') and ctx.get('gap_above_points'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zum nächsten Rang',
-                    ctx['above_label'],
-                    ctx['gap_above_points'],
-                )
-            )
-        if ctx.get('show_gap_leader') and ctx.get('leader_peer_labels'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zur Spitze',
-                    GGLService._names_phrase(ctx['leader_peer_labels']),
-                    ctx['gap_leader_points'],
-                )
-            )
+        # — Abstand —
         if ctx.get('show_lead_next_tier') and ctx.get('next_tier_peer_labels'):
-            bits.append(
-                GGLService._insight_abstand_line(
-                    'Zum nächsten Rang',
-                    GGLService._names_phrase(ctx['next_tier_peer_labels']),
-                    ctx['lead_next_tier_points'],
-                )
-            )
-        if bits:
-            paragraphs.append(
-                GGLService._insight_section('Abstände', bits)
-            )
+            you.append(Markup('Du führst, ') + pts(ctx['lead_next_tier_points'])
+                       + Markup(' vor ') + v(names(ctx['next_tier_peer_labels'])) + Markup('.'))
+        if ctx.get('show_equal_above') and ctx.get('equal_above_label'):
+            you.append(Markup('Du bist gleichauf mit ') + v(ctx['equal_above_label']) + Markup('.'))
+        if ctx.get('show_gap_above') and ctx.get('above_label'):
+            you.append(Markup('Zum nächsten Rang fehlen dir ') + pts(ctx['gap_above_points'])
+                       + Markup(' (') + escape(ctx['above_label']) + Markup(').'))
+        if ctx.get('show_gap_leader') and ctx.get('leader_peer_labels'):
+            you.append(Markup('Zur Spitze fehlen dir ') + pts(ctx['gap_leader_points'])
+                       + Markup(' (') + escape(names(ctx['leader_peer_labels'])) + Markup(').'))
 
-        # — Schätz-Differenzen (beste / schlechteste Schätzung) —
-        signed_pairs: list[int] = []
-        for p in participations:
-            ev = p.event
-            if ev is None or ev.rechnungsbetrag_rappen is None:
-                continue
-            signed_pairs.append(p.guess_bill_amount_rappen - ev.rechnungsbetrag_rappen)
+        # — Beste und schwaechste eigene Schaetzung, eingeordnet in alle Tipps der Saison —
+        season_rows = GGLService._season_abs_diff_rows(season_year)
+        all_abs = sorted(d for d in (GGLService._abs_diff_rappen(p) for p in season_rows) if d is not None)
+        ordinals = {1: 'beste', 2: 'zweitbeste', 3: 'drittbeste'}
+        worst_ordinals = {1: 'schwächste', 2: 'zweitschwächste', 3: 'drittschwächste'}
+        best_s, worst_s = ctx.get('best_signed_rappen'), ctx.get('worst_signed_rappen')
+        if best_s is not None:
+            place = 1 + sum(1 for x in all_abs if x < abs(best_s))
+            tail = Markup(', ') + escape(ordinals[place]) + Markup(' der Saison. Nice!') if place in ordinals else Markup('.')
+            you.append(Markup('Deine beste Schätzung: ') + v(GGLService._diff_words(best_s)) + tail)
+        if worst_s is not None and len(participations) > 1:
+            place = 1 + sum(1 for x in all_abs if x > abs(worst_s))
+            tail = Markup(', ') + escape(worst_ordinals[place]) + Markup(' der Saison. Buuh!') if place in worst_ordinals else Markup('.')
+            you.append(Markup('Deine schwächste: ') + v(GGLService._diff_words(worst_s)) + tail)
 
-        if signed_pairs:
-            by_abs = [(abs(s), s) for s in signed_pairs]
-            _, best_s = min(by_abs, key=lambda x: x[0])
-            _, worst_s = max(by_abs, key=lambda x: x[0])
-
-            best_disp = GGLService._format_signed_chf_rappen(best_s)
-            worst_disp = GGLService._format_signed_chf_rappen(worst_s)
-
-            best_abs_r = abs(best_s)
-            worst_abs_r = abs(worst_s)
-
-            season_rows = GGLService._season_abs_diff_rows(season_year)
-            all_abs_r = []
-            for p in season_rows:
-                ad = GGLService._abs_diff_rappen(p)
-                if ad is not None:
-                    all_abs_r.append(ad)
-            all_abs_r.sort()
-
-            def _rank_small(val: int) -> int:
-                return 1 + sum(1 for x in all_abs_r if x < val)
-
-            def _rank_large(val: int) -> int:
-                return 1 + sum(1 for x in all_abs_r if x > val)
-
-            n_all = len(all_abs_r)
-            rb = _rank_small(best_abs_r) if n_all else None
-            rw = _rank_large(worst_abs_r) if n_all else None
-
-            if rb is not None and rb <= 3:
-                if rb == 1:
-                    best_tail = 'Damit hast du bisher die beste Schätzung — Nice!'
-                elif rb == 2:
-                    best_tail = 'Damit hast du bisher die zweitbeste Schätzung — Nice!'
-                else:
-                    best_tail = 'Damit hast du bisher die drittbeste Schätzung — Nice!'
-            elif rb is not None and n_all:
-                best_tail = f'Rang {rb} von {n_all}.'
-            else:
-                best_tail = ''
-
-            if rw is not None and rw <= 3:
-                if rw == 1:
-                    worst_tail = 'Das ist bisher die schlechteste Schätzung — Buuh!'
-                elif rw == 2:
-                    worst_tail = 'Das ist bisher die zweitschlechteste Schätzung — Buuh!'
-                else:
-                    worst_tail = 'Das ist bisher die drittschlechteste Schätzung — Buuh!'
-            elif rw is not None and n_all:
-                worst_tail = (
-                    f'Rang {rw} von {n_all} vom schlechtesten her '
-                    f'(alle Schätzungen der Saison).'
-                )
-            else:
-                worst_tail = ''
-
-            guess_items: list[Markup] = [
-                Markup('Deine beste Schätzung: ')
-                + v(best_disp)
-                + (Markup('. ') + escape(best_tail) if best_tail else Markup('.')),
-                Markup('Deine schlechteste Schätzung: ')
-                + v(worst_disp)
-                + (Markup('. ') + escape(worst_tail) if worst_tail else Markup('.')),
-            ]
-
-            paragraphs.append(
-                GGLService._insight_section('Schätz-Differenzen', guess_items)
-            )
-
-        # — Abschnitt Teilnahme —
-        guessed_event_ids = {p.event_id for p in participations}
-        now = datetime.utcnow()
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        member_id = member_stats.get('member_id') if isinstance(member_stats, dict) else None
-        # Nur bereits stattgefundene Events (wie in der laufenden Saison erwartet), nicht alle erfassten Termine.
-        pub_events = (
-            Event.query.filter(
-                Event.season == season_year,
-                Event.published == True,  # noqa: E712
-                Event.event_typ.in_(GGL_EVENT_TYPES),
-                Event.datum < now,
-            )
-            .order_by(Event.datum)
-            .all()
-        )
-        occurred_ids = {e.id for e in pub_events}
-        y_possible = len(pub_events)
-        x_guess = len(guessed_event_ids & occurred_ids)
-
-        # "Aufholjagd"-Events: angesetzte (publizierte) Events von heute bis Saisonende,
-        # exklusive bereits explizit abgemeldeter Teilnahmen (teilnahme=False).
-        upcoming_events = (
+        # — Aufholjagd: kommende Monatsessen der Saison ohne Absage —
+        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        upcoming = (
             Event.query.filter(
                 Event.season == season_year,
                 Event.published == True,  # noqa: E712
                 Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.datum >= today_start,
-            )
-            .order_by(Event.datum)
-            .all()
-        )
-        remaining = 0
-        if upcoming_events and member_id is not None:
-            upcoming_ids = [e.id for e in upcoming_events]
-            parts = Participation.query.filter(
-                Participation.member_id == member_id,
-                Participation.event_id.in_(upcoming_ids),
             ).all()
-            parts_by_event_id = {p.event_id: p for p in parts}
-            remaining = sum(
-                1
-                for e in upcoming_events
-                if not (
-                    parts_by_event_id.get(e.id) is not None
-                    and parts_by_event_id[e.id].teilnahme is False
+        )
+        if upcoming:
+            declined = {
+                p.event_id for p in Participation.query.filter(
+                    Participation.member_id == member_id,
+                    Participation.event_id.in_([e.id for e in upcoming]),
+                    Participation.teilnahme.is_(False),
                 )
-            )
+            }
+            remaining = sum(1 for e in upcoming if e.id not in declined)
+            if remaining:
+                you.append(Markup('Dir bleibt noch ' if remaining == 1 else 'Dir bleiben noch ') + v(remaining)
+                           + Markup(' Monatsessen in dieser Saison.'))
 
-        if y_possible > 0:
-            teil_items: list[Markup] = [
-                Markup('Du hast an ')
-                + v(x_guess)
-                + Markup(' von ')
-                + v(y_possible)
-                + Markup(' Events dieser Saison mitgeschätzt.')
-            ]
-            if remaining == 1:
-                teil_items.append(
-                    Markup('Dir bleibt noch ')
-                    + v(1)
-                    + Markup(' Event für deine Aufholjagd.')
-                )
-            else:
-                teil_items.append(
-                    Markup('Dir bleiben noch ')
-                    + v(remaining)
-                    + Markup(' Events für deine Aufholjagd.')
-                )
-            paragraphs.append(
-                GGLService._insight_section('Teilnahme an Events', teil_items)
-            )
+        # — Saison: Spitze, beste Schaetzung aller, meiste Punkte an einem Abend —
+        season: list[Markup] = []
+        scored_ranking = [r for r in ranking if r['participation_count']]
+        if scored_ranking:
+            leaders = GGLService._ggl_leading_tie_group(scored_ranking)
+            season.append(Markup('An der Spitze: ') + v(names([label(r['member_id']) for r in leaders]))
+                          + Markup(' mit ') + pts(leaders[0]['total_points']) + Markup('.'))
+        with_diff = [(GGLService._abs_diff_rappen(p), p) for p in season_rows]
+        with_diff = [(d, p) for d, p in with_diff if d is not None]
+        if with_diff:
+            d, p = min(with_diff, key=lambda item: (item[0], item[1].event.datum))
+            season.append(Markup('Beste Schätzung der Saison: ') + v(label(p.member_id)) + Markup(', ')
+                          + v('genau getroffen' if d == 0 else f'{d / 100:.2f} CHF daneben')
+                          + Markup(' bei ') + escape(p.event.restaurant or 'einem Monatsessen') + Markup('.'))
+        if season_rows:
+            p = max(season_rows, key=lambda row: (row.points or 0, -row.event.datum.timestamp()))
+            season.append(Markup('Meiste Punkte an einem Abend: ') + v(label(p.member_id)) + Markup(' mit ')
+                          + pts(p.points) + Markup(' bei ') + escape(p.event.restaurant or 'einem Monatsessen')
+                          + Markup('.'))
 
-        return paragraphs
+        return {'you': you[:3], 'more': you[3:], 'season': season[:3]}

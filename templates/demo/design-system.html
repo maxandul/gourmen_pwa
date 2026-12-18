@@ -473,21 +473,6 @@
 {%- endmacro %}
 
 {# ================= UX-3: Startseite (Abschnitt 22) ================= #}
-{% macro demo_todo_tiles() -%}
-<div class="dashboard-intent__grid">
-    {% for icon, title, meta in [('hand-coins', 'Offener Betrag CHF 45.00', 'Ans Vereinskonto · 2 Posten'), ('calendar', 'Zu-/Absage', 'Monatsessen am Mi 14.01.2027'), ('star', 'Bewerten', 'Trattoria Sempre vom 10.12.2026')] %}
-    <a class="dashboard-intent-tile" href="#startseite">
-        <span class="dashboard-intent-tile__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
-        <span class="dashboard-intent-tile__body">
-            <span class="dashboard-intent-tile__title">{{ title }}</span>
-            <span class="dashboard-intent-tile__meta">{{ meta }}</span>
-        </span>
-        {{ lucide_icon('chevron-right', 'icon dashboard-intent-tile__chev') }}
-    </a>
-    {% endfor %}
-</div>
-{%- endmacro %}
-
 {% macro demo_todo_list() -%}
 <ul class="item-list">
     {%- for icon, title, status, meta in [('hand-coins', 'Offener Betrag', 'CHF 45.00', 'Ans Vereinskonto · 2 Posten'), ('calendar', 'Zu-/Absage', 'Antwort offen', 'Monatsessen am Mi 14.01.2027'), ('star', 'Bewerten', '', 'Trattoria Sempre vom 10.12.2026')] %}
@@ -1148,7 +1133,7 @@
 
         {# ================= 22. Startseite (UX-3) ================= #}
         <section class="design-demo__section" id="startseite" aria-labelledby="demo-h-startseite">
-            <h2 class="design-demo__heading" id="demo-h-startseite">22. Startseite: Zu erledigen und Zur Info (UX-3, zur Entscheidung)</h2>
+            <h2 class="design-demo__heading" id="demo-h-startseite">22. Startseite: Zu erledigen und Zur Info (entschieden 18.12.2026)</h2>
             <p class="design-demo__lead">
                 Das Dashboard hat zwei eigene Blöcke. «Zu erledigen» zeigt nur eigene, fällige
                 Aufgaben mit direktem Ziel; ohne Aufgaben steht ein ruhiger Satz. «Zur Info» sind
@@ -1158,17 +1143,7 @@
 
             <div class="design-demo__variant">
                 <div>
-                    <p class="design-demo__state-label">A · Zu erledigen als Kacheln (wie heute)</p>
-                    <div class="design-demo__frame">
-                        <section class="dashboard-intent" aria-label="Zu erledigen, Variante A">
-                            <h3 class="dashboard-intent__heading">Zu erledigen</h3>
-                            {{ demo_todo_tiles() }}
-                            {{ demo_claims_disclosure() }}
-                        </section>
-                    </div>
-                </div>
-                <div>
-                    <p class="design-demo__state-label">B · Zu erledigen als Liste (wie Listenzeile, Abschnitt 6) – Empfehlung</p>
+                    <p class="design-demo__state-label">Zu erledigen als Liste (wie Listenzeile, Abschnitt 6)</p>
                     <div class="design-demo__frame">
                         <section class="dashboard-intent" aria-label="Zu erledigen, Variante B">
                             <h3 class="dashboard-intent__heading">Zu erledigen</h3>
@@ -1215,7 +1190,7 @@
 
         {# ================= 23. Saisonwahl (UX-3) ================= #}
         <section class="design-demo__section" id="saisonwahl" aria-labelledby="demo-h-saisonwahl">
-            <h2 class="design-demo__heading" id="demo-h-saisonwahl">23. Saison- und Jahreswahl sichtbar (UX-3, zur Entscheidung)</h2>
+            <h2 class="design-demo__heading" id="demo-h-saisonwahl">23. Saison- und Jahreswahl sichtbar (entschieden 18.12.2026)</h2>
             <p class="design-demo__lead">
                 Auswertungen (GGL, Event-Statistik, später Buchhaltung) zeigen den Zeitraum als
                 sichtbares Auswahlfeld über den Tabs, nie in einer Klappe. Ein Wechsel lädt sofort
@@ -1236,32 +1211,23 @@
 
         {# ================= 24. GGL-Diagramme (UX-3) ================= #}
         <section class="design-demo__section" id="ggl-diagramme" aria-labelledby="demo-h-ggl-diagramme">
-            <h2 class="design-demo__heading" id="demo-h-ggl-diagramme">24. GGL: welche Diagramme im Tab Verlauf (UX-3, zur Entscheidung)</h2>
+            <h2 class="design-demo__heading" id="demo-h-ggl-diagramme">24. GGL: Diagramme im Tab Verlauf (entschieden 18.12.2026)</h2>
             <p class="design-demo__lead">
                 Jedes Diagramm beantwortet eine Frage. Ab 2027 gibt es zusätzlich Teilnahmepunkte;
                 dann steigt die Punktelinie auch durch Dabeisein. Wer am besten schätzt, zeigt
                 darum ein eigenes Diagramm. Vergleiche je Person sind waagrechte Balken
-                (Abschnitt 11), Verläufe Linien. Empfehlung: <strong>A und B</strong>.
+                (Abschnitt 11), Verläufe Linien. Entschieden: <strong>A und B</strong>; C (Ø Platzpunkte) und D (Ø daneben als Linie) fallen weg.
             </p>
             <div class="design-demo__variant">
                 <div>
-                    <p class="design-demo__state-label">A · «Wer führt, wie lief das Rennen?» Punkte im Verlauf (Linie) – Empfehlung</p>
+                    <p class="design-demo__state-label">A · «Wer führt, wie lief das Rennen?» Punkte im Verlauf (Linie)</p>
                     <div class="design-demo__frame">{{ demo_ggl_line('demo-ggl-points', 'Punkte im Verlauf', 'Summe nach jedem Monatsessen, Saison 2026', 'Liniendiagramm Punkte im Verlauf, Werte in der Tabelle darunter') }}</div>
                 </div>
                 <div>
-                    <p class="design-demo__state-label">B · «Wer schätzt am genausten?» Ø daneben je Person (Balken, kleiner ist besser) – Empfehlung</p>
+                    <p class="design-demo__state-label">B · «Wer schätzt am genausten?» Ø daneben je Person (Balken, kleiner ist besser)</p>
                     <div class="design-demo__frame">{{ demo_ggl_bars('Ø daneben je Schätzung', 'In CHF, Saison 2026, kleiner ist besser', [('Reto', 12.10), ('Pascal', 11.80), ('Du', 13.90), ('Max', 15.40), ('Sandro', 18.20), ('Luca', 21.50)]|sort(attribute=1), '%.2f') }}</div>
                 </div>
             </div>
-            <div class="design-demo__variant">
-                <div>
-                    <p class="design-demo__state-label">C · «Wer holt am meisten pro Abend?» Ø Platzpunkte je Person (Balken, ohne Teilnahmepunkte)</p>
-                    <div class="design-demo__frame">{{ demo_ggl_bars('Ø Platzpunkte je Monatsessen', 'Ohne Teilnahmepunkte, Saison 2026', [('Reto', 8.4), ('Du', 8.1), ('Max', 7.7), ('Pascal', 7.3), ('Luca', 7.1), ('Sandro', 7.0)], '%.1f') }}</div>
-                </div>
-                <div>
-                    <p class="design-demo__state-label">D · Ø daneben im Verlauf (Linie, wie bisher als zweites Diagramm)</p>
-                    <div class="design-demo__frame">{{ demo_ggl_line('demo-ggl-diff', 'Ø daneben im Verlauf', 'In CHF je Schätzung, Saison 2026, kleiner ist besser', 'Liniendiagramm Ø daneben im Verlauf, Werte in der Tabelle darunter') }}</div>
-                </div>
             </div>
         </section>
 
@@ -1318,13 +1284,8 @@
         Array.prototype.slice.call(document.querySelectorAll('canvas[data-demo-many]')));
     manyCanvases.forEach(function (many) {
         if (!many) { return; }
-        var average = many.id === 'demo-ggl-diff';
         function series(step, seed) {
             var sum = 0;
-            if (average) {
-                // Ø daneben in CHF: pendelt sich ein, kleiner ist besser.
-                return months.map(function (_, i) { sum += 30 - step * 2 + ((i * seed) % 7) * 3; return Math.round(sum / (i + 1)); });
-            }
             return months.map(function (_, i) { sum += step + ((i * seed) % 5) - 2; return sum; });
         }
         var others = [7, 6.5, 6, 5.5, 5, 4.5].map(function (step, i) {
