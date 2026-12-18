@@ -1,6 +1,8 @@
 # UX-3 Dashboard und GGL: Übersicht der Seitensteckbriefe
 
-Stand: 18.12.2026. **Entwurf zur Durchsicht.** Branch `claude/ux3-dashboard-ggl`.
+Stand: 18.12.2026. **Empfehlungen G1–G13 vom Nutzer bestätigt (18.12.2026, «wie empfohlen»).**
+Branch `claude/ux3-dashboard-ggl`. Neu dazu: Teilnahmepunkte ab 2027 (x offen) und
+Diagrammwahl GGL über die Musterseite (G11 wieder offen, Abschnitt 24).
 
 ## Seiten des Bereichs
 
@@ -26,6 +28,12 @@ Tabelle. Ein ausgetretenes Mitglied mit Punkten in der Saison steht wieder in de
 Tabelle; wer hinter ihm liegt, rückt einen Rang nach hinten. Die übrigen Werte
 ändern sich nur, falls 2026 ein Event zurückgesetzt und nie neu abgerechnet oder vom
 Monatsessen zu einem anderen Typ umgestellt wurde.
+
+**Teilnahmepunkte (Entscheid 18.12.2026):** Ab Saison 2027 erhält jeder gewertete Tipp
+zusätzlich zu den Platzpunkten fix x Punkte, damit kleine Runden nicht viel weniger
+geben. x ist offen, bis die Leitstelle die Anzahl Tippender je Monatsessen 2026
+lesend geliefert hat. Code vorbereitet (`PARTICIPATION_POINTS_FROM_SEASON`, leer = 0),
+Commit `5655dcd`.
 
 ## Kernaussagen je Seite
 
@@ -74,14 +82,14 @@ ohne Bedarf (A-016).
 | G8 | Tab «Spielverlauf» heisst künftig «Verlauf»? | Ja |
 | G9 | Performance: vier Kacheln (Rang, Punkte, Ø Punkte, gewertet) und Geschichte «Du» / «Saison» mit Saisonrekorden? | Ja |
 | G10 | Tabelle als Rangliste nach Musterseite 17; Ausgetretene ohne Zusatz; Mitglieder ohne Punkte am Ende mit «–»? | Ja |
-| G11 | Verlauf: zwei Diagramme («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
+| G11 | ~~bestätigt, dann wegen der Teilnahmepunkte wieder geöffnet: Auswahl auf der Musterseite Abschnitt 24~~ Verlauf: zwei Diagramme («Punkte im Verlauf», «Ø daneben im Verlauf») nach Musterseite 11, ohne Card und Vollbild, je «Werte als Tabelle»? Kein Rangdiagramm (Rang 1 oben), weil die Punktelinie auch die Abstände zeigt | Ja |
 | G12 | Eine **Vergleichsperson** wählen können (dritte hervorgehobene Linie)? | Nein, vorerst nicht: die Werte-Tabelle zeigt alle; bei Wunsch später als Auswahl über dem Diagramm |
 | G13 | Diagrammbibliothek weiter vom CDN laden (lokal ausliefern als eigener technischer Schritt für Events, GGL und Buchhaltung)? | Ja, nicht in UX-3 |
 
 ## Nächste Schritte
 
 1. Durchsicht dieser Übersicht und der beiden Steckbriefe durch den Nutzer.
-2. Musterseite: Abschnitte 22 (Startseite: Zu erledigen und Zur Info) und 23
-   (Saisonwahl sichtbar) als Beispiele; Entscheid.
+2. Musterseite: Abschnitte 22 (Startseite: Zu erledigen und Zur Info, Varianten A/B),
+   23 (Saisonwahl sichtbar) und 24 (GGL-Diagramme A–D) als Beispiele; Entscheid.
 3. Umsetzung auf dem Branch, Tests, Vorher/Nachher (Handy, Computer, hell, dunkel).
 4. Übergabe an die Leitstelle (Staging, Release).

@@ -472,6 +472,141 @@
 </ul>
 {%- endmacro %}
 
+{# ================= UX-3: Startseite (Abschnitt 22) ================= #}
+{% macro demo_todo_tiles() -%}
+<div class="dashboard-intent__grid">
+    {% for icon, title, meta in [('hand-coins', 'Offener Betrag CHF 45.00', 'Ans Vereinskonto · 2 Posten'), ('calendar', 'Zu-/Absage', 'Monatsessen am Mi 14.01.2027'), ('star', 'Bewerten', 'Trattoria Sempre vom 10.12.2026')] %}
+    <a class="dashboard-intent-tile" href="#startseite">
+        <span class="dashboard-intent-tile__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+        <span class="dashboard-intent-tile__body">
+            <span class="dashboard-intent-tile__title">{{ title }}</span>
+            <span class="dashboard-intent-tile__meta">{{ meta }}</span>
+        </span>
+        {{ lucide_icon('chevron-right', 'icon dashboard-intent-tile__chev') }}
+    </a>
+    {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro demo_todo_list() -%}
+<ul class="item-list">
+    {%- for icon, title, status, meta in [('hand-coins', 'Offener Betrag', 'CHF 45.00', 'Ans Vereinskonto · 2 Posten'), ('calendar', 'Zu-/Absage', 'Antwort offen', 'Monatsessen am Mi 14.01.2027'), ('star', 'Bewerten', '', 'Trattoria Sempre vom 10.12.2026')] %}
+    <li class="item-list__item">
+        <a class="item-list__link" href="#startseite">
+            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+            <span class="item-list__body">
+                <span class="item-list__head">
+                    <span class="item-list__title">{{ title }}</span>
+                    {% if status %}<span class="item-list__status item-list__status--open">{{ status }}</span>{% endif %}
+                </span>
+                <span class="item-list__meta">{{ meta }}</span>
+            </span>
+            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+        </a>
+    </li>
+    {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro demo_claims_disclosure() -%}
+<div class="disclosure-group">
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Offene Posten <span class="disclosure__count">2</span></summary>
+        <div class="disclosure__content">
+            <dl class="summary-list">
+                <div><dt>Essensanteil 10.12.2026 Trattoria Sempre</dt><dd>CHF 33.00</dd></div>
+                <div><dt>Jahresbeitrag 2026 <span class="chip chip--info">Teilweise bezahlt</span></dt><dd>CHF 12.00</dd></div>
+            </dl>
+            <p class="text-secondary">Aufs Vereinskonto überweisen. Der Posten wird nach dem Kontoauszug-Import automatisch beglichen.</p>
+        </div>
+    </details>
+</div>
+{%- endmacro %}
+
+{% macro demo_info_tiles(empty=False) -%}
+{% if empty %}
+{% set tiles = [('Nächstes Event', 'Keines geplant', None), ('Letzter Anteil', 'Noch keiner', None), ('GGL', 'Noch keine Punkte', 'Saison 2027'), ('Merch', 'Noch keine Bestellung', 'Zum Shop')] %}
+{% else %}
+{% set tiles = [('Nächstes Event', 'Zum Grünen Glas', 'Mi 14.01.2027'), ('Letzter Anteil', 'CHF 33.00', '10.12.2026'), ('GGL', 'Rang 3 von 11', '34 Punkte · Saison 2026'), ('Merch', 'Wird geliefert', '02.12.2026')] %}
+{% endif %}
+<div class="dashboard-info-grid">
+    {% for label, line1, line2 in tiles %}
+    <a class="dashboard-info-tile" href="#startseite">
+        <span class="dashboard-info-tile__content">
+            <span class="dashboard-info-tile__label">{{ label }}</span>
+            <span class="dashboard-info-tile__value">
+                <span class="dashboard-info-tile__line">{{ line1 }}</span>
+                {% if line2 %}<span class="dashboard-info-tile__line dashboard-info-tile__line--subtle dashboard-info-tile__line--hint">{{ line2 }}</span>{% endif %}
+            </span>
+        </span>
+        {{ lucide_icon('chevron-right', 'icon dashboard-info-tile__chev') }}
+    </a>
+    {% endfor %}
+</div>
+{%- endmacro %}
+
+{# ================= UX-3: Saisonwahl (Abschnitt 23) ================= #}
+{% macro demo_season_select(seasons) -%}
+{% if seasons|length > 1 %}
+<form class="form-row stats-filter" method="get" action="#saisonwahl" aria-label="Saison">
+    <div class="form-field">
+        <label class="form-field__label" for="demo-season-{{ seasons|length }}">Saison</label>
+        <select id="demo-season-{{ seasons|length }}" name="season" class="form-field__select">
+            {% for y in seasons %}<option value="{{ y }}"{% if loop.first %} selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+    </div>
+</form>
+{% else %}
+<p class="text-secondary">Saison {{ seasons[0] }}</p>
+{% endif %}
+<div class="tabs tabs--panel tabs--flat" aria-label="Guessing League — Ansichten (Beispiel)">
+    <nav class="tabs__nav" role="tablist">
+        {% for icon, label in [('gauge', 'Performance'), ('table-2', 'Tabelle'), ('chart-line', 'Verlauf')] %}
+        <a href="#saisonwahl" class="tabs__tab{{ ' tabs__tab--active' if loop.first else '' }}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ lucide_icon(icon) }}{{ label }}</a>
+        {% endfor %}
+    </nav>
+</div>
+{%- endmacro %}
+
+{# ================= UX-3: GGL-Diagramme (Abschnitt 24) ================= #}
+{% macro demo_ggl_line(canvas_id, title, meta, label) -%}
+<section class="chart-panel" aria-labelledby="{{ canvas_id }}-title">
+    <div class="chart-panel__head"><div>
+        <h3 class="chart-panel__title" id="{{ canvas_id }}-title">{{ title }}</h3>
+        <p class="chart-panel__meta">{{ meta }}</p>
+    </div></div>
+    <ul class="chart-legend">
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--self"></span>Du</li>
+        <li class="chart-legend__item"><span class="chart-legend__swatch chart-legend__swatch--strong"></span>Reto (1. Rang)</li>
+        <li class="chart-legend__item"><span class="chart-legend__swatch"></span>Alle anderen</li>
+    </ul>
+    <div class="chart-panel__canvas"><canvas id="{{ canvas_id }}" data-demo-many role="img" aria-label="{{ label }}"></canvas></div>
+    <details class="disclosure chart-panel__table">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Werte als Tabelle</summary>
+        <div class="disclosure__content"><p class="text-secondary">Je Monatsessen und Person.</p></div>
+    </details>
+</section>
+{%- endmacro %}
+
+{% macro demo_ggl_bars(title, meta, rows, unit) -%}
+{% set top = rows|map(attribute=1)|max %}
+<section class="chart-panel" aria-label="{{ title }}">
+    <div class="chart-panel__head"><div>
+        <h3 class="chart-panel__title">{{ title }}</h3>
+        <p class="chart-panel__meta">{{ meta }}</p>
+    </div></div>
+    <ul class="bar-list">
+        {%- for name, value in rows %}
+        <li class="bar-list__row{{ ' bar-list__row--self' if name == 'Du' else '' }}">
+            <span class="bar-list__label">{{ name }}</span>
+            <span class="bar-list__track" aria-hidden="true"><span class="bar-list__bar" style="width: {{ (value / top * 100)|round(1) }}%"></span></span>
+            <span class="bar-list__value">{{ unit|format(value) }}</span>
+        </li>
+        {%- endfor %}
+    </ul>
+</section>
+{%- endmacro %}
+
 {% block content %}
 <div class="container">
     {{ page_header('Musterseite Bausteine', icon='list-checks') }}
@@ -1011,6 +1146,125 @@
             </div>
         </section>
 
+        {# ================= 22. Startseite (UX-3) ================= #}
+        <section class="design-demo__section" id="startseite" aria-labelledby="demo-h-startseite">
+            <h2 class="design-demo__heading" id="demo-h-startseite">22. Startseite: Zu erledigen und Zur Info (UX-3, zur Entscheidung)</h2>
+            <p class="design-demo__lead">
+                Das Dashboard hat zwei eigene Blöcke. «Zu erledigen» zeigt nur eigene, fällige
+                Aufgaben mit direktem Ziel; ohne Aufgaben steht ein ruhiger Satz. «Zur Info» sind
+                vier kleine Kacheln, nie mit «TBD». Der offene Betrag ist eine Aufgabe; die
+                Einzelposten stehen aufklappbar darunter, weil es dafür keine eigene Seite gibt.
+            </p>
+
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">A · Zu erledigen als Kacheln (wie heute)</p>
+                    <div class="design-demo__frame">
+                        <section class="dashboard-intent" aria-label="Zu erledigen, Variante A">
+                            <h3 class="dashboard-intent__heading">Zu erledigen</h3>
+                            {{ demo_todo_tiles() }}
+                            {{ demo_claims_disclosure() }}
+                        </section>
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">B · Zu erledigen als Liste (wie Listenzeile, Abschnitt 6) – Empfehlung</p>
+                    <div class="design-demo__frame">
+                        <section class="dashboard-intent" aria-label="Zu erledigen, Variante B">
+                            <h3 class="dashboard-intent__heading">Zu erledigen</h3>
+                            {{ demo_todo_list() }}
+                            {{ demo_claims_disclosure() }}
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Nichts offen</p>
+                    <div class="design-demo__frame">
+                        <section class="dashboard-intent" aria-label="Zu erledigen, leer">
+                            <h3 class="dashboard-intent__heading">Zu erledigen</h3>
+                            <p class="text-secondary">Alles erledigt.</p>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Zur Info mit Werten</p>
+                    <div class="design-demo__frame">
+                        <section class="dashboard-intent" aria-label="Zur Info">
+                            <h3 class="dashboard-intent__heading">Zur Info</h3>
+                            {{ demo_info_tiles() }}
+                        </section>
+                    </div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Zur Info ohne Werte (neues Mitglied, neue Saison)</p>
+                    <div class="design-demo__frame">
+                        <section class="dashboard-intent" aria-label="Zur Info, leer">
+                            <h3 class="dashboard-intent__heading">Zur Info</h3>
+                            {{ demo_info_tiles(empty=True) }}
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 23. Saisonwahl (UX-3) ================= #}
+        <section class="design-demo__section" id="saisonwahl" aria-labelledby="demo-h-saisonwahl">
+            <h2 class="design-demo__heading" id="demo-h-saisonwahl">23. Saison- und Jahreswahl sichtbar (UX-3, zur Entscheidung)</h2>
+            <p class="design-demo__lead">
+                Auswertungen (GGL, Event-Statistik, später Buchhaltung) zeigen den Zeitraum als
+                sichtbares Auswahlfeld über den Tabs, nie in einer Klappe. Ein Wechsel lädt sofort
+                neu (ohne Knopf «Filtern»); die Wahl gilt für alle Tabs. Gibt es nur eine Saison,
+                steht sie als Text da.
+            </p>
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">Mehrere Saisons</p>
+                    <div class="design-demo__frame">{{ demo_season_select([2026, 2025, 2024]) }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">Nur eine Saison</p>
+                    <div class="design-demo__frame">{{ demo_season_select([2026]) }}</div>
+                </div>
+            </div>
+        </section>
+
+        {# ================= 24. GGL-Diagramme (UX-3) ================= #}
+        <section class="design-demo__section" id="ggl-diagramme" aria-labelledby="demo-h-ggl-diagramme">
+            <h2 class="design-demo__heading" id="demo-h-ggl-diagramme">24. GGL: welche Diagramme im Tab Verlauf (UX-3, zur Entscheidung)</h2>
+            <p class="design-demo__lead">
+                Jedes Diagramm beantwortet eine Frage. Ab 2027 gibt es zusätzlich Teilnahmepunkte;
+                dann steigt die Punktelinie auch durch Dabeisein. Wer am besten schätzt, zeigt
+                darum ein eigenes Diagramm. Vergleiche je Person sind waagrechte Balken
+                (Abschnitt 11), Verläufe Linien. Empfehlung: <strong>A und B</strong>.
+            </p>
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">A · «Wer führt, wie lief das Rennen?» Punkte im Verlauf (Linie) – Empfehlung</p>
+                    <div class="design-demo__frame">{{ demo_ggl_line('demo-ggl-points', 'Punkte im Verlauf', 'Summe nach jedem Monatsessen, Saison 2026', 'Liniendiagramm Punkte im Verlauf, Werte in der Tabelle darunter') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">B · «Wer schätzt am genausten?» Ø daneben je Person (Balken, kleiner ist besser) – Empfehlung</p>
+                    <div class="design-demo__frame">{{ demo_ggl_bars('Ø daneben je Schätzung', 'In CHF, Saison 2026, kleiner ist besser', [('Reto', 12.10), ('Pascal', 11.80), ('Du', 13.90), ('Max', 15.40), ('Sandro', 18.20), ('Luca', 21.50)]|sort(attribute=1), '%.2f') }}</div>
+                </div>
+            </div>
+            <div class="design-demo__variant">
+                <div>
+                    <p class="design-demo__state-label">C · «Wer holt am meisten pro Abend?» Ø Platzpunkte je Person (Balken, ohne Teilnahmepunkte)</p>
+                    <div class="design-demo__frame">{{ demo_ggl_bars('Ø Platzpunkte je Monatsessen', 'Ohne Teilnahmepunkte, Saison 2026', [('Reto', 8.4), ('Du', 8.1), ('Max', 7.7), ('Pascal', 7.3), ('Luca', 7.1), ('Sandro', 7.0)], '%.1f') }}</div>
+                </div>
+                <div>
+                    <p class="design-demo__state-label">D · Ø daneben im Verlauf (Linie, wie bisher als zweites Diagramm)</p>
+                    <div class="design-demo__frame">{{ demo_ggl_line('demo-ggl-diff', 'Ø daneben im Verlauf', 'In CHF je Schätzung, Saison 2026, kleiner ist besser', 'Liniendiagramm Ø daneben im Verlauf, Werte in der Tabelle darunter') }}</div>
+                </div>
+            </div>
+        </section>
+
         {# ================= 19-21. Grundsaetze (entschieden 15.12.2026, Nachbesserung UX-2) ================= #}
         {{ grundsaetze.cards_section() }}
         {{ grundsaetze.tables_section() }}
@@ -1060,10 +1314,17 @@
         });
     }
 
-    var many = document.getElementById('demo-chart-many');
-    if (many) {
+    var manyCanvases = [document.getElementById('demo-chart-many')].concat(
+        Array.prototype.slice.call(document.querySelectorAll('canvas[data-demo-many]')));
+    manyCanvases.forEach(function (many) {
+        if (!many) { return; }
+        var average = many.id === 'demo-ggl-diff';
         function series(step, seed) {
             var sum = 0;
+            if (average) {
+                // Ø daneben in CHF: pendelt sich ein, kleiner ist besser.
+                return months.map(function (_, i) { sum += 30 - step * 2 + ((i * seed) % 7) * 3; return Math.round(sum / (i + 1)); });
+            }
             return months.map(function (_, i) { sum += step + ((i * seed) % 5) - 2; return sum; });
         }
         var others = [7, 6.5, 6, 5.5, 5, 4.5].map(function (step, i) {
@@ -1077,7 +1338,7 @@
             ]) },
             options: base
         });
-    }
+    });
 })();
 
 (function () {
