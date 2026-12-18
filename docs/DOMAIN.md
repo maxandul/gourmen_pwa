@@ -104,7 +104,7 @@ Bei Vorstandssitzungen (und anderen Nicht-GGL-Events) wählen Teilnehmende nur d
 Der Organisator gibt an, wie die Rechnung beglichen wird (`Event.bill_paid_by`):
 
 - **Vereinskonto** (`VEREINSKONTO`) – bei Finalisierung entstehen pro Teilnehmer offene Posten (`MemberClaim`, Typ `ESSENSANTEIL`); Rücküberweisungen werden über den ZKB-Import den Posten zugeordnet, Aufrundungen landen auf Konto `3315`.
-- **Mitglied** (`MITGLIED`) – ein teilnehmendes Mitglied legt privat aus (`Event.bill_payer_member_id`); die Anteile laufen **nicht** über die Vereinsbuchhaltung. Bestaetigtes Ziel B01/B02: Die App zeigt eine persoenliche Betragserinnerung ohne verifizierten privaten Zahlungsstatus. Der noch vorhandene Legacy-Eingangsbestaetigungsweg ist damit kein Zielablauf und muss im B02-Folgepaket ersetzt werden.
+- **Mitglied** (`MITGLIED`) – ein teilnehmendes Mitglied legt privat aus (`Event.bill_payer_member_id`); die Anteile laufen **nicht** über die Vereinsbuchhaltung. Die App kennt private Zahlungen nicht und führt dafür keinen Zahlungsstatus (B01/B02). Betrag und Empfänger des eigenen Anteils stehen im Event unter BillBro («Dein Anteil»), der letzte Anteil auf dem Dashboard. Die persönliche Betragserinnerung (U3-01) ist seit 18.12.2026 entfernt; der frühere Eingangsbestätigungsweg ist stillgelegt (HTTP 410).
 
 ## GGL – Gourmen Guessing League
 
@@ -462,8 +462,8 @@ ihn. Folgejahresausgang bleibt in seinem Zahlungsjahr. Eigene Betraege sind
 fuer das Mitglied lesbar, andere Posten nicht allein durch diesen Zugang.
 Private Faelle und bezahlter Glaeubigerwechsel sind weiterhin gesondert.
 
-Private Betragserinnerung (U3-01/B02): eigenes Ausblenden ist keine Zahlung.
-Die App kennt private Zahlungen nicht. Wiederanzeigen ist jederzeit moeglich;
-Betrags-/Empfaengerwechsel zeigt die Erinnerung erneut, Textaenderung nicht.
-Legacy-Zahlungswerte bleiben Historie; bereits erlassene Posten werden nicht
-als neue Erinnerung wiederbelebt. Bezahlter Glaeubigerwechsel bleibt G1.
+Private Anteile (U3-01/B02, Stand 18.12.2026): Die App kennt private Zahlungen
+nicht. Die persoenliche Betragserinnerung mit Aus-/Wiederanzeigen ist auf
+Wunsch des Nutzers entfernt; Betrag und Empfaenger stehen im Event unter
+BillBro. Legacy-Zahlungswerte bleiben Historie. Bezahlter Glaeubigerwechsel
+bleibt G1.

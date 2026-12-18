@@ -1383,3 +1383,8 @@ Korrektur kopiert Ausblenden nur bei gleichem Betrag/Empfaenger; ansonsten
 zuruecksetzen und Aenderung markieren. Legacy-Zahlungswerte unveraendert lassen.
 Vereins-Postenansichten filtern creditor_member_id IS NULL. Private Bestaetigung
 liefert HTTP 410; auch manuelles Begleichen privater Posten ist gesperrt.
+Stand 18.12.2026: Der Service und die Anzeigeaktionen sind entfernt; die
+Regeln dieses Absatzes zu Token, Version und Korrektur-Kopie gelten nicht mehr.
+Es bleibt: Vereins-Postenansichten filtern creditor_member_id IS NULL, private
+Bestaetigung liefert HTTP 410, manuelles Begleichen privater Posten ist
+gesperrt. Neue Logik darf die Altfelder private_reminder_* nicht auswerten.

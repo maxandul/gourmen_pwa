@@ -442,3 +442,7 @@ U3-01/B02: `PrivateReminderService` verwaltet ausschliesslich eigene private
 Anzeige-Praeferenzen auf MemberClaim. Dashboard, Eventdetail und eigene Liste
 verwenden denselben Service. Keine Zahlungsbestaetigung, Buchung oder Nachricht.
 Migration u30120261021 ist additiv; verwendete Praeferenzen sperren Downgrade.
+Stand 18.12.2026: `PrivateReminderService` und die zugehoerige Oberflaeche sind
+auf Wunsch des Nutzers entfernt (`backend/services/private_reminders.py`
+geloescht). Die drei Spalten `private_reminder_*` auf MemberClaim bleiben als
+ungenutzte Altfelder, bis eine eigene Migration sie entfernt.

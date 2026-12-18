@@ -62,7 +62,6 @@ markierter Bereich und Aufbau.
 | Seite | Adresse | Ebene | Seitentyp | Abweichung |
 |---|---|---|---|---|
 | Dashboard | `/dashboard/` | 1 | Startseite | Hero heute nur für die Vereinsreise |
-| Private Betragserinnerungen | `/member/private-reminders` | 2 | Liste | – |
 
 **Events**
 
@@ -147,7 +146,8 @@ Persönlich: Was steht für mich an? Reihenfolge bestätigt (10/2026):
    (Zu-/Absage, offener Beitrag, Bereinigung, Bewertung). Ohne Aufgaben
    «Alles erledigt».
 3. **Zur Info:** kleine Kacheln (nächstes Event, letzter Anteil, GGL-Rang, Merch).
-4. **Private Erinnerungen** und Erkunden-Links.
+4. **Erkunden**-Links (Merch, Statistik). Private Betragserinnerungen gibt es
+   seit 18.12.2026 nicht mehr; der letzte eigene Anteil steht unter «Zur Info».
 
 ### 2.2 Hub (Verein, Konto-Seiten Sicherheit/Einstellungen)
 
@@ -505,4 +505,5 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 13.12.2026 | UX-2 Bausteinrunde 2 auf der Musterseite entschieden: Assistent als eigene Seite, Diagrammformen je Frage (keine Kuchen/Ringe, kein Vergrössern), Rangliste ohne «Du»-Zeichen, breite Tabellen seitlich wischbar und sortierbar, «Jetzt zu tun», Bewertung 1–5, Warteschlange, «Weitere Aktionen» zugeklappt, Geschichte aus den Zahlen (Abschnitte 2.5 und 5 angepasst) | Nutzer |
 | 18.12.2026 | UX-3 Steckbriefe Dashboard und GGL bestätigt (G1–G13 wie empfohlen). Musterseite 22–24: «Zu erledigen» als Liste, Saisonwahl sichtbar über den Tabs, GGL-Verlauf mit «Punkte im Verlauf» (Linie) und «Ø daneben je Schätzung» (Balken). GGL-Wertung: nur abgerechnete Events mit Punkten (abgeschlossene Saisons bleiben, «2024 bleibt»), Teilnahmepunkte 3 ab Saison 2027 | Nutzer |
 | 18.12.2026 | UX-4 Steckbriefe Verein, Mitglieder, Mitglied und Konto bestätigt (V1–V15 wie empfohlen, V12 A: Google-Adresse als Tab im Profil; V16 passt so). Musterseite 25–26 entschieden («wie gezeigt»). Admin-Bereich entfällt, Mitglied-Detailseite neu, Rechte je Adresse unverändert (Test `test_ux4_access_matrix.py`) | Nutzer |
+| 18.12.2026 | «Private Betragserinnerungen» entfernt: Abschnitt und Erkunden-Zeile auf dem Dashboard, eigene Seite (`/member/private-reminders` leitet aufs Dashboard weiter), Karte mit Ausblenden-Knopf und Hinweis «Dein Anteil … geht an …» für private Anteile am Event. «Letzter Anteil» zeigt immer den Betrag; Betrag und Empfänger stehen im Tab BillBro unter «Dein Anteil» | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |

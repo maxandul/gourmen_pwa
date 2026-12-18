@@ -105,7 +105,7 @@ anderen Ort · **Weglassen**.
 |---|---|---|---|
 | 15 | Link «Vereinskorrektur: Entwürfe ansehen» (Finanzrolle), ganz oben als Textlink | Verschieben nach «Weitere Aktionen» und in die Buchhaltung (offene Posten) | Verwaltungsaufgabe, nicht Teil der eigenen Abrechnung. |
 | 16 | Link «Meinen Zahlungs- und Rückzahlungsstand ansehen», ganz oben | Verschieben in den Block «Dein Anteil» | Gehört zur eigenen Zahlung. |
-| 17 | Private Betragserinnerungen, ganz oben | Verschieben in den Block «Dein Anteil» | Dito. |
+| 17 | Private Betragserinnerungen, ganz oben | ~~Verschieben in den Block «Dein Anteil»~~ **Weg (18.12.2026):** Karte mit Ausblenden-Knopf entfällt; «Jetzt zu tun: zahlen» nur noch für Vereinsanteile | Nutzerentscheid. Betrag und Empfänger («An») stehen im Block «Dein Anteil». |
 | 18 | Schrittleiste (Schätzrunde → Rechnung → Gesamtbetrag → Abgeschlossen) | Sofort | Bestätigt. |
 | 19 | Hinweissatz je Phase und Rolle | Sofort, ein Satz unter der Schrittleiste | Bestätigt. |
 | 20 | Zahlweg der Rechnung (Vereinskarte / auslegendes Mitglied), Formular für Organisation bereits in der Schätzrunde | Verschieben in den Organisatorschritt «Rechnung» | In der Schätzrunde noch nicht nötig. Mitglieder sehen den Empfänger im Block «Dein Anteil». |

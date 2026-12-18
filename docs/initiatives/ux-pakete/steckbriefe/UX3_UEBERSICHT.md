@@ -13,7 +13,9 @@ Teilnahmepunkte ab 2027: 3 Punkte. Branch `claude/ux3-dashboard-ggl`.
 | GGL mit Performance / Tabelle / Verlauf | `/ggl/` | 1 / Auswertung | [GGL](GGL.md) |
 
 Nicht in UX-3: «Private Betragserinnerungen» (`/member/private-reminders`, Ebene 2,
-unverändert).
+unverändert). **Nachtrag 18.12.2026:** nach dem Release von UX-3 auf Wunsch des
+Nutzers ganz entfernt (Dashboard, eigene Seite, Event); G5 und der dritte Punkt
+von G6 sind damit überholt, siehe [U3-01](../../app-audit/U3_01_PRIVATE_ERINNERUNG.md).
 
 ## Wertung (entschieden 18.12.2026, schon umgesetzt)
 
@@ -79,8 +81,8 @@ ohne Bedarf (A-016).
 | G2 | Hero für eine laufende Merch-Runde (Konzept 2.3)? | Nicht jetzt: Merch v1 kennt keine Bestellrunde, kommt mit UX-6 |
 | G3 | «Zu erledigen» ergänzen um **offenen Betrag** (statt eigenem Abschnitt «Offene Posten», Einzelposten aufklappbar darunter) und **Bewertung** des letzten Events; ohne Aufgaben «Alles erledigt.»? | Ja |
 | G4 | «Zur Info»: vier Kacheln bleiben; statt «TBD» kurze Sätze («Keines geplant», «Noch keiner», «Noch keine Punkte», «Noch keine Bestellung»); GGL «Rang 3 von 11 · 34 Punkte»; «Nächstes Event» am Eventtag das nächste nach heute? | Ja |
-| G5 | «Private Betragserinnerungen» nur zeigen, wenn es welche gibt; Link «Alle Erinnerungen» unter «Erkunden»? | Ja |
-| G6 | «Erkunden»: Merch, Statistik der Monatsessen, Private Erinnerungen | Ja |
+| G5 | «Private Betragserinnerungen» nur zeigen, wenn es welche gibt; Link «Alle Erinnerungen» unter «Erkunden»? | Ja (überholt 18.12.2026: entfernt) |
+| G6 | «Erkunden»: Merch, Statistik der Monatsessen, Private Erinnerungen | Ja (Private Erinnerungen überholt 18.12.2026: entfernt) |
 | G7 | GGL-Saison als sichtbares Auswahlfeld über den Tabs, wechselt sofort, gilt für alle Tabs (wie Jahr in der Event-Statistik)? | Ja |
 | G8 | Tab «Spielverlauf» heisst künftig «Verlauf»? | Ja |
 | G9 | Performance: vier Kacheln (Rang, Punkte, Ø Punkte, gewertet) und Geschichte «Du» / «Saison» mit Saisonrekorden? | Ja |
