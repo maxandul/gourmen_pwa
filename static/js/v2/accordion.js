@@ -108,3 +108,13 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = { Accordion, initAccordions };
 }
 
+
+// Sprung auf einen Aufklapper: <a href="#id"> mit <details id="id"> oeffnet ihn
+// (UX-3, Dashboard «Offener Betrag» -> «Offene Posten»).
+document.addEventListener('click', function (event) {
+  var link = event.target.closest && event.target.closest('a[href^="#"]');
+  if (!link) return;
+  var id = link.getAttribute('href').slice(1);
+  var target = id ? document.getElementById(id) : null;
+  if (target && target.tagName === 'DETAILS') target.open = true;
+});

@@ -264,6 +264,14 @@ def register_context_processors(app):
         return dict(retro_cleanup_progress={'total': 0, 'completed': 0, 'pending': 0})
     
     # Register custom Jinja2 filters
+    @app.template_filter('ggl_points')
+    def ggl_points(value):
+        """GGL-Punkte ohne «.0»: 57 bzw. 57.5 (halbe Punkte bei Gleichstand), None als «–»."""
+        if value is None:
+            return '–'
+        value = round(float(value), 1)
+        return str(int(value)) if value.is_integer() else f'{value:.1f}'
+
     @app.template_filter('cuisine_type_mapper')
     def cuisine_type_mapper(place_type):
         """Map Google Places types to readable cuisine descriptions"""

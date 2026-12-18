@@ -24,6 +24,7 @@ from backend.services.monatsessen_stats import get_monatsessen_statistics
 from backend.forms.rating import EventRatingForm
 from backend.forms.event import EventForm, apply_event_form
 from backend.services.event_organizer import EventOrganizerService, ORGANIZER_DECLINE_MESSAGE
+from backend.services.event_today import billbro_started, hero_context, today_bounds
 
 bp = Blueprint('events', __name__)
 
@@ -162,12 +163,6 @@ EVENT_TYPE_FILTER_CHOICES = [
 EVENTS_TABS = ('kommend', 'archiv', 'stats')
 
 
-def _today_bounds(now: datetime) -> tuple[datetime, datetime]:
-    """Ein Termin gilt als Tag (UX-2 F5): heute = ganzer Kalendertag."""
-    start = datetime.combine(now.date(), datetime.min.time())
-    return start, start + timedelta(days=1)
-
-
 @bp.route('/')
 @login_required
 def index():
@@ -180,26 +175,12 @@ def index():
         return redirect(url_for('events.index', **params))
 
     now = datetime.utcnow()
-    today_start, today_end = _today_bounds(now)
-
-    # Hero: alle sichtbaren Events von heute, unabhaengig von Tab und Filtern
-    today_events = (
-        Event.apply_audience_filter(
-            Event.query.filter(
-                Event.published == True,
-                Event.datum >= today_start,
-                Event.datum < today_end,
-            ),
-            current_user,
-        )
-        .order_by(Event.datum.asc())
-        .all()
-    )
+    today_start, today_end = today_bounds(now)
 
     context = {
         'active_tab': tab,
-        'today_events': today_events,
-        'billbro_started_ids': {e.id for e in today_events if billbro_started(e)},
+        # Hero: alle sichtbaren Events von heute, unabhaengig von Tab und Filtern
+        **hero_context(current_user, now),
         'can_create_event': AreaPermissionService.has_scope(current_user, 'travel_manage'),
         'event_type_choices': EVENT_TYPE_FILTER_CHOICES,
     }
@@ -519,19 +500,6 @@ def billbro_phase(event) -> int:
     if event.rechnungsbetrag_rappen is not None:
         return 4
     return 3
-
-
-def billbro_started(event) -> bool:
-    """BillBro hat wirklich begonnen: Runde geschlossen, Rechnung erfasst oder jemand
-    Anwesendes hat Ess-Typ oder Schaetzung angegeben. Einzige Definition, fuer die
-    Eventseite (Karte, Tab, Phase in der Statuszeile) und den Knopf «BillBro» der
-    «Heute»-Karte. Einen offiziellen Start gibt es nicht; darum steht nirgends
-    «BillBro läuft»."""
-    return bool(
-        event.billbro_closed or event.rechnungsbetrag_rappen is not None
-        or any(p.billbro_attending and (p.esstyp is not None or p.guess_bill_amount_rappen is not None)
-               for p in event.participations)
-    )
 
 
 def billbro_inputs_done(event, participation) -> bool:

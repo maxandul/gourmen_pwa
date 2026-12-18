@@ -150,7 +150,7 @@ def test_hidden_event_keeps_only_own_amount_and_generic_label(app,client,private
         event=db.session.get(Event,private_round[1]); event.audience=EventAudience.BOARD
         event.organisator_id=private_round[3]; event.restaurant='SECRET-BOARD-TITLE'; db.session.commit()
     response=client.get('/member/private-reminders')
-    assert response.status_code==200 and '84.00' in response.text and 'Geschuetztes Event' in response.text
+    assert response.status_code==200 and '84.00' in response.text and 'Geschütztes Event' in response.text
     assert 'SECRET-BOARD-TITLE' not in response.text and f'/events/{private_round[1]}' not in response.text
     assert toggle(client,private_round,token(app,private_round),return_to='event').location.endswith('/member/private-reminders')
 

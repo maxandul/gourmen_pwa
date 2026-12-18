@@ -173,7 +173,8 @@ def test_dashboard_rank_matches_table_on_tie(app, client, league):
     finally:
         template_rendered.disconnect(capture, app)
     assert response.status_code == 200
-    assert contexts[0]['ggl_stats']['rank'] == 1
+    assert contexts[0]['ggl_info']['rank'] == 1
+    assert 'Rang 1 von' in response.text
     assert GGLService.get_member_performance_view_context(member_id, SEASON)['rank'] == 1
 
 
