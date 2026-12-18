@@ -3,7 +3,7 @@
    billbro_correction.html (3 Schritte). #}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% set kinds = [('SPARSAM','Sparsam'),('NORMAL','Normal'),('ALLIN','All-In')] %}
-<form method="POST" class="form">
+<form method="POST" class="form flow">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="card">
         <div class="card__header"><h2 class="card__title">Beträge und Zahlweg</h2></div>
@@ -17,9 +17,9 @@
         </div>
     </div>
 
-    <div class="card">
-        <div class="card__header"><h2 class="card__title">Anwesenheit und Ess-Typen</h2></div>
-        <div class="card__body">
+    {# Grundsatz 19: Tabelle ohne Card, Abschnittstitel darueber. #}
+    <h2 class="flow__title">Anwesenheit und Ess-Typen</h2>
+    <div>
             <p class="text-secondary">Für Anwesende ist ein Ess-Typ nötig. Eine offene Antwort wird nicht als Absage gespeichert.</p>
             <div class="data-table-wrap">
                 <table class="data-table">
@@ -43,7 +43,6 @@
                     </tbody>
                 </table>
             </div>
-        </div>
     </div>
 
     <div class="card">

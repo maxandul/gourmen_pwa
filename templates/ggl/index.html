@@ -48,7 +48,7 @@
         </details>
       </div>
     </div>
-    <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Guessing League — Ansichten">
+    <div class="tabs tabs--panel tabs--flat" id="gourmen-tabs" aria-label="Guessing League — Ansichten">
       <nav class="tabs__nav" role="tablist">
         <a href="{{ url_for('ggl.index', tab='performance', season=selected_season, _anchor='gourmen-tabs') }}"
            data-force-navigation="true"
@@ -111,7 +111,7 @@
         <!-- Tab: Tabelle -->
         <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'tabelle' else '' }}" role="tabpanel">
           {% if season_ranking %}
-          <div class="data-table-scroll-outer">
+          <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
           <div class="table-responsive data-table-wrap data-table-scroll-inner">
             <table class="data-table ggl-ranking-table">
               <thead>

@@ -163,7 +163,7 @@
         </section>
         {% endfor %}
 
-        <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Events-Ansichten">
+        <div class="tabs tabs--panel tabs--flat" id="gourmen-tabs" aria-label="Events-Ansichten">
             <nav class="tabs__nav" role="tablist">
                 {% for key, icon, label in [('kommend', 'square-chevron-right', 'Kommend'), ('archiv', 'archive', 'Archiv'), ('stats', 'chart-column', 'Statistik')] %}
                 <a href="{{ url_for('events.index', tab=key) }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == key else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == key else 'false' }}">
@@ -319,13 +319,15 @@
                             {% if ms.record_max_tip %}<p class="number-story__fact">Das meiste Trinkgeld bekam {{ story(ms.record_max_tip.restaurant) }}: {{ story('CHF ' ~ '%.2f'|format(ms.record_max_tip.chf)) }}.</p>{% endif %}
                             {% set more = (1 if ms.record_best_rated and ms.record_worst_rated else 0) + (1 if ms.top_kueche else 0) %}
                             {% if more %}
+                            <div class="disclosure-group">
                             <details class="disclosure">
-                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Mehr Fakten ({{ more }})</summary>
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Mehr Fakten <span class="disclosure__count">{{ more }}</span></summary>
                                 <div class="disclosure__content">
                                     {% if ms.record_best_rated and ms.record_worst_rated %}<p class="number-story__fact">Am besten bewertet: {{ story(ms.record_best_rated.restaurant) }} mit {{ story('%.1f'|format(ms.record_best_rated.overall_avg) ~ ' von 5') }}, am schwächsten {{ story(ms.record_worst_rated.restaurant) }} mit {{ story('%.1f'|format(ms.record_worst_rated.overall_avg)) }}.</p>{% endif %}
                                     {% if ms.top_kueche %}<p class="number-story__fact">Am häufigsten gab es {{ story(ms.top_kueche) }}.</p>{% endif %}
                                 </div>
                             </details>
+                            </div>
                             {% endif %}
                         </div>
                         {% endif %}
@@ -374,7 +376,7 @@
                             <p class="chart-panel__meta">Bewertungen, {{ period }}, Rang nach Gesamt</p>
                         </div></div>
                         {% if ms.restaurant_ratings %}
-                        <div class="data-table-scroll-outer">
+                        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                             <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Restaurant-Bewertungen">
                                 <table class="data-table ranking data-table--sticky-start" data-sortable-table>
                                     <caption class="sr-only">Restaurant-Bewertungen, sortierbar</caption>

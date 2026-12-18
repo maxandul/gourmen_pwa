@@ -93,7 +93,7 @@
             </div>
         </div>
 
-        <div class="tabs tabs--panel" id="gourmen-tabs" aria-label="Buchhaltung — Ansichten">
+        <div class="tabs tabs--panel tabs--flat" id="gourmen-tabs" aria-label="Buchhaltung — Ansichten">
             <nav class="tabs__nav" role="tablist">
                 <a href="{{ url_for('accounting.index', year=fiscal_year.id, tab='uebersicht', _anchor='gourmen-tabs') }}"
                    class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'uebersicht' else '' }}"
@@ -254,7 +254,7 @@
                     {% endif %}
 
                     {% if bookings %}
-                    <div class="data-table-scroll-outer">
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Buchungsjournal">
                         <table class="data-table data-table--sticky-first">
                             <thead>
@@ -366,7 +366,7 @@
                     </div>
 
                     {% if receipts %}
-                    <div class="data-table-scroll-outer">
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Belege">
                         <table class="data-table data-table--sticky-first">
                             <thead>
@@ -477,7 +477,7 @@
                     {% endif %}
 
                     {% if bank_imports %}
-                    <div class="data-table-scroll-outer">
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Import-Historie">
                         <table class="data-table data-table--sticky-first">
                             <thead>
@@ -565,7 +565,7 @@
                     {% endif %}
 
                     {% if claims_overview %}
-                    <div class="data-table-scroll-outer">
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Offene Posten pro Mitglied">
                         <table class="data-table">
                             <thead>
@@ -649,7 +649,7 @@
                     {% set budget_editable = is_treasurer and fiscal_year.is_open %}
                     {% set budget_cols = 5 if budget_editable else 4 %}
                     {% if budget_groups %}
-                    <div class="data-table-scroll-outer">
+                    <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
                     <div class="table-responsive data-table-wrap data-table-scroll-inner" role="region" aria-label="Budget {{ fiscal_year.year }}">
                         <table class="data-table accounting-budget-table">
                             <thead>

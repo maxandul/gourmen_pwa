@@ -145,7 +145,7 @@
         {% endif %}
 
         {# ---------- Tabs ---------- #}
-        <div class="tabs tabs--panel{{ ' tabs--wizard' if wizard_active else '' }}" aria-label="Event">
+        <div class="tabs tabs--panel tabs--flat{{ ' tabs--wizard' if wizard_active else '' }}" aria-label="Event">
             <nav class="tabs__nav" role="tablist">
                 <a href="{{ url_for('events.detail', event_id=event.id, tab='info') }}" class="tabs__tab {{ 'tabs__tab--active' if active_tab == 'info' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'info' else 'false' }}">
                     {{ lucide_icon('file-text') }}
@@ -205,16 +205,21 @@
                         </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card__header"><h2 class="card__title">{{ lucide_icon('users') }}Teilnehmende</h2></div>
-                        <div class="card__body">
+                    {# Grundsatz 21: keine Card um Aufklapper; Gruppe mit Anzahl rechts, Personen als Zeilen. #}
+                    <section class="flow" aria-labelledby="participants-title">
+                        <h2 class="flow__title" id="participants-title">{{ lucide_icon('users') }}Teilnehmende</h2>
+                        <div class="disclosure-group">
                             {% for key, label, is_open in [('yes', 'Zugesagt', True), ('open', 'Offen', False), ('no', 'Abgesagt', False)] %}
                             {% set members = participant_groups[key] %}
                             <details class="disclosure"{% if is_open %} open{% endif %}>
-                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ label }} ({{ members|length }})</summary>
+                                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ label }} <span class="disclosure__count">{{ members|length }}</span></summary>
                                 <div class="disclosure__content">
                                     {% if members %}
-                                    <p>{% for m in members %}{% if m.id == current_user.id %}<strong>{{ m.display_spirit_rufname }} (du)</strong>{% else %}{{ m.display_spirit_rufname }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+                                    <ul class="person-list">
+                                        {% for m in members %}
+                                        <li class="person-list__item"><span class="person-list__body"><span class="person-list__name">{{ m.display_spirit_rufname }}</span></span>{% if m.id == current_user.id %}<span class="person-list__meta">du</span>{% endif %}</li>
+                                        {% endfor %}
+                                    </ul>
                                     {% else %}
                                     <p class="text-secondary">Niemand.</p>
                                     {% endif %}
@@ -222,7 +227,7 @@
                             </details>
                             {% endfor %}
                         </div>
-                    </div>
+                    </section>
                 </div>
 
             {% elif active_tab == 'billbro' %}
@@ -344,7 +349,11 @@
                             {% if has_own_billbro_claim %}
                             <p><a href="{{ url_for('billbro.correction_balances', event_id=event.id) }}">{{ lucide_icon('receipt') }}Zahlungs- und Rückzahlungsstand ansehen</a></p>
                             {% endif %}
-                            <details class="disclosure">
+                        </div>
+                    </div>
+                    {# Grundsatz 21: Erklaerung als Aufklapper unter der Card, nicht darin. #}
+                    <div class="disclosure-group">
+                    <details class="disclosure">
                                 <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}So setzt sich der Anteil zusammen</summary>
                                 <div class="disclosure__content">
                                     <dl class="summary-list">
@@ -357,16 +366,16 @@
                                     </dl>
                                 </div>
                             </details>
-                        </div>
                     </div>
                     {% for row in private_reminders %}{{ private_reminder(row, 'event') }}{% endfor %}
 
                     {% if event.supports_ggl and has_bill %}
                     {% set ranked = event.participations|selectattr('billbro_attending', 'equalto', True)|rejectattr('guess_bill_amount_rappen', 'equalto', none)|list|sort(attribute='diff_amount_rappen') %}
                     {% if ranked %}
-                    <section aria-labelledby="billbro-ranking-title" id="billbro-ranking">
-                        <h2 class="chart-panel__title" id="billbro-ranking-title">Schätzrangliste</h2>
-                        <div class="data-table-wrap">
+                    <section class="flow" aria-labelledby="billbro-ranking-title" id="billbro-ranking">
+                        <h2 class="flow__title" id="billbro-ranking-title">Schätzrangliste</h2>
+                        <div>
+                        <div class="data-table-wrap data-table-wrap--bleed">
                             <table class="data-table ranking">
                                 <caption class="sr-only">Schätzrangliste, Rechnung {{ em.chf(event.rechnungsbetrag_rappen) }} ohne Trinkgeld</caption>
                                 <thead><tr><th scope="col" class="ranking__rank">{{ lucide_icon('trophy', 'ranking__rank-icon') }}<span class="sr-only">Rang</span></th><th scope="col">Name</th><th scope="col" class="ranking__value">Schätzung</th><th scope="col" class="ranking__value">Daneben</th></tr></thead>
@@ -384,6 +393,7 @@
                             </table>
                         </div>
                         <p class="data-table-legend">Rechnung ohne Trinkgeld: {{ em.chf(event.rechnungsbetrag_rappen) }}</p>
+                        </div>
                     </section>
                     {% endif %}
                     {% endif %}
@@ -451,9 +461,10 @@
 
                     {% set others = event_ratings|rejectattr('participant_id', 'equalto', current_user.id)|list %}
                     {% if others %}
-                    <section aria-labelledby="ratings-others-title" id="event-ratings-all">
-                        <h2 class="chart-panel__title" id="ratings-others-title">Bewertungen der anderen ({{ others|length }})</h2>
-                        <div class="data-table-wrap">
+                    <section class="flow" aria-labelledby="ratings-others-title" id="event-ratings-all">
+                        <h2 class="flow__title" id="ratings-others-title">Bewertungen der anderen ({{ others|length }})</h2>
+                        <div>
+                        <div class="data-table-wrap data-table-wrap--bleed">
                             <table class="data-table ranking">
                                 <caption class="sr-only">Bewertungen der anderen</caption>
                                 <thead><tr><th scope="col">Name</th><th scope="col" class="ranking__value">Ges.</th><th scope="col" class="ranking__value">Essen</th><th scope="col" class="ranking__value">Getr.</th><th scope="col" class="ranking__value">Serv.</th></tr></thead>
@@ -471,6 +482,7 @@
                             </table>
                         </div>
                         <p class="data-table-legend">Ges. Gesamt · Getr. Getränke · Serv. Service</p>
+                        </div>
                         {% set highlights = others|selectattr('highlights')|list %}
                         {% if highlights %}
                         <div class="event-highlights">
@@ -511,8 +523,9 @@
         {% set can_delete = current_user.is_admin() and not (event.datum.date() < today_date) %}
         {% set more_count = [can_correct, can_drafts, can_delete]|select|list|length %}
         {% if more_count %}
+        <div class="disclosure-group">
         <details class="disclosure">
-            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen ({{ more_count }})</summary>
+            <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">{{ more_count }}</span></summary>
             <div class="disclosure__content">
                 <ul class="more-actions">
                     {% if can_correct %}
@@ -536,6 +549,7 @@
                 </ul>
             </div>
         </details>
+        </div>
         {% if can_delete %}
         {{ em.confirm_dialog('dialog-event-delete', 'Event löschen?', 'Das ' ~ em.title_label(event) ~ ' wird mit allen Antworten gelöscht. Das lässt sich nicht rückgängig machen.', url_for('events.delete', event_id=event.id), 'Event löschen', 'Nicht löschen') }}
         {% endif %}

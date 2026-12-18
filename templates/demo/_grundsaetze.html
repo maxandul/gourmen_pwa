@@ -1,7 +1,7 @@
 {# Musterseite Abschnitte 19-21 (entschieden 15.12.2026, Nachbesserung UX-2):
    Grundsaetze fuer Cards und Abstaende, Tabellen auf dem Handy, Aufklapper.
    Je Beispiel «heute» gegen die neue Regel; Beispieldaten erfunden.
-   Das Ausrollen auf die Seiten ist ein eigenes Paket. #}
+   Seit 17.12.2026 auf den Seiten ausgerollt; «Heute» zeigt den frueheren Stand. #}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 
 {% macro tabs_bar(flat) -%}
@@ -53,19 +53,19 @@
     <div class="alert alert--info" role="note">
         {{ lucide_icon('info', 'alert__icon') }}
         <div class="alert__content">
-            <p class="alert__title">Die Regel (gilt; die Seiten folgen in einem eigenen Paket)</p>
+            <p class="alert__title">Die Regel (gilt auf allen Seiten seit 17.12.2026)</p>
             <ul class="alert__message">
                 <li><strong>Eine Card</strong> fasst eine Einheit mit Titel zusammen, die man als Ganzes liest oder ausfüllt: eine Formulargruppe, eine Werteliste («Restaurant», «Dein Anteil»), «Deine Angaben».</li>
                 <li><strong>Keine Card</strong> um Tabellen, Listen, Ranglisten, Diagramme, Hinweise, Aufklapper oder einzelne Knöpfe. Die haben ihre eigene Fläche; darüber steht ein Abschnittstitel. Nie eine Card in einer Card.</li>
                 <li><strong>Tab-Inhalt ohne eigene Fläche:</strong> Er steht wie jede Seite direkt auf dem Hintergrund. Den aktiven Tab erkennt man an Linie und Farbe.</li>
                 <li><strong>Ein Abstand:</strong> Zwischen zwei Blöcken immer 24 px, innerhalb eines Blocks 16 px.</li>
-                <li><strong>Seitenrand auf dem Handy 16 px</strong> statt heute 32 px (Hauptbereich und Container rücken beide je 16 px ein). Gilt sinnvollerweise für alle Seiten auf einmal.</li>
+                <li><strong>Seitenrand auf dem Handy 16 px</strong> statt früher 32 px (nur noch der Hauptbereich rückt ein, der Container nicht mehr). Gilt für alle Seiten.</li>
             </ul>
         </div>
     </div>
     <div class="design-demo__variant">
         <div>
-            <p class="design-demo__state-label">Heute: Card in der Tab-Fläche, Tabelle in einer Card</p>
+            <p class="design-demo__state-label">Früher: Card in der Tab-Fläche, Tabelle in einer Card</p>
             <div class="design-demo__frame">
                 {% call tabs_bar(False) %}
                     {{ restaurant_card() }}
@@ -78,7 +78,7 @@
         </div>
         <div>
             <p class="design-demo__state-label">Neu: Tab ohne Fläche, Card nur für die Werteliste, Tabelle mit Titel, Seitenrand 16 px</p>
-            <div class="design-demo__frame design-demo__frame--edge">
+            <div class="design-demo__frame">
                 {% call tabs_bar(True) %}
                     {{ restaurant_card() }}
                     <h4 class="flow__title">{{ lucide_icon('receipt') }}Anteile</h4>
@@ -94,24 +94,24 @@
 {% macro tables_section() -%}
 <section class="design-demo__section" id="grundsatz-tabellen" aria-labelledby="demo-h-tabellen">
     <h2 class="design-demo__heading" id="demo-h-tabellen">20. Grundsatz: Tabellen auf dem Handy (entschieden 15.12.2026: A)</h2>
-    <p class="design-demo__lead">Auf dem Handy zählt jeder Zentimeter Breite. Heute beginnt jeder Inhalt 32 px vom Rand. Eine Tabelle in einer Card verliert links und rechts nochmals je 25 px, in einer Tab-Fläche je gut 40 px. Die Beispiele A und B zeigen schon den entschiedenen Seitenrand von 16 px. Am Computer bleibt die Tabelle immer eine Fläche mit Rahmen. Am besten auf dem Handy ansehen.</p>
+    <p class="design-demo__lead">Auf dem Handy zählt jeder Zentimeter Breite. Früher begann jeder Inhalt 32 px vom Rand; eine Tabelle in einer Card verlor links und rechts nochmals je 25 px, in einer Tab-Fläche je gut 40 px. Heute beträgt der Seitenrand 16 px. Am Computer bleibt die Tabelle immer eine Fläche mit Rahmen. Am besten auf dem Handy ansehen.</p>
     <div class="design-demo__variant">
         <div>
-            <p class="design-demo__state-label">Heute: Tabelle in einer Card</p>
+            <p class="design-demo__state-label">Früher: Tabelle in einer Card</p>
             <div class="design-demo__frame">
                 <div class="card"><div class="card__header"><h4 class="card__title">Anteile</h4></div><div class="card__body">{{ share_table() }}</div></div>
             </div>
         </div>
         <div>
             <p class="design-demo__state-label">A (entschieden): randlos bis an den Bildschirmrand</p>
-            <div class="design-demo__frame design-demo__frame--edge">
+            <div class="design-demo__frame">
                 <h4 class="flow__title">Anteile</h4>
                 {{ share_table(bleed=True) }}
             </div>
         </div>
         <div>
             <p class="design-demo__state-label">B (nicht gewählt): eigene Fläche in Inhaltsbreite, ohne Card</p>
-            <div class="design-demo__frame design-demo__frame--edge">
+            <div class="design-demo__frame">
                 <h4 class="flow__title">Anteile</h4>
                 {{ share_table() }}
             </div>
@@ -128,7 +128,7 @@
     <div class="alert alert--info" role="note">
         {{ lucide_icon('info', 'alert__icon') }}
         <div class="alert__content">
-            <p class="alert__title">Die Regel (gilt; die Seiten folgen in einem eigenen Paket)</p>
+            <p class="alert__title">Die Regel (gilt auf allen Seiten seit 17.12.2026)</p>
             <ul class="alert__message">
                 <li><strong>Wofür:</strong> Nebensachen, die man selten braucht: Details, Erklärungen, «Weitere Aktionen», ältere Einträge. Nie das, was der aktuelle Schritt braucht.</li>
                 <li><strong>Titel:</strong> was drin ist, die Anzahl rechts. Die ganze Zeile ist tippbar.</li>
@@ -140,7 +140,7 @@
     </div>
     <div class="design-demo__variant">
         <div>
-            <p class="design-demo__state-label">Heute (BillBro-Assistent): Personen als Text</p>
+            <p class="design-demo__state-label">Früher (BillBro-Assistent): Personen als Text</p>
             <div class="design-demo__frame">
                 <details class="disclosure" open>
                     <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Alle Angaben ansehen (3)</summary>

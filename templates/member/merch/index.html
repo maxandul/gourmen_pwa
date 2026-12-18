@@ -15,7 +15,7 @@
     
     {% set tab_param = request.args.get('tab', 'shop') %}
     <div class="page-content">
-        <div class="tabs tabs--panel">
+        <div class="tabs tabs--panel tabs--flat">
             <nav class="tabs__nav" role="tablist">
                 <a href="{{ url_for('member.merch', tab='shop') }}"
                    class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'shop' else '' }}"

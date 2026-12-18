@@ -124,7 +124,7 @@ def test_more_actions_are_named_plainly(app, client, round_data):
     url = f'/billbro/{round_data[1]}/accept_suggested_total'
     assert client.post(url, data={'gesamtbetrag_manual': '100.00'}).status_code == 302
     page = detail(client, round_data)
-    assert 'Abrechnung korrigieren' in page and 'Weitere Aktionen (1)' in page
+    assert 'Abrechnung korrigieren' in page and 'Weitere Aktionen <span class="disclosure__count">1</span>' in page
     assert 'Beträge, Zahlweg, Anwesenheit oder Ess-Typen ändern.</p>' in page
     assert 'Du siehst vor dem Speichern' not in page
     # Ohne Zahlungen und ohne Entwurf gibt es bei den Entwuerfen nichts zu sehen.
@@ -134,7 +134,7 @@ def test_more_actions_are_named_plainly(app, client, round_data):
         MemberClaim.query.filter_by(event_id=round_data[1]).first().paid_rappen = 100
         db.session.commit()
     page = detail(client, round_data)
-    assert 'Weitere Aktionen (2)' in page and 'Korrektur-Entwürfe ansehen' in page
+    assert 'Weitere Aktionen <span class="disclosure__count">2</span>' in page and 'Korrektur-Entwürfe ansehen' in page
     assert 'Vorbereitete Korrekturen, die die Finanzen noch bestätigen müssen.' in page
     assert 'Vereinskorrektur ansehen' not in page
 

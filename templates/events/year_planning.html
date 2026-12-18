@@ -46,7 +46,7 @@
         <form method="POST" action="{{ url_for('events.create_year_planning') }}" class="form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="year" value="{{ year }}">
-            <div class="data-table-wrap">
+            <div class="data-table-wrap data-table-wrap--bleed">
                 <table class="data-table year-planning-table">
                     <caption class="sr-only">Monatsessen {{ year }}: Datum, Organisation und Status</caption>
                     <thead><tr><th scope="col">Datum</th><th scope="col">Organisation</th><th scope="col">Status</th></tr></thead>

@@ -504,6 +504,16 @@
    RESPONSIVE
    ============================================ */
 
+/* Seitenrand auf dem Handy 16 px (Grundsatz 19, entschieden 15.12.2026):
+   Der Hauptbereich rueckt ein, der Container nicht nochmals. Randlose Tabellen
+   (.data-table-wrap--bleed) ziehen genau diese 16 px wieder heraus. */
+@media (max-width: 640px) {
+  .main-content .container {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 @media (min-width: 768px) {
   .main-content {
     padding-left: var(--space-6);
