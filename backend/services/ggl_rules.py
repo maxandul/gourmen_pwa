@@ -70,20 +70,47 @@ class GGLService:
         db.session.commit()
         return sorted((p for p in parts if p.rank is not None), key=lambda p: (p.rank, p.member_id))
 
+    @classmethod
+    def apply_type_change(cls, event, old_type):
+        """Typwechsel beim Bearbeiten (Entscheid 18.12.2026, A-040 und «2024 bleibt»).
+
+        Vom Monatsessen weg: GGL-Ergebnisse (Abweichung, Rang, Punkte) loeschen, die
+        Tipps bleiben. Zurueck zum Monatsessen mit erfasster Rechnung: Ergebnisse nach
+        der Fachregel neu berechnen. Ohne Commit; der Aufrufer speichert.
+        """
+        was_ggl = old_type in GGL_EVENT_TYPES
+        is_ggl = event.event_typ in GGL_EVENT_TYPES
+        if was_ggl == is_ggl:
+            return
+        parts = list(event.participations or [])
+        if not is_ggl:
+            for part in parts:
+                part.diff_amount_rappen = None
+                part.rank = None
+                part.points = None
+            return
+        if event.rechnungsbetrag_rappen:
+            projected = cls.project_points(parts, event.rechnungsbetrag_rappen, season=event.season)
+            for part in parts:
+                for field, value in projected[part.id].items():
+                    setattr(part, field, value)
+
     @staticmethod
     def scored_participations_query(season_year):
-        """Gemeinsamer Wertungsbestand aller GGL-Ansichten (Entscheid 18.12.2026, A-022/A-040).
+        """Gemeinsamer Wertungsbestand aller GGL-Ansichten (Entscheide 18.12.2026, A-022/A-040).
 
-        Es zaehlen nur Monatsessen mit erfasster Restaurantrechnung und nur Tipps
-        mit vergebenen Punkten. Ein zurueckgesetztes oder spaeter zu einem anderen
-        Typ umgestelltes Event zaehlt nicht mehr; gespeicherte Werte bleiben, wie sie sind.
+        Es zaehlen abgerechnete Events (Restaurantrechnung erfasst) und nur Tipps mit
+        vergebenen Punkten. Kein Filter nach Typ beim Lesen: abgeschlossene Saisons
+        bleiben, wie sie waren («2024 bleibt», auch der Ausflug vom 12.10.2024). Neue
+        Punkte vergibt die App nur fuer Monatsessen; wird ein Event spaeter zu einem
+        anderen Typ umgestellt, loescht ``apply_type_change`` seine Punkte. Ein
+        zurueckgesetztes Event zaehlt nicht mehr (Punkte geloescht, A-022).
         """
         return (
             db.session.query(Participation)
             .join(Event, Participation.event_id == Event.id)
             .filter(
                 Event.season == season_year,
-                Event.event_typ.in_(GGL_EVENT_TYPES),
                 Event.rechnungsbetrag_rappen.isnot(None),
                 Participation.billbro_attending.is_(True),
                 Participation.guess_bill_amount_rappen.isnot(None),

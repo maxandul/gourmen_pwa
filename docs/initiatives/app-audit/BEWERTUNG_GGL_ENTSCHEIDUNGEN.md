@@ -97,10 +97,20 @@ Teilnahme bleibt ein davon getrenntes Schreibkriterium.
 - **A-021 exakter Tipp:** Seit 12.12.2026 (U2-17b2, `GGLService.project_points`)
   korrekt. Monatsessen vor dem 12.12. werden **nicht** neu gerechnet («alte Werte
   lassen»), auch keine nachträgliche Prüfung.
-- **A-022 und A-040 (Typwechsel):** Es zählen nur Monatsessen mit erfasster
-  Rechnung und Tipps mit Punkten, in allen Ansichten gleich.
-  «BillBro zurücksetzen» löscht auch die Punkte. Kein Sperren des Typwechsels.
-  Keine Migration, keine Datenänderung.
+- **A-022 und A-040 (Typwechsel):** Es zählen Events mit erfasster Rechnung und
+  Tipps mit Punkten, in allen Ansichten gleich. «BillBro zurücksetzen» löscht auch
+  die Punkte. Kein Sperren des Typwechsels. Keine Migration, keine Datenänderung.
+- **«2024 bleibt» (Nutzerentscheid 18.12.2026, nach Prüfung der Leitstelle gegen
+  Production):** Der erste Stand filterte beim Lesen nach Typ «Monatsessen». Damit
+  wäre der abgerechnete Ausflug vom 12.10.2024 (8 gewertete Tipps) aus der Saison
+  2024 gefallen; Rang 1 und 2 hätten getauscht. Entscheid: abgeschlossene Saisons
+  bleiben, wie sie waren. Umsetzung: kein Typfilter beim Lesen; stattdessen löscht
+  das Umstellen eines Monatsessens auf einen anderen Typ dessen Abweichungen, Ränge
+  und Punkte (Tipps bleiben), zurück zum Monatsessen wird neu gerechnet
+  (`GGLService.apply_type_change` aus `apply_event_form`). Gewählt, weil es nur
+  künftige Bearbeitungen betrifft und gespeicherte Ergebnisse unangetastet lässt;
+  eine Saisongrenze für den Typfilter hätte einen willkürlichen Stichtag gebraucht.
+  Ergebnis: alle Saisons wie auf master, 2026 unverändert.
 - **A-032 Gleichstand:** Regel der Tabelle gilt überall (Punkte, dann Schnitt pro
   Event; gleicher Rang nur bei beidem gleich). Dashboard übernimmt den Tabellenrang.
 - **A-040 Ausgetretene:** Tabelle zeigt alle mit Punkten in der Saison (auch

@@ -17,18 +17,20 @@ unverändert).
 
 ## Wertung (entschieden 18.12.2026, schon umgesetzt)
 
-Ein gemeinsamer Bestand für Tabelle, Performance, Verlauf und Dashboard: nur
-Monatsessen mit erfasster Rechnung; «BillBro zurücksetzen» löscht auch die Punkte;
+Ein gemeinsamer Bestand für Tabelle, Performance, Verlauf und Dashboard: abgerechnete
+Events mit Punkten, ohne Typfilter beim Lesen («2024 bleibt», Nutzerentscheid 18.12.2026);
+das Umstellen eines Monatsessens auf einen anderen Typ löscht dessen Punkte;
+«BillBro zurücksetzen» löscht auch die Punkte;
 Gleichstand wie bisher in der Tabelle (Punkte, dann Schnitt), das Dashboard übernimmt
 diesen Rang; Ausgetretene mit Punkten bleiben in der Tabelle; exakter Tipp seit
 12.12. korrekt, ältere Events bleiben. Keine Migration. Commit `cf22df7`,
 Regeln in `docs/DOMAIN.md`.
 
 **Was Mitglieder merken:** Das Dashboard zeigt bei Gleichstand denselben Rang wie die
-Tabelle. Ein ausgetretenes Mitglied mit Punkten in der Saison steht wieder in der
-Tabelle; wer hinter ihm liegt, rückt einen Rang nach hinten. Die übrigen Werte
-ändern sich nur, falls 2026 ein Event zurückgesetzt und nie neu abgerechnet oder vom
-Monatsessen zu einem anderen Typ umgestellt wurde.
+Tabelle. Laut lesender Prüfung der Leitstelle gegen Production (18.12.2026) sind alle
+Saisontabellen danach gleich wie heute: Es gibt keine zurückgesetzten Events mit
+Punkten, das ausgetretene Mitglied hat keine Punkte, und der abgerechnete Ausflug vom
+12.10.2024 zählt weiter zur Saison 2024.
 
 **Teilnahmepunkte (Entscheid 18.12.2026):** Ab Saison 2027 erhält jeder gewertete Tipp
 zusätzlich zu den Platzpunkten fix **3 Punkte**, damit kleine Runden nicht viel weniger
@@ -107,8 +109,8 @@ ohne Bedarf (A-016).
   sortierbare Rangliste, Punkte ohne «.0», Mitglieder ohne Punkte am Ende mit «–»;
   Verlauf mit «Punkte im Verlauf» (Linie, Werte als Tabelle) und «Ø daneben je
   Schätzung» (Balken), ohne Vollbild.
-- **Ränge 2026** ändern sich nur, wo die neue Wertung greift (Ausgetretene mit Punkten
-  stehen wieder in der Tabelle; zurückgesetzte oder umgestellte Events zählen nicht
-  mehr). Teilnahmepunkte gelten erst ab Saison 2027.
+- **Ränge** bleiben in allen Saisons wie heute (Prüfung der Leitstelle gegen
+  Production); nur das Dashboard zeigt bei Gleichstand jetzt den Tabellenrang.
+  Teilnahmepunkte gelten erst ab Saison 2027.
 - Bewusst offen: Vergleichsperson im Verlauf (G12), Merch-Hero (G2, mit UX-6),
   Diagrammbibliothek lokal ausliefern (G13).

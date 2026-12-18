@@ -136,13 +136,19 @@ Eine Saison entspricht einem Kalenderjahr (`Event.season` = Jahr aus `datum`). S
 
 ### Was zählt (Entscheide 18.12.2026, UX-3)
 
-Alle GGL-Ansichten (Tabelle, Performance, Spielverlauf, Dashboard) lesen denselben
+Alle GGL-Ansichten (Tabelle, Performance, Verlauf, Dashboard) lesen denselben
 Bestand: `GGLService.scored_participations_query`.
 
-- **Nur abgerechnete Monatsessen:** Es zählen Tipps mit vergebenen Punkten an
-  Monatsessen mit erfasster Restaurantrechnung. «BillBro zurücksetzen» löscht
-  Rechnung, Abweichungen, Ränge **und Punkte**; ein später zu Ausflug oder Sitzung
-  umgestelltes Event fällt aus der Wertung (gespeicherte Werte bleiben unverändert).
+- **Nur abgerechnete Events mit Punkten:** Es zählen Tipps mit vergebenen Punkten an
+  Events mit erfasster Restaurantrechnung. Neue Punkte vergibt die App nur für
+  Monatsessen. Beim Lesen wird **nicht** nach Typ gefiltert: abgeschlossene Saisons
+  bleiben, wie sie waren (Nutzerentscheid 18.12.2026 «2024 bleibt»; der abgerechnete
+  Ausflug vom 12.10.2024 zählt weiter zur Saison 2024).
+- **Zurücksetzen und Typwechsel:** «BillBro zurücksetzen» löscht Rechnung,
+  Abweichungen, Ränge **und Punkte**. Wird ein Monatsessen beim Bearbeiten zu einem
+  anderen Typ umgestellt, löscht die App Abweichungen, Ränge und Punkte (die Tipps
+  bleiben; `GGLService.apply_type_change`); das Event fällt damit aus der Wertung.
+  Zurück zum Monatsessen mit erfasster Rechnung rechnet sie nach der Fachregel neu.
 - **Saisonrang:** Punkte absteigend; bei gleichen Punkten entscheidet der Schnitt
   pro gewertetem Event. Gleicher Rang nur bei gleichen Punkten und gleichem Schnitt
   (danach Lücke: 1, 1, 3). Das Dashboard zeigt denselben Rang wie die Tabelle

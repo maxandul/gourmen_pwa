@@ -2,16 +2,20 @@
 
 - A-021: exakter Tipp gewinnt (Regression der Korrektur vom 12.12.2026).
 - A-022: «BillBro zuruecksetzen» loescht auch die Punkte; ohne Rechnung zaehlt nichts.
-- A-040: nur Monatsessen zaehlen; Ausgetretene mit Punkten bleiben in Tabelle und Rennen.
+- A-040: Umstellen vom Monatsessen loescht die Punkte; Ausgetretene mit Punkten bleiben in
+  Tabelle und Rennen. «2024 bleibt»: abgerechnete Events mit gespeicherten Punkten zaehlen
+  unabhaengig vom Typ.
 - A-032: Dashboard zeigt denselben Rang wie die Tabelle; Gleichstand = gleiche Punkte
   und gleicher Schnitt, sonst entscheidet der Schnitt.
 """
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from flask import template_rendered
 
 from backend.extensions import db
+from backend.forms.event import apply_event_form
 from backend.models.event import Event, EventType
 from backend.models.member import Member
 from backend.models.participation import Esstyp, Participation
@@ -92,13 +96,26 @@ def test_stale_points_without_invoice_do_not_count(app, league):
     assert GGLService.get_season_progression_data(SEASON)['events'] == []
 
 
+def _edit_type(event, new_type):
+    """Typ wie im Formular «Event bearbeiten» umstellen (apply_event_form)."""
+    field = lambda value: SimpleNamespace(data=value)
+    form = SimpleNamespace(
+        datum=field(event.datum.date()), beginn=field(event.beginn), event_typ=field(new_type.value),
+        audience=field(None), organisator_id=field(event.organisator_id), allow_ratings=field(True),
+        restaurant=field(event.restaurant), kueche=field(None), website=field(None), notizen=field(None),
+        place_id=field(None), place_name=field(None), place_address=field(None),
+    )
+    apply_event_form(event, form, keep_time=event.datum.time())
+    db.session.commit()
+
+
 def test_event_changed_to_other_type_drops_out_of_all_views(app, league):
     a, b, c = league
     _scored_event(a, {a: 10000, b: 10100, c: 10200}, month=2)
     changed = _scored_event(a, {a: 10200, b: 10000, c: 10100}, month=3)
-    changed.event_typ = EventType.AUSFLUG
-    db.session.commit()
+    _edit_type(changed, EventType.AUSFLUG)
 
+    assert all(p.points is None and p.guess_bill_amount_rappen is not None for p in changed.participations)
     ranking = _ranking()
     assert [ranking[m.id]['total_points'] for m in (a, b, c)] == [3, 2, 1]
     assert GGLService.get_member_season_stats(b.id, SEASON)['participation_count'] == 1
@@ -106,6 +123,45 @@ def test_event_changed_to_other_type_drops_out_of_all_views(app, league):
     assert [e.id for e in progression['events']] != [] and changed not in progression['events']
     assert progression['progression_data'][a.id]['cumulative_points'] == [3]
     assert GGLService.get_member_rank(b.id, SEASON) == 2
+
+    # Zurueck zum Monatsessen: Ergebnisse werden nach der Fachregel neu berechnet.
+    _edit_type(changed, EventType.MONATSESSEN)
+    assert sorted(p.points for p in changed.participations) == [1, 2, 3]
+    assert [_ranking()[m.id]['total_points'] for m in (a, b, c)] == [4, 5, 3]
+
+
+def test_settled_non_monatsessen_in_closed_season_still_counts(app, client, league, monkeypatch):
+    """«2024 bleibt» (Nutzerentscheid 18.12.2026): ein abgerechneter Ausflug mit
+    gespeicherten Punkten (wie Event 63 vom 12.10.2024) zaehlt in Tabelle,
+    Performance, Verlauf und Dashboard weiter."""
+    a, b, c = league
+    old = 2024
+    trip = Event(organisator_id=a.id, datum=datetime(old, 10, 12, 12, 0), event_typ=EventType.AUSFLUG,
+                 season=old, restaurant='Ausflug alt', published=True, rechnungsbetrag_rappen=10000)
+    db.session.add(trip)
+    db.session.flush()
+    for member, guess in ((a, 10300), (b, 10000), (c, 10100)):
+        db.session.add(Participation(member_id=member.id, event_id=trip.id, teilnahme=True,
+                                     esstyp=Esstyp.NORMAL, guess_bill_amount_rappen=guess))
+    db.session.flush()
+    GGLService.calculate_event_points(trip.id)  # damals vergebene Punkte: Beat 3, Cora 2, Anna 1
+
+    ranking = _ranking(old)
+    assert [ranking[m.id]['total_points'] for m in (a, b, c)] == [1, 3, 2]
+    assert ranking[b.id]['rank'] == 1
+    assert GGLService.get_member_performance_view_context(b.id, old)['rank'] == 1
+    progression = GGLService.get_season_progression_data(old)
+    assert progression['events'] == [trip]
+    assert progression['progression_data'][b.id]['cumulative_points'] == [3]
+
+    monkeypatch.setattr(GGLService, 'get_current_season', staticmethod(lambda: old))
+    with client.session_transaction() as state:
+        state['_user_id'] = auth_id(client, b.id)
+        state['_fresh'] = True
+    assert 'Rang 1 von' in client.get('/dashboard/').text
+    table = client.get(f'/ggl/?tab=tabelle&season={old}').text
+    assert 'ranking__row--self' in table
+    assert 'Ausflug alt' in client.get(f'/ggl/?tab=verlauf&season={old}').text
 
 
 def test_inactive_member_with_points_stays_in_table_and_race(app, league):
