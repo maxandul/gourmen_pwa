@@ -201,6 +201,61 @@ M14 ist mit der Wahl von C beantwortet (Umbau jetzt, nicht warten). Nächster
 Schritt sind die Seitensteckbriefe für UX-6a mit dem genauen Datenmodell,
 das vor jeder Migration nochmals vorgelegt wird.
 
+## UX-6a: Steckbriefe (Entwurf zur Bestätigung, 20.12.2026)
+
+| Seite | Adresse | Ebene / Seitentyp | Steckbrief |
+|---|---|---|---|
+| Datenmodell, Schritte, Beträge, Buchhaltung, Migration | – | – | [MERCH_DATENMODELL](MERCH_DATENMODELL.md) |
+| Merch, Runde, frühere Bestellung; Dashboard und Hub | `/member/merch`, `/member/merch/rounds/<id>`, `/member/merch/order/<id>` | 2 Liste, 3 Detail mit Formular | [MERCH_MITGLIED](MERCH_MITGLIED.md) |
+| Merch-Verwaltung, Runde, Runde vorbereiten, Preise festlegen, Sortiment, frühere Bestellung | `/admin/merch…` | 2 Arbeitsbereich, 3 Detail mit Schrittleiste, 4 Formular | [MERCH_VERWALTUNG](MERCH_VERWALTUNG.md) |
+
+**Was Mitglieder merken:** Bestellt wird nur noch, wenn eine Runde offen ist,
+mit Hinweis auf dem Dashboard. Jede Ausführung steht mit vorläufigem Preis
+da; man sieht Zuschuss und Eigenanteil, prüft und reicht verbindlich ein. Bis
+zum Schliessen kann man ändern oder stornieren. Danach zeigt die Runde den
+definitiven Betrag; bezahlt wird wie die anderen Vereinsposten. Die alten
+Bestellungen stehen unter «Frühere Bestellungen».
+
+**Was die Merch-Verwaltung merkt:** Statt Einzelbestellungen mit Status führt
+sie Runden in acht Schritten, je mit einem Satz «Jetzt zu tun» und einem
+Knopf. Sammelliste je Runde, Preise festlegen mit Vorschau, Beleg geht in die
+Buchhaltung, Übergabe je Person. Kein «Gewinn» und kein Mitgliederpreis mehr
+im Sortiment.
+
+**Migration:** ja, eine (vier neue Tabellen, zwei neue leere Spalten,
+Audit-Aktionen); fasst keine bestehenden Daten an. Details im Datenmodell.
+
+**Rechte:** unverändert (`merch_manage` für die Verwaltung, alle Mitglieder
+für den Shop); neue Adressen mit derselben Prüfung wie die heutigen.
+
+### Neue Bausteine für die Musterseite (vor der Umsetzung)
+
+| Baustein | Warum neu |
+|---|---|
+| Schrittleiste mit acht Schritten, Handy mit aufklappbarer Übersicht | `.stepper` ist bisher für 3–5 Schritte entschieden |
+| Bestellformular: Ausführungen als Zeilen mit Mengenfeld, Betrag mit Zuschuss und Eigenanteil (vorläufig/definitiv) | gibt es noch nicht |
+| Personenzeile mit Übergabe (Knopf, Rücknahme) und Zahlungsstand | Personenzeile ist entschieden, die zwei getrennten Zustände nicht |
+| Vorschau Preisfestlegung: je Person vorläufig → definitiv | ähnlich BillBro-Korrektur, mit Zuschuss |
+
+### Fragen zu den Steckbriefen
+
+Du antwortest nur, wo du anders willst.
+
+| # | Frage | Empfehlung |
+|---|---|---|
+| N1 | Bestellformular: jede Ausführung als eigene Zeile mit Mengenfeld (statt heute Farbe wählen → Grösse wählen → Anzahl, «Weitere Variante hinzufügen»). Bei vielen Ausführungen je Artikel ein Aufklapper. | Ja |
+| N2 | Vor dem Einreichen eine **Prüfseite** (Positionen, Beträge, Satz zur Verbindlichkeit), erst dann «Bestellung verbindlich einreichen». | Ja |
+| N3 | Im Sortiment entfallen **Mitgliederpreis**, **Gewinn** und das tote Feld **Bild-URL**; Runden rechnen mit dem Einkaufspreis. Beim Speichern eines Artikels wird der Mitgliederpreis intern gleich dem Einkaufspreis gesetzt; gespeicherte Werte der alten Bestellungen bleiben. | Ja |
+| N4 | Ändern einer Runde: Angebot nur im Entwurf; Frist und Beschreibung bis zur Lieferantenbestellung; **Zuschuss bis zur Preisfestlegung** (die Beträge der Mitglieder rechnen sich dann neu, vorläufig). | Ja |
+| N5 | Schritt «Beleg» lässt sich auch **ohne Datei** abschliessen («Weiter ohne Beleg»), weil eine fehlende Belegdatei nach B01 nichts blockiert. | Ja |
+| N6 | Ist die Rechnung höher als die Summe der effektiven Preise (z.B. Versand), trägt der **Verein** die Differenz; sie wird angezeigt, nicht auf Mitglieder verteilt. | Ja |
+| N7 | «Übergeben» je Person ohne Dialog, mit «Rücknahme», solange die Runde nicht abgeschlossen ist. | Ja |
+| N8 | Dashboard: **Hero** «Merch-Runde … · bestellen bis …» mit «Zum Shop», solange offen und noch nicht eingereicht; Kachel «Merch» zeigt den Stand der jüngsten Rundenbestellung. | Ja |
+| N9 | Beim Öffnen einer Runde **eine Push-Mitteilung** an alle Mitglieder mit Push («Merch-Runde Winter 2027 offen, bestellen bis 15.01.»). Keine weiteren Mitteilungen in UX-6a. | Ja |
+| N10 | Mitglied: alte Bestellungen im Aufklapper «Frühere Bestellungen»; eigene Detailseite statt Weiterleitung. | Ja |
+| N11 | Runde der Verwaltung: Schrittleiste mit acht Schritten, «Jetzt zu tun» mit einem Knopf, Kennzahlen, Bestellungen als Personenzeilen (Musterseite zuerst). | Ja |
+| N12 | In Schritt 2 zeigt die Runde auch, **wer noch nicht bestellt hat** («5 Mitglieder ohne Bestellung», aufklappbar mit Namen), damit die Verwaltung erinnern kann. | Ja |
+
 ## Offene Fragen F7 (fachlich)
 
 | # | Frage | Empfehlung |
