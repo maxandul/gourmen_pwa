@@ -100,6 +100,8 @@ def index():
     from backend.models.merch_round import MerchRound, MerchRoundStatus as RS
     from backend.services.merch_rounds import MerchRoundService
     open_round = MerchRoundService.open_round()
+    own = MerchRoundService.order_of(open_round, current_user) if open_round else None
+    merch_to_order = open_round is not None and (own is None or not own.is_active)
     # Verwaltung: laufende Runde (geoeffnet bis Verteilung), Anzeige wie Schritt
     running_round = None
     if can_manage_merch:
@@ -109,7 +111,7 @@ def index():
                            can_manage_merch=can_manage_merch,
                            can_read_accounting=AreaPermissionService.has_scope(current_user, 'accounting_read'),
                            drive_tasks_count=drive_tasks_count,
-                           open_round=open_round, running_round=running_round,
+                           open_round=open_round, merch_to_order=merch_to_order, running_round=running_round,
                            running_round_step=MerchRoundService.step(running_round) if running_round else None)
 
 

@@ -75,7 +75,7 @@
             <dt>Zuschuss Verein</dt><dd>CHF {{ chf(goods - preview.totals[1]) }}</dd>
             {% if preview.invoice is not none %}
             <dt>Rechnung Lieferant</dt><dd>CHF {{ chf(preview.invoice) }}</dd>
-            <dt class="summary-list__total">Differenz, trägt der Verein</dt><dd class="summary-list__total">{{ delta(preview.invoice - goods) }}</dd>
+            <dt class="summary-list__total">Differenz, trägt der Verein</dt><dd class="summary-list__total">CHF {{ delta(preview.invoice - goods) }}</dd>
             {% endif %}
         </dl>
 

@@ -23,51 +23,56 @@
         <form method="POST" class="form flow" novalidate data-once>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% set locked_text = rnd and rnd.status.value == 'BESTELLT' %}
-            <fieldset class="flow"{% if locked_text %} disabled{% endif %}>
-                <legend class="flow__title">Runde</legend>
+            <section class="card">
+                <div class="card__header"><h2 class="card__title">Runde</h2></div>
+                <div class="card__body">
                 <div class="form-field">
                     <label for="round-title" class="form-field__label">Titel <span class="form-field__required" aria-hidden="true">*</span></label>
-                    <input id="round-title" name="title" class="form-field__input" maxlength="120" required value="{{ values.title }}"{{ invalid('title') }}>
+                    <input id="round-title" name="title" class="form-field__input" maxlength="120" required value="{{ values.title }}"{{ invalid('title') }}{{ ' disabled' if locked_text }}>
                     {{ field_error('title') }}
                     <span class="form-field__hint">Zum Beispiel «Winter 2027». So sehen es die Mitglieder.</span>
                 </div>
                 <div class="form-field">
                     <label for="round-description" class="form-field__label">Beschreibung</label>
-                    <textarea id="round-description" name="description" class="form-field__textarea" rows="3" maxlength="2000"{{ invalid('description') }}>{{ values.description }}</textarea>
+                    <textarea id="round-description" name="description" class="form-field__textarea" rows="3" maxlength="2000"{{ invalid('description') }}{{ ' disabled' if locked_text }}>{{ values.description }}</textarea>
                     {{ field_error('description') }}
                 </div>
                 <div class="form-row">
                     <div class="form-field">
                         <label for="round-supplier" class="form-field__label">Lieferant</label>
-                        <input id="round-supplier" name="supplier" class="form-field__input" maxlength="120" value="{{ values.supplier }}"{{ invalid('supplier') }}>
+                        <input id="round-supplier" name="supplier" class="form-field__input" maxlength="120" value="{{ values.supplier }}"{{ invalid('supplier') }}{{ ' disabled' if locked_text }}>
                         {{ field_error('supplier') }}
                     </div>
                     <div class="form-field">
                         <label for="round-deadline" class="form-field__label">Bestellen bis</label>
-                        <input id="round-deadline" name="deadline" type="date" class="form-field__input" value="{{ values.deadline }}"{{ invalid('deadline') }}>
+                        <input id="round-deadline" name="deadline" type="date" class="form-field__input" value="{{ values.deadline }}"{{ invalid('deadline') }}{{ ' disabled' if locked_text }}>
                         {{ field_error('deadline') }}
                         <span class="form-field__hint">Nur Anzeige. Die Runde schliesst du selbst.</span>
                     </div>
                 </div>
-            </fieldset>
+                {% if locked_text %}<p class="text-secondary">Seit der Lieferantenbestellung lässt sich nur noch der Zuschuss ändern.</p>{% endif %}
+                </div>
+            </section>
             {% if locked_text %}
-            {# disabled-Felder werden nicht gesendet: Werte unveraendert mitgeben #}
+            {# gesperrte Felder werden nicht gesendet: Titel fuer die Pruefung mitgeben #}
             <input type="hidden" name="title" value="{{ values.title }}">
             {% endif %}
 
-            <fieldset class="flow">
-                <legend class="flow__title">Geld</legend>
+            <section class="card">
+                <div class="card__header"><h2 class="card__title">Geld</h2></div>
+                <div class="card__body">
                 <div class="form-field">
                     <label for="round-subsidy" class="form-field__label">Zuschuss je Mitglied (CHF) <span class="form-field__required" aria-hidden="true">*</span></label>
                     <input id="round-subsidy" name="subsidy" inputmode="decimal" class="form-field__input" required value="{{ values.subsidy }}"{{ invalid('subsidy') }}>
                     {{ field_error('subsidy') }}
                     <span class="form-field__hint">Höchstens der Warenwert einer Bestellung; wird nicht ausbezahlt. 0 ist erlaubt.{% if rnd and rnd.status.value != 'ENTWURF' %} Eine Änderung rechnet die vorläufigen Anteile neu.{% endif %}</span>
                 </div>
-            </fieldset>
+            </section>
 
             {% if not rnd or rnd.status.value == 'ENTWURF' %}
-            <fieldset class="flow">
-                <legend class="flow__title">Angebot</legend>
+            <section class="card">
+                <div class="card__header"><h2 class="card__title">Angebot</h2></div>
+                <div class="card__body flow">
                 {{ field_error('variant_ids') }}
                 {% if catalogue %}
                 <div class="disclosure-group">
@@ -90,7 +95,8 @@
                 {% else %}
                 <p class="text-secondary">Im Sortiment ist kein aktiver Artikel. Zuerst unter «Sortiment» einen Artikel erfassen.</p>
                 {% endif %}
-            </fieldset>
+                </div>
+            </section>
             {% endif %}
 
             <div class="form-actions">
