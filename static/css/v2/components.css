@@ -6136,3 +6136,9 @@ button.item-list__link {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Hauptaktion im Seitenkopf als Formular (POST, z.B. «Beleg erledigt»): das Formular
+   selbst nimmt keinen Platz ein, der Knopf verhaelt sich wie ein Link-Knopf. */
+.page-header__actions > form {
+  display: contents;
+}

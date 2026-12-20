@@ -1,163 +1,69 @@
 {% extends "base.html" %}
+{# Artikel im Sortiment (UX-6a, Steckbrief MERCH_VERWALTUNG 6). Runden rechnen mit dem
+   Einkaufspreis; kein Mitgliederpreis, kein Gewinn, keine Bild-URL (N3, M13). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'accounting/_macros.html' import chf %}
 
-{% block title %}{{ article.name }} - Details - Gourmen{% endblock %}
+{% block title %}{{ article.name }} - Merch-Verwaltung - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
     {% set _page_title %}{{ article.name }}{% endset %}
-    {% call page_header(_page_title, icon='package', back_url=url_for('admin.merch', tab='articles'), back_label='Zurück zu Merch-Verwaltung') %}
-        {% if can_manage_merch %}
-        <a href="{{ url_for('admin.create_merch_variant', article_id=article.id) }}" class="btn btn--primary">
-            {{ lucide_icon('plus') }}
-            Neue Variante
-        </a>
-        <a href="{{ url_for('admin.edit_merch_article', article_id=article.id) }}" class="btn btn--outline">
-            {{ lucide_icon('pencil') }}
-            Artikel bearbeiten
-        </a>
-        {% endif %}
+    {% call page_header(_page_title, icon='package', back_url=url_for('admin.merch', tab='sortiment'), back_label='Zur Merch-Verwaltung', status='Aktiv' if article.is_active else 'Inaktiv') %}
+        <a href="{{ url_for('admin.edit_merch_article', article_id=article.id) }}" class="btn btn--outline">{{ lucide_icon('pencil') }}<span>Artikel bearbeiten</span></a>
     {% endcall %}
-    
-    <div class="page-content">
-        <!-- Artikel-Informationen -->
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">Artikel-Informationen</h2>
-                <div class="card__actions">
-                    {% if article.is_active %}
-                        <span class="chip chip--info">Aktiv</span>
-                    {% else %}
-                        <span class="chip chip--warning">Inaktiv</span>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Name</span>
-                    <span class="info-row__value">{{ article.name }}</span>
-                    </div>
-                <div class="info-row">
-                    <span class="info-row__label">Beschreibung</span>
-                    <span class="info-row__value">{{ article.description or 'Keine Beschreibung' }}</span>
-                    </div>
-                <div class="info-row">
-                    <span class="info-row__label">Basis-Lieferantenpreis</span>
-                    <span class="info-row__value">{{ "%.2f"|format(article.base_supplier_price_chf) }} CHF</span>
-                    </div>
-                <div class="info-row">
-                    <span class="info-row__label">Basis-Mitgliederpreis</span>
-                    <span class="info-row__value">{{ "%.2f"|format(article.base_member_price_chf) }} CHF</span>
-                    </div>
-                <div class="info-row">
-                    <span class="info-row__label">Basis-Gewinn</span>
-                    <span class="info-row__value">{{ "%.2f"|format(article.base_profit_chf) }} CHF</span>
-                    </div>
-                    {% if article.image_url %}
-                <div class="info-row">
-                    <span class="info-row__label">Bild-URL</span>
-                    <span class="info-row__value">
-                        <a href="{{ article.image_url }}" class="info-row__link" target="_blank">Öffnen</a>
-                    </span>
-                    </div>
-                    {% endif %}
-                <div class="info-row">
-                    <span class="info-row__label">Erstellt am</span>
-                    <span class="info-row__value">{{ article.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                    </div>
-                <div class="info-row">
-                    <span class="info-row__label">Aktualisiert am</span>
-                    <span class="info-row__value">{{ article.updated_at.strftime('%d.%m.%Y %H:%M') if article.updated_at else '-' }}</span>
-                </div>
+
+    <div class="page-content flow">
+        <dl class="summary-list">
+            <dt>Beschreibung</dt><dd>{{ article.description or '–' }}</dd>
+            <dt>Einkaufspreis neuer Ausführungen</dt><dd>CHF {{ chf(article.base_supplier_price_rappen) }}</dd>
+        </dl>
+
+        <h2 class="flow__title">Ausführungen</h2>
+        {% set active = variants|selectattr('is_active')|list %}
+        {% set inactive = variants|rejectattr('is_active')|list %}
+        {% if active %}
+        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+            <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="Ausführungen">
+                <table class="data-table">
+                    <caption class="sr-only">Aktive Ausführungen von {{ article.name }}</caption>
+                    <thead><tr><th scope="col">Farbe</th><th scope="col">Grösse</th><th scope="col">Einkaufspreis</th></tr></thead>
+                    <tbody>
+                        {% for variant in active|sort(attribute='color') %}
+                        <tr><td>{{ variant.color }}</td><td>{{ variant.size }}</td><td>{{ chf(variant.supplier_price_rappen) }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
         </div>
+        {% else %}
+        <p class="text-secondary">Keine aktive Ausführung. Unter «Artikel bearbeiten» Farben und Grössen wählen.</p>
+        {% endif %}
 
-        <!-- Varianten -->
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">Varianten ({{ variants|length }})</h2>
-                {% if can_manage_merch %}
-                <div class="card__actions">
-                    <a href="{{ url_for('admin.create_merch_variant', article_id=article.id) }}" class="btn btn--primary btn--sm">
-                        {{ lucide_icon('plus') }}
-                        Neue Variante
-                    </a>
+        <div class="disclosure-group">
+            {% if inactive %}
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Inaktive Ausführungen <span class="disclosure__count">{{ inactive|length }}</span></summary>
+                <div class="disclosure__content">
+                    <ul class="person-list">
+                        {% for variant in inactive %}
+                        <li class="person-list__item"><div class="person-list__body"><span class="person-list__name">{{ variant.color }} · {{ variant.size }}</span><span class="person-list__meta">CHF {{ chf(variant.supplier_price_rappen) }}</span></div></li>
+                        {% endfor %}
+                    </ul>
                 </div>
-                {% endif %}
-            </div>
-            <div class="card__body">
-                {% if variants %}
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Status</th>
-                                    <th>Farbe</th>
-                                    <th>Größe</th>
-                                    <th>Lieferantenpreis</th>
-                                    <th>Mitgliederpreis</th>
-                                    <th>Gewinn</th>
-                                    <th>Erstellt</th>
-                                    {% if can_manage_merch %}
-                                    <th>Aktionen</th>
-                                    {% endif %}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for variant in variants %}
-                                <tr>
-                                    <td>
-                                        {% if variant.is_active %}
-                                            <span class="chip chip--info">Aktiv</span>
-                                        {% else %}
-                                            <span class="chip chip--warning">Inaktiv</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>{{ variant.color }}</td>
-                                    <td>{{ variant.size }}</td>
-                                    <td>{{ "%.2f"|format(variant.supplier_price_chf) }} CHF</td>
-                                    <td>{{ "%.2f"|format(variant.member_price_chf) }} CHF</td>
-                                    <td>{{ "%.2f"|format(variant.profit_chf) }} CHF</td>
-                                    <td>{{ variant.created_at.strftime('%d.%m.%Y') }}</td>
-                                    {% if can_manage_merch %}
-                                    <td>
-                                        <a href="{{ url_for('admin.edit_merch_variant', variant_id=variant.id) }}" class="btn btn--outline btn--sm">
-                                            {{ lucide_icon('pencil') }}
-                                            Bearbeiten
-                                        </a>
-                                    </td>
-                                    {% endif %}
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="alert alert--info">
-                        <div class="alert__content">
-                            <div class="alert__title">Noch keine Varianten</div>
-                            <div class="alert__message">
-                                Lege Varianten mit verschiedenen Farben und Grössen an, um den Artikel bestellbar zu machen.
-                            </div>
-                        </div>
-                    </div>
-                    {% if can_manage_merch %}
-                    <div class="card__footer">
-                        <a href="{{ url_for('admin.create_merch_variant', article_id=article.id) }}" class="btn btn--primary">
-                            Erste Variante erstellen
-                        </a>
-                    </div>
-                    {% endif %}
-                {% endif %}
-            </div>
+            </details>
+            {% endif %}
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Erstellt und geändert</summary>
+                <div class="disclosure__content">
+                    <dl class="summary-list">
+                        <dt>Erstellt</dt><dd>{{ article.created_at.strftime('%d.%m.%Y') }}</dd>
+                        <dt>Geändert</dt><dd>{{ article.updated_at.strftime('%d.%m.%Y') if article.updated_at else '–' }}</dd>
+                    </dl>
+                </div>
+            </details>
         </div>
-
     </div>
 </div>
 {% endblock %}
-

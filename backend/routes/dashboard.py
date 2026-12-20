@@ -5,7 +5,7 @@ from flask_login import login_required, current_user
 
 from backend.models.event import Event
 from backend.models.participation import Participation
-from backend.models.merch_order import MerchOrder
+from backend.services.merch_rounds import MerchRoundService
 from backend.services.accounting import AccountingService
 from backend.services.event_today import hero_context, today_bounds
 from backend.services.ggl_rules import GGLService
@@ -87,11 +87,17 @@ def index():
         .first()
     )
 
-    merch_last_order = (
-        MerchOrder.query.filter_by(member_id=current_user.id)
-        .order_by(MerchOrder.created_at.desc())
-        .first()
-    )
+    # Merch (UX-6a): Hero solange eine Runde offen ist und man noch nicht eingereicht hat;
+    # Kachel mit der juengsten eigenen Rundenbestellung.
+    merch_round = MerchRoundService.open_round()
+    merch_hero = None
+    if merch_round is not None and current_user.is_active:
+        own = MerchRoundService.order_of(merch_round, current_user)
+        if own is None or not own.is_active:
+            merch_hero = merch_round
+    merch_orders = MerchRoundService.member_orders(current_user)
+    merch_last_order = merch_orders[0] if merch_orders else None
+    merch_last_status = MerchRoundService.member_status_text(merch_last_order) if merch_last_order else None
 
     # Zu-/Absage fuer ein heutiges Event steht schon im Hero.
     rsvp_prompt_event = RetroCleanupService.get_upcoming_rsvp_prompt_event(current_user.id)
@@ -112,6 +118,8 @@ def index():
         rating_prompt_event=get_rating_prompt_event_for_member(current_user),
         restaurant_due_event=restaurant_due_event,
         merch_last_order=merch_last_order,
+        merch_last_status=merch_last_status,
+        merch_hero=merch_hero,
         open_claims=open_claims,
         open_claims_total_rappen=sum(c.open_rappen for c in open_claims),
         open_claims_recipient=_claims_recipient(open_claims) if open_claims else None,

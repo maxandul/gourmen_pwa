@@ -67,5 +67,7 @@ def test_revocation_and_own_orders(app,client,merch_case):
         actor.is_active=True
         MemberAreaGrant.query.one().revoked_at=datetime.now();db.session.commit()
     assert client.get('/admin/merch').status_code==403
-    assert client.get(f'/member/merch/order/{oid}').status_code==302
-    assert f'/member/merch/order/{oid}/edit' in client.get('/member/merch?tab=orders').get_data(as_text=True)
+    # UX-6a: eigene fruehere Bestellung nur lesen (vorher Weiterleitung zum Bearbeiten)
+    assert client.get(f'/member/merch/order/{oid}').status_code==200
+    assert f'/member/merch/order/{oid}' in client.get('/member/merch').get_data(as_text=True)
+    assert client.get(f'/member/merch/order/{oid}/edit').headers['Location'].endswith(f'/member/merch/order/{oid}')

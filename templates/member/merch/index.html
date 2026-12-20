@@ -1,349 +1,50 @@
 {% extends "base.html" %}
+{# Merch fuer Mitglieder (UX-6a, Steckbrief MERCH_MITGLIED 2): eine Liste ohne Tabs.
+   Bestellt wird in der offenen Runde; fruehere Bestellungen des alten Shops nur lesen. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
-{% set _sprite = url_for('static', filename='icons/lucide-sprite.491ba593.svg') %}
+{% from 'accounting/_macros.html' import chf, item_row %}
 
 {% block title %}Merch - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    {{ page_header('Merch', icon='shirt', back_url=url_for('member.index'), back_label='Zurück zu Verein') }}
-    
-    {% set tab_param = request.args.get('tab', 'shop') %}
-    <div class="page-content">
-        <div class="tabs tabs--panel tabs--flat">
-            <nav class="tabs__nav" role="tablist">
-                <a href="{{ url_for('member.merch', tab='shop') }}"
-                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'shop' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if tab_param == 'shop' else 'false' }}">
-                    {{ lucide_icon('shopping-bag') }}
-                    Shop
-                </a>
-                <a href="{{ url_for('member.merch', tab='orders') }}"
-                   class="tabs__tab {{ 'tabs__tab--active' if tab_param == 'orders' else '' }}"
-                   role="tab"
-                   aria-selected="{{ 'true' if tab_param == 'orders' else 'false' }}">
-                    {{ lucide_icon('package') }}
-                    Meine Bestellungen
-                </a>
-            </nav>
+    {% set status_line %}{% if open_round %}Runde «{{ open_round.title }}» offen{% if open_round.deadline %} · bestellen bis {{ open_round.deadline.strftime('%d.%m.%Y') }}{% endif %}{% else %}Gerade keine Bestellrunde offen{% endif %}{% endset %}
+    {% call page_header('Merch', icon='shirt', back_url=url_for('member.index'), back_label='Zurück zu Verein', status=status_line) %}
+        {% if open_round %}
+        <a href="{{ url_for('member.merch_round', round_id=open_round.id) }}" class="btn btn--primary">
+            {% if open_order %}{{ lucide_icon('package') }}<span>Bestellung ansehen</span>{% else %}{{ lucide_icon('shopping-bag') }}<span>Jetzt bestellen</span>{% endif %}
+        </a>
+        {% endif %}
+    {% endcall %}
 
-            <div class="tabs__content">
-                <!-- Tab: Shop -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'shop' else '' }}" role="tabpanel">
-                    <form method="POST" action="{{ url_for('member.merch_order') }}" class="form" id="merch-order-form">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        
-                        {% if articles %}
-                            {% for article in articles %}
-                            <div class="card card--collapsible is-collapsed" data-article-id="{{ article.id }}">
-                                <div class="card__header">
-                                    <div class="card__title-group">
-                                        <h3 class="card__title">
-                                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                                <use href="{{ _sprite }}#tag"></use>
-                                            </svg>
-                                            {{ article.name }}
-                                        </h3>
-                                        {% if article.description %}
-                                        <p class="card__subtitle">{{ article.description }}</p>
-                                        {% endif %}
-                                    </div>
-                                    <button class="card__toggle" type="button" aria-label="Abschnitt umschalten" aria-expanded="false">
-                                        {{ lucide_icon('chevron-down') }}
-                                    </button>
-                                </div>
-                                <div class="card__collapsible-content">
-                                    <div class="card__body">
-                                        <div id="variants_container_{{ article.id }}" data-article-id="{{ article.id }}" class="form-row form-row--stacked">
-                                            <div class="variant-row form-row" data-article-id="{{ article.id }}" data-row-index="0">
-                                                <div class="form-field">
-                                                    <label class="form-field__label" for="merch-{{ article.id }}-0-color">Farbe</label>
-                                                    <select name="color_{{ article.id }}[]" id="merch-{{ article.id }}-0-color"
-                                                            class="form-field__select color-select"
-                                                            data-article-id="{{ article.id }}"
-                                                            data-row-index="0">
-                                                        <option value="">Farbe wählen</option>
-                                                        {% for color in catalogue_colors[article.id] %}
-                                                        <option value="{{ color }}">{{ color }}</option>
-                                                        {% endfor %}
-                                                    </select>
-                                                </div>
-                                                
-                                                <div class="form-field">
-                                                    <label class="form-field__label" for="merch-{{ article.id }}-0-size">Grösse</label>
-                                                    <select name="size_{{ article.id }}[]" id="merch-{{ article.id }}-0-size"
-                                                            class="form-field__select size-select"
-                                                            data-article-id="{{ article.id }}"
-                                                            data-row-index="0"
-                                                            disabled>
-                                                        <option value="">Zuerst Farbe wählen</option>
-                                                    </select>
-                                                </div>
-                                                
-                                                <div class="form-field">
-                                                    <label class="form-field__label" for="merch-{{ article.id }}-0-qty">Anzahl</label>
-                                                    <input type="number" id="merch-{{ article.id }}-0-qty"
-                                                           name="quantity_{{ article.id }}[]" 
-                                                           min="0" 
-                                                           max="10" 
-                                                           value="0" 
-                                                           class="form-field__input quantity-input"
-                                                           data-article-id="{{ article.id }}"
-                                                           data-row-index="0"
-                                                           disabled>
-                                                </div>
-                                                
-                                                <div class="form-field">
-                                                    <label class="form-field__label">Preis</label>
-                                                    <div class="info-row__value price-value">-</div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="card__footer">
-                                        <button type="button" 
-                                                class="btn btn--outline js-add-variant" 
-                                                data-article-id="{{ article.id }}">
-                                            Weitere Variante hinzufügen
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                            {% endfor %}
-                            
-                            <div class="card">
-                                <div class="card__header">
-                                    <h3 class="card__title">
-                                        {{ lucide_icon('banknote') }}
-                                        Bestellzusammenfassung
-                                    </h3>
-                                </div>
-                                <div class="card__body">
-                                    <div id="order-summary">
-                                        <div class="info-row">
-                                            <span class="info-row__label">Ausgewählte Artikel</span>
-                                            <span class="info-row__value" id="selected-items">0</span>
-                                        </div>
-                                        <div class="info-row">
-                                            <span class="info-row__label">Gesamtbetrag</span>
-                                            <span class="info-row__value" id="total-price">0.00 CHF</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="card__footer">
-                                    <button type="submit" class="btn btn--primary" id="submit-order-btn" disabled>
-                                        Bestellung aufgeben
-                                    </button>
-                                </div>
-                            </div>
-                        {% else %}
-                            <div class="card">
-                                <div class="card__body">
-                                    <p>Derzeit sind keine Merch-Artikel verfügbar.</p>
-                                </div>
-                            </div>
-                        {% endif %}
-                    </form>
-                    
-                    {% if articles %}
-                    <script id="merch-variants-data" type="application/json">
-                    {
-                      "articles": [
-                        {% for article in articles %}
-                        {
-                          "id": {{ article.id }},
-                          "available_colors": {{ catalogue_colors[article.id]|tojson }},
-                          "variants": [
-                            {% for variant in catalogue_variants[article.id] %}
-                            {
-                              "id": {{ variant.id }},
-                              "color": {{ variant.color|tojson }},
-                              "size": {{ variant.size|tojson }},
-                              "price": {{ variant.member_price_rappen }}
-                            }{% if not loop.last %},{% endif %}
-                            {% endfor %}
-                          ]
-                        }{% if not loop.last %},{% endif %}
+    <div class="page-content flow">
+        {% if round_orders %}
+        <h2 class="flow__title">Meine Bestellungen</h2>
+        <ul class="item-list">
+            {% for row in round_orders %}
+            {{ item_row(url_for('member.merch_round', round_id=row.order.round.id), row.order.round.title, row.meta, row.status, icon='shirt', status_open=row.open) }}
+            {% endfor %}
+        </ul>
+        {% elif not open_round %}
+        <p class="text-secondary">Gerade läuft keine Bestellrunde. Sobald die Merch-Verwaltung eine Runde öffnet, kannst du hier bestellen.</p>
+        {% endif %}
+
+        {% if legacy_orders %}
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Frühere Bestellungen <span class="disclosure__count">{{ legacy_orders|length }}</span></summary>
+                <div class="disclosure__content">
+                    <ul class="item-list">
+                        {% for order in legacy_orders %}
+                        {{ item_row(url_for('member.merch_order_detail', order_id=order.id), 'Bestellung vom ' ~ order.created_at.strftime('%d.%m.%Y'),
+                            order.get_item_count() ~ ' Artikel · CHF ' ~ chf(order.total_member_price_rappen), order.status_display) }}
                         {% endfor %}
-                      ]
-                    }
-                    </script>
-                    {% endif %}
+                    </ul>
                 </div>
-
-                <!-- Tab: Orders -->
-                <div class="tabs__panel {{ 'tabs__panel--active' if tab_param == 'orders' else '' }}" role="tabpanel">
-                    {% if orders %}
-                    <div class="card card--filter tool-surface">
-                        <div class="card__body">
-                            <details class="disclosure">
-                                <summary class="disclosure__summary">
-                                    {{ lucide_icon('chevron-down') }}
-                                    Bestellung vom:
-                                    {% if selected_order %}
-                                    <span class="chip chip--info">{{ selected_order.created_at.strftime('%d.%m.%Y') }}</span>
-                                    {% endif %}
-                                </summary>
-                                <div class="disclosure__content">
-                                    <form method="GET" class="form">
-                                        <input type="hidden" name="tab" value="orders">
-                                        <div class="form-field">
-                                            <label for="order_id" class="form-field__label">Bestellung</label>
-                                            <select id="order_id" name="order_id" class="form-field__select">
-                                                {% for order in orders %}
-                                                <option value="{{ order.id }}" {% if selected_order_id == order.id %}selected{% endif %}>
-                                                    {{ order.created_at.strftime('%d.%m.%Y') }}
-                                                </option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                        <div class="form-actions">
-                                            <a class="btn btn--outline" href="{{ url_for('member.merch', tab='orders') }}">Zurücksetzen</a>
-                                            <button type="submit" class="btn btn--primary">Filtern</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </details>
-                        </div>
-                    </div>
-
-                    {% if selected_order %}
-                    <div class="page-actions">
-                        {% if selected_order.status.value == 'BESTELLT' %}
-                        <a href="{{ url_for('member.merch_order_edit', order_id=selected_order.id) }}" class="btn btn--primary">
-                            {{ lucide_icon('pencil') }}
-                            Bearbeiten
-                        </a>
-                        {% endif %}
-                    </div>
-                    <!-- Zusammenfassung -->
-                    <div class="card">
-                        <div class="card__header">
-                            <h2 class="card__title">
-                                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <use href="{{ _sprite }}#package"></use>
-                                </svg>
-                                Zusammenfassung
-                            </h2>
-                            <div class="card__actions">
-                                {% if selected_order.status.value == 'BESTELLT' %}
-                                <span class="chip chip--danger">Offen</span>
-                                {% elif selected_order.status.value == 'WIRD_GELIEFERT' %}
-                                <span class="chip chip--accent">Bestellt</span>
-                                {% elif selected_order.status.value == 'GELIEFERT' %}
-                                <span class="chip chip--success">Geliefert</span>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div class="card__body">
-                            <div class="info-row">
-                                <span class="info-row__label">Bestellt am</span>
-                                <span class="info-row__value">{{ selected_order.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Letzte Aktualisierung</span>
-                                <span class="info-row__value">{{ selected_order.updated_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Anzahl Artikel</span>
-                                <span class="info-row__value">{{ selected_order.get_item_count() }} Stück</span>
-                            </div>
-                            <div class="info-row">
-                                <span class="info-row__label">Gesamtbetrag</span>
-                                <span class="info-row__value">{{ "%.2f"|format(selected_order.total_member_price_chf) }} CHF</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Artikel -->
-                    {% if selected_order.order_items %}
-                        {% for item in selected_order.order_items %}
-                        <div class="card card--collapsible is-collapsed">
-                            <div class="card__header">
-                                <div class="card__title-group">
-                                    <h3 class="card__title">
-                                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                            <use href="{{ _sprite }}#tag"></use>
-                                        </svg>
-                                        {{ item.display_name }}
-                                    </h3>
-                                    {% if item.article.description %}
-                                    <p class="card__subtitle">{{ item.article.description }}</p>
-                                    {% endif %}
-                                </div>
-                                <button class="card__toggle" type="button" aria-label="Abschnitt umschalten" aria-expanded="false">
-                                    {{ lucide_icon('chevron-down') }}
-                                </button>
-                            </div>
-                            <div class="card__collapsible-content">
-                                <div class="card__body">
-                                    <div class="info-row">
-                                        <span class="info-row__label">Artikel</span>
-                                        <span class="info-row__value">{{ item.display_name }}</span>
-                                    </div>
-                                    <div class="info-row">
-                                        <span class="info-row__label">Variante</span>
-                                        <span class="info-row__value">{{ item.variant.color }} {{ item.variant.size }}</span>
-                                    </div>
-                                    <div class="info-row">
-                                        <span class="info-row__label">Anzahl</span>
-                                        <span class="info-row__value">{{ item.quantity }}x</span>
-                                    </div>
-                                    <div class="info-row">
-                                        <span class="info-row__label">Einzelpreis</span>
-                                        <span class="info-row__value">{{ "%.2f"|format(item.unit_member_price_chf) }} CHF</span>
-                                    </div>
-                                    <div class="info-row">
-                                        <span class="info-row__label">Gesamtpreis</span>
-                                        <span class="info-row__value">{{ "%.2f"|format(item.total_member_price_chf) }} CHF</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                    <div class="card">
-                        <div class="card__body">
-                            <p>Keine Artikel gefunden.</p>
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    {% if selected_order and selected_order.status.value == 'BESTELLT' %}
-                    {% endif %}
-                    {% endif %}
-
-                    {% else %}
-                        <div class="card">
-                            <div class="card__body">
-                                <p>Du hast noch keine Merch-Bestellungen aufgegeben.</p>
-                            </div>
-                            <div class="card__footer">
-                                <a href="{{ url_for('member.merch_order') }}" class="btn btn--primary">
-                                    {{ lucide_icon('shopping-bag') }}
-                                    Erste Bestellung aufgeben
-                                </a>
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
+            </details>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
-
-{% block scripts %}
-    {{ super() }}
-    {% if articles %}
-    <script src="{{ url_for('static', filename='js/v2/merch-order.js') }}?v=2.0.2" defer></script>
-    <script src="{{ url_for('static', filename='js/v2/collapsible-card.js') }}" defer></script>
-    {% endif %}
-{% endblock %}
-

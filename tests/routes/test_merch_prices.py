@@ -50,14 +50,15 @@ def test_original_create_and_edit_keep_exact_prices(app,manager):
 
 
 @pytest.mark.parametrize('mode',['create','edit'])
-@pytest.mark.parametrize('value',['-5','NaN','19.999','21474836.48','20.00'])
+@pytest.mark.parametrize('value',['-5','NaN','19.999','21474836.48','abc'])
 def test_invalid_price_preserves_form_and_database(app,manager,mode,value):
+    # UX-6a (N3): das Formular kennt nur noch den Einkaufspreis.
     url='/admin/merch/articles/new'
     if mode=='edit':
         assert manager.post(url,data=data()).status_code==302
         with app.app_context():aid=MerchArticle.query.one().id;vid=MerchVariant.query.one().id
         url=f'/admin/merch/articles/{aid}/edit'
-    response=manager.post(url,data=data(name='Must stay in input',base_member_price_chf=value,colors=['Navy'],sizes=['XL']))
+    response=manager.post(url,data=data(name='Must stay in input',base_supplier_price_chf=value,colors=['Navy'],sizes=['XL']))
     assert response.status_code==400 and 'Must stay in input' in response.text and value in response.text
     assert 'form-field__error' in response.text and 'Navy' in response.text and 'XL' in response.text
     with app.app_context():
@@ -65,4 +66,14 @@ def test_invalid_price_preserves_form_and_database(app,manager,mode,value):
         else:
             article=db.session.get(MerchArticle,aid);variant=db.session.get(MerchVariant,vid)
             assert article.name=='Synthetic retained article' and article.base_member_price_rappen==999
+            assert article.base_supplier_price_rappen==1999
             assert variant.color=='Blue' and variant.size=='M' and variant.member_price_rappen==999
+
+
+def test_form_without_member_price_uses_supplier_price(app,manager):
+    """N3: ohne Feld Mitgliederpreis gilt der Einkaufspreis (Zuschuss kommt in der Runde)."""
+    payload=data();payload.pop('base_member_price_chf')
+    assert manager.post('/admin/merch/articles/new',data=payload).status_code==302
+    with app.app_context():
+        article=MerchArticle.query.one();assert (article.base_supplier_price_rappen,article.base_member_price_rappen)==(1999,1999)
+        assert MerchVariant.query.one().member_price_rappen==1999

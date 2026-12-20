@@ -67,6 +67,11 @@ def amounts_for(goods_rappen, subsidy_per_member):
     return Amounts(goods_rappen, subsidy, goods_rappen - subsidy)
 
 
+def chf_text(rappen):
+    """CHF mit Tausendertrennzeichen wie in der Buchhaltung (11’355.00)."""
+    return '{:,.2f}'.format((rappen or 0) / 100).replace(',', '’')
+
+
 def parse_rappen_or_zero(value, label='Betrag'):
     """CHF-Eingabe, 0 erlaubt (Zuschuss, effektiver Preis)."""
     text = str(value if value is not None else '').strip()

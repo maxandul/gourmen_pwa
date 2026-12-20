@@ -13,7 +13,8 @@
             <section class="settings-nav__section" aria-labelledby="verein-hub-mine">
                 <h2 id="verein-hub-mine" class="settings-nav__section-title">Für mich</h2>
                 <ul class="settings-nav__list" role="list">
-                    {{ nav_row(url_for('member.merch'), 'shirt', 'Merch-Shop', 'Artikel bestellen, eigene Bestellungen') }}
+                    {{ nav_row(url_for('member.merch'), 'shirt', 'Merch', ('Runde «' ~ open_round.title ~ '» offen') if open_round else 'Bestellungen ansehen',
+                               status='Bestellen' if open_round else None, status_open=True) }}
                     {{ nav_row(url_for('member.receipts'), 'receipt', 'Meine Belege', 'Quittungen einreichen und Status verfolgen') }}
                     {% if config.get('DRIVE_FEATURE_ENABLED') %}
                     {{ nav_row(url_for('docs.index'), 'file', 'Dokumente', 'Statuten, Protokolle, Belege, Fotos') }}
@@ -35,8 +36,8 @@
                     {{ nav_row(url_for('accounting.index'), 'calculator', 'Buchhaltung', 'Journal, Belege, Budget und Jahresabschluss') }}
                     {% endif %}
                     {% if can_manage_merch %}
-                    {{ nav_row(url_for('admin.merch'), 'warehouse', 'Merch-Verwaltung', 'Bestellungen und Artikel verwalten',
-                               status=(open_orders_count ~ ' offen') if open_orders_count else None, status_open=True) }}
+                    {{ nav_row(url_for('admin.merch'), 'warehouse', 'Merch-Verwaltung', 'Bestellrunden, Sortiment, frühere Bestellungen',
+                               status=('Schritt ' ~ running_round_step ~ ' von 8') if running_round else None, status_open=True) }}
                     {% endif %}
                 </ul>
             </section>

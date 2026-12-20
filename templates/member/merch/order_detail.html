@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{# Fruehere Bestellung aus dem alten Shop (UX-6a, Steckbrief MERCH_MITGLIED 4): nur lesen. #}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'accounting/_macros.html' import chf %}
+
+{% block title %}Bestellung vom {{ order.created_at.strftime('%d.%m.%Y') }} - Gourmen{% endblock %}
+
+{% block content %}
+<div class="container">
+    {{ page_header('Bestellung vom ' ~ order.created_at.strftime('%d.%m.%Y'), icon='package', back_url=url_for('member.merch'), back_label='Zurück zu Merch', status=order.status_display) }}
+    <div class="page-content flow">
+        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+            <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="Positionen">
+                <table class="data-table">
+                    <caption class="sr-only">Positionen der Bestellung</caption>
+                    <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Preis</th></tr></thead>
+                    <tbody>
+                        {% for item in order.order_items %}
+                        <tr>
+                            <td>{{ item.display_name }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ chf(item.total_member_price_rappen) }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="data-table__total-row"><td>Total</td><td></td><td>{{ chf(order.total_member_price_rappen) }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <dl class="summary-list">
+            <dt>Bestellnummer</dt><dd>{{ order.order_number }}</dd>
+            {% if order.delivered_at %}<dt>Geliefert am</dt><dd>{{ order.delivered_at.strftime('%d.%m.%Y') }}</dd>{% endif %}
+        </dl>
+    </div>
+</div>
+{% endblock %}

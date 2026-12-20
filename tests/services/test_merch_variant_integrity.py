@@ -110,25 +110,13 @@ def test_commit_failure_restores_catalogue_and_snapshots(app,client,catalogue,mo
         assert MerchVariant.query.count()==2 and db.session.get(MerchVariant,catalogue[1]).is_active
 
 
-def test_new_order_captures_description_before_later_rename(app,client,catalogue):
-    aid=catalogue[0]
-    response=client.post('/member/merch/order',data={f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']})
-    assert response.status_code==302
-    with app.app_context():
-        item=MerchOrderItem.query.filter_by(variant_id=catalogue[1]).one();iid=item.id
-        assert item.description_snapshot=='Synthetic catalogue ActiveBlue M' and item.description_snapshot_source=='order'
-    assert client.post(f'/admin/merch/articles/{aid}/edit',data=form()).status_code==302
-    with app.app_context():assert db.session.get(MerchOrderItem,iid).display_name=='Synthetic catalogue ActiveBlue M'
-
-
 @pytest.mark.parametrize('edit',[False,True])
-def test_ambiguous_order_selection_rolls_back_all_items(app,client,catalogue,edit):
+def test_old_order_paths_write_nothing(app,client,catalogue,edit):
+    """UX-6a (M12): alter Bestellweg abgeschaltet; ein altes Formular legt nichts an und aendert nichts."""
     aid=catalogue[0]
-    with app.app_context():
-        db.session.add(MerchVariant(article_id=aid,color=' activeblue ',size='m',supplier_price_rappen=9999,member_price_rappen=8888,is_active=True));db.session.commit()
     url=f'/member/merch/order/{catalogue[3]}/edit' if edit else '/member/merch/order'
     response=client.post(url,data={f'color_{aid}[]':['ActiveBlue'],f'size_{aid}[]':['M'],f'quantity_{aid}[]':['1']})
-    assert response.status_code==(400 if edit else 200) and 'nicht eindeutig' in response.text
+    assert response.status_code==302
     with app.app_context():
         assert MerchOrder.query.count()==1 and MerchOrderItem.query.count()==1
         assert db.session.get(MerchOrderItem,catalogue[4]).variant_id==catalogue[2]
