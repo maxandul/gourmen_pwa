@@ -194,10 +194,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.data-table-wrap` | – | Wrapper um Tabellen (Scroll-Container) |
 | `.data-table` | `--sticky-first` | Standard-Tabelle (BEM-aligned); `--sticky-first`: erste Spalte horizontal sticky (Buchhaltung Journal/Budget/Statistik) |
 | `.data-table__group-row` | – | Gruppen-Zwischenzeile (`<tr>` mit `<th colspan>`), z. B. Budget nach Kontengruppe |
-| `.page-content--merch-hub` | – | Merch-Admin Hub: `min-width: 0`; gemeinsamer `.tabs__content`-Panel unter Haupt-Tabs; Scroll-Hüllen/`overscroll-behavior-x` für Statistik-Tabellen; erste Toolbar-`.form-actions` ohne Oberstrich |
-| `.merch-hub-entity-row` | – | Zeilen-Wrapper Lieferanten/Sortiment im Hub: unterdrückt `border-top` auf verschachtelten `.form-actions` (keine Strich-Trennung vor Bearbeiten/Archiv) |
-| `.page-content--merch-shop-round` / `.merch-round-shop-variant-stack` / `.merch-round-shop-config` | – | Rundenshop (`round_shop`): **Konfigurator** pro Artikel (Dropdown «Ausführung» wenn mehrere `MerchRoundItem`, sonst verborgenes `round_item_id`); Styling für Warenkorb-Zeilenformular und Read-only-Liste |
-| `.merch-round-shop-cart-form`, `.merch-round-shop-cart-form__actions`, `.merch-round-shop-readonly-list`, `.merch-round-shop-readonly-list__*` | – | Rundenshop: keine Standard-`.form-actions`-Trennlinie an «Übernehmen»; Read-only Liste für geschlossene Runden |
 | `.metrics-spotlight` | – | Hero-Kennzahlen mit `__context`, `__hero`, `__metric*` |
 | `.metrics-insight-panel` | – | Panel mit `__section`, `__heading`, `__list`, `__item`, `__value` |
 
@@ -217,17 +213,6 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 | `.form-field` | – | Form-Feld (Label + Input + Error). Label immer per `for` mit der Feld-ID verbinden (auch bei überschriebener `id`: `field.label(for_=...)`; dynamische Zeilen mit eindeutiger ID je Zeile). `.form-field__error` im selben `.form-field` wird von `app.js` (`initializeFieldErrors`) per `aria-describedby`/`aria-invalid` mit dem Feld verknüpft; das erste fehlerhafte Feld erhält den Fokus (UX-1b-1, A-017/A-018). |
 | `.form-field__required` | – | Pflichtfeld-Kennzeichnung (z.B. roter Stern direkt am Label; `aria-hidden` wenn ergänzend zu serverseitiger Validierung) |
 | `.form-actions` | – | Buttons-Container am Form-Ende |
-| `.merch-variant-picks` | `__legend`, `__list`, `__item`, `__pill`, `__native` (mit `.sr-only`), `__face`, `__edit` | Merch-Artikelform: Farben/Grössen als **Pillen**; Verknüpfung zu Stammdaten-Seiten; `templates/admin/merch_v2/article_form.html` |
-| `.merch-admin-page--round-detail` | – | Rundendetail (`round_detail.html`): Sektionen mit `.merch-admin-round-section`; reduzierte Striche bei `.form-actions` |
-| `.merch-admin-round-section` | `__title` | Überschrift + Abstand zwischen logischen Bereichen einer Bestellrunde |
-| `.merch-admin-round-actions` | – | Aggregat CSV / Kopieren oberhalb der Stück-Tabelle (ohne `.form-actions`-Top-Border) |
-| `.merch-admin-page--round-form` | – | Neue Bestellrunde (`round_form.html`), gleicher Effekt wie oben |
-| `.merch-admin-page--lookups` | – | Modifier auf `page-content`: Stammdaten Farben/Grössen; keine Aktions-Trennlinie wie oben |
-| `.merch-admin-form-block` | `__title`; `--danger-tone` (optional) | Sektion ohne verschachtelte `card--flat` innerhalb der Merch-Artikelform (Abstand via `margin-top`) |
-| `.merch-admin-bulk-deactivate` | `__actions` | Unterformulare Massen-Deaktivierung: kompakte Aktionen ohne Trennlinie |
-| `.merch-lookup-list` | `__item` | Farben/Grössen-Stammdaten: Liste statt Tabelle |
-| `.merch-lookup-create` | `__row`, `__field`, `__actions` | Neue Zeile Stammdaten (Eingabe + Anlegen nebeneinander) |
-| `.merch-lookup-row` | `__slug`, `__field`, `__actions` | Umbenennen-Zeile pro Eintrag |
 | `partials/_form_macros.html` | `required_mark(field)`, `field_errors(field)` | Wiederverwendbare Jinja-Makros für Pflicht-Stern (über `field.flags.required`) und erste Validierungsmeldung (mit `id="<feld-id>-error"`) |
 
 ### 5.7 Tabs / Disclosure
@@ -309,9 +294,6 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 | Klasse | Zweck |
 |---|---|
 | `.billbro-workflow` | Workflow-Container mit `__step`, `__step--done`, `__step--current`, `__index` |
-| `.merch-round-workflow` | Modifier: horizontale Scroll-Leiste für 8 Merch-Runden-Schritte |
-| `.merch-round-table` | Admin Runden-Detail: `data-table` mit sticky `__col-article` / `__col-member` |
-| `.merch-round-prep-open`, `.merch-round-prep-add-all-block`, `.merch-round-prep-add-all`, `.merch-round-prep-add-card`, `.merch-round-sortiment-section`, `.merch-round-orders-section`, `.merch-round-aggregate-section`, `.merch-round-aggregate-export`, `.merch-round-step-footer` | – | Runden-Detail: Primary unter Workflow; Tabellen volle Breite; Excel-Export unter Übersicht; Footer «Schritt zurück» / «Löschen» |
 
 #### Cleanup-Workflows
 
@@ -492,6 +474,15 @@ Neu sind nur zwei Bausteine; alles andere auf den Abschnitten sind entschiedene 
 |---|---|---|
 | `.stepper--long` | `.stepper__overview`, `__overview-summary`, `__overview-list`, `__overview-item--done`, `__overview-item--current` | Schrittleiste mit vielen Schritten (Merch-Runde, acht). Bis 640 px nur die Punkte und darunter der aktuelle Schritt als Aufklapper mit allen Schritten; am Computer die ganze Leiste. Je Breite genau eine Textform sichtbar. |
 | `.qty-list` | `__item`, `__body`, `__name`, `__meta`, `__input`, `__stepper`, `__step`, `__input--steps` | Bestellformular: eine Ausführung je Zeile mit Preis und Mengenfeld rechts; die linke Seite ist das Label. `__input` ist das schmale Zahlenfeld, auch in Tabellen (effektive Preise). `__stepper` mit «−» und «+» (je 44 px) um die eintippbare Zahl: Variante fürs Handy (Abschnitt 31, 1b). |
+
+**Umgesetzt 20.12.2026 (UX-6a).** Gemeinsame Makros in `templates/merch/_macros.html`
+(`stepper`, `amounts`, `positions`, `qty_row`, `pay_text`); Beträge, Dialog und Zeilen
+kommen aus `accounting/_macros.html` (dort importieren, Jinja gibt importierte Makros
+nicht weiter). Verhalten in `static/js/v2/merch.js` (Minus/Plus, Betrag rechnet mit,
+«n gewählt», `data-dialog-open`, `form[data-once]` gegen doppeltes Absenden). Neu nur
+eine Regel: `.page-header__actions > form { display: contents; }`, damit eine
+Hauptaktion per POST (z. B. «Beleg erledigt») im Seitenkopf wie ein Link-Knopf sitzt.
+Hero «Merch-Runde» auf dem Dashboard nutzt die bestehenden `.hero`-Klassen.
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.

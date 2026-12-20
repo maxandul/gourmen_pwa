@@ -1,6 +1,6 @@
 # Seitensteckbrief: Merch für Mitglieder (Merch, Runde, frühere Bestellung)
 
-Stand: 20.12.2026. **UX-6a, bestätigt 20.12.2026 (wie empfohlen, N1–N12).**
+Stand: 20.12.2026. **UX-6a, bestätigt 20.12.2026 (wie empfohlen, N1–N12); umgesetzt 20.12.2026 (Branch `claude/ux6-merch`, Staging-Test offen).**
 Seiten: `/member/merch` (heute `member/merch/index.html` mit Tabs Shop und
 Meine Bestellungen), neu `/member/merch/rounds/<id>` (Runde: bestellen,
 prüfen, Stand), `/member/merch/order/<id>` (frühere Bestellung, heute

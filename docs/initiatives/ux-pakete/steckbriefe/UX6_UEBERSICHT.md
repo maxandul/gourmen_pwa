@@ -2,9 +2,10 @@
 
 Stand: 20.12.2026. **Entschieden 20.12.2026: Weg C, M1–M13 und M15 wie
 empfohlen; M14: Umbau jetzt (Weg C). Steckbriefe UX-6a und N1–N12 bestätigt
-20.12.2026 («Passt, wie empfohlen»).** Branch
-`claude/ux6-merch` (von master `412265d`, PWA 3.20.0). Noch kein Umbau, nur
-Lesen und Vergleichen. Form wie [UX-5](UX5_UEBERSICHT.md).
+20.12.2026 («Passt, wie empfohlen»). Musterseite 30–33 entschieden («so
+umsetzen», Menge mit «−»/«+»). UX-6a umgesetzt 20.12.2026** auf Branch
+`claude/ux6-merch` (von master `412265d`), PWA 3.21.0. Staging-Test und Release
+macht die Leitstelle. Form wie [UX-5](UX5_UEBERSICHT.md).
 
 So liest man ihn: Die Kurzfassung sagt, worum es geht. Danach der Vergleich
 (heute v1 gegen Branch v2), dann drei Wege mit Empfehlung und die offenen
@@ -293,22 +294,27 @@ Merch-Verwaltungsseiten. Beleg: Test nach dem Muster
 Commit. Statistik für den Schatzmeister (v2) wäre eine Erweiterung und ist
 nicht vorgesehen.
 
-## Doku weicht vom Code ab (wird mit UX-6 nachgeführt)
+## Doku weicht vom Code ab (mit UX-6a nachgeführt)
 
-- `docs/ARCHITECTURE.md` (Blueprint `admin`): Merch-Übersicht «lesend für alle
-  aktiven Mitglieder», Mutationen «nur Admin». Der Code prüft für alle
-  Merch-Verwaltungsseiten `merch_manage`.
-- `docs/DOMAIN.md` (Merchandise): «Differenz = Vereinsmarge». Seit U2-11 darf
-  der Mitgliederpreis den Einkaufspreis nicht übersteigen; Zielregel ohne Marge.
-- `docs/UI.md` führt bereits v2-Klassen (`.merch-round-workflow`,
-  `.merch-admin-*` u.a.), die auf master kein Template nutzt.
+- `docs/ARCHITECTURE.md` (Blueprint `admin`): Merch-Verwaltung jetzt korrekt
+  «nur mit `merch_manage`».
+- `docs/DOMAIN.md` (Merchandise): «Differenz = Vereinsmarge» ersetzt durch
+  Runde, Zuschuss, Eigenanteil und die Konten 6650/6660.
+- `docs/UI.md`: die v2-Klassen (`.merch-round-*`, `.merch-admin-*`,
+  `.page-content--merch-*`), die auf master kein CSS und kein Template hatten,
+  sind aus dem Register entfernt.
 
 ## Nächste Schritte
 
 1. ~~Entscheid Weg und M1–M15~~ erledigt 20.12.2026 (Weg C).
-2. Rechte-Test mit Vorher-Tabelle (eigener Commit).
-3. Seitensteckbriefe für Mitglieder-Merch, Runde (Mitglied), Merch-Verwaltung,
-   Runde (Verwaltung), Artikel; Bestätigung.
-4. Musterseite: Rundenablauf der Verwaltung (Schrittleiste mit acht Schritten),
-   Warenkorb, Betragsübersicht Zuschuss/Eigenanteil.
-5. Migration (eigener Commit, mit Angabe was sie anfasst), Code, Doku.
+2. ~~Rechte-Test mit Vorher-Tabelle~~ erledigt (eigener Commit).
+3. ~~Seitensteckbriefe~~ bestätigt 20.12.2026.
+4. ~~Musterseite 30–33~~ entschieden 20.12.2026.
+5. ~~Migration, Code, Doku~~ UX-6a umgesetzt 20.12.2026.
+6. Staging-Test durch den Nutzer und Release (Leitstelle). Vor dem Release in
+   Production nachzählen: `merch_orders`, `merch_order_items`, `merch_articles`,
+   `merch_variants`, `member_claims`, `receipts` vorher = nachher; neue Tabellen
+   `merch_rounds`, `merch_round_items`, `merch_round_orders`,
+   `merch_round_order_items` leer.
+7. UX-6b (Lieferausnahmen, M9) und Aufräumen (alter Bearbeitungsdienst,
+   `merch_catalogue`, `merch-order-edit.js`).

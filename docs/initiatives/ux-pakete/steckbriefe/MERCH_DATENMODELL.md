@@ -1,6 +1,6 @@
 # Steckbrief: Merch-Bestellrunden, Datenmodell und Regeln (UX-6a)
 
-Stand: 20.12.2026. **Bestätigt 20.12.2026 (wie empfohlen, N1–N12).** Gehört zu
+Stand: 20.12.2026. **Bestätigt 20.12.2026 (wie empfohlen, N1–N12); umgesetzt 20.12.2026** (Migration `u60120261220`, Dienst `backend/services/merch_rounds.py`). Gehört zu
 [UX-6 Übersicht](UX6_UEBERSICHT.md) (Weg C, M1–M15 wie empfohlen). Fragen N1–N12
 stehen dort.
 
@@ -150,8 +150,8 @@ Teillieferung, Position nicht lieferbar, Ersatz mit Zustimmung,
 Lieferantenausfall, Rückzahlungsbedarf, Ändern nach Rundenschluss (alles UX-6b,
 M9). Bis dahin klärt die Verwaltung solche Fälle ausserhalb der App; der
 Schatzmeister passt den Posten in der Buchhaltung an oder erlässt ihn.
-Keine Push-Mitteilungen (N9), keine Artikelbilder (M13), keine Statistik über
-Runden hinweg.
+Push nur einmal beim Öffnen einer Runde (N9), sonst keine. Keine
+Artikelbilder (M13), keine Statistik über Runden hinweg.
 
 ## 9. Altbestand (v1)
 
