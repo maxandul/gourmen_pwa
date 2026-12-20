@@ -1,6 +1,6 @@
 # Steckbrief: Merch-Bestellrunden, Datenmodell und Regeln (UX-6a)
 
-Stand: 20.12.2026. **Entwurf zur Bestätigung.** Gehört zu
+Stand: 20.12.2026. **Bestätigt 20.12.2026 (wie empfohlen, N1–N12).** Gehört zu
 [UX-6 Übersicht](UX6_UEBERSICHT.md) (Weg C, M1–M15 wie empfohlen). Fragen N1–N12
 stehen dort.
 

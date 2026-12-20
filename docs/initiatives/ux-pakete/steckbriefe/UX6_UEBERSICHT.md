@@ -1,7 +1,8 @@
 # UX-6 Merch: Entscheidungsgrundlage v1 oder v2 und offene Fragen F7
 
 Stand: 20.12.2026. **Entschieden 20.12.2026: Weg C, M1–M13 und M15 wie
-empfohlen; M14: Umbau jetzt (Weg C).** Branch
+empfohlen; M14: Umbau jetzt (Weg C). Steckbriefe UX-6a und N1–N12 bestätigt
+20.12.2026 («Passt, wie empfohlen»).** Branch
 `claude/ux6-merch` (von master `412265d`, PWA 3.20.0). Noch kein Umbau, nur
 Lesen und Vergleichen. Form wie [UX-5](UX5_UEBERSICHT.md).
 
@@ -201,7 +202,7 @@ M14 ist mit der Wahl von C beantwortet (Umbau jetzt, nicht warten). Nächster
 Schritt sind die Seitensteckbriefe für UX-6a mit dem genauen Datenmodell,
 das vor jeder Migration nochmals vorgelegt wird.
 
-## UX-6a: Steckbriefe (Entwurf zur Bestätigung, 20.12.2026)
+## UX-6a: Steckbriefe (bestätigt 20.12.2026, N1–N12 wie empfohlen)
 
 | Seite | Adresse | Ebene / Seitentyp | Steckbrief |
 |---|---|---|---|

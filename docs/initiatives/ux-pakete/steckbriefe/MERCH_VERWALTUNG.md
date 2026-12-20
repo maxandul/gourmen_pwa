@@ -1,6 +1,6 @@
 # Seitensteckbrief: Merch-Verwaltung (Übersicht, Runde, Formulare, Sortiment, frühere Bestellungen)
 
-Stand: 20.12.2026. **UX-6a, Entwurf zur Bestätigung.**
+Stand: 20.12.2026. **UX-6a, bestätigt 20.12.2026 (wie empfohlen, N1–N12).**
 Seiten: `/admin/merch` (heute `admin/merch/index.html`, Tabs Bestellungen und
 Artikel), neu `/admin/merch/rounds/<id>` (Runde), `/admin/merch/rounds/new`
 und `…/<id>/edit` (Runde vorbereiten / bearbeiten), `…/<id>/prices` (Preise
