@@ -6,6 +6,7 @@
 {% import 'demo/_grundsaetze.html' as grundsaetze %}
 {% import 'demo/_ux4.html' as ux4 %}
 {% import 'demo/_ux5.html' as ux5 %}
+{% import 'demo/_ux6.html' as ux6 %}
 
 {% block title %}Musterseite Bausteine - Gourmen{% endblock %}
 
@@ -1241,6 +1242,12 @@
         {{ ux5.budget_section() }}
         {{ ux5.closing_section() }}
         {{ ux5.overview_section() }}
+
+        {# ================= 30-33. Merch (UX-6, zur Entscheidung) ================= #}
+        {{ ux6.stepper_section() }}
+        {{ ux6.order_section() }}
+        {{ ux6.round_section() }}
+        {{ ux6.prices_section() }}
 
         {# ================= 19-21. Grundsaetze (entschieden 15.12.2026, Nachbesserung UX-2) ================= #}
         {{ grundsaetze.cards_section() }}
