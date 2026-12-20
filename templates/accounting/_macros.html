@@ -1,0 +1,131 @@
+{# Gemeinsame Bausteine der Buchhaltung (UX-5). Nur Darstellung: Betraege kommen
+   immer in Rappen aus den Services und werden hier nur formatiert. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{# Betrag mit Tausendertrennzeichen wie im Eventdetail (CHF 11’355.00). #}
+{% macro chf(rappen) -%}{{ '{:,.2f}'.format((rappen or 0) / 100)|replace(',', '’') }}{%- endmacro %}
+
+{# Wert fuer Eingabefelder: ohne Trennzeichen, damit das Formular ihn wieder liest. #}
+{% macro chf_input(rappen) -%}{{ '%.2f'|format((rappen or 0) / 100) }}{%- endmacro %}
+
+{# Abweichung mit Vorzeichen (+ ueber, − unter) #}
+{% macro delta(rappen) -%}{% if (rappen or 0) > 0 %}+{% elif (rappen or 0) < 0 %}−{% endif %}{{ chf((rappen or 0)|abs) }}{%- endmacro %}
+
+{# Bestaetigungsdialog (Konzept 3) mit eigenen Feldern im Aufruf (Grund, Fassung).
+   Ausloeser: Knopf mit data-dialog-open="<id>" (accounting.js). #}
+{% macro dialog(id, title, text, action, confirm_label, cancel_label='Abbrechen', danger=False, icon=None) -%}
+<dialog class="confirm-dialog" id="{{ id }}" aria-labelledby="{{ id }}-title" aria-describedby="{{ id }}-text">
+    <form method="POST" action="{{ action }}" class="confirm-dialog__panel">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2 class="confirm-dialog__title" id="{{ id }}-title">{{ title }}</h2>
+        <p class="confirm-dialog__text" id="{{ id }}-text">{{ text }}</p>
+        {% if caller is defined %}{{ caller() }}{% endif %}
+        <div class="confirm-dialog__actions">
+            <button type="submit" formmethod="dialog" formnovalidate value="cancel" class="btn btn--outline" autofocus>{{ cancel_label }}</button>
+            <button type="submit" class="btn {{ 'btn--danger' if danger else 'btn--primary' }}">{% if icon %}{{ lucide_icon(icon) }}{% endif %}<span>{{ confirm_label }}</span></button>
+        </div>
+    </form>
+</dialog>
+{%- endmacro %}
+
+{# Zeile einer .item-list mit Ziel (Jetzt zu tun, Belege, Unterlagen) #}
+{% macro item_row(href, title, meta=None, status=None, icon=None, status_open=False, target=None) -%}
+<li class="item-list__item">
+    <a class="item-list__link" href="{{ href }}"{% if target %} target="{{ target }}" rel="noopener"{% endif %}>
+        {% if icon %}<span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>{% endif %}
+        <span class="item-list__body">
+            <span class="item-list__head">
+                <span class="item-list__title">{{ title }}</span>
+                {% if status %}<span class="item-list__status{{ ' item-list__status--open' if status_open else '' }}">{{ status }}</span>{% endif %}
+            </span>
+            {% if meta %}<span class="item-list__meta">{{ meta }}</span>{% endif %}
+        </span>
+        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+    </a>
+</li>
+{%- endmacro %}
+
+{# Pruefanmerkungen als Liste (Musterseite 28) #}
+{% macro note_list(comments, can_resolve, review_version, show_booking=True) -%}
+<ul class="note-list">
+    {% for comment in comments %}
+    <li class="note-list__item">
+        <div class="note-list__head">
+            <span class="note-list__kind">{{ 'Beanstandung' if comment.blocking else 'Hinweis' }}</span>
+            <span class="note-list__status{{ '' if comment.resolved else ' note-list__status--open' }}">{{ 'erledigt' if comment.resolved else 'offen' }}</span>
+        </div>
+        <p class="note-list__text">{{ comment.text }}</p>
+        <p class="note-list__meta">
+            {{ comment.author.display_spirit_rufname }} · {{ comment.created_at.strftime('%d.%m.%Y') }}
+            {%- if comment.revision %} · Fassung {{ comment.revision.version }}{% endif %}
+            {%- if show_booking and comment.booking %} · <a href="{{ url_for('accounting.booking_detail', booking_id=comment.booking_id) }}">Buchung {{ comment.booking.booking_date.strftime('%d.%m.%Y') }} {{ comment.booking.description }}</a>{% endif %}
+        </p>
+        {% if can_resolve and not comment.resolved %}
+        <form method="POST" action="{{ url_for('accounting.comment_resolve', comment_id=comment.id) }}" class="note-list__actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="review_version" value="{{ review_version }}">
+            <button type="submit" class="btn btn--outline btn--sm">{{ lucide_icon('check') }}<span>Als erledigt markieren</span></button>
+        </form>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# Felder einer Buchung, gleich fuer Erfassen und Bearbeiten (B14): eine Seite,
+   zwei Gruppen. Felder, Pruefungen und Speicherlogik wie bisher. #}
+{% macro booking_fields(form) -%}
+{% from "partials/_form_macros.html" import required_mark, field_errors %}
+<section class="card">
+    <div class="card__header"><h2 class="card__title">Buchung</h2></div>
+    <div class="card__body">
+        <div class="form-row">
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.booking_date.id }}">{{ form.booking_date.label.text }}{{ required_mark(form.booking_date) }}</label>
+                {{ form.booking_date(class='form-field__input', type='date') }}
+                {{ field_errors(form.booking_date) }}
+            </div>
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.amount_chf.id }}">{{ form.amount_chf.label.text }}{{ required_mark(form.amount_chf) }}</label>
+                {{ form.amount_chf(class='form-field__input', inputmode='decimal', placeholder='z. B. 300.00') }}
+                {{ field_errors(form.amount_chf) }}
+                <small class="form-field__help">In CHF, auf den Rappen genau (z. B. 19.99).</small>
+            </div>
+        </div>
+        <div class="form-field">
+            <label class="form-field__label" for="{{ form.description.id }}">{{ form.description.label.text }}{{ required_mark(form.description) }}</label>
+            {{ form.description(class='form-field__input', placeholder='z. B. Essen Restaurant Adler') }}
+            {{ field_errors(form.description) }}
+        </div>
+        <div class="form-row">
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.direction.id }}">{{ form.direction.label.text }}{{ required_mark(form.direction) }}</label>
+                {{ form.direction(class='form-field__select') }}
+                {{ field_errors(form.direction) }}
+            </div>
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.account_id.id }}">{{ form.account_id.label.text }}{{ required_mark(form.account_id) }}</label>
+                {{ form.account_id(class='form-field__select') }}
+                {{ field_errors(form.account_id) }}
+                <small class="form-field__help">Bestimmt die Budget-Zuordnung.</small>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="card">
+    <div class="card__header"><h2 class="card__title">Zuordnung</h2></div>
+    <div class="card__body">
+        <div class="form-row">
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.event_id.id }}">{{ form.event_id.label.text }}</label>
+                {{ form.event_id(class='form-field__select') }}
+            </div>
+            <div class="form-field">
+                <label class="form-field__label" for="{{ form.member_id.id }}">{{ form.member_id.label.text }}</label>
+                {{ form.member_id(class='form-field__select') }}
+                <small class="form-field__help">Nur nötig, wenn die Buchung ein Mitglied betrifft (z. B. Rückerstattung).</small>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}

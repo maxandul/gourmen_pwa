@@ -61,4 +61,6 @@ def test_native_finance_roles_remain(app,client,selection_data,function,write):
         db.session.get(Member,members[1]).funktion=function;db.session.commit()
     login(client,members[1])
     assert client.get('/accounting/').status_code==200
-    assert client.get('/accounting/?tab=kontenplan').status_code==(200 if write else 403)
+    # UX-5: Kontenplan ist eine eigene Seite; der alte Tab leitet Schreibende dorthin.
+    assert client.get('/accounting/?tab=kontenplan',follow_redirects=True).status_code==(200 if write else 403)
+    assert client.get('/accounting/accounts').status_code==(200 if write else 403)

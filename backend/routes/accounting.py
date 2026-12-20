@@ -63,10 +63,13 @@ from backend.services.notifier import NotifierService
 
 bp = Blueprint('accounting', __name__)
 
-VALID_TABS = (
-    'uebersicht', 'journal', 'belege', 'import', 'posten', 'budget',
-    'abschluss', 'statistik', 'kontenplan',
-)
+# UX-5: vier Tabs. Fruehere Tab-Adressen (Lesezeichen, Push-Links) zeigen den
+# Tab, in dem ihr Inhalt heute steht; der Kontenplan ist eine eigene Seite.
+VALID_TABS = ('buchen', 'journal', 'planen', 'abschluss')
+TAB_ALIASES = {
+    'uebersicht': 'buchen', 'belege': 'buchen', 'import': 'buchen',
+    'posten': 'buchen', 'budget': 'planen', 'statistik': 'planen',
+}
 
 
 # ---------------------------------------------------------------------------
@@ -130,7 +133,8 @@ def _truncate_label(text: str, max_len: int = 36) -> str:
     return text[: max_len - 1] + '…'
 
 
-def _build_stats_context(fy: FiscalYear, is_treasurer: bool) -> dict:
+def _build_stats_context(fy: FiscalYear) -> dict:
+    """Auswertung im Tab Planen (UX-5): nur Darstellung bestehender Zahlen."""
     timeline = AccountingService.get_saldo_timeline(fy.id)
     comparison = AccountingService.get_year_comparison()
     budget_groups = AccountingService.get_budget_grouped(fy.id)
@@ -142,35 +146,27 @@ def _build_stats_context(fy: FiscalYear, is_treasurer: bool) -> dict:
         pct = round(group['actual_rappen'] / group['budget_rappen'] * 100)
         budget_usage.append({**group, 'pct': pct, 'pct_capped': min(pct, 100)})
 
-    expense_groups = [
-        g for g in budget_groups
-        if g['kind'].value == 'expense' and g['actual_rappen'] > 0
+    expense_groups = sorted(
+        (g for g in budget_groups
+         if g['kind'].value == 'expense' and g['actual_rappen'] > 0),
+        key=lambda g: -g['actual_rappen'],
+    )
+    expense_total = sum(g['actual_rappen'] for g in expense_groups)
+    expense_share = [
+        {**g, 'pct': round(g['actual_rappen'] / expense_total * 100) if expense_total else 0}
+        for g in expense_groups
     ]
 
-    chart_data = {
-        'saldo': {
-            'labels': timeline['labels'],
-            'values': [round(v / 100, 2) for v in timeline['values_rappen']],
-        },
-        'years': {
-            'labels': [str(e['year']) for e in comparison],
-            'income': [round(e['income_rappen'] / 100, 2) for e in comparison],
-            'expense': [round(e['expense_rappen'] / 100, 2) for e in comparison],
-            'result': [round(e['result_rappen'] / 100, 2) for e in comparison],
-        },
-        'donut': {
-            'labels': [g['name'] for g in expense_groups],
-            'values': [round(g['actual_rappen'] / 100, 2) for g in expense_groups],
-        },
-    }
-
     return {
-        'chart_data': chart_data,
+        'chart_data': {
+            'saldo': {
+                'labels': timeline['labels'],
+                'values': [round(v / 100, 2) for v in timeline['values_rappen']],
+            },
+        },
         'budget_usage': budget_usage,
+        'expense_share': expense_share,
         'comparison': comparison,
-        'contributions': (
-            AccountingService.get_member_contributions(fy.id) if is_treasurer else []
-        ),
     }
 
 
@@ -225,21 +221,24 @@ def index():
             fiscal_year=None,
             fiscal_years=fiscal_years,
             needs_seed=True,
-            active_tab='uebersicht',
+            active_tab='buchen',
             is_treasurer=_is_treasurer(),
             is_reviewer=_is_reviewer(),
         )
 
-    active_tab = request.args.get('tab', 'uebersicht')
-    if active_tab not in VALID_TABS:
-        active_tab = 'uebersicht'
-    if active_tab == 'kontenplan' and not _is_treasurer():
-        abort(403)
+    requested_tab = request.args.get('tab', 'buchen')
+    if requested_tab == 'kontenplan':
+        if not _is_treasurer():
+            abort(403)
+        return redirect(url_for('accounting.accounts'))
 
     is_treasurer = _is_treasurer()
     is_reviewer = _is_reviewer()
-    if active_tab == 'import' and not is_treasurer:
+    if requested_tab == 'import' and not is_treasurer:
         abort(403)
+    active_tab = TAB_ALIASES.get(requested_tab, requested_tab)
+    if active_tab not in VALID_TABS:
+        active_tab = 'buchen'
     summary = AccountingService.get_year_summary(fy.id)
 
     # Journal-Filter
@@ -251,19 +250,9 @@ def index():
         fy.id, account_id=filter_account_id, direction=filter_direction
     )
 
-    # Belege-Filter
-    filter_receipt_status = request.args.get('status') or None
-    if filter_receipt_status not in ('offen', 'verbucht'):
-        filter_receipt_status = None
-    filter_event_id = request.args.get('event', type=int)
-    booked = None
-    if filter_receipt_status == 'offen':
-        booked = False
-    elif filter_receipt_status == 'verbucht':
-        booked = True
-    receipts = AccountingService.get_receipts_with_filters(
-        booked=booked, event_id=filter_event_id
-    )
+    # Belege im Tab Buchen: offene oben, verbuchte zugeklappt (B6)
+    open_receipts = AccountingService.get_receipts_with_filters(booked=False)
+    booked_receipts = AccountingService.get_receipts_with_filters(booked=True)
 
     budget_groups = AccountingService.get_budget_grouped(fy.id)
 
@@ -273,17 +262,15 @@ def index():
     filter_account = (
         db.session.get(Account, filter_account_id) if filter_account_id else None
     )
-    filter_event = (
-        db.session.get(Event, filter_event_id) if filter_event_id else None
+    stats_ctx = _build_stats_context(fy)
+    budget_edit = (
+        request.args.get('budget') == 'bearbeiten' and is_treasurer and fy.is_open
     )
-
-    stats_ctx = _build_stats_context(fy, is_treasurer)
 
     # Import-Tab (Schatzmeister): Import-Historie + offene Transaktionen
     bank_imports = BankImportService.get_imports() if is_treasurer else []
-    pending_tx_count = (
-        len(BankImportService.get_pending_transactions()) if is_treasurer else 0
-    )
+    pending_tx = BankImportService.get_pending_transactions() if is_treasurer else []
+    pending_tx_count = len(pending_tx)
     import_form = BankImportForm() if is_treasurer else None
 
     # Offene-Posten-Tab: Übersicht pro Mitglied
@@ -296,11 +283,8 @@ def index():
         ).first()
     )
 
-    account_form = AccountForm()
-    all_accounts = []
     next_fiscal_year = None
     if is_treasurer:
-        all_accounts = Account.query.order_by(Account.sort_order, Account.code).all()
         max_year = max(fy.year for fy in fiscal_years) if fiscal_years else fy.year
         candidate = max_year + 1
         if not FiscalYear.query.filter_by(year=candidate).first():
@@ -314,21 +298,17 @@ def index():
         active_tab=active_tab,
         summary=summary,
         bookings=bookings,
-        receipts=receipts,
+        open_receipts=open_receipts,
+        booked_receipts=booked_receipts,
         budget_groups=budget_groups,
+        budget_edit=budget_edit,
         comments=comments,
         comment_form=comment_form,
         accounts=accounts,
-        all_accounts=all_accounts,
-        account_form=account_form,
         next_fiscal_year=next_fiscal_year,
-        events_for_filter=_events_for_year(fy),
         filter_account_id=filter_account_id,
         filter_account=filter_account,
         filter_direction=filter_direction,
-        filter_receipt_status=filter_receipt_status,
-        filter_event_id=filter_event_id,
-        filter_event=filter_event,
         abschluss_phase=fy.abschluss_phase,
         is_treasurer=is_treasurer,
         is_reviewer=is_reviewer,
@@ -336,6 +316,7 @@ def index():
         opening_difference=AccountingRevisionService.opening_difference(fy),
         bank_imports=bank_imports,
         pending_tx_count=pending_tx_count,
+        open_comment_count=sum(1 for c in comments if not c.resolved),
         import_form=import_form,
         claims_overview=claims_overview,
         membership_claims_missing=membership_claims_missing,
@@ -356,18 +337,14 @@ def booking_detail(booking_id: int):
     return _render_booking_detail(booking)
 
 
-def _render_booking_detail(booking, submitted_form=None):
+def _booking_can_edit(booking) -> bool:
+    return (_is_treasurer() and booking.fiscal_year.is_open
+            and not AccountingService.is_import_booking(booking))
+
+
+def _render_booking_detail(booking):
     fy = booking.fiscal_year
-
-    can_edit = _is_treasurer() and fy.is_open and not AccountingService.is_import_booking(booking)
-    form = submitted_form if submitted_form is not None else (
-        _booking_form_with_choices(fy, obj=booking) if can_edit else None)
-    if form is not None and request.method == 'GET':
-        form.amount_chf.data = booking.amount_rappen / 100
-        form.direction.data = booking.direction.value
-        form.event_id.data = booking.event_id or 0
-        form.member_id.data = booking.member_id or 0
-
+    can_edit = _booking_can_edit(booking)
     unbooked_receipts = [r for r in AccountingService.get_inbox()
                          if AccountingService.can_read_receipt(r, current_user)] if can_edit else []
 
@@ -375,7 +352,6 @@ def _render_booking_detail(booking, submitted_form=None):
         'accounting/booking_detail.html',
         booking=booking,
         fiscal_year=fy,
-        form=form,
         can_edit=can_edit,
         unbooked_receipts=unbooked_receipts,
         comment_form=RevisionCommentForm(),
@@ -384,22 +360,44 @@ def _render_booking_detail(booking, submitted_form=None):
     )
 
 
-@bp.route('/booking/<int:booking_id>/edit', methods=['POST'])
+def _render_booking_edit(booking, form):
+    """Formularseite «Buchung bearbeiten» (UX-5, Regel 6: eigene Seite)."""
+    return render_template(
+        'accounting/booking_edit.html',
+        booking=booking,
+        fiscal_year=booking.fiscal_year,
+        form=form,
+    )
+
+
+@bp.route('/booking/<int:booking_id>/edit', methods=['GET', 'POST'])
 @login_required
 def booking_edit(booking_id: int):
     _require_funktion('SCHATZMEISTER')
     booking = Booking.query.get_or_404(booking_id)
+
+    if request.method == 'GET':
+        if not _booking_can_edit(booking):
+            flash('Diese Buchung lässt sich hier nicht bearbeiten.', 'info')
+            return redirect(url_for('accounting.booking_detail', booking_id=booking.id))
+        form = _booking_form_with_choices(booking.fiscal_year, obj=booking)
+        form.amount_chf.data = booking.amount_rappen / 100
+        form.direction.data = booking.direction.value
+        form.event_id.data = booking.event_id or 0
+        form.member_id.data = booking.member_id or 0
+        return _render_booking_edit(booking, form)
+
     form = _booking_form_with_choices(booking.fiscal_year)
 
     if not form.validate_on_submit():
         flash('Bitte Eingaben prüfen.', 'error')
-        return _render_booking_detail(booking, form), 400
+        return _render_booking_edit(booking, form), 400
 
     try:
         amount_rappen = form.amount_rappen
     except ValueError as exc:
         flash(str(exc), 'error')
-        return _render_booking_detail(booking, form), 400
+        return _render_booking_edit(booking, form), 400
 
     try:
         AccountingService.update_booking(
@@ -415,7 +413,7 @@ def booking_edit(booking_id: int):
         flash('Buchung aktualisiert.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
-        return _render_booking_detail(booking, form), 400
+        return _render_booking_edit(booking, form), 400
     return redirect(url_for('accounting.booking_detail', booking_id=booking.id))
 
 
@@ -732,13 +730,11 @@ def accounts():
     if not _is_treasurer():
         abort(403)
 
-    year_id = request.args.get('year', type=int)
-    redirect_kwargs = {'tab': 'kontenplan', '_anchor': 'gourmen-tabs'}
-    if year_id:
-        redirect_kwargs['year'] = year_id
-
     if request.method == 'GET':
-        return redirect(url_for('accounting.index', **redirect_kwargs))
+        return render_template(
+            'accounting/accounts.html',
+            all_accounts=Account.query.order_by(Account.sort_order, Account.code).all(),
+        )
 
     form = AccountForm()
     if form.validate_on_submit():
@@ -750,12 +746,21 @@ def accounts():
                 group_name=form.group_name.data,
             )
             flash(f'Konto {form.code.data} angelegt.', 'success')
-            return redirect(url_for('accounting.index', **redirect_kwargs))
+            return redirect(url_for('accounting.accounts'))
         except AccountingError as exc:
             flash(str(exc), 'error')
     else:
         flash('Bitte Eingaben prüfen.', 'error')
-    return redirect(url_for('accounting.index', **redirect_kwargs))
+    return render_template('accounting/account_edit.html', form=form, account=None), 400
+
+
+@bp.route('/accounts/new')
+@login_required
+def account_new():
+    """Formularseite «Konto anlegen» (UX-5); gespeichert wird ueber POST /accounts."""
+    if not _is_treasurer():
+        abort(403)
+    return render_template('accounting/account_edit.html', form=AccountForm(), account=None)
 
 
 @bp.route('/accounts/<int:account_id>/edit', methods=['GET', 'POST'])
@@ -780,9 +785,7 @@ def account_edit(account_id: int):
                 is_active=form.is_active.data,
             )
             flash(f'Konto {form.code.data} gespeichert.', 'success')
-            return redirect(url_for(
-                'accounting.index', tab='kontenplan', _anchor='gourmen-tabs',
-            ))
+            return redirect(url_for('accounting.accounts'))
         except AccountingError as exc:
             flash(str(exc), 'error')
     elif request.method == 'POST':
@@ -807,8 +810,8 @@ def stats():
     return redirect(url_for(
         'accounting.index',
         year=fy.id,
-        tab='statistik',
-        _anchor='gourmen-tabs',
+        tab='planen',
+        _anchor='auswertung',
     ))
 
 
@@ -873,7 +876,7 @@ def year_create():
             'Vorjahres-Zahlen und kann im Budget-Tab angepasst werden.',
             'success',
         )
-        return redirect(url_for('accounting.index', year=fy.id, tab='uebersicht'))
+        return redirect(url_for('accounting.index', year=fy.id, tab='planen'))
     except AccountingError as exc:
         flash(str(exc), 'error')
         return redirect(url_for('accounting.index'))
@@ -1008,12 +1011,12 @@ def bank_import_upload():
     form = BankImportForm()
     if not form.validate_on_submit():
         flash('Bitte CSV-Datei auswählen.', 'error')
-        return redirect(url_for('accounting.index', tab='import', _anchor='gourmen-tabs'))
+        return redirect(url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'))
     try:
         statement = BankImportService.import_statement(form.file.data, current_user)
     except AccountingError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('accounting.index', tab='import', _anchor='gourmen-tabs'))
+        return redirect(url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'))
     flash(
         f'{statement.filename}: {statement.new_count} neue Transaktionen, '
         f'{statement.duplicate_count} bereits bekannt.',
@@ -1021,7 +1024,7 @@ def bank_import_upload():
     )
     if statement.pending_count:
         return redirect(url_for('accounting.bank_import_review', import_id=statement.id))
-    return redirect(url_for('accounting.index', tab='import', _anchor='gourmen-tabs'))
+    return redirect(url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'))
 
 
 @bp.route('/import/<int:import_id>/review')
@@ -1037,6 +1040,7 @@ def bank_import_review(import_id: int):
         'accounting/import_review.html',
         statement=statement,
         pending=pending,
+        **_queue_position(pending),
         **_review_context(pending),
     )
 
@@ -1051,14 +1055,28 @@ def bank_review_all():
         'accounting/import_review.html',
         statement=None,
         pending=pending,
+        **_queue_position(pending),
         **_review_context(pending),
     )
 
 
+def _queue_position(pending) -> dict:
+    """Warteschlange (UX-5, Konzept 2.9): eine Bewegung im Fokus, Position aus `?pos=`."""
+    total = len(pending)
+    pos = request.args.get('pos', type=int) or 1
+    pos = min(max(pos, 1), total) if total else 1
+    return {'queue_pos': pos, 'queue_total': total,
+            'current_tx': pending[pos - 1] if total else None}
+
+
 def _review_redirect(tx):
+    # Nach Verbuchen/Ignorieren faellt die Bewegung aus der Liste; dieselbe
+    # Position zeigt dann die naechste offene Bewegung.
+    pos = request.form.get('pos', type=int)
+    extra = {'pos': pos} if pos and pos > 1 else {}
     if request.form.get('all') == '1':
-        return redirect(url_for('accounting.bank_review_all'))
-    return redirect(url_for('accounting.bank_import_review', import_id=tx.import_id))
+        return redirect(url_for('accounting.bank_review_all', **extra))
+    return redirect(url_for('accounting.bank_import_review', import_id=tx.import_id, **extra))
 
 
 @bp.route('/import/tx/<int:tx_id>/allocations')
@@ -1130,7 +1148,7 @@ def bank_tx_ignore(tx_id: int):
         flash('Transaktion ignoriert.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
-        return redirect(url_for('accounting.index', tab='import', _anchor='gourmen-tabs'))
+        return redirect(url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'))
     return _review_redirect(tx)
 
 
@@ -1145,7 +1163,7 @@ def bank_import_delete(import_id: int):
         flash(f'Import «{filename}» gelöscht. Die Datei kann erneut hochgeladen werden.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
-    return redirect(url_for('accounting.index', tab='import', _anchor='gourmen-tabs'))
+    return redirect(url_for('accounting.index', tab='buchen', _anchor='kontoauszuege'))
 
 
 # ---------------------------------------------------------------------------
@@ -1165,7 +1183,7 @@ def year_claims_create(fiscal_year_id: int):
         flash(f'{len(created)} Beitrags-Posten für {fy.year} angelegt.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
-    return redirect(url_for('accounting.index', year=fy.id, tab='posten', _anchor='gourmen-tabs'))
+    return redirect(url_for('accounting.index', year=fy.id, tab='buchen', _anchor='offene-posten'))
 
 
 @bp.route('/claims/<int:claim_id>/settle', methods=['POST'])
@@ -1184,7 +1202,7 @@ def claim_settle(claim_id: int):
         )
     except AccountingError as exc:
         flash(str(exc), 'error')
-    return redirect(url_for('accounting.index', tab='posten', _anchor='gourmen-tabs'))
+    return redirect(url_for('accounting.index', tab='buchen', _anchor='offene-posten'))
 
 
 @bp.route('/claims/<int:claim_id>/confirm', methods=['POST'])
@@ -1206,6 +1224,9 @@ def year_budget(fiscal_year_id: int):
     _validate_csrf_or_403()
     fy = FiscalYear.query.get_or_404(fiscal_year_id)
     account_id = request.form.get('account_id', type=int)
+    # Nach dem Speichern an derselben Zeile im Bearbeitungsmodus bleiben (UX-5, B8).
+    back = url_for('accounting.index', year=fy.id, tab='planen', budget='bearbeiten',
+                   _anchor=f'budget-{account_id}' if account_id else 'budget')
     amount_raw = (request.form.get('amount_chf') or '').strip().replace(',', '.')
     try:
         from backend.forms.accounting import chf_to_rappen
@@ -1213,13 +1234,13 @@ def year_budget(fiscal_year_id: int):
         amount_rappen = 0 if amount.is_finite() and amount == 0 else chf_to_rappen(amount)
     except (ValueError, InvalidOperation):
         flash('Ungültiger Betrag.', 'error')
-        return redirect(url_for('accounting.index', year=fy.id, tab='budget'))
+        return redirect(back)
     try:
         AccountingService.set_budget(fy.id, account_id, amount_rappen, current_user)
         flash('Budget gespeichert.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
-    return redirect(url_for('accounting.index', year=fy.id, tab='budget'))
+    return redirect(back)
 
 
 @bp.route('/year/<int:fiscal_year_id>/revisions')

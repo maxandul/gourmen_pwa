@@ -1,35 +1,24 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
 {% from "partials/_form_macros.html" import required_mark, field_errors %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{# Beleg einreichen (UX-5, B15): ein Formular, der Pruefschritt entfaellt. #}
 
 {% block title %}Beleg einreichen - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    {% if context_booking %}{% set _back_url = url_for('accounting.booking_detail', booking_id=context_booking.id) %}{% set _back_label = 'Zurück zur Buchung' %}{% else %}{% set _back_url = url_for('member.receipts') %}{% set _back_label = 'Zurück zu meinen Belegen' %}{% endif %}
+    {% if context_booking %}{% set _back_url = url_for('accounting.booking_detail', booking_id=context_booking.id) %}{% set _back_label = 'Zur Buchung' %}{% else %}{% set _back_url = url_for('member.receipts') %}{% set _back_label = 'Meine Belege' %}{% endif %}
     {{ page_header('Beleg einreichen', icon='receipt', back_url=_back_url, back_label=_back_label) }}
 
     <div class="page-content accounting-receipt-upload">
-        <nav class="cleanup-step-nav" aria-label="Schritte Beleg einreichen">
-            <p class="cleanup-step-nav__counter"><span id="step-counter">1</span> von 2</p>
-            <div class="cleanup-step-nav__actions">
-                <button type="button" class="btn btn--outline btn--sm" id="step-back" disabled>Zurück</button>
-                <button type="button" class="btn btn--outline btn--sm" id="step-next">Weiter</button>
-            </div>
-        </nav>
 
-        <form method="POST" action="{{ url_for('accounting.receipt_upload') }}" enctype="multipart/form-data" class="form" id="receipt-upload-form">
+        <form method="POST" action="{{ url_for('accounting.receipt_upload') }}" enctype="multipart/form-data" class="form flow" id="receipt-upload-form">
             {{ form.hidden_tag() }}
 
-            {# Schritt 1: Datei + Pre-Tagging #}
-            <div class="card" id="upload-step-1">
+            <section class="card">
                 <div class="card__header">
-                    <h2 class="card__title">{{ lucide_icon('camera') }} Datei und Angaben</h2>
+                    <h2 class="card__title">Beleg</h2>
                 </div>
                 <div class="card__body">
                     <div class="form-field">
@@ -62,10 +51,17 @@
                         <span class="form-field__help">Kurzer Name für die Beleg-Liste – zusätzlich zum langen Dateinamen.</span>
                     </div>
 
+
+                    <div class="form-field">
+                        <label class="form-field__label" for="{{ form.comment.id }}">{{ form.comment.label.text }}</label>
+                        {{ form.comment(class='form-field__textarea', rows=3) }}
+                        {{ field_errors(form.comment) }}
+                        <span class="form-field__help">Worum geht es? Der Kommentar erscheint im Drive-Dateinamen.</span>
+                    </div>
                     <details class="disclosure accounting-receipt-upload__tagging" id="receipt-tagging-disclosure" {{ 'open' if context_booking else '' }}>
                         <summary class="disclosure__summary">
                             {{ lucide_icon('chevron-down') }}
-                            Event, Kategorie &amp; Buchung (optional)
+                            Event, Kategorie und Buchung (optional)
                         </summary>
                         <div class="disclosure__content accounting-receipt-upload__picker-panel">
                             <div class="form-field">
@@ -84,53 +80,12 @@
                             </div>
                         </div>
                     </details>
-
-                    <div class="form-field">
-                        <label class="form-field__label" for="{{ form.comment.id }}">{{ form.comment.label.text }}</label>
-                        {{ form.comment(class='form-field__textarea', rows=3) }}
-                        {{ field_errors(form.comment) }}
-                        <span class="form-field__help">Worum geht es? Der Kommentar erscheint im Drive-Dateinamen.</span>
-                    </div>
+                    <p class="form-field__help">Der Beleg wird im Vereins-Drive unter Buchhaltung abgelegt und erscheint beim Schatzmeister als offener Beleg.</p>
                 </div>
-            </div>
-
-            {# Schritt 2: Vorschau + Bestätigen #}
-            <div class="card" id="upload-step-2" hidden>
-                <div class="card__header">
-                    <h2 class="card__title">{{ lucide_icon('shield-check') }} Prüfen und bestätigen</h2>
-                </div>
-                <div class="card__body">
-                    <div class="info-row">
-                        <span class="info-row__label">Datei</span>
-                        <span class="info-row__value" id="preview-filename">–</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-row__label">Anzeige-Name</span>
-                        <span class="info-row__value" id="preview-display-name">–</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-row__label">Event</span>
-                        <span class="info-row__value" id="preview-event">–</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-row__label">Kategorie-Vorschlag</span>
-                        <span class="info-row__value" id="preview-account">–</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-row__label">Buchung</span>
-                        <span class="info-row__value" id="preview-booking">–</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-row__label">Kommentar</span>
-                        <span class="info-row__value" id="preview-comment">–</span>
-                    </div>
-                    <span class="form-field__help">Der Beleg wird im Vereins-Drive unter Buchhaltung abgelegt und erscheint beim Schatzmeister als «Ausstehend».</span>
-                </div>
-                <div class="card__footer">
-                    <button type="submit" class="btn btn--primary">
-                        {{ lucide_icon('upload') }} Beleg einreichen
-                    </button>
-                </div>
+            </section>
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('upload') }}<span>Beleg einreichen</span></button>
+                <a href="{{ _back_url }}" class="btn btn--outline">Abbrechen</a>
             </div>
         </form>
     </div>
@@ -138,27 +93,13 @@
 
 <script>
   (function () {
-    const step1 = document.getElementById('upload-step-1');
-    const step2 = document.getElementById('upload-step-2');
-    const backBtn = document.getElementById('step-back');
-    const nextBtn = document.getElementById('step-next');
-    const counter = document.getElementById('step-counter');
     const fileInput = document.getElementById('{{ form.file.id }}');
-    const displayNameInput = document.getElementById('{{ form.display_name.id }}');
-    const eventSelect = document.getElementById('{{ form.suggested_event_id.id }}');
-    const accountSelect = document.getElementById('{{ form.suggested_account_id.id }}');
-    const bookingSelect = document.getElementById('{{ form.booking_id.id }}');
-    const commentInput = document.getElementById('{{ form.comment.id }}');
     const cameraBtn = document.getElementById('btn-camera');
     const fileBtn = document.getElementById('btn-file');
     const fileNameHint = document.getElementById('file-name-hint');
     const filePreview = document.getElementById('file-preview');
     const filePreviewImg = document.getElementById('file-preview-img');
-
-    function selectedText(select) {
-      const opt = select.options[select.selectedIndex];
-      return opt && opt.value !== '0' ? opt.textContent.trim() : '–';
-    }
+    const form = document.getElementById('receipt-upload-form');
 
     function updateFilePreview() {
       const file = fileInput.files && fileInput.files[0];
@@ -183,44 +124,19 @@
       fileInput.setAttribute('accept', 'image/*');
       fileInput.click();
     });
-
     fileBtn.addEventListener('click', function () {
       fileInput.removeAttribute('capture');
       fileInput.setAttribute('accept', 'image/*,application/pdf');
       fileInput.click();
     });
-
     fileInput.addEventListener('change', updateFilePreview);
-
-    function showStep(step) {
-      step1.hidden = step !== 1;
-      step2.hidden = step !== 2;
-      counter.textContent = String(step);
-      backBtn.disabled = step === 1;
-      nextBtn.disabled = step === 2;
-      if (step === 2) {
-        document.getElementById('preview-filename').textContent =
-          fileInput.files.length ? fileInput.files[0].name : '–';
-        document.getElementById('preview-display-name').textContent =
-          displayNameInput.value.trim() || '–';
-        document.getElementById('preview-event').textContent = selectedText(eventSelect);
-        document.getElementById('preview-account').textContent = selectedText(accountSelect);
-        document.getElementById('preview-booking').textContent = selectedText(bookingSelect);
-        document.getElementById('preview-comment').textContent =
-          commentInput.value.trim() || '–';
-      }
-    }
-
-    nextBtn.addEventListener('click', function () {
+    form.addEventListener('submit', function (event) {
       if (!fileInput.files.length) {
-        fileInput.setCustomValidity('Bitte zuerst ein Foto aufnehmen oder eine Datei wählen.');
-        fileInput.reportValidity();
-        fileInput.setCustomValidity('');
-        return;
+        event.preventDefault();
+        fileNameHint.textContent = 'Bitte zuerst ein Foto aufnehmen oder eine Datei wählen.';
+        cameraBtn.focus();
       }
-      showStep(2);
     });
-    backBtn.addEventListener('click', function () { showStep(1); });
   })();
 </script>
 {% endblock %}

@@ -301,6 +301,8 @@ Im eigenen Profil: Tabelle aller eingereichten Belege mit Status «Ausstehend» 
 
 ### 8.1 `accounting/index.html` — Tab-Seite
 
+> **Stand UX-5 (18.12.2026):** Vier Tabs **Buchen** (Kennzahlen, «Jetzt zu tun», offene Belege, offene Posten, Kontoauszüge), **Journal**, **Planen** (Budget mit Bearbeitungsmodus, Auswertung, Ergebnis je Jahr, Kontenplan-Link, Jahr eröffnen) und **Abschluss** (Schrittleiste, Prüfanmerkungen, Unterlagen). Alte Tab-Namen in Adressen werden umgelenkt (`belege`, `import`, `posten`, `uebersicht` → Buchen; `budget`, `statistik` → Planen; `kontenplan` → `/accounting/accounts`). Die folgende Beschreibung ist der ursprüngliche Entwurf. Seitensteckbriefe: `docs/initiatives/ux-pakete/steckbriefe/BUCHHALTUNG*.md`.
+
 Die Haupt-URL `/accounting` zeigt eine Tab-Seite (Muster: `templates/admin/merch/index.html`).
 
 **Vor den Tabs** (gilt für alle Tabs):
@@ -638,21 +640,22 @@ Aus STRATEGY_2026.md: Buchhaltung ist explizit als Kandidat für AI/Automation g
 Neuer Blueprint `backend/routes/accounting.py`:
 
 ```
-GET  /accounting                         → Tab-Index (Journal/Belege/Budget/Abschluss)
-                                           ?year=<id>&tab=journal|belege|budget|abschluss
+GET  /accounting                         → Tab-Index (Buchen/Journal/Planen/Abschluss, seit UX-5)
+                                           ?year=<id>&tab=buchen|journal|planen|abschluss
 GET  /accounting/receipt/upload          → Beleg-Upload-Workflow (alle Mitglieder, Schritt 1–2)
 POST /accounting/receipt/upload          → Beleg einreichen (Submit Schritt 2)
 GET/POST /accounting/booking/new         → Buchungsworkflow (Schatzmeister, Schritt 1–3)
-GET  /accounting/booking/<id>            → Buchungsdetail (Inline-Bearbeitung)
-POST /accounting/booking/<id>/edit       → Buchung bearbeiten (Guard: Jahr muss 'open')
+GET  /accounting/booking/<id>            → Buchungsdetail
+GET/POST /accounting/booking/<id>/edit   → Buchung bearbeiten, eigene Seite seit UX-5 (Guard: Jahr muss 'open')
 POST /accounting/booking/<id>/receipt    → Beleg zur Buchung anfügen
 POST /accounting/year/<id>/submit        → Jahr zur Revision freigeben (Schatzmeister)
 POST /accounting/year/<id>/approve       → Jahr bestätigen (nur Revisor)
 POST /accounting/year/<id>/comment       → Revisions-Kommentar hinzufügen
 GET  /accounting/export/<id>/csv         → CSV-Download
 GET  /accounting/export/<id>/pdf         → PDF-Download
-GET/POST /accounting/accounts            → Kontenplan verwalten (Admin)
-POST /accounting/accounts/<id>/edit      → Konto bearbeiten (Admin)
+GET/POST /accounting/accounts            → Kontenplan (Seite seit UX-5) / Konto anlegen (POST)
+GET  /accounting/accounts/new            → Formular «Konto anlegen» (seit UX-5)
+GET/POST /accounting/accounts/<id>/edit  → Konto bearbeiten
 GET  /accounting/receipt/<id>            → Beleg anzeigen / aus Drive herunterladen
 ```
 

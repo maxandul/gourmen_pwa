@@ -1,0 +1,169 @@
+{# Tab Abschluss (UX-5, Steckbrief BUCHHALTUNG_ABSCHLUSS, B12, Musterseite 28).
+   Gleiche Formulare und Pruefungen wie vorher; nur Anordnung und Dialoge sind neu. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+{% set can_approve = is_reviewer or current_user.is_admin() %}
+{% set can_comment = (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
+
+{% if opening_difference %}
+<div class="alert alert--warning" role="alert">
+    {{ lucide_icon('triangle-alert', 'alert__icon') }}
+    <div class="alert__content"><p class="alert__message">Vorjahreskorrektur: Der aktuelle Übertrag weicht um {{ opening_difference }} Rp von dieser Prüffassung ab. Gespeicherte Abschlusszahlen bleiben erhalten. Zur Korrektur begründet wiederöffnen und erneut vorlegen.</p></div>
+</div>
+{% elif opening_difference is none and fiscal_year.is_closed %}
+<p class="text-secondary">Altabschluss ohne gespeicherten Prüfstand: Zahlen werden aus dem vorhandenen Journal berechnet.</p>
+{% endif %}
+
+{# ---------- Schrittleiste ---------- #}
+<nav class="stepper" aria-label="Jahresabschluss {{ fiscal_year.year }}">
+    <ol class="stepper__list">
+        {% for label in ['Offen', 'In Prüfung', 'Abgeschlossen'] %}
+        {% set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < abschluss_phase else ('stepper__step--current' if i == abschluss_phase else '') }}"{% if i == abschluss_phase %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < abschluss_phase or (i == 3 and abschluss_phase == 3) %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ label }}<span class="sr-only">{% if i < abschluss_phase %} (erledigt){% elif i == abschluss_phase %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {% endfor %}
+    </ol>
+</nav>
+
+{# ---------- Jetzt zu tun: eine Hauptaktion je Rolle ---------- #}
+{% if abschluss_phase == 1 and can_manage_revision %}
+<section class="next-step" aria-label="Jetzt zu tun">
+    <p class="next-step__label">Jetzt zu tun</p>
+    <p class="next-step__text">Wenn alle Bewegungen und Belege verbucht sind, gibst du das Jahr {{ fiscal_year.year }} der Revision frei.</p>
+    <div class="next-step__actions"><button type="button" class="btn btn--primary" data-dialog-open="dialog-year-submit">{{ lucide_icon('send') }}<span>Jahr zur Prüfung freigeben</span></button></div>
+</section>
+{% call acc.dialog('dialog-year-submit', 'Jahr ' ~ fiscal_year.year ~ ' zur Prüfung freigeben?', 'Buchungen und Belege sind danach gesperrt, bis die Revision bestätigt oder du die Freigabe zurückziehst.', url_for('accounting.year_submit', fiscal_year_id=fiscal_year.id), 'Freigeben', 'Abbrechen', icon='send') %}
+    <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+{% endcall %}
+{% elif abschluss_phase == 1 %}
+<section class="next-step next-step--quiet" aria-label="Jetzt zu tun">
+    <p class="next-step__label">Gerade nichts zu tun</p>
+    <p class="next-step__text">Wartet auf die Freigabe durch den Schatzmeister.</p>
+</section>
+{% elif abschluss_phase == 2 and can_approve %}
+<section class="next-step" aria-label="Jetzt zu tun">
+    <p class="next-step__label">Jetzt zu tun</p>
+    <p class="next-step__text">Das Jahr {{ fiscal_year.year }} ist zur Prüfung freigegeben (Fassung {{ fiscal_year.review_version }}).{% if open_comment_count %} {{ open_comment_count }} {{ 'Anmerkung ist' if open_comment_count == 1 else 'Anmerkungen sind' }} offen.{% endif %}</p>
+    <div class="next-step__actions"><button type="button" class="btn btn--primary" data-dialog-open="dialog-year-approve">{{ lucide_icon('shield-check') }}<span>{% if current_user.is_admin() %}Stellvertretend als Systemadmin bestätigen{% else %}Jahr bestätigen{% endif %}</span></button></div>
+</section>
+{% call acc.dialog('dialog-year-approve', 'Jahr ' ~ fiscal_year.year ~ ' bestätigen?', 'Das Jahr wird für diese Fassung abgeschlossen und der Revisorenbericht erstellt.', url_for('accounting.year_approve', fiscal_year_id=fiscal_year.id), 'Bestätigen', 'Abbrechen', icon='shield-check') %}
+    <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+{% endcall %}
+{% elif abschluss_phase == 2 %}
+<section class="next-step next-step--quiet" aria-label="Jetzt zu tun">
+    <p class="next-step__label">Gerade nichts zu tun</p>
+    <p class="next-step__text">Wartet auf die Bestätigung durch die Revision. Buchungen und Belege sind gesperrt.</p>
+</section>
+{% else %}
+<section class="next-step next-step--quiet" aria-label="Stand">
+    <p class="next-step__label">Abgeschlossen</p>
+    <p class="next-step__text">Der Abschluss {{ fiscal_year.year }} ist bestätigt und archiviert.</p>
+</section>
+{% endif %}
+
+{# ---------- Revisionsbestaetigung ---------- #}
+{% if fiscal_year.revision_approval %}
+{% set approval = fiscal_year.revision_approval %}
+<section class="card" aria-labelledby="accounting-approval-title">
+    <div class="card__header"><h2 class="card__title" id="accounting-approval-title">{{ lucide_icon('shield-check') }} Revisionsbestätigung</h2></div>
+    <div class="card__body">
+        <dl class="summary-list">
+            <dt>Bestätigt von</dt><dd>{{ approval.reviewer_name or approval.reviewer.display_spirit_rufname }}{% if approval.admin_substitute %} · stellvertretend als Systemadmin{% endif %}</dd>
+            <dt>Bestätigt am</dt><dd>{{ approval.approved_at.strftime('%d.%m.%Y') }}</dd>
+            {% if approval.report_drive_id %}<dt>Revisorenbericht</dt><dd><a href="https://drive.google.com/file/d/{{ approval.report_drive_id }}/view" target="_blank" rel="noopener">In Drive öffnen</a></dd>{% endif %}
+        </dl>
+    </div>
+</section>
+{% endif %}
+
+{# ---------- Pruefanmerkungen ---------- #}
+{% set open_comments = comments|rejectattr('resolved')|list %}
+{% set done_comments = comments|selectattr('resolved')|list %}
+<h2 class="flow__title" id="pruefanmerkungen">Prüfanmerkungen</h2>
+{% if open_comments %}
+{{ acc.note_list(open_comments, can_comment, fiscal_year.review_version) }}
+{% else %}
+<p class="text-secondary">{{ 'Keine offenen Anmerkungen.' if comments else 'Noch keine Anmerkungen.' }}</p>
+{% endif %}
+{% if done_comments or can_comment %}
+<div class="disclosure-group">
+    {% if done_comments %}
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Erledigt <span class="disclosure__count">{{ done_comments|length }}</span></summary>
+        <div class="disclosure__content">{{ acc.note_list(done_comments, False, fiscal_year.review_version) }}</div>
+    </details>
+    {% endif %}
+    {% if can_comment %}
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Anmerkung erfassen</summary>
+        <div class="disclosure__content">
+            <form method="POST" action="{{ url_for('accounting.year_comment', fiscal_year_id=fiscal_year.id) }}" class="form">
+                {{ comment_form.hidden_tag() }}
+                <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+                <div class="form-field">
+                    <label class="form-field__label" for="comment-text">Anmerkung zum ganzen Jahr</label>
+                    {{ comment_form.text(class='form-field__textarea', rows=3, id='comment-text') }}
+                    <small class="form-field__help">Eine Anmerkung zu einer einzelnen Buchung erfasst du auf der Buchung.</small>
+                </div>
+                {% if fiscal_year.is_in_review and (is_reviewer or current_user.is_admin()) %}
+                <div class="form-field"><label><input type="checkbox" name="blocking" value="1"> Beanstandung (blockiert die Bestätigung)</label></div>
+                {% endif %}
+                <div class="form-actions form-actions--start">
+                    <button type="submit" class="btn btn--outline">{{ lucide_icon('message-square') }}<span>Anmerkung speichern</span></button>
+                </div>
+            </form>
+        </div>
+    </details>
+    {% endif %}
+</div>
+{% endif %}
+
+{# ---------- Unterlagen ---------- #}
+<h2 class="flow__title">Unterlagen</h2>
+<ul class="item-list">
+    {{ acc.item_row(url_for('accounting.export_csv', fiscal_year_id=fiscal_year.id), 'Journal als CSV', 'Alle Buchungen ' ~ fiscal_year.year, None, 'file-spreadsheet') }}
+    {{ acc.item_row(url_for('accounting.export_pdf', fiscal_year_id=fiscal_year.id), 'Jahresbericht als PDF', 'Erfolgsrechnung und Budgetvergleich', None, 'file-text') }}
+    {{ acc.item_row(url_for('accounting.revision_history', fiscal_year_id=fiscal_year.id), 'Prüffassungen und Verlauf', ('Aktuelle Fassung ' ~ fiscal_year.review_version) if fiscal_year.review_version else 'Noch keine Prüffassung', None, 'history') }}
+</ul>
+
+{# ---------- Weitere Aktionen: Zuruecknehmen mit Pflichtgrund ---------- #}
+{% if can_manage_revision and abschluss_phase in (2, 3) %}
+<div class="disclosure-group">
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+        <div class="disclosure__content">
+            <ul class="more-actions">
+                <li class="more-actions__item">
+                    {% if abschluss_phase == 2 %}
+                    <button type="button" class="btn btn--danger-text" data-dialog-open="dialog-year-withdraw">{{ lucide_icon('undo-2') }}<span>Freigabe zurückziehen</span></button>
+                    <p class="more-actions__text">Das Jahr ist danach wieder offen und kann geändert werden. Ein Grund ist nötig; die Revision sieht ihn.</p>
+                    {% else %}
+                    <button type="button" class="btn btn--danger-text" data-dialog-open="dialog-year-revoke">{{ lucide_icon('undo-2') }}<span>Abschluss rückgängig</span></button>
+                    <p class="more-actions__text">Das Jahr wird wieder zur Bearbeitung geöffnet; danach ist eine neue Revision nötig. Ein Grund ist nötig.</p>
+                    {% endif %}
+                </li>
+            </ul>
+        </div>
+    </details>
+</div>
+{% if abschluss_phase == 2 %}
+{% call acc.dialog('dialog-year-withdraw', 'Freigabe zurückziehen?', 'Das Jahr ' ~ fiscal_year.year ~ ' wird wieder offen; Buchungen sind wieder bearbeitbar.', url_for('accounting.year_withdraw', fiscal_year_id=fiscal_year.id), 'Freigabe zurückziehen', 'Abbrechen', danger=True, icon='undo-2') %}
+    <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+    <div class="form-field">
+        <label class="form-field__label" for="reason-withdraw">Grund (Pflicht)</label>
+        <textarea class="form-field__textarea" name="reason" id="reason-withdraw" required maxlength="2000" rows="3"></textarea>
+    </div>
+{% endcall %}
+{% else %}
+{% call acc.dialog('dialog-year-revoke', 'Abschluss rückgängig machen?', 'Das Jahr ' ~ fiscal_year.year ~ ' wird zur Bearbeitung geöffnet. Eine neue Revision ist erforderlich.', url_for('accounting.year_revoke', fiscal_year_id=fiscal_year.id), 'Abschluss rückgängig', 'Abbrechen', danger=True, icon='undo-2') %}
+    <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+    <div class="form-field">
+        <label class="form-field__label" for="reason-revoke">Grund (Pflicht)</label>
+        <textarea class="form-field__textarea" name="reason" id="reason-revoke" required maxlength="2000" rows="3"></textarea>
+    </div>
+{% endcall %}
+{% endif %}
+{% endif %}

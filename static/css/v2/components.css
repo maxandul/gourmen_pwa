@@ -279,14 +279,6 @@ a.btn:active {
   white-space: nowrap;
 }
 
-/* Aktionen zwischen Filter-Leiste und Tabelle/Liste (z. B. Buchhaltungs-Tabs) */
-.accounting-tab-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
 /* Klickbare Zelle in data-table: Label + Chevron (Muster wie Events-Index) */
 .data-table__link {
   display: inline-flex;
@@ -572,63 +564,6 @@ a.btn:active {
   line-height: 1.35;
 }
 
-/* Fließtext-Kennzahlblock unter dem Hero (projektweit) */
-.metrics-insight-panel {
-  margin-top: var(--space-5);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-secondary);
-  text-align: left;
-}
-
-[data-theme="dark"] .metrics-insight-panel {
-  background: var(--chrome-inactive-pill-bg);
-  border-color: var(--color-border-subtle);
-}
-
-.metrics-insight-panel p {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
-
-.metrics-insight-panel p:last-child {
-  margin-bottom: 0;
-}
-
-.metrics-insight-panel__section {
-  margin-bottom: var(--space-4);
-}
-
-.metrics-insight-panel__section:last-child {
-  margin-bottom: 0;
-}
-
-.metrics-insight-panel__heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
-}
-
-.metrics-insight-panel__item {
-  margin-bottom: var(--space-2);
-}
-
-.metrics-insight-panel__item:last-child {
-  margin-bottom: 0;
-}
-
-.metrics-insight-panel__value {
-  font-weight: var(--font-bold);
-  color: var(--color-interactive-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 /* „Card“-Tabelle — gemeinsame Hülle + Basis (GGL-Rangliste, Events Kommend/Archiv, …) */
 .data-table-wrap {
   border: 1px solid var(--card-border);
@@ -740,25 +675,10 @@ a.btn:active {
   background: var(--brand-primary-200);
 }
 
-/* Buchhaltung Budget/Kontenplan: erste Spalte schmal + umbrechend (Mobile-Scroll) */
-.accounting-budget-table th:first-child,
-.accounting-budget-table td:first-child {
-  max-width: min(9.5rem, 40vw);
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
-
-.accounting-budget-table th:not(:first-child),
-.accounting-budget-table td:not(:first-child) {
-  white-space: nowrap;
-}
-
-.accounting-year-create {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border-subtle);
+/* Die Gruppenzeile ist oft die einzige Zelle der Zeile; die Regel «letzte Spalte
+   rechtsbuendig» darf sie nicht nach rechts schieben (UX-5). */
+.data-table .data-table__group-row th:last-child {
+  text-align: left;
 }
 
 /* Beleg-Upload: Kamera/Datei + kompakte Select-Picker */
@@ -869,82 +789,6 @@ a.btn:active {
 
 .billbro-guess-ranking-table tbody tr.billbro-guess-ranking-table__row--rank-3 .billbro-guess-ranking-table__col-rank {
   color: var(--brand-secondary-400);
-}
-
-/* Buchhaltung Statistik: Sektion mit Heading + Tabelle direkt im Panel (kein Card) */
-.accounting-stats-block {
-  margin-top: var(--space-6);
-  margin-bottom: var(--space-4);
-}
-
-.accounting-stats-block__heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-  font-weight: var(--font-semibold);
-  color: var(--color-text-primary);
-  line-height: 1.2;
-}
-
-.accounting-stats-block__heading .icon {
-  flex-shrink: 0;
-}
-
-/* Buchhaltung Statistik: Chart-Hülle (analog events-stats-chart) */
-.accounting-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.accounting-chart__scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.accounting-chart__container {
-  position: relative;
-  min-width: 280px;
-  height: 280px;
-}
-
-.accounting-chart--pie .accounting-chart__pie-wrap {
-  position: relative;
-  max-width: 22rem;
-  margin: 0 auto;
-  height: 280px;
-}
-
-.accounting-chart-expand-btn .icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-.accounting-chart-modal__container {
-  max-width: min(1200px, 98vw);
-  max-height: 96vh;
-}
-
-.accounting-chart-modal__body {
-  padding: var(--space-4);
-}
-
-.accounting-chart--fullscreen .accounting-chart__container {
-  min-height: min(80vh, 900px);
-}
-
-.accounting-chart--fullscreen .accounting-chart__pie-wrap {
-  max-width: min(60vh, 700px);
-  height: min(70vh, 700px);
-}
-
-@media (max-width: 560px) {
-  .accounting-chart-expand-btn {
-    min-width: 2rem;
-    padding: var(--space-1);
-  }
 }
 
 
@@ -2571,78 +2415,6 @@ a.btn:active {
 }
 
 /* ============================================
-   BILLBRO WORKFLOW (Event-Detail — Phasen)
-   ============================================ */
-
-.billbro-workflow-block {
-  margin-bottom: var(--space-6);
-  background-color: var(--color-surface-secondary);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.billbro-workflow {
-  list-style: none;
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  background-color: transparent;
-  border: none;
-  border-radius: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.billbro-workflow__hint {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-
-.billbro-workflow__step {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-text-tertiary);
-}
-
-.billbro-workflow__step--done {
-  color: var(--color-text-secondary);
-}
-
-.billbro-workflow__step--current {
-  color: var(--color-interactive-primary);
-  font-weight: var(--font-semibold);
-}
-
-.billbro-workflow__index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 var(--space-1);
-  font-size: var(--text-xs);
-  font-weight: var(--font-semibold);
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border-default);
-  background-color: var(--color-bg-muted);
-  color: var(--color-text-secondary);
-}
-
-.billbro-workflow__step--current .billbro-workflow__index {
-  border-color: var(--color-interactive-primary);
-  background-color: transparent;
-  color: var(--color-interactive-primary);
-}
-
-/* ============================================
    EVENT RATINGS — Tabelle alle Bewertungen (Event-Detail Tab)
    ============================================ */
 
@@ -3181,31 +2953,6 @@ a.btn:active {
 }
 
 /* Datenbereinigung — Einleitung unter Page-Header */
-
-.cleanup-step-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-bg-muted);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
-}
-
-.cleanup-step-nav__counter {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.cleanup-step-nav__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
 /* ============================================
    PUBLIC TOPNAV – PILL TABS (Desktop, keine horizontale Scroll-Leiste)
@@ -4192,53 +3939,6 @@ a.docs-file-row__title:hover {
 }
 
 /* ============================================
-   BUDGET-METER – Fortschrittsbalken Budget-Auslastung (Buchhaltung)
-   Füllgrad via Custom Property: style="--budget-meter-fill: 62%"
-   ============================================ */
-
-.budget-meter {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-}
-
-.budget-meter__header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.budget-meter__label {
-  font-weight: var(--font-medium);
-  color: var(--color-text-primary);
-}
-
-.budget-meter__value {
-  color: var(--color-text-secondary);
-}
-
-.budget-meter__track {
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-bg-muted);
-  overflow: hidden;
-}
-
-.budget-meter__fill {
-  height: 100%;
-  width: var(--budget-meter-fill, 0%);
-  border-radius: var(--radius-full);
-  background: var(--color-interactive-primary);
-}
-
-.budget-meter__fill--over {
-  background: var(--color-error);
-}
-
-/* ============================================
    UX-1b-3 BAUSTEINE (entschieden 13.12.2026, Musterseite /demo/design-system)
    Seitenkopf mit Hauptaktion, Tabs auf dem Handy,
    Filterleiste (kompakt), Fehlerzusammenfassung. docs/UI.md 5.11
@@ -4637,9 +4337,11 @@ a.docs-file-row__title:hover {
 }
 
 .item-list__title {
+  min-width: 0;
   font-weight: var(--font-semibold);
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; /* lange Dateinamen ohne Leerzeichen (UX-5, A-123) */
 }
 
 .item-list__meta {
@@ -5800,6 +5502,12 @@ th[aria-sort="ascending"] .sort-button .icon {
   margin-bottom: var(--space-4);
 }
 
+/* Jahreswahl direkt ueber den Tabs (Buchhaltung): der Seitenabstand reicht */
+.page-content > .stats-filter,
+.page-content > .stats-filter .form-field {
+  margin-bottom: 0;
+}
+
 /* Eventdetail: Links unter dem Restaurant, Notizen, Highlights */
 .event-links {
   display: flex;
@@ -6076,3 +5784,197 @@ th[aria-sort="ascending"] .sort-button .icon {
   padding: 0 0 var(--space-4) calc(18px + var(--space-2));
 }
 
+
+/* ==========================================================================
+   UX-5 BUCHHALTUNG (Musterseite 27–29)
+   ========================================================================== */
+
+/* Abschnittstitel mit einem Knopf rechts (z. B. «Budget bearbeiten») */
+.flow__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: calc(var(--space-3) - var(--space-5));
+}
+
+.flow__head .flow__title {
+  margin: 0;
+}
+
+/* Werte vergleichen (Budget, Ergebnis je Jahr, Kontenplan): die erste Spalte
+   steht beim seitlichen Wischen, hat eine feste Breite und bricht nur zwischen
+   Woertern um. Frueher durfte sie nach jedem Zeichen umbrechen; der Browser
+   drueckte sie dann auf ein Zeichen zusammen (UX-5, Budget auf dem Handy).
+   Huelle wie 5.13: .data-table-scroll-outer > .data-table-wrap.data-table-scroll-inner. */
+.data-table--compare {
+  width: max-content;
+  min-width: 100%;
+}
+
+.data-table--compare th,
+.data-table--compare td {
+  padding: var(--space-2) var(--space-3);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.data-table--compare thead th {
+  text-align: right;
+}
+
+.data-table--compare th:first-child,
+.data-table--compare td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 9rem;
+  min-width: 9rem;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: auto;
+  text-align: left;
+  background: var(--card-bg);
+  box-shadow: 1px 0 0 var(--color-border-default);
+}
+
+.data-table--compare thead th:first-child {
+  z-index: 3;
+  background: var(--color-surface-secondary);
+}
+
+[data-theme="light"] .data-table--compare thead th:first-child {
+  background: var(--brand-primary-200);
+}
+
+.data-table--compare .data-table__group-row th,
+.data-table--compare .data-table__group-row td {
+  background: var(--color-surface-secondary);
+}
+
+[data-theme="light"] .data-table--compare .data-table__group-row th,
+[data-theme="light"] .data-table--compare .data-table__group-row td {
+  background: var(--brand-primary-200);
+}
+
+@media (min-width: 650px) {
+  .data-table--compare th:first-child,
+  .data-table--compare td:first-child {
+    width: 16rem;
+    min-width: 16rem;
+  }
+}
+
+/* Link in der festen ersten Spalte darf umbrechen (Kontenplan) */
+.data-table--compare td:first-child .data-table__link {
+  white-space: normal;
+}
+
+/* Textspalte in einer Vergleichstabelle (Kontenplan: Art, Gruppe, Status) */
+.data-table--compare .data-table__text {
+  text-align: left;
+}
+
+/* Totalzeile einer Gruppe oder der ganzen Tabelle */
+.data-table__total-row th,
+.data-table__total-row td,
+.data-table tbody .data-table__total-row td {
+  color: var(--color-text-primary);
+  font-weight: var(--font-semibold);
+  border-top: 1px solid var(--color-border-default);
+}
+
+/* Hinweis unter einem Wert («über Budget»): Text, nie nur Farbe */
+.data-table__flag {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-link-hover);
+}
+
+/* Bearbeiten in der Tabelle: Feld und Speichern in einer Zelle */
+.data-table__edit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.data-table__edit .form-field__input {
+  width: 7rem;
+  min-height: 2.25rem;
+  text-align: right;
+}
+
+/* Zeile, die einen Dialog oeffnet statt zu verlinken (Beitrags-Posten anlegen) */
+button.item-list__link {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Pruefanmerkungen: Liste mit Art, Status, Text, Autor und Aktion */
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.note-list__item {
+  padding: var(--space-3) 0;
+}
+
+.note-list__item + .note-list__item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.note-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.note-list__kind {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.note-list__status {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.note-list__status--open {
+  color: var(--color-text-link-hover);
+  font-weight: var(--font-semibold);
+}
+
+.note-list__text {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.note-list__meta {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+}
+
+.note-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

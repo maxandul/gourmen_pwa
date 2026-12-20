@@ -1,242 +1,114 @@
 {% extends "base.html" %}
 {% from 'partials/_page_header.html' import page_header %}
-{% from "partials/_form_macros.html" import required_mark, field_errors %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
-{% macro chf(rappen) -%}{{ "%.2f"|format((rappen or 0) / 100) }}{%- endmacro %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+{# Buchung (UX-5, Steckbrief BUCHUNG): Werteliste, Belege als Zeilen,
+   Pruefanmerkungen wie im Abschluss. Bearbeiten auf eigener Seite (B13). #}
 
 {% block title %}Buchung – Gourmen{% endblock %}
 
 {% block content %}
-{% if booking.reversal %}<div class="container"><p role="status">Zurückgenommene Importbuchung: {{ booking.reversal.reason }}. Diese Buchung bleibt im Verlauf erhalten und zählt nicht mehr zum Jahres-Ist.</p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.reversal.bank_transaction_id) }}">Aktuellen Zuordnungsstand öffnen</a></div>{% endif %}
-
 <div class="container">
-    {{ page_header('Buchung', icon='book-open', back_url=url_for('accounting.index', year=fiscal_year.id, tab='journal'), back_label='Zurück zum Journal') }}
+    {% call page_header(booking.description, icon='book-open', back_url=url_for('accounting.index', year=fiscal_year.id, tab='journal'), back_label='Zur Buchhaltung',
+                        status=booking.direction_display ~ ' · ' ~ booking.booking_date.strftime('%d.%m.%Y') ~ ' · Jahr ' ~ fiscal_year.status_display|lower) %}
+        {% if can_edit %}
+        <a href="{{ url_for('accounting.booking_edit', booking_id=booking.id) }}" class="btn btn--primary">{{ lucide_icon('pencil') }}<span>Bearbeiten</span></a>
+        {% endif %}
+    {% endcall %}
 
     <div class="page-content">
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">{{ booking.description }}</h2>
-                <div class="card__actions">
-                    <span class="chip {{ 'chip--success' if booking.is_income else 'chip--danger' }}">{{ booking.direction_display }}</span>
-                </div>
-            </div>
-            <div class="card__body">
-                <div class="info-row">
-                    <span class="info-row__label">Datum</span>
-                    <span class="info-row__value">{{ booking.booking_date.strftime('%d.%m.%Y') }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Betrag</span>
-                    <span class="info-row__value">CHF {{ chf(booking.amount_rappen) }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Konto</span>
-                    <span class="info-row__value">{{ booking.account.code }} {{ booking.account.name }}</span>
-                </div>
-                <div class="info-row">
-                    <span class="info-row__label">Geschäftsjahr</span>
-                    <span class="info-row__value">{{ fiscal_year.year }} ({{ fiscal_year.status_display }})</span>
-                </div>
-                {% if booking.event %}
-                <div class="info-row">
-                    <span class="info-row__label">Event</span>
-                    <span class="info-row__value">
-                        <a href="{{ url_for('events.detail', event_id=booking.event.id) }}">{{ booking.event.display_date }} {{ booking.event.restaurant or '' }}</a>
-                    </span>
-                </div>
-                {% endif %}
-                {% if booking.member %}
-                <div class="info-row">
-                    <span class="info-row__label">Mitglied</span>
-                    <span class="info-row__value">{{ booking.member.display_spirit_rufname }}</span>
-                </div>
-                {% endif %}
-                <div class="info-row">
-                    <span class="info-row__label">Erfasst von</span>
-                    <span class="info-row__value">{{ booking.creator.display_spirit_rufname }} am {{ booking.created_at.strftime('%d.%m.%Y') }}</span>
-                </div>
-            </div>
-        </div>
+        {% if booking.reversal %}
+        <p class="text-secondary" role="status">Zurückgenommene Importbuchung: {{ booking.reversal.reason }}. Diese Buchung bleibt im Verlauf erhalten und zählt nicht mehr zum Jahres-Ist. <a href="{{ url_for('accounting.payment_allocations', tx_id=booking.reversal.bank_transaction_id) }}">Aktuellen Zuordnungsstand öffnen</a></p>
+        {% endif %}
 
-        {# Belege zur Buchung #}
-        <div class="card" id="beleg-anhaengen">
-            <div class="card__header">
-                <h2 class="card__title">{{ lucide_icon('receipt') }} Belege</h2>
-            </div>
+        <section class="card">
             <div class="card__body">
-                {% if booking.receipts %}
-                    {% for receipt in booking.receipts %}
-                    <div class="info-row">
-                        <span class="info-row__label">{{ receipt.uploaded_at.strftime('%d.%m.%Y') }}</span>
-                        <span class="info-row__value">
-                            <a href="{{ url_for('accounting.receipt_view', receipt_id=receipt.id) }}" target="_blank" rel="noopener">{{ receipt.drive_file_name }}</a>
-                            <br>
-                            <span class="text-secondary">eingereicht von {{ receipt.uploader.display_spirit_rufname }}</span>
-                        </span>
+                <dl class="summary-list">
+                    <dt>Betrag</dt><dd>CHF {{ chf(booking.amount_rappen) }} ({{ booking.direction_display }})</dd>
+                    <dt>Datum</dt><dd>{{ booking.booking_date.strftime('%d.%m.%Y') }}</dd>
+                    <dt>Konto</dt><dd>{{ booking.account.code }} {{ booking.account.name }}</dd>
+                    <dt>Geschäftsjahr</dt><dd>{{ fiscal_year.year }} · {{ fiscal_year.status_display }}</dd>
+                    {% if booking.event %}<dt>Event</dt><dd><a href="{{ url_for('events.detail', event_id=booking.event.id) }}">{{ booking.event.display_date }} {{ booking.event.restaurant or '' }}</a></dd>{% endif %}
+                    {% if booking.member %}<dt>Mitglied</dt><dd>{{ booking.member.display_spirit_rufname }}</dd>{% endif %}
+                    <dt>Erfasst von</dt><dd>{{ booking.creator.display_spirit_rufname }} am {{ booking.created_at.strftime('%d.%m.%Y') }}</dd>
+                </dl>
+            </div>
+        </section>
+
+        {% if booking.payment_allocation %}
+        <p class="text-secondary">Diese Buchung gehört zu einer Bankzuordnung. Freies Bearbeiten ist gesperrt, damit Zahlungsstand und Journal zusammenbleiben. <a href="{{ url_for('accounting.payment_allocations', tx_id=booking.payment_allocation.bank_transaction_id) }}">Bankbewegung und Zuordnungen ansehen</a></p>
+        {% endif %}
+        {% if booking.refund_confirmation %}
+        <p><a href="{{ url_for('accounting.payment_allocations', tx_id=booking.refund_confirmation.allocation.bank_transaction_id) }}">Bestätigten Überschuss und offenen Rückzahlungsbedarf ansehen</a></p>
+        {% endif %}
+        {% if not fiscal_year.is_open %}
+        <p class="text-secondary">Das Jahr {{ fiscal_year.year }} ist {{ fiscal_year.status_display|lower }} – Buchungen sind gesperrt.</p>
+        {% endif %}
+
+        {# ---------- Belege ---------- #}
+        <h2 class="flow__title" id="beleg-anhaengen">Belege</h2>
+        {% if booking.receipts %}
+        <ul class="item-list">
+            {% for receipt in booking.receipts %}
+            {{ acc.item_row(url_for('accounting.receipt_view', receipt_id=receipt.id), receipt.drive_file_name, receipt.uploaded_at.strftime('%d.%m.%Y') ~ ' · eingereicht von ' ~ receipt.uploader.display_spirit_rufname, None, 'receipt', False, '_blank') }}
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-secondary">Kein Beleg verknüpft. Belege können jederzeit nachgetragen werden.</p>
+        {% endif %}
+        {% if can_edit %}
+            {% if unbooked_receipts %}
+            <form method="POST" action="{{ url_for('accounting.booking_attach_receipt', booking_id=booking.id) }}" class="form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-row form-row--inline-submit">
+                    <div class="form-field">
+                        <label class="form-field__label" for="attach-receipt">Offenen Beleg verknüpfen</label>
+                        <select name="receipt_id" id="attach-receipt" class="form-field__select" required>
+                            {% for receipt in unbooked_receipts %}
+                            <option value="{{ receipt.id }}">{{ receipt.uploaded_at.strftime('%d.%m.%Y') }} – {{ receipt.label }} ({{ receipt.uploader.display_spirit_rufname }})</option>
+                            {% endfor %}
+                        </select>
                     </div>
-                    {% endfor %}
-                {% else %}
-                <p class="text-secondary">Kein Beleg verknüpft. Belege können jederzeit nachgetragen werden.</p>
-                {% endif %}
+                    <button type="submit" class="btn btn--outline">{{ lucide_icon('link') }}<span>Verknüpfen</span></button>
+                </div>
+            </form>
+            {% endif %}
+            <p><a href="{{ url_for('accounting.receipt_upload', booking=booking.id) }}" class="btn btn--outline btn--sm">{{ lucide_icon('camera') }}<span>Beleg hochladen</span></a></p>
+        {% endif %}
 
-                {% if can_edit %}
-                    {% if unbooked_receipts %}
-                    <form method="POST" action="{{ url_for('accounting.booking_attach_receipt', booking_id=booking.id) }}" class="form">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="form-row form-row--inline-submit">
-                            <div class="form-field">
-                                <label class="form-field__label" for="attach-receipt">Beleg aus Inbox verknüpfen</label>
-                                <select name="receipt_id" id="attach-receipt" class="form-field__select" required>
-                                    {% for receipt in unbooked_receipts %}
-                                    <option value="{{ receipt.id }}">
-                                        {{ receipt.uploaded_at.strftime('%d.%m.%Y') }} – {{ receipt.label }} ({{ receipt.uploader.display_spirit_rufname }})
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn--outline">{{ lucide_icon('link') }} Verknüpfen</button>
+        {# ---------- Pruefanmerkungen ---------- #}
+        {% set can_comment = (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
+        <h2 class="flow__title">Prüfanmerkungen</h2>
+        {% if booking.revision_comments %}
+        {{ acc.note_list(booking.revision_comments, can_comment, fiscal_year.review_version, show_booking=False) }}
+        {% else %}
+        <p class="text-secondary">Noch keine Anmerkungen zu dieser Buchung.</p>
+        {% endif %}
+        {% if can_comment %}
+        <div class="disclosure-group">
+            <details class="disclosure">
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Anmerkung erfassen</summary>
+                <div class="disclosure__content">
+                    <form method="POST" action="{{ url_for('accounting.year_comment', fiscal_year_id=fiscal_year.id) }}" class="form">
+                        {{ comment_form.hidden_tag() }}
+                        <input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
+                        <input type="hidden" name="booking_id" value="{{ booking.id }}">
+                        <div class="form-field">
+                            <label class="form-field__label" for="booking-comment-text">Anmerkung zu dieser Buchung</label>
+                            {{ comment_form.text(class='form-field__textarea', rows=3, id='booking-comment-text') }}
+                        </div>
+                        {% if fiscal_year.is_in_review and (is_reviewer or current_user.is_admin()) %}
+                        <div class="form-field"><label><input type="checkbox" name="blocking" value="1"> Beanstandung (blockiert die Bestätigung)</label></div>
+                        {% endif %}
+                        <div class="form-actions form-actions--start">
+                            <button type="submit" class="btn btn--outline">{{ lucide_icon('message-square') }}<span>Anmerkung speichern</span></button>
                         </div>
                     </form>
-                    {% else %}
-                    <p class="text-secondary">Aktuell keine offenen Belege in der Inbox. Neue Belege erscheinen unter «Belege» oder nach Einreichung durch Mitglieder.</p>
-                    {% endif %}
-                    <div class="accounting-tab-actions">
-                        <a href="{{ url_for('accounting.receipt_upload', booking=booking.id) }}" class="btn btn--primary">
-                            {{ lucide_icon('camera') }} Beleg erfassen
-                        </a>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-
-        {% if booking.refund_confirmation %}
-        <p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.refund_confirmation.allocation.bank_transaction_id) }}">Bestätigten Überschuss und offenen Rückzahlungsbedarf ansehen</a></p>
-        {% endif %}
-        {% if booking.payment_allocation %}
-        <p><a href="{{ url_for('accounting.payment_allocations',tx_id=booking.payment_allocation.bank_transaction_id) }}">Bankbewegung und Zuordnungen ansehen</a></p>
-        <p class="text-secondary">Diese Buchung gehört zu einer Bankzuordnung. Freies Bearbeiten ist gesperrt, damit Zahlungsstand und Journal zusammenbleiben.</p>
-        {% endif %}
-        {# Inline-Bearbeitung #}
-        {% if can_edit and form %}
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">{{ lucide_icon('pencil') }} Bearbeiten</h2>
-            </div>
-            <div class="card__body">
-                <form method="POST" action="{{ url_for('accounting.booking_edit', booking_id=booking.id) }}" class="form">
-                    {{ form.hidden_tag() }}
-                    <div class="form-row">
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.booking_date.id }}">{{ form.booking_date.label.text }}{{ required_mark(form.booking_date) }}</label>
-                            {{ form.booking_date(class='form-field__input') }}
-                            {{ field_errors(form.booking_date) }}
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.amount_chf.id }}">{{ form.amount_chf.label.text }}{{ required_mark(form.amount_chf) }}</label>
-                            {{ form.amount_chf(class='form-field__input', inputmode='decimal', placeholder='z. B. 300.00') }}
-                            {{ field_errors(form.amount_chf) }}
-                            <span class="form-field__help">In CHF, rappengetreu (z. B. 19.99).</span>
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.direction.id }}">{{ form.direction.label.text }}</label>
-                            {{ form.direction(class='form-field__select') }}
-                        </div>
-                    </div>
-                    <div class="form-field">
-                        <label class="form-field__label" for="{{ form.description.id }}">{{ form.description.label.text }}{{ required_mark(form.description) }}</label>
-                        {{ form.description(class='form-field__input') }}
-                        {{ field_errors(form.description) }}
-                    </div>
-                    <div class="form-row">
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.account_id.id }}">{{ form.account_id.label.text }}</label>
-                            {{ form.account_id(class='form-field__select') }}
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.event_id.id }}">{{ form.event_id.label.text }}</label>
-                            {{ form.event_id(class='form-field__select') }}
-                        </div>
-                        <div class="form-field">
-                            <label class="form-field__label" for="{{ form.member_id.id }}">{{ form.member_id.label.text }}</label>
-                            {{ form.member_id(class='form-field__select') }}
-                        </div>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn--primary">
-                            {{ lucide_icon('save') }} Speichern
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-        {% elif not fiscal_year.is_open %}
-        <div class="card">
-            <div class="card__body">
-                <p class="text-secondary">Das Jahr {{ fiscal_year.year }} ist {{ fiscal_year.status_display|lower }} – Buchungen sind gesperrt.</p>
-            </div>
+                </div>
+            </details>
         </div>
         {% endif %}
-
-        {# Revisions-Kommentare zur Buchung #}
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">{{ lucide_icon('message-square') }} Revisions-Kommentare</h2>
-            </div>
-            <div class="card__body">
-                {% if booking.revision_comments %}
-                    {% for comment in booking.revision_comments %}
-                    <div class="info-row">
-                        <span class="info-row__label">
-                            {{ comment.author.display_spirit_rufname }}<br>
-                            <span class="text-secondary">{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                        </span>
-                        <span class="info-row__value">
-                            {{ comment.text }}
-{% if comment.blocking %}<br><strong>Beanstandung</strong>{% else %}<br>Hinweis{% endif %}
-{% if comment.revision %} · Fassung {{ comment.revision.version }}{% endif %}
-                            {% if comment.resolved %}
-                            <br><span class="chip chip--success">Erledigt</span>
-                            {% else %}
-                            {% if (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
-<form method="POST" action="{{ url_for('accounting.comment_resolve', comment_id=comment.id) }}" class="form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
-                                <button type="submit" class="btn btn--outline btn--sm">Als erledigt markieren</button>
-                            </form>
-{% endif %}
-                            {% endif %}
-                        </span>
-                    </div>
-                    {% endfor %}
-                {% else %}
-                <p class="text-secondary">Noch keine Kommentare zu dieser Buchung.</p>
-                {% endif %}
-
-                {% if (is_treasurer or is_reviewer) and not fiscal_year.is_closed %}
-<form method="POST" action="{{ url_for('accounting.year_comment', fiscal_year_id=fiscal_year.id) }}" class="form">
-                    {{ comment_form.hidden_tag() }}
-{% if fiscal_year.is_in_review and (is_reviewer or current_user.is_admin()) %}
-<div class="form-field"><label><input type="checkbox" name="blocking" value="1"> Blockierende Beanstandung</label></div>
-{% endif %}
-<input type="hidden" name="review_version" value="{{ fiscal_year.review_version }}">
-                    <input type="hidden" name="booking_id" value="{{ booking.id }}">
-                    <div class="form-field">
-                        <label class="form-field__label" for="booking-comment-text">Neuer Kommentar</label>
-                        {{ comment_form.text(class='form-field__textarea', rows=3, id='booking-comment-text') }}
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn--primary btn--sm">
-                            {{ lucide_icon('message-square') }} Kommentar speichern
-                        </button>
-                    </div>
-                </form>
-{% endif %}
-            </div>
-        </div>
     </div>
 </div>
 {% endblock %}

@@ -1,0 +1,157 @@
+{# Tab Buchen (UX-5, Steckbrief BUCHHALTUNG, B3/B4/B6/B7, Musterseite 29) #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+
+{# ---------- Kennzahlen (B3) ---------- #}
+<dl class="metric-tiles" aria-label="Kennzahlen {{ fiscal_year.year }}">
+    <div class="metric-tile"><dt class="metric-tile__label">Jahresergebnis</dt><dd class="metric-tile__value">{{ acc.delta(summary.result_rappen) if summary.result_rappen < 0 else chf(summary.result_rappen) }}</dd></div>
+    <div class="metric-tile"><dt class="metric-tile__label">Einnahmen</dt><dd class="metric-tile__value">{{ chf(summary.income_rappen) }}</dd></div>
+    <div class="metric-tile"><dt class="metric-tile__label">Ausgaben</dt><dd class="metric-tile__value">{{ chf(summary.expense_rappen) }}</dd></div>
+    <div class="metric-tile">
+        <dt class="metric-tile__label">Budget genutzt</dt>
+        {% if summary.budget_used_pct is not none %}
+        <dd class="metric-tile__value">{{ summary.budget_used_pct }} % <span class="metric-tile__unit">der Ausgaben</span></dd>
+        {% else %}
+        <dd class="metric-tile__value">– <span class="metric-tile__unit">kein Ausgabenbudget</span></dd>
+        {% endif %}
+    </div>
+</dl>
+
+{# ---------- Jetzt zu tun (B4) ---------- #}
+{% set can_book = is_treasurer and fiscal_year.is_open %}
+{% set todo_receipts = open_receipts|length if can_book else 0 %}
+{% set todo_claims = is_treasurer and membership_claims_missing %}
+<h2 class="flow__title">Jetzt zu tun</h2>
+{% if (is_treasurer and pending_tx_count) or todo_receipts or todo_claims or open_comment_count %}
+<ul class="item-list">
+    {% if is_treasurer and pending_tx_count %}
+    {{ acc.item_row(url_for('accounting.bank_review_all'), 'Bankbewegungen prüfen', 'Aus den importierten Kontoauszügen', pending_tx_count, 'landmark', True) }}
+    {% endif %}
+    {% if todo_receipts %}
+    {{ acc.item_row('#belege', 'Belege verbuchen', 'Von Mitgliedern eingereicht', todo_receipts, 'receipt', True) }}
+    {% endif %}
+    {% if todo_claims %}
+    <li class="item-list__item">
+        <button type="button" class="item-list__link" data-dialog-open="dialog-claims-create">
+            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon('hand-coins') }}</span>
+            <span class="item-list__body">
+                <span class="item-list__head"><span class="item-list__title">Beitrags-Posten {{ fiscal_year.year }} anlegen</span></span>
+                <span class="item-list__meta">Für alle aktiven Mitglieder, je CHF {{ chf(fiscal_year.membership_fee_rappen) }}</span>
+            </span>
+            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+        </button>
+    </li>
+    {% endif %}
+    {% if open_comment_count %}
+    {{ acc.item_row(url_for('accounting.index', year=fiscal_year.id, tab='abschluss', _anchor='pruefanmerkungen'), 'Prüfanmerkungen offen', 'Im Tab Abschluss', open_comment_count, 'message-square', True) }}
+    {% endif %}
+</ul>
+{% else %}
+<p class="text-secondary">Alles erledigt.</p>
+{% endif %}
+{% if todo_claims %}
+{{ acc.dialog('dialog-claims-create', 'Beitrags-Posten anlegen?', 'Für jedes aktive Mitglied entsteht ein offener Posten über CHF ' ~ chf(fiscal_year.membership_fee_rappen) ~ '. Bezahlte Beiträge gleicht danach der Kontoabgleich ab.', url_for('accounting.year_claims_create', fiscal_year_id=fiscal_year.id), 'Posten anlegen', 'Abbrechen', icon='hand-coins') }}
+{% endif %}
+
+{# ---------- Belege (B6) ---------- #}
+<h2 class="flow__title" id="belege">Offene Belege</h2>
+{% if open_receipts %}
+<ul class="item-list">
+    {% for receipt in open_receipts %}
+    {% set meta = receipt.uploaded_at.strftime('%d.%m.%Y') ~ ' · ' ~ receipt.uploader.display_spirit_rufname ~ ((' · Vorschlag ' ~ receipt.suggested_account.code ~ ' ' ~ receipt.suggested_account.name) if receipt.suggested_account else '') %}
+    {% if can_book %}
+    {{ acc.item_row(url_for('accounting.booking_new', year=fiscal_year.id, receipt=receipt.id), receipt.label, meta, 'Verbuchen', None, True) }}
+    {% else %}
+    {{ acc.item_row(url_for('accounting.receipt_view', receipt_id=receipt.id), receipt.label, meta, 'offen', None, False, '_blank') }}
+    {% endif %}
+    {% endfor %}
+</ul>
+{% else %}
+<p class="text-secondary">Keine offenen Belege.</p>
+{% endif %}
+<div class="disclosure-group">
+    {% if booked_receipts %}
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Verbuchte Belege <span class="disclosure__count">{{ booked_receipts|length }}</span></summary>
+        <div class="disclosure__content">
+            <ul class="item-list">
+                {% for receipt in booked_receipts %}
+                {{ acc.item_row(url_for('accounting.booking_detail', booking_id=receipt.booking_id), receipt.label, receipt.uploaded_at.strftime('%d.%m.%Y') ~ ' · ' ~ receipt.uploader.display_spirit_rufname, 'verbucht') }}
+                {% endfor %}
+            </ul>
+        </div>
+    </details>
+    {% endif %}
+</div>
+<p><a href="{{ url_for('accounting.receipt_upload') }}" class="btn btn--outline btn--sm">{{ lucide_icon('upload') }}<span>Beleg einreichen</span></a></p>
+
+{# ---------- Offene Posten (B7) ---------- #}
+<h2 class="flow__title" id="offene-posten">Offene Posten</h2>
+{% set open_entries = claims_overview|selectattr('open_rappen')|list %}
+{% set closed_entries = claims_overview|rejectattr('open_rappen')|list %}
+{% if open_entries or closed_entries %}
+<div class="disclosure-group">
+    {% for entry in open_entries %}
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ entry.member.display_spirit_rufname }} <span class="disclosure__count">CHF {{ chf(entry.open_rappen) }}</span></summary>
+        <div class="disclosure__content">
+            {% for claim in entry.claims %}
+            <dl class="summary-list">
+                <dt>{{ claim.type_display }}{% if claim.event %} {{ claim.event.display_date }} {{ claim.event.restaurant or '' }}{% elif claim.fiscal_year %} {{ claim.fiscal_year.year }}{% elif claim.note %} · {{ claim.note }}{% endif %}{% if not claim.is_club_claim and claim.creditor %} · an {{ claim.creditor.display_spirit_rufname }}{% endif %}</dt>
+                <dd>{% if claim.is_open %}CHF {{ chf(claim.open_rappen) }} von {{ chf(claim.expected_rappen) }} offen{% else %}{{ claim.status_display }}{% endif %}</dd>
+            </dl>
+            {% if is_treasurer and claim.is_open and claim.is_club_claim %}
+            <p><button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-settle-{{ claim.id }}">{{ lucide_icon('check') }}<span>Als beglichen markieren</span></button></p>
+            {{ acc.dialog('dialog-settle-' ~ claim.id, 'Als beglichen markieren?', 'Der Posten «' ~ claim.type_display ~ '» von ' ~ entry.member.display_spirit_rufname ~ ' gilt danach als bezahlt. Normalerweise erledigt das der Kontoabgleich.', url_for('accounting.claim_settle', claim_id=claim.id), 'Als beglichen markieren', 'Abbrechen', icon='check') }}
+            {% endif %}
+            {% endfor %}
+        </div>
+    </details>
+    {% endfor %}
+    {% if closed_entries %}
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Beglichen und erlassen <span class="disclosure__count">{{ closed_entries|length }}</span></summary>
+        <div class="disclosure__content">
+            <dl class="summary-list">
+                {% for entry in closed_entries %}
+                <dt>{{ entry.member.display_spirit_rufname }}</dt><dd>CHF {{ chf(entry.paid_rappen) }} bezahlt</dd>
+                {% endfor %}
+            </dl>
+        </div>
+    </details>
+    {% endif %}
+</div>
+{% else %}
+<p class="text-secondary">Keine Posten vorhanden.</p>
+{% endif %}
+
+{# ---------- Kontoauszuege (Schatzmeister) ---------- #}
+{% if is_treasurer %}
+<h2 class="flow__title" id="kontoauszuege">Kontoauszüge</h2>
+<form method="POST" action="{{ url_for('accounting.bank_import_upload') }}" enctype="multipart/form-data" class="form">
+    {{ import_form.hidden_tag() }}
+    <div class="form-field">
+        <label class="form-field__label" for="bank-import-file">{{ import_form.file.label.text }}</label>
+        {{ import_form.file(class='form-field__input', id='bank-import-file', accept='.csv') }}
+        <small class="form-field__help">CSV-Export aus der ZKB-App. Bereits importierte Bewegungen werden übersprungen.</small>
+    </div>
+    <div class="form-actions form-actions--start">
+        <button type="submit" class="btn btn--outline">{{ lucide_icon('upload') }}<span>Importieren</span></button>
+    </div>
+</form>
+{% if bank_imports %}
+<div class="disclosure-group">
+    <details class="disclosure">
+        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Frühere Importe <span class="disclosure__count">{{ bank_imports|length }}</span></summary>
+        <div class="disclosure__content">
+            <ul class="item-list">
+                {% for imp in bank_imports %}
+                {{ acc.item_row(url_for('accounting.bank_import_review', import_id=imp.id), imp.filename, imp.imported_at.strftime('%d.%m.%Y') ~ ' · ' ~ imp.importer.display_spirit_rufname ~ ' · ' ~ imp.new_count ~ ' neu, ' ~ imp.duplicate_count ~ ' bekannt', (imp.pending_count ~ ' offen') if imp.pending_count else 'erledigt', None, imp.pending_count > 0) }}
+                {% endfor %}
+            </ul>
+        </div>
+    </details>
+</div>
+{% endif %}
+{% endif %}

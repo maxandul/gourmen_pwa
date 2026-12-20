@@ -94,12 +94,12 @@ markierter Bereich und Aufbau.
 | Mitglied | `/admin/members/<id>` | 3 | Detail | neu UX-4: bündelt Angaben, Zugang und Sicherheit, Vereins-Drive, Weitere Aktionen; ersetzt die Sicherheitsübersicht |
 | Mitglied anlegen / bearbeiten | `/admin/members/new`, `…/edit` | 4 | Formular | – |
 | Sensible Daten, Reisedokumente, Zugriffe, Einladung, Wiederherstellungslinks, Reset Passwort/2FA | `/admin/members/<id>/…` | 4 | Formular | seit UX-4 vom Mitglied aus, Rückweg «Zum Mitglied» |
-| Buchhaltung (9 Tabs) | `/accounting/` | 2 | Arbeitsbereich | **9 Tabs** → 3 Arbeitsbereiche (bestätigt 10/2026) |
+| Buchhaltung | `/accounting/` | 2 | Arbeitsbereich | ~~9 Tabs~~ **erledigt UX-5**: 4 Tabs Buchen, Journal, Planen, Abschluss |
 | Buchung | `/accounting/booking/<id>` | 3 | Detail | – |
 | Buchung erfassen, Beleg einreichen, Konto bearbeiten | `/accounting/booking/new`, `/receipt/upload`, `/accounts/<id>` | 4 | Formular | Beleg-Upload endet für Mitglieder auf gesperrter Seite |
-| Bankimport prüfen, Zahlungszuordnung | `/accounting/import/review`, `…/tx/<id>` | 4 | Warteschlange | fixierte Dateispalte verdeckt Inhalt auf dem Handy |
+| Bankimport prüfen, Zahlungszuordnung | `/accounting/import/review`, `…/tx/<id>` | 4 | Warteschlange | ~~fixierte Dateispalte verdeckt Inhalt auf dem Handy~~ **erledigt UX-5** (eine Bewegung im Fokus, Meine Belege als Zeilen) |
 | Revision | `/accounting/revision/<id>` | 3 | Detail | – |
-| Alte Kontenplan-/Statistikseiten | `/accounting/accounts`, `/accounting/stats` | – | Altlast | in Tabs aufgegangen, entfernen (U6) |
+| Kontenplan | `/accounting/accounts` (+ `/new`, `/<id>/edit`) | 3 | Liste | **UX-5**: eigene Seite; `/accounting/stats` leitet auf Planen, Altvorlagen entfernt |
 | Meine Belege | `/member/receipts` | 2 | Liste | – |
 | Merch-Shop (Shop / Meine Bestellungen) | `/member/merch` | 2 | Liste mit Tabs | Zielversion v2 liegt auf Branch `phase/10-merch-wip` |
 | Bestellung | `/member/merch/order…` | 4 | Formular | leere Bestellung möglich; Doppel-Absenden |
@@ -372,7 +372,7 @@ Entscheidungslog (Abschnitt 9).
 |---|---|
 | ~~Buchhaltung und Dokumente markieren keinen Bereich; Kontoseiten markieren Verein und führen «Zurück zum Dashboard»; «Zurück zu Verein» / «zum Verein» uneinheitlich~~ **erledigt UX-1a** (zentrale Zuordnung `nav_area`) | A-002 |
 | ~~Desktop ab 1024 px schneidet rechts ab; Menü blockiert nach Wechsel auf Desktop~~ **erledigt UX-1a** | A-014, A-100 |
-| ~~Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert~~ **erledigt UX-1b-1**; ~~auf dem Handy abgeschnitten~~ **erledigt UX-1b-3** (bis 4 Tabs teilen sich die Breite, Icon über Text; Buchhaltung mit 9 Tabs bis UX-5 scrollbar) | A-003, A-004, A-015 |
+| ~~Tabs: Browser-Zurück ignoriert Tab, Tastatur/Semantik unvollständig, abhängige Links nicht aktualisiert~~ **erledigt UX-1b-1**; ~~auf dem Handy abgeschnitten~~ **erledigt UX-1b-3** (bis 4 Tabs teilen sich die Breite, Icon über Text; seit UX-5 auch die Buchhaltung) | A-003, A-004, A-015 |
 | Filter-Klappe für unterschiedliche Zwecke, Neu-Knöpfe darin versteckt, mehrfach implementiert. **UX-1b-3:** Baustein kompakte Filterleiste entschieden; versteckte Neu-Knöpfe auf Events («Event erfassen») und Dokumente («Hochladen») in den Seitenkopf verschoben. Offen: Seiten auf `.filter-bar` umstellen (UX-2 ff., je Bereichspaket) | A-005, A-019 |
 | ~~Labels nicht mit Feldern verbunden, Fehlermakro ohne Feldbezug~~ **erledigt UX-1b-1**; ~~Fehlerzusammenfassung oben~~ **erledigt UX-1b-3** (automatisch in allen Formularen, Fokus auf die Zusammenfassung) | A-017, A-018 |
 | ~~Flash-Meldung lässt sich nicht schliessen~~ **erledigt UX-1a** (Fehler/Warnung bleiben bis zum Schliessen) | A-120 |
@@ -388,7 +388,7 @@ Entscheidungslog (Abschnitt 9).
 | **Events** | Neu-Knopf in Klappe; Tab «Heute» statt Hero; Event-Detail «Bearbeiten» als Klappe; Erfassen und Bearbeiten fast doppelt; Archiv-Seitenwechsel ohne Stil | U4: A-020, A-122. U3: A-027 optionale Felder nicht leerbar, A-038 Bearbeiten ändert Uhrzeit, A-039 Places-Felder, A-028 Bereinigung springt falsch, A-034 Jahresplanung, A-041 Bewertung vor Event, A-045/A-047 deaktivierte Bewertungen, A-044 RSVP-Reminder (teils U1e) |
 | **Dashboard und GGL** | Hero nur für Reise; Saisonwahl in Klappe; GGL-Rang im Dashboard anders als in der Tabelle; Linien für elf Mitglieder offen | U3: A-021 exakter Tipp falsch eingereiht, A-022 Ergebnisse nicht aktualisiert, A-032 Rang bei Gleichstand (= U3-02), A-040 unterschiedliche Teilnehmendenbestände. U4: A-016 |
 | **Verein, Mitglieder, Konto** | erledigt mit UX-4 (18.12.2026): ein Hub, Mitglied-Detailseite, Kontoseiten als Statusgruppen, Technik-Status sichtbar | U4: A-002, A-119. U3: A-084/A-085 (in U1l–U1n behandelt, beim Umbau nachprüfen), A-139 (U1x/U1y) |
-| **Buchhaltung** | 9 Tabs statt 3 Arbeitsbereiche; Beleg-Upload endet gesperrt; Importtabelle verdeckt auf dem Handy; alte Parallelseiten | U3: A-072. U4: A-123. Altlast: `accounts.html`, `stats.html` (U6) |
+| **Buchhaltung** | ~~9 Tabs statt 3 Arbeitsbereiche; Beleg-Upload endet gesperrt; Importtabelle verdeckt auf dem Handy; alte Parallelseiten~~ **erledigt UX-5** (A-072 war schon behoben) | U3: A-072. U4: A-123. Altlast: `accounts.html`, `stats.html` (U6) |
 | **Merch** | Zielversion v2 auf separatem Branch; Gruppierung verändert Filter; leere/doppelte Bestellung | U4: A-056. U3: A-048, A-052 (A-051/A-054 in U2-13/14). Abhängig von F7 und v2-Entscheid |
 | **Dokumente** | kein Bereich markiert; Suche vermischt Fehler und Leerzustand; Ordnerwahl | U3: A-091, A-092, A-127–A-132, A-134–A-136 (A-093 in U1-R04c). U4: A-126. Tiefe Priorität |
 | **Öffentliche Seiten** | eigenes Muster; Datenfehler als leere Ergebnisse | U3: A-094, A-095, A-096 |
@@ -507,3 +507,4 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 18.12.2026 | UX-4 Steckbriefe Verein, Mitglieder, Mitglied und Konto bestätigt (V1–V15 wie empfohlen, V12 A: Google-Adresse als Tab im Profil; V16 passt so). Musterseite 25–26 entschieden («wie gezeigt»). Admin-Bereich entfällt, Mitglied-Detailseite neu, Rechte je Adresse unverändert (Test `test_ux4_access_matrix.py`) | Nutzer |
 | 18.12.2026 | «Private Betragserinnerungen» entfernt: Abschnitt und Erkunden-Zeile auf dem Dashboard, eigene Seite (`/member/private-reminders` leitet aufs Dashboard weiter), Karte mit Ausblenden-Knopf und Hinweis «Dein Anteil … geht an …» für private Anteile am Event. «Letzter Anteil» zeigt immer den Betrag; Betrag und Empfänger stehen im Tab BillBro unter «Dein Anteil» | Nutzer |
 | 12.12.2026 | UX-1a: Theme-Standard bleibt Hell ohne Systemmodus (Entscheid 05/2026 im Code, jetzt festgehalten); bei Wunsch nach Systemmodus neu entscheiden | Agent, Rückfrage beim Nutzer offen |
+| 18.12.2026 | UX-5 Buchhaltung: vier Tabs Buchen, Journal, Planen, Abschluss (statt der drei Arbeitsbereiche aus 10/2026, weil das Journal als eigene Liste gebraucht wird), Kontenplan als eigene Seite, Kontoauszug als Warteschlange, Formulare ohne Schritte (Steckbriefe B1–B18, Musterseite 27–29) | Nutzer |

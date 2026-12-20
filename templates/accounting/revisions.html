@@ -1,50 +1,122 @@
 {% extends 'base.html' %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% import 'accounting/_macros.html' as acc with context %}
+{% set chf = acc.chf %}
+{# Pruffassungen und Verlauf (UX-5): Seitenkopf per Makro, gespeicherte
+   Pruefunterlagen als Tabellen statt Rohzeilen. Inhalt und Formular wie bisher. #}
+{% set state_labels = {'in_review': 'In Prüfung', 'approved': 'Bestätigt', 'withdrawn': 'Zurückgenommen'} %}
+{% set report_labels = {'pending': 'Noch nicht erstellt', 'working': 'Versuch läuft; bei Unterbruch nach fünf Minuten wiederholbar', 'failed': 'Nicht bestätigt; erneut versuchen', 'complete': 'Abgeschlossen'} %}
+
+{% block title %}Prüffassungen {{ fiscal_year.year }} - Gourmen{% endblock %}
+
 {% block content %}
 <div class="container">
-    <a class="page-back" href="{{ url_for('accounting.index', year=fiscal_year.id, tab='abschluss') }}">Zur Buchhaltung</a>
-    <h1>Prüffassungen {{ fiscal_year.year }}</h1>
-    <p>Frühere Bestätigungen gelten nur für die jeweilige Fassung. Belegreferenzen sind erhalten; direkte Änderungen in Drive sind hier nicht archiviert.</p>
-    {% if fiscal_year.legacy_revision_approval %}
-    <section class="card"><div class="card__body">
-        <h2>Frühere Bestätigung ohne gespeicherten Prüfstand</h2>
-        <p>{{ fiscal_year.legacy_revision_approval.reviewer.display_spirit_rufname }} · {{ fiscal_year.legacy_revision_approval.approved_at.strftime('%d.%m.%Y %H:%M') }}</p>
-        {% if fiscal_year.legacy_revision_approval.report_drive_id %}<a href="https://drive.google.com/file/d/{{ fiscal_year.legacy_revision_approval.report_drive_id }}/view" target="_blank" rel="noopener">Früherer Bericht in Drive</a>{% endif %}
-    </div></section>
-    {% endif %}
-    {% for revision in fiscal_year.revisions|reverse %}
-    <section class="card"><div class="card__body">
-        <h2>Fassung {{ revision.version }} · {{ {'in_review':'In Prüfung', 'approved':'Bestätigt', 'withdrawn':'Zurückgenommen'}[revision.state] }}</h2>
-        {% if revision.snapshot %}<p>Vorgelegt von {{ revision.submitter.display_spirit_rufname }} am {{ revision.submitted_at.strftime('%d.%m.%Y %H:%M') }}</p>
-        {% else %}<p>Altstand ohne gespeicherte Einreichungsdaten. Erfasst bei Rücknahme.</p>{% endif %}
-        {% if revision.approved_at %}<p>Bestätigt: {{ revision.reviewer_name }} · {{ revision.approved_at.strftime('%d.%m.%Y %H:%M') }}{% if revision.admin_substitute %} · Stellvertretend als Systemadmin{% endif %}</p>{% endif %}
-        {% if revision.withdrawn_at %}<p>Zurückgenommen: {{ revision.withdrawer.display_spirit_rufname }} · {{ revision.withdrawn_at.strftime('%d.%m.%Y %H:%M') }} · {{ revision.withdrawal_reason }}</p>{% endif %}
-        {% if revision.report_drive_id %}<p><a href="https://drive.google.com/file/d/{{ revision.report_drive_id }}/view" target="_blank" rel="noopener">Bericht dieser Fassung in Drive</a></p>{% endif %}
-        {% if revision.approved_at and not revision.report_drive_id %}
-        <p>Bericht: {{ {'pending':'Noch nicht erstellt', 'working':'Versuch läuft; bei Unterbruch nach fünf Minuten wiederholbar', 'failed':'Nicht bestätigt; erneut versuchen', 'complete':'Abgeschlossen'}[revision.report_state] }} · Versuche: {{ revision.report_attempt }}</p>
-        {% if current_user.is_admin() or current_user.has_funktion('SCHATZMEISTER') or current_user.has_funktion('RECHNUNGSPRUEFER') %}
-        <form method="POST" action="{{ url_for('accounting.revision_report', revision_id=revision.id) }}" class="form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn--outline" type="submit">Bericht dieser Fassung erneut erstellen</button>
-        </form>
+    {{ page_header('Prüffassungen ' ~ fiscal_year.year, icon='history', back_url=url_for('accounting.index', year=fiscal_year.id, tab='abschluss'), back_label='Zur Buchhaltung',
+                   status='Geschäftsjahr ' ~ fiscal_year.year ~ ' · ' ~ fiscal_year.status_display) }}
+
+    <div class="page-content">
+        <p class="text-secondary">Frühere Bestätigungen gelten nur für die jeweilige Fassung. Belegreferenzen sind erhalten; direkte Änderungen in Drive sind hier nicht archiviert.</p>
+
+        {% if fiscal_year.legacy_revision_approval %}
+        {% set legacy = fiscal_year.legacy_revision_approval %}
+        <section class="card">
+            <div class="card__header"><h2 class="card__title">Frühere Bestätigung ohne gespeicherten Prüfstand</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    <dt>Bestätigt von</dt><dd>{{ legacy.reviewer.display_spirit_rufname }} · {{ legacy.approved_at.strftime('%d.%m.%Y %H:%M') }}</dd>
+                    {% if legacy.report_drive_id %}<dt>Bericht</dt><dd><a href="https://drive.google.com/file/d/{{ legacy.report_drive_id }}/view" target="_blank" rel="noopener">Früherer Bericht in Drive</a></dd>{% endif %}
+                </dl>
+            </div>
+        </section>
         {% endif %}
+
+        {% for revision in fiscal_year.revisions|reverse %}
+        <section class="card">
+            <div class="card__header"><h2 class="card__title">Fassung {{ revision.version }} · {{ state_labels[revision.state] }}</h2></div>
+            <div class="card__body">
+                <dl class="summary-list">
+                    {% if revision.snapshot %}
+                    <dt>Vorgelegt</dt><dd>{{ revision.submitter.display_spirit_rufname }} · {{ revision.submitted_at.strftime('%d.%m.%Y %H:%M') }}</dd>
+                    {% else %}
+                    <dt>Vorgelegt</dt><dd>Altstand ohne gespeicherte Einreichungsdaten. Erfasst bei Rücknahme.</dd>
+                    {% endif %}
+                    {% if revision.approved_at %}<dt>Bestätigt</dt><dd>{{ revision.reviewer_name }} · {{ revision.approved_at.strftime('%d.%m.%Y %H:%M') }}{% if revision.admin_substitute %} · Stellvertretend als Systemadmin{% endif %}</dd>{% endif %}
+                    {% if revision.withdrawn_at %}<dt>Zurückgenommen</dt><dd>{{ revision.withdrawer.display_spirit_rufname }} · {{ revision.withdrawn_at.strftime('%d.%m.%Y %H:%M') }} · {{ revision.withdrawal_reason }}</dd>{% endif %}
+                    {% if revision.report_drive_id %}<dt>Bericht</dt><dd><a href="https://drive.google.com/file/d/{{ revision.report_drive_id }}/view" target="_blank" rel="noopener">Bericht dieser Fassung in Drive</a></dd>
+                    {% elif revision.approved_at %}<dt>Bericht</dt><dd>{{ report_labels[revision.report_state] }} · Versuche: {{ revision.report_attempt }}</dd>{% endif %}
+                </dl>
+                {% if revision.approved_at and not revision.report_drive_id and (current_user.is_admin() or current_user.has_funktion('SCHATZMEISTER') or current_user.has_funktion('RECHNUNGSPRUEFER')) %}
+                <form method="POST" action="{{ url_for('accounting.revision_report', revision_id=revision.id) }}" class="form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn--outline btn--sm" type="submit">{{ lucide_icon('refresh-cw') }}<span>Bericht dieser Fassung erneut erstellen</span></button>
+                </form>
+                {% endif %}
+
+                {% if revision.snapshot %}
+                {% set snap = revision.snapshot %}
+                {% set names = {} %}
+                {% for account in snap.accounts %}{% set _ = names.update({account.id: account.code ~ ' ' ~ account.name}) %}{% endfor %}
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Gespeicherte Prüfunterlagen</summary>
+                    <div class="disclosure__content flow">
+                        <h3 class="flow__title">Journal</h3>
+                        {% if snap.bookings %}
+                        <div class="data-table-scroll-outer"><div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Journal Fassung {{ revision.version }}">
+                            <table class="data-table data-table--compare">
+                                <thead><tr><th scope="col">Buchung</th><th scope="col" class="data-table__text">Konto</th><th scope="col">CHF</th></tr></thead>
+                                <tbody>
+                                    {% for booking in snap.bookings %}
+                                    <tr>
+                                        <td>{{ booking.date }} <span class="data-table__sub">{{ booking.description }}</span></td>
+                                        <td class="data-table__text">{{ names.get(booking.account_id, 'Konto ' ~ booking.account_id) }}</td>
+                                        <td>{{ '+' if booking.direction == 'in' else '−' }}{{ chf(booking.amount_rappen) }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div></div>
+                        {% else %}<p class="text-secondary">Keine Buchungen.</p>{% endif %}
+
+                        <h3 class="flow__title">Budget</h3>
+                        {% if snap.budget %}
+                        <dl class="summary-list">
+                            {% for entry in snap.budget %}<dt>{{ names.get(entry.account_id, 'Konto ' ~ entry.account_id) }}</dt><dd>CHF {{ chf(entry.amount_rappen) }}</dd>{% endfor %}
+                        </dl>
+                        {% else %}<p class="text-secondary">Kein Budget gespeichert.</p>{% endif %}
+
+                        <h3 class="flow__title">Belegreferenzen</h3>
+                        {% if snap.receipts %}
+                        <dl class="summary-list">
+                            {% for receipt in snap.receipts %}<dt>Buchung {{ receipt.booking_id }}</dt><dd>{{ receipt.name }}</dd>{% endfor %}
+                        </dl>
+                        {% else %}<p class="text-secondary">Keine verknüpften Belege.</p>{% endif %}
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+        </section>
+        {% else %}
+        <p class="text-secondary">Noch keine versionierte Einreichung.</p>
+        {% endfor %}
+
+        <h2 class="flow__title">Prüfanmerkungen aller Fassungen</h2>
+        {% if comments %}
+        <ul class="note-list">
+            {% for comment in comments %}
+            <li class="note-list__item">
+                <div class="note-list__head">
+                    <span class="note-list__kind">{{ 'Beanstandung' if comment.blocking else 'Hinweis' }}</span>
+                    <span class="note-list__status{{ '' if comment.resolved else ' note-list__status--open' }}">{{ 'erledigt' if comment.resolved else 'offen' }}</span>
+                </div>
+                <p class="note-list__text">{{ comment.text }}</p>
+                <p class="note-list__meta">{{ comment.author.display_spirit_rufname }} · {{ comment.created_at.strftime('%d.%m.%Y %H:%M') }} · {% if comment.revision %}Fassung {{ comment.revision.version }}{% else %}Ohne Einreichungsbezug{% endif %}{% if comment.resolved and comment.resolved_at %} · Erledigt am {{ comment.resolved_at.strftime('%d.%m.%Y %H:%M') }} durch {{ comment.resolver.display_spirit_rufname }}{% endif %}</p>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-secondary">Noch keine Anmerkungen.</p>
         {% endif %}
-        {% if revision.snapshot %}
-        <details class="disclosure"><summary>Gespeicherte Prüfunterlagen</summary><div class="disclosure__content">
-            <h3>Journal</h3>
-            {% for booking in revision.snapshot.bookings %}<p>{{ booking.date }} · {{ booking.description }} · {{ booking.direction }} {{ booking.amount_rappen }} Rp · Konto {{ booking.account_id }}</p>{% else %}<p>Keine Buchungen.</p>{% endfor %}
-            <h3>Konten und Budget</h3>
-            {% for account in revision.snapshot.accounts %}<p>Konto {{ account.id }}: {{ account.code }} {{ account.name }}</p>{% endfor %}
-            {% for entry in revision.snapshot.budget %}<p>Konto {{ entry.account_id }}: {{ entry.amount_rappen }} Rp</p>{% endfor %}
-            <h3>Belegreferenzen</h3>
-            {% for receipt in revision.snapshot.receipts %}<p>Buchung {{ receipt.booking_id }}: {{ receipt.name }}</p>{% else %}<p>Keine verknüpften Belege.</p>{% endfor %}
-        </div></details>
-        {% endif %}
-    </div></section>
-    {% else %}<p>Noch keine versionierte Einreichung.</p>{% endfor %}
-    <h2>Prüfanmerkungen aller Fassungen</h2>
-    {% for comment in comments %}
-    <p>{{ comment.author.display_spirit_rufname }} · {{ comment.created_at.strftime('%d.%m.%Y %H:%M') }} · {% if comment.revision %}Fassung {{ comment.revision.version }}{% else %}Ohne Einreichungsbezug{% endif %} · {{ 'Beanstandung' if comment.blocking else 'Hinweis' }}: {{ comment.text }}<br>
-    {% if comment.resolved %}Erledigt{% if comment.resolved_at %} am {{ comment.resolved_at.strftime('%d.%m.%Y %H:%M') }} durch {{ comment.resolver.display_spirit_rufname }}{% endif %}{% else %}Offen{% endif %}</p>
-    {% endfor %}
+    </div>
 </div>
 {% endblock %}
