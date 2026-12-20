@@ -114,9 +114,15 @@ stornieren, Altbestand-Forderungen als Leseansicht.
 
 **Production:** Die v2-Migrationen sind dort nie gelaufen (production
 migriert nur die master-Kette, und dort kommt v2 nicht vor). Ob Staging sie
-einmal hatte, ist nicht geprüft. Wie viele v1-Bestellungen und offene
-Merch-Posten es gibt, ist nicht geprüft: das zählt die Leitstelle vor dem
-Release nach (nur lesend).
+einmal hatte, ist nicht geprüft.
+
+**Bestand in Production** (von der Leitstelle am 20.12.2026 nur lesend
+gezählt, ohne Namen): 9 Bestellungen von 9 Mitgliedern, alle «Geliefert»,
+erfasst zwischen 14.11. und 29.12.2025; keine offene Bestellung. 55
+Positionen, 7 Artikel (alle aktiv), 60 Varianten. **0 Merch-Posten** in der
+Buchhaltung: Die 9 Bestellungen wurden geliefert, bevor die Buchhaltung
+Merch-Forderungen anlegte; ihre Bezahlung lief ausserhalb der App. Vor dem
+Release erneut zählen (Werte müssen gleich bleiben).
 
 ## Aufwand, v2 auf den heutigen Stand zu bringen
 
@@ -136,14 +142,18 @@ Buchhaltungsanbindung sind Neubau. Das ist mehr Arbeit als UX-5.
 
 ## Risiken für bestehende Bestellungen
 
-- **Umbenennen der v1-Tabellen** (Weg B) gefährdet die Verknüpfung offener
-  Merch-Posten mit ihren Bestellungen. Mit Weg C entfällt das: v1-Tabellen
-  bleiben unverändert.
-- **Offene v1-Bestellungen** («Offen», «Bestellt») beim Umstellen: Sie müssen
-  im alten Ablauf fertig werden können oder bewusst abgeschlossen werden. Vor
-  dem Release zählen (Leitstelle), dann entscheiden (Frage M12).
-- **Bezahlte und offene Posten** dürfen sich durch die Umstellung nicht ändern.
-  Prüfung vor dem Release: Anzahl und Summe der Merch-Posten vorher = nachher.
+Der heutige Bestand ist klein und abgeschlossen (9 gelieferte Bestellungen,
+keine offene, keine Merch-Posten). Das Risiko liegt deshalb im Code, nicht in
+den Daten:
+
+- **Umbenennen der v1-Tabellen** (Weg B) bricht die Verknüpfung zwischen
+  Merch-Posten und Bestellung im Code; heute gibt es zwar keine solchen
+  Posten, aber jede künftige v1-Forderung wäre betroffen. Mit Weg C entfällt
+  das: v1-Tabellen bleiben unverändert.
+- **Die 9 alten Bestellungen** dürfen sich nicht ändern (Positionen, Beträge,
+  Status). Prüfung vor dem Release: Anzahl und Summen vorher = nachher.
+- **Keine nachträglichen Forderungen:** Die Umstellung legt für die alten
+  Bestellungen keine Merch-Posten an (sie wurden ausserhalb der App bezahlt).
 
 ## Drei Wege
 
@@ -203,7 +213,7 @@ klein in v1 beheben (halber Tag, ohne Oberflächenumbau). Frage M14.
 |---|---|---|
 | M10 | Sortiment: heutige Artikel mit Varianten und Preis je Ausführung weiter nutzen (statt v2-Stammdaten für Farben/Grössen)? | Ja. Das heutige Sortiment ist seit U2-14 stabil; keine zweite Artikelverwaltung. |
 | M11 | Lieferant als eigene Liste (v2) oder als Textfeld an der Runde? | Textfeld an der Runde. |
-| M12 | **Alte v1-Bestellungen:** bleiben unverändert und lesbar («Frühere Bestellungen» beim Mitglied, «Altbestand» in der Verwaltung); neue Bestellungen nur noch über Runden. Noch offene v1-Bestellungen können in der Verwaltung wie heute auf «Geliefert» gesetzt werden. | Ja. Vor dem Release zählt die Leitstelle die offenen v1-Bestellungen. |
+| M12 | **Alte v1-Bestellungen:** bleiben unverändert und lesbar («Frühere Bestellungen» beim Mitglied, «Altbestand» in der Verwaltung); neue Bestellungen nur noch über Runden. Der Bestellweg von v1 wird abgeschaltet (heute keine offene v1-Bestellung). | Ja. |
 | M13 | Artikelbilder über Drive mit Zwischenspeicher (v2) und Excel-Export? | Nein. Bilder wie heute (Bildadresse am Artikel), Sammelliste als Tabelle und CSV. Keine neuen Dienste oder Bibliotheken. |
 | M14 | Steht in den nächsten Monaten eine Merch-Bestellung an? | Bitte angeben. Wenn ja: C jetzt. Wenn nein: A-048/A-052/A-056 klein in v1 beheben und UX-6a später. |
 | M15 | Hero «Laufende Merch-Runde · Zum Shop» auf dem Dashboard in UX-6a? | Ja, solange eine Runde offen ist und man noch nichts eingereicht hat (danach nur die Kachel unter «Zur Info»). |
