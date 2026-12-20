@@ -41,7 +41,7 @@
 
 {% macro stepper_section() -%}
 <section class="design-demo__section" id="merch-schrittleiste" aria-labelledby="demo-h-merch-stepper">
-    <h2 class="design-demo__heading" id="demo-h-merch-stepper">30. Merch: Schrittleiste mit acht Schritten (neu, zur Entscheidung)</h2>
+    <h2 class="design-demo__heading" id="demo-h-merch-stepper">30. Merch: Schrittleiste mit acht Schritten (entschieden 20.12.2026)</h2>
     <p class="design-demo__lead">
         Die Runde der Merch-Verwaltung hat acht Schritte. Am Computer steht die ganze Leiste
         mit Namen. Auf dem Handy wären acht Namen nebeneinander unlesbar: Dort stehen nur die
@@ -67,14 +67,22 @@
 {%- endmacro %}
 
 {# Eine Ausfuehrung als Zeile mit Mengenfeld #}
-{% macro qty_row(article, variant, price, qty=0, key='') -%}
+{% macro qty_row(article, variant, price, qty=0, key='', steps=False) -%}
 <li class="qty-list__item">
-    <label class="qty-list__body" for="demo-qty-{{ key }}">
+    <label class="qty-list__body" for="demo-qty-{{ key }}{{ '-s' if steps else '' }}">
         <span class="qty-list__name">{{ variant }}</span>
         <span class="qty-list__meta">CHF {{ price }} vorläufig</span>
         <span class="sr-only">Menge {{ article }} {{ variant }}</span>
     </label>
+    {%- if steps %}
+    <div class="qty-list__stepper" data-qty-stepper>
+        <button type="button" class="btn btn--outline qty-list__step" data-qty-step="-1" aria-label="Eins weniger: {{ article }} {{ variant }}">−</button>
+        <input id="demo-qty-{{ key }}-s" class="form-field__input qty-list__input qty-list__input--steps" type="number" min="0" max="10" step="1" inputmode="numeric" value="{{ qty }}">
+        <button type="button" class="btn btn--outline qty-list__step" data-qty-step="1" aria-label="Eins mehr: {{ article }} {{ variant }}">+</button>
+    </div>
+    {%- else %}
     <input id="demo-qty-{{ key }}" class="form-field__input qty-list__input" type="number" min="0" max="10" step="1" inputmode="numeric" value="{{ qty }}">
+    {%- endif %}
 </li>
 {%- endmacro %}
 
@@ -103,14 +111,16 @@
 
 {% macro order_section() -%}
 <section class="design-demo__section" id="merch-bestellen" aria-labelledby="demo-h-merch-bestellen">
-    <h2 class="design-demo__heading" id="demo-h-merch-bestellen">31. Merch: Bestellen, prüfen, eingereicht (neu, zur Entscheidung)</h2>
+    <h2 class="design-demo__heading" id="demo-h-merch-bestellen">31. Merch: Bestellen, prüfen, eingereicht (entschieden 20.12.2026)</h2>
     <p class="design-demo__lead">
         Bestellt wird nur in einer offenen Runde. Jede Ausführung ist eine Zeile mit Preis
         und Mengenfeld; die Artikel stehen als Aufklapper, rechts steht, wie viel gewählt ist.
         Darunter rechnet der Betrag beim Eintippen mit: Warenwert, Zuschuss, dein Anteil (alles
         vorläufig, bis die Rechnung des Lieferanten da ist). «Weiter zur Prüfung» zeigt die
         Bestellung noch einmal; erst «Bestellung verbindlich einreichen» speichert sie. Eine
-        leere Bestellung lässt sich nicht einreichen.
+        leere Bestellung lässt sich nicht einreichen. Fürs Handy gibt es zwei Varianten der
+        Menge: Zahl eintippen (1) oder «−» und «+» antippen (1b, Empfehlung: kein Tastaturwechsel,
+        grosse Tippflächen; die Zahl bleibt eintippbar).
     </p>
     <div class="design-demo__variant">
         <div>
@@ -152,6 +162,25 @@
             </div>
         </div>
         <div>
+            <p class="design-demo__state-label">1b. Auswählen, Variante «− und +» (Empfehlung fürs Handy)</p>
+            <div class="design-demo__frame flow">
+                <div class="disclosure-group">
+                    <details class="disclosure" open>
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Vereins-Shirt <span class="disclosure__count">1 gewählt</span></summary>
+                        <div class="disclosure__content">
+                            <p class="text-secondary">Bio-Baumwolle, Logo vorne</p>
+                            <ul class="qty-list">
+                                {%- for color in ['Navy', 'Schwarz'] %}{% for size in ['S', 'M', 'L', 'XL'] %}
+                                {{ qty_row('Vereins-Shirt', color ~ ' · ' ~ size, '34.00' if size == 'XL' else '32.00', 1 if (color == 'Navy' and size == 'M') else 0, 'shirt-' ~ color ~ size, steps=True) }}
+                                {%- endfor %}{% endfor %}
+                            </ul>
+                        </div>
+                    </details>
+                </div>
+                {{ amount_summary('90.00', '20.00', '70.00') }}
+            </div>
+        </div>
+        <div>
             <p class="design-demo__state-label">2. Prüfen</p>
             <div class="design-demo__frame flow">
                 <h3 class="flow__title">Bestellung prüfen</h3>
@@ -186,7 +215,7 @@
 
 {% macro round_section() -%}
 <section class="design-demo__section" id="merch-runde" aria-labelledby="demo-h-merch-runde">
-    <h2 class="design-demo__heading" id="demo-h-merch-runde">32. Merch-Verwaltung: Runde als Ganzes (neu, zur Entscheidung)</h2>
+    <h2 class="design-demo__heading" id="demo-h-merch-runde">32. Merch-Verwaltung: Runde als Ganzes (entschieden 20.12.2026)</h2>
     <p class="design-demo__lead">
         So sieht die Merch-Verwaltung eine Runde: Kopf mit Schritt und genau einer
         Hauptaktion, Schrittleiste, «Jetzt zu tun», Kennzahlen, dann die Bestellungen je
@@ -295,7 +324,7 @@
 
 {% macro prices_section() -%}
 <section class="design-demo__section" id="merch-preise" aria-labelledby="demo-h-merch-preise">
-    <h2 class="design-demo__heading" id="demo-h-merch-preise">33. Merch-Verwaltung: Preise festlegen und Aufteilung (neu, zur Entscheidung)</h2>
+    <h2 class="design-demo__heading" id="demo-h-merch-preise">33. Merch-Verwaltung: Preise festlegen und Aufteilung (entschieden 20.12.2026)</h2>
     <p class="design-demo__lead">
         Wenn die Rechnung da ist, erfasst die Verwaltung den effektiven Preis je Ausführung
         (vorbelegt mit dem vorläufigen). Die Vorschau zeigt je Person den Anteil vorher und

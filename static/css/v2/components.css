@@ -6105,3 +6105,34 @@ button.item-list__link {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* Menge mit «−» und «+» (Handy): zwei Tippflaechen 44 px, Zahl dazwischen bleibt
+   eintippbar. */
+.qty-list__stepper {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.qty-list__step {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.qty-list__input--steps {
+  width: 3rem;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.qty-list__input--steps::-webkit-outer-spin-button,
+.qty-list__input--steps::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

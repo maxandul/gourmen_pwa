@@ -1321,6 +1321,19 @@
 })();
 
 (function () {
+    // Nur Musterseite: Menge mit «−» und «+» (UX-6, Abschnitt 31).
+    document.querySelectorAll('[data-qty-stepper]').forEach(function (box) {
+        var input = box.querySelector('input');
+        box.querySelectorAll('[data-qty-step]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var next = (parseInt(input.value, 10) || 0) + parseInt(button.getAttribute('data-qty-step'), 10);
+                input.value = Math.max(0, Math.min(10, next));
+            });
+        });
+    });
+})();
+
+(function () {
     // Nur Musterseite: Dialog oeffnen. Die echte Einbindung kommt mit den UX-2-Seiten.
     document.querySelectorAll('[data-demo-dialog]').forEach(function (button) {
         button.addEventListener('click', function () {
