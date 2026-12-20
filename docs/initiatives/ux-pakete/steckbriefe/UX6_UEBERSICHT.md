@@ -1,6 +1,7 @@
 # UX-6 Merch: Entscheidungsgrundlage v1 oder v2 und offene Fragen F7
 
-Stand: 20.12.2026. **Status: zur Entscheidung beim Nutzer.** Branch
+Stand: 20.12.2026. **Entschieden 20.12.2026: Weg C, M1–M13 und M15 wie
+empfohlen; M14: Umbau jetzt (Weg C).** Branch
 `claude/ux6-merch` (von master `412265d`, PWA 3.20.0). Noch kein Umbau, nur
 Lesen und Vergleichen. Form wie [UX-5](UX5_UEBERSICHT.md).
 
@@ -193,6 +194,13 @@ klein in v1 beheben (halber Tag, ohne Oberflächenumbau). Frage M14.
   Lieferantenausfall, Änderung einer Bestellung nach Rundenschluss mit
   Vorher/Nachher.
 
+## Entscheid (20.12.2026)
+
+Nutzer: «Weg C wie empfohlen». Damit gelten alle Empfehlungen M1–M13 und M15;
+M14 ist mit der Wahl von C beantwortet (Umbau jetzt, nicht warten). Nächster
+Schritt sind die Seitensteckbriefe für UX-6a mit dem genauen Datenmodell,
+das vor jeder Migration nochmals vorgelegt wird.
+
 ## Offene Fragen F7 (fachlich)
 
 | # | Frage | Empfehlung |
@@ -241,7 +249,7 @@ nicht vorgesehen.
 
 ## Nächste Schritte
 
-1. Entscheid Weg und M1–M15 (hier nachführen).
+1. ~~Entscheid Weg und M1–M15~~ erledigt 20.12.2026 (Weg C).
 2. Rechte-Test mit Vorher-Tabelle (eigener Commit).
 3. Seitensteckbriefe für Mitglieder-Merch, Runde (Mitglied), Merch-Verwaltung,
    Runde (Verwaltung), Artikel; Bestätigung.
