@@ -282,10 +282,17 @@ class Receipt(db.Model):
     )
     comment = db.Column(db.Text)
     ocr_data = db.Column(db.JSON)
+    # Lieferantenbeleg einer Merch-Runde (UX-6a)
+    merch_round_id = db.Column(
+        db.Integer,
+        db.ForeignKey('merch_rounds.id', ondelete='SET NULL'),
+        nullable=True, index=True,
+    )
 
     uploader = db.relationship('Member', backref='receipts_uploaded')
     suggested_account = db.relationship('Account', foreign_keys=[suggested_account_id])
     suggested_event = db.relationship('Event', foreign_keys=[suggested_event_id])
+    merch_round = db.relationship('MerchRound', backref='receipts')
 
     def __repr__(self):
         return f'<Receipt {self.id}: {self.drive_file_name}>'
@@ -568,6 +575,12 @@ class MemberClaim(db.Model):
         db.ForeignKey('merch_orders.id', ondelete='CASCADE'),
         nullable=True, index=True,
     )
+    # Merch-Runde (UX-6a): Posten gehoert zu einer Rundenbestellung.
+    merch_round_order_id = db.Column(
+        db.Integer,
+        db.ForeignKey('merch_round_orders.id', ondelete='RESTRICT'),
+        nullable=True, index=True,
+    )
     expected_rappen = db.Column(db.Integer, nullable=False)
     paid_rappen = db.Column(db.Integer, nullable=False, default=0)
     # Altfelder der privaten Betragserinnerung (U3-01/B02). Die Oberflaeche ist seit
@@ -588,6 +601,7 @@ class MemberClaim(db.Model):
     fiscal_year = db.relationship('FiscalYear', backref='claims')
     event = db.relationship('Event', backref='claims')
     merch_order = db.relationship('MerchOrder', backref='claims')
+    merch_round_order = db.relationship('MerchRoundOrder', backref='claims')
 
     def __repr__(self):
         return f'<MemberClaim {self.id}: {self.claim_type.value} {self.member_id} {self.status.value}>'
