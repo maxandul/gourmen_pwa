@@ -480,6 +480,18 @@ Entfernt mit dem Entscheid: `.docs-folder-head*`, `.docs-browser__breadcrumb`, `
 - **Warteschlange** Kontoauszug: eine Bewegung, `?pos=` in der Adresse, «Verbuchen und weiter», «Überspringen», «Vorherige»; Ignorieren und Teilbeträge unter «Weitere Möglichkeiten».
 - **Formulare** Buchung erfassen/bearbeiten und Beleg einreichen auf einer Seite statt in Schritten; Bearbeiten und Konto anlegen sind eigene Seiten (GET auf dieselbe Adresse wie das Speichern).
 
+
+### 5.18 UX-6 Merch (Musterseite Abschnitte 30–33)
+
+**Zur Entscheidung seit 20.12.2026** (Steckbriefe UX-6a bestätigt, N1–N12 wie empfohlen).
+Neu sind nur zwei Bausteine; alles andere auf den Abschnitten sind entschiedene Bausteine
+(Seitenkopf, `.next-step`, `.metric-tiles`, `.disclosure-group`, `.person-list`,
+`.summary-list`, `.data-table--compare`, `.more-actions`, `.item-list`).
+
+| Klasse | Modifikatoren | Zweck |
+|---|---|---|
+| `.stepper--long` | `.stepper__overview`, `__overview-summary`, `__overview-list`, `__overview-item--done`, `__overview-item--current` | Schrittleiste mit vielen Schritten (Merch-Runde, acht). Bis 640 px nur die Punkte und darunter der aktuelle Schritt als Aufklapper mit allen Schritten; am Computer die ganze Leiste. Je Breite genau eine Textform sichtbar. |
+| `.qty-list` | `__item`, `__body`, `__name`, `__meta`, `__input` | Bestellformular: eine Ausführung je Zeile mit Preis und Mengenfeld rechts; die linke Seite ist das Label. `__input` ist das schmale Zahlenfeld, auch in Tabellen (effektive Preise). |
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
