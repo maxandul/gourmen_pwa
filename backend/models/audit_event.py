@@ -63,6 +63,12 @@ class AuditAction(Enum):
     CALENDAR_FEED_ENABLED = 'CALENDAR_FEED_ENABLED'
     CALENDAR_FEED_REGENERATED = 'CALENDAR_FEED_REGENERATED'
     CALENDAR_FEED_DISABLED = 'CALENDAR_FEED_DISABLED'
+    # Merch-Runden (UX-6a)
+    MERCH_ROUND_STEP = 'MERCH_ROUND_STEP'
+    MERCH_ROUND_PRICES_SET = 'MERCH_ROUND_PRICES_SET'
+    MERCH_ROUND_CANCEL = 'MERCH_ROUND_CANCEL'
+    MERCH_ROUND_DELETE = 'MERCH_ROUND_DELETE'
+    MERCH_ROUND_HANDOVER = 'MERCH_ROUND_HANDOVER'
 
 class AuditEvent(db.Model):
     """Audit event model for security logging"""
@@ -149,6 +155,11 @@ class AuditEvent(db.Model):
             AuditAction.CALENDAR_FEED_ENABLED: 'Kalender-Abo aktiviert',
             AuditAction.CALENDAR_FEED_REGENERATED: 'Kalender-Link neu erzeugt',
             AuditAction.CALENDAR_FEED_DISABLED: 'Kalender-Abo deaktiviert',
+            AuditAction.MERCH_ROUND_STEP: 'Merch-Runde: Schritt',
+            AuditAction.MERCH_ROUND_PRICES_SET: 'Merch-Runde: Preise festgelegt',
+            AuditAction.MERCH_ROUND_CANCEL: 'Merch-Runde abgebrochen',
+            AuditAction.MERCH_ROUND_DELETE: 'Merch-Runde gelöscht',
+            AuditAction.MERCH_ROUND_HANDOVER: 'Merch-Runde: Übergabe',
         }
         action_value = self.action.value if hasattr(self.action, 'value') else str(self.action)
         return action_names.get(self.action, action_value)

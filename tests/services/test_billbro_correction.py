@@ -1,6 +1,6 @@
 """Original unpaid correction workflow, evidence and stale-state rejection."""
 import re
-from datetime import date
+from datetime import date, datetime
 import pytest
 from sqlalchemy import event as sa_event
 from sqlalchemy.exc import OperationalError
@@ -18,6 +18,12 @@ from tests.conftest import auth_id
 
 @pytest.fixture
 def final_round(app, client, round_data):
+    # Festes Eventdatum im Geschaeftsjahr 2026: die Korrektur-, Entwurfs- und Finanztests
+    # rechnen mit Jahr 2026 (FiscalYear, Bankdatum). seed liegt relativ zu heute in der
+    # Zukunft und kippt sonst zum Jahreswechsel (ab 22.12.2026 ins Jahr 2027).
+    with app.app_context():
+        db.session.get(Event, round_data[1]).datum = datetime(2026, 11, 12, 19, 0)
+        db.session.commit()
     assert client.post(f'/billbro/{round_data[1]}/set_total', data={'gesamtbetrag_manual': '100'}).status_code == 302
     return round_data
 

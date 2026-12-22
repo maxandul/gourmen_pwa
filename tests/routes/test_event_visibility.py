@@ -48,7 +48,7 @@ def test_board_visibility_across_detail_api_lists_statistics(app, client, visibi
         response=client.get(path)
         assert response.status_code == (200 if visible else 403)
         assert ('internal-comment-marker' in response.get_data(as_text=True)) == visible
-    for path in ['/events/?tab=archiv','/events/?tab=stats','/events/?tab=kommend']:
+    for path in ['/events/?tab=archiv','/events/?tab=stats&year=alle','/events/?tab=kommend']:  # alle Saisons: Testevents liegen relativ zu heute, ggf. in der Vorsaison
         response=client.get(path); assert response.status_code == 200
         assert ('board-' in response.get_data(as_text=True)) == visible
     with app.app_context():

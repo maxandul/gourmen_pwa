@@ -19,12 +19,17 @@ class MerchPriceService:
 
     @classmethod
     def form_prices(cls, form):
+        """Einkaufs- und Mitgliederpreis. Seit UX-6a (N3) hat das Formular kein Feld
+        Mitgliederpreis mehr: fehlt es, gilt der Einkaufspreis (keine Marge)."""
         errors, values = {}, {}
-        for field in ('base_supplier_price_chf', 'base_member_price_chf'):
+        fields = ('base_supplier_price_chf', 'base_member_price_chf') if 'base_member_price_chf' in form else ('base_supplier_price_chf',)
+        for field in fields:
             try:
                 values[field] = cls.parse(form.get(field))
             except ValueError:
                 errors[field] = 'Nichtnegativen CHF-Betrag mit höchstens zwei Nachkommastellen im unterstützten Wertebereich eingeben.'
+        if not errors and 'base_member_price_chf' not in values:
+            values['base_member_price_chf'] = values['base_supplier_price_chf']
         if not errors and values['base_member_price_chf'] > values['base_supplier_price_chf']:
             errors['base_member_price_chf'] = 'Mitgliederpreis darf den Einkaufspreis nicht übersteigen (keine Marge).'
         if errors:

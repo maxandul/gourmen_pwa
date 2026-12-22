@@ -14,8 +14,8 @@ Aktueller Status: nicht im Handelsregister eingetragen – das ist für einen ei
 
 | Wert | Bedeutung |
 |---|---|
-| `MEMBER` | Standard-Mitglied; Vereinsbereich inkl. **Lesen** der Mitgliederliste und der Seite eines Mitglieds (Kontakt, Person, Verein, Grössen; seit UX-4 18.12.2026, dieselben Angaben wie vorher in der Liste) sowie der Merch-Übersicht. Zugang, Sicherheit und Drive eines Mitglieds sehen nur Admins |
-| `ADMIN` | Zusätzlich: Mitglieder bearbeiten/anlegen, sensible/verschlüsselte Daten, Sicherheit (Passwort/2FA), Events erfassen, Merch pflegen, Mail-Test |
+| `MEMBER` | Standard-Mitglied; Vereinsbereich inkl. **Lesen** der Mitgliederliste und der Seite eines Mitglieds (Kontakt, Person, Verein, Grössen; seit UX-4 18.12.2026, dieselben Angaben wie vorher in der Liste) sowie Merch (Bestellrunden, eigene Bestellungen). Zugang, Sicherheit und Drive eines Mitglieds sehen nur Admins |
+| `ADMIN` | Zusätzlich: Mitglieder bearbeiten/anlegen, sensible/verschlüsselte Daten, Sicherheit (Passwort/2FA), Events erfassen, Merch-Verwaltung, Mail-Test |
 
 ### `Funktion` (Vereinsfunktion, ehrenamtlich)
 
@@ -304,23 +304,43 @@ Seed: `python scripts/seed_accounting_chart.py` (idempotent; Kontenplan + Fiscal
 
 ## Merchandise
 
-Vereins-Shop-Logik mit Preis-Strukturen:
+Seit UX-6a (20.12.2026) wird in **Bestellrunden** bestellt. Regeln und Daten:
+[Steckbrief Datenmodell](initiatives/ux-pakete/steckbriefe/MERCH_DATENMODELL.md).
 
-- **`MerchArticle`**: ein Artikel-Typ (z.B. "Vereins-T-Shirt")
-- **`MerchVariant`**: konkrete Variante (Farbe + Grösse, z.B. "Schwarz/M")
-- **`MerchOrder`**: Bestellung eines Members
-- **`MerchOrderItem`**: einzelne Position einer Bestellung
-
-Preis-Felder unterscheiden zwischen `supplier_price_rappen` (was der Verein an den Lieferanten zahlt) und `member_price_rappen` (was das Mitglied zahlt). Differenz = Vereinsmarge.
+- **Sortiment**: `MerchArticle` (Artikel, z.B. «Vereins-Shirt») mit `MerchVariant`
+  (**Ausführung**: Farbe + Grösse). Massgebend ist der Einkaufspreis
+  (`supplier_price_rappen`); der Mitgliederpreis wird intern gleich gesetzt und
+  nirgends mehr gezeigt (N3). Es gibt keinen «Gewinn» und keine Vereinsmarge.
+- **Runde** (`MerchRound`): eine gemeinsame Bestellung beim Lieferanten mit
+  Angebot (`MerchRoundItem`, Preis beim Öffnen eingefroren), Frist (nur Anzeige)
+  und **Zuschuss** je Mitglied. Acht Schritte: Vorbereiten · Bestellungen
+  sammeln · Beim Lieferanten bestellen · Effektive Preise · Beleg · Wareneingang ·
+  Verteilung · Abgeschlossen (berechnet: alles bezahlt und übergeben). Höchstens
+  eine Runde ist offen; Abbrechen nur bis zur Lieferantenbestellung, mit Grund.
+- **Rundenbestellung** (`MerchRoundOrder`): eine je Mitglied und Runde, mit
+  Positionen. **Eigenanteil** = Warenwert − Zuschuss; der Zuschuss ist höchstens
+  der Warenwert und wird nie ausbezahlt. Erst «Preise festlegen» macht die
+  Beträge definitiv und erstellt die Offenen Posten (Typ Merch, je Bestellung
+  mit Eigenanteil > 0).
+- **Buchhaltung**: Anteile der Mitglieder 6650, Zuschuss 6660; die Differenz zur
+  Rechnung des Lieferanten trägt der Verein (N6). Die Rechnung wird als Beleg in
+  die Buchhaltung geladen (`Receipt.merch_round_id`).
+- **Frühere Bestellungen**: `MerchOrder`/`MerchOrderItem` aus dem alten Shop,
+  nur noch lesbar.
 
 ## Status / Workflows
 
 ### `MerchOrder.status`
 
-Bestehender Ablauf: `BESTELLT` (Anzeige Offen), `WIRD_GELIEFERT` (Bestellt),
-`GELIEFERT` (Geliefert). Vorwaertswechsel speichern Forderung und Status atomar;
-einfache Rueckschritte sind gesperrt. Geliefert behauptet keine Zahlung und
-keinen Rundenschluss; das vollstaendige Runden-/Korrekturmodell folgt separat.
+Alter Shop (nur noch frühere Bestellungen): `BESTELLT` (Anzeige Offen),
+`WIRD_GELIEFERT` (Bestellt), `GELIEFERT` (Geliefert). Seit UX-6a ohne
+Statusformular in der Oberfläche.
+
+### `MerchRound.status` und `MerchRoundOrder.status` (UX-6a)
+
+Runde: `ENTWURF` → `OFFEN` ⇄ `GESCHLOSSEN` → `BESTELLT` → `PREISE_FEST` →
+`BELEG_ERLEDIGT` → `GELIEFERT`; daneben `ABGEBROCHEN`. Bestellung:
+`EINGEREICHT` → `VERRECHNET` (bei «Preise festlegen») oder `STORNIERT`.
 
 ### `Event.published`, `Event.allow_ratings`, `Event.billbro_closed`
 

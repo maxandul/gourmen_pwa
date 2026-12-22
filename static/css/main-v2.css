@@ -7360,3 +7360,167 @@ button.item-list__link {
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
+
+/* --- Merch (UX-6): Schrittleiste mit vielen Schritten ---
+   Acht Namen nebeneinander sind auf dem Handy unlesbar. Bis 640 px stehen nur
+   die Punkte; darunter der aktuelle Schritt als Aufklapper mit allen Schritten.
+   Am Computer die ganze Leiste, der Aufklapper entfaellt. Je Breite ist genau
+   eine Textform sichtbar (auch fuer Screenreader). */
+.stepper__overview {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .stepper--long .stepper__label {
+    display: none;
+  }
+
+  .stepper--long .stepper__marker {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: var(--text-xs);
+  }
+
+  .stepper--long .stepper__step + .stepper__step::before {
+    top: 0.75rem;
+  }
+
+  .stepper--long .stepper__overview {
+    display: block;
+    margin-top: var(--space-3);
+  }
+}
+
+.stepper__overview-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.stepper__overview-summary::-webkit-details-marker {
+  display: none;
+}
+
+.stepper__overview-summary .icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-secondary);
+  transition: transform var(--transition-fast);
+}
+
+.stepper__overview[open] .stepper__overview-summary .icon {
+  transform: rotate(180deg);
+}
+
+.stepper__overview-list {
+  margin: 0;
+  padding-left: var(--space-6);
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+  line-height: 1.8;
+}
+
+.stepper__overview-item--done {
+  color: var(--color-text-secondary);
+}
+
+.stepper__overview-item--current {
+  color: var(--color-text-primary);
+  font-weight: var(--font-semibold);
+}
+
+/* --- Merch (UX-6): Mengenzeilen im Bestellformular ---
+   Eine Ausfuehrung je Zeile, Mengenfeld rechts. Flaeche und Trennlinien wie
+   .person-list; die ganze linke Seite ist das Label des Feldes. */
+.qty-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  overflow: hidden;
+}
+
+.qty-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.qty-list__item + .qty-list__item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.qty-list__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.qty-list__name {
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.qty-list__meta {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Schmales Zahlenfeld, auch in Tabellen (effektive Preise) */
+.qty-list__input {
+  flex-shrink: 0;
+  width: 5.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Menge mit «−» und «+» (Handy): zwei Tippflaechen 44 px, Zahl dazwischen bleibt
+   eintippbar. */
+.qty-list__stepper {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.qty-list__step {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.qty-list__input--steps {
+  width: 3rem;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.qty-list__input--steps::-webkit-outer-spin-button,
+.qty-list__input--steps::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Hauptaktion im Seitenkopf als Formular (POST, z.B. «Beleg erledigt»): das Formular
+   selbst nimmt keinen Platz ein, der Knopf verhaelt sich wie ein Link-Knopf. */
+.page-header__actions > form {
+  display: contents;
+}

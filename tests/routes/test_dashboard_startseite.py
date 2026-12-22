@@ -41,7 +41,7 @@ def test_quiet_dashboard_without_tasks_or_placeholders(app, member_client):
     body = client.get('/dashboard/').text
     assert 'Alles erledigt.' in body
     assert 'TBD' not in body
-    for sentence in ('Keines geplant', 'Noch keiner', 'Noch keine Punkte', 'Noch keine Bestellung'):
+    for sentence in ('Keines geplant', 'Noch keiner', 'Noch keine Punkte', 'Keine offene Bestellung'):
         assert sentence in body
     # Private Betragserinnerungen sind entfernt (18.12.2026), auch unter «Erkunden».
     assert 'Private Betragserinnerungen' not in body

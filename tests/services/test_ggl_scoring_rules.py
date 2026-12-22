@@ -205,8 +205,10 @@ def test_tie_break_by_average_and_shared_rank(app, league):
     assert ranking[e.id]['rank'] == 5
 
 
-def test_dashboard_rank_matches_table_on_tie(app, client, league):
+def test_dashboard_rank_matches_table_on_tie(app, client, league, monkeypatch):
     a, b, c = league
+    # Dashboard zeigt die laufende Saison; die Testsaison ist fest (sonst ab 1.1.2027 leer).
+    monkeypatch.setattr(GGLService, 'get_current_season', staticmethod(lambda: SEASON))
     # Rechnung 105: Tipps 100/110 gleich weit weg (je 2.5 Punkte), 90 letzter.
     _scored_event(a, {a: 10000, b: 11000, c: 9000}, invoice=10500)
     db.session.commit()

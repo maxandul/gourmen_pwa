@@ -62,6 +62,20 @@
         {# ---------- Hero, nur am Eventtag (G1), derselbe Baustein wie auf Events ---------- #}
         {% for event in today_events %}{{ today_hero(event, billbro_started_ids, url_for('dashboard.index')) }}{% endfor %}
 
+        {# ---------- Hero Merch-Runde (UX-6a, M15): offen und noch nicht bestellt ---------- #}
+        {% if merch_hero %}
+        <section class="hero" aria-label="Merch-Runde">
+            <p class="hero__eyebrow">{{ lucide_icon('shirt') }}Merch-Runde{% if merch_hero.deadline %} · bestellen bis {{ merch_hero.deadline.strftime('%d.%m.') }}{% endif %}</p>
+            <div class="hero__body">
+                <p class="hero__title">{{ merch_hero.title }}</p>
+                <p class="hero__status">Du hast noch nicht bestellt.</p>
+            </div>
+            <div class="hero__actions">
+                <a href="{{ url_for('member.merch_round', round_id=merch_hero.id) }}" class="btn btn--primary"><span>Zum Shop</span>{{ lucide_icon('chevron-right') }}</a>
+            </div>
+        </section>
+        {% endif %}
+
         {# ---------- Zu erledigen (G3) ---------- #}
         <section class="dashboard-intent" aria-labelledby="dashboard-todo-heading">
             <h2 id="dashboard-todo-heading" class="dashboard-intent__heading">Zu erledigen</h2>
@@ -100,6 +114,7 @@
                             <div>
                                 <dt>{{ claim.type_display }}
                                     {%- if claim.event %} {% if claim.event.is_visible_to(current_user) %}{{ claim.event.display_date }} {{ claim.event.restaurant or '' }}{% else %}Geschütztes Event{% endif %}
+                                    {%- elif claim.merch_round_order %} {{ claim.merch_round_order.round.title }}
                                     {%- elif claim.fiscal_year %} {{ claim.fiscal_year.year }}{% endif %}
                                     {%- if claim.status.value == 'teilweise' %} <span class="chip chip--info">Teilweise bezahlt</span>{% endif %}
                                     {%- if not claim.is_club_claim and claim.creditor %}<br><span class="text-secondary">Direkt an {{ claim.creditor.display_spirit_rufname }} überweisen.</span>{% endif %}
@@ -150,10 +165,10 @@
                 {% endif %}
 
                 {% if merch_last_order %}
-                {{ info_tile('Merch', merch_last_order.status_display, merch_last_order.created_at.strftime('%d.%m.%Y'),
-                    url_for('member.merch', tab='orders', order_id=merch_last_order.id)) }}
+                {{ info_tile('Merch', merch_last_status, merch_last_order.round.title,
+                    url_for('member.merch_round', round_id=merch_last_order.round_id)) }}
                 {% else %}
-                {{ info_tile('Merch', 'Noch keine Bestellung', 'Zum Shop', url_for('member.merch')) }}
+                {{ info_tile('Merch', 'Keine offene Bestellung', 'Zum Shop', url_for('member.merch')) }}
                 {% endif %}
             </div>
         </section>
@@ -163,7 +178,7 @@
             <h2 id="dashboard-explore-heading" class="dashboard-intent__heading">Erkunden</h2>
             <div class="settings-nav dashboard-explore-nav">
                 <ul class="settings-nav__list" role="list">
-                    {{ explore_row(url_for('member.merch'), 'shirt', 'Merch', 'Shop und Bestellungen') }}
+                    {{ explore_row(url_for('member.merch'), 'shirt', 'Merch', 'Bestellrunden und eigene Bestellungen') }}
                     {{ explore_row(url_for('events.index', tab='stats'), 'chart-column', 'Statistik', 'Statistik der Monatsessen') }}
                 </ul>
             </div>

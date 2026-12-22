@@ -1,192 +1,36 @@
 {% extends "base.html" %}
+{# Fruehere Bestellung aus dem alten Shop (UX-6a, Steckbrief MERCH_VERWALTUNG 7): nur lesen,
+   ohne Einkaufspreise, ohne Gewinn, ohne Statusformular. #}
 {% from 'partials/_page_header.html' import page_header %}
-{% macro lucide_icon(symbol_id, icon_class='icon') -%}
-<svg class="{{ icon_class }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#{{ symbol_id }}"></use>
-</svg>
-{%- endmacro %}
+{% from 'accounting/_macros.html' import chf %}
 
-{% block title %}Bestelldetails - Gourmen{% endblock %}
+{% block title %}Frühere Bestellung - Merch-Verwaltung - Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-    {% set _page_title %}Bestellung #{{ order.order_number }}{% endset %}
-    {{ page_header(_page_title, icon='search', back_url=url_for('admin.merch', tab='orders'), back_label='Zurück zu Merch-Verwaltung') }}
-    
-    <div class="page-content">
-        <!-- Status-Änderung (eingeklappt) -->
-        {% if can_manage_merch %}
-        <div class="card card--filter tool-surface">
-            <div class="card__body">
-                <details class="disclosure">
-                    <summary class="disclosure__summary">
-                        {{ lucide_icon('chevron-down') }}
-                        Status verwalten
-                    </summary>
-                    <div class="disclosure__content">
-                        <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" class="form form--inline">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="form-row">
-                                <div class="form-field">
-                                    <label class="form-field__label" for="status">Neuer Status</label>
-                                    <select name="status" id="status" class="form-field__select">
-                                        <option value="BESTELLT" {% if order.status.value != 'BESTELLT' %}disabled{% endif %} {% if order.status.value == 'BESTELLT' %}selected{% endif %}>Offen</option>
-                                        <option value="WIRD_GELIEFERT" {% if order.status.value == 'GELIEFERT' %}disabled{% endif %} {% if order.status.value == 'WIRD_GELIEFERT' %}selected{% endif %}>Bestellt</option>
-                                        <option value="GELIEFERT" {% if order.status.value == 'GELIEFERT' %}selected{% endif %}>Geliefert</option>
-                                    </select>
-                                </div>
-                                <div class="form-field">
-                                    <label class="form-field__label">&nbsp;</label>
-                                    <button type="submit" class="btn btn--primary">
-                                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#check"></use></svg>
-                                        Status aktualisieren
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </details>
+    {{ page_header(order.member.display_spirit_rufname ~ ' · ' ~ order.created_at.strftime('%d.%m.%Y'), icon='package',
+        back_url=url_for('admin.merch', tab='frueher'), back_label='Zu den früheren Bestellungen', status=order.status_display) }}
+    <div class="page-content flow">
+        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+            <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="Positionen">
+                <table class="data-table">
+                    <caption class="sr-only">Positionen der Bestellung</caption>
+                    <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Betrag</th></tr></thead>
+                    <tbody>
+                        {% for item in order.order_items %}
+                        <tr><td>{{ item.display_name }}</td><td>{{ item.quantity }}</td><td>{{ chf(item.total_member_price_rappen) }}</td></tr>
+                        {% endfor %}
+                        <tr class="data-table__total-row"><td>Total</td><td></td><td>{{ chf(order.total_member_price_rappen) }}</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
-        {% endif %}
-
-        <p class="form-field__help">Rückschritte benötigen einen eigenen Korrekturweg. Geliefert bedeutet nicht bezahlt; bestehende Zahlungen bleiben erhalten.</p>
-        <!-- Bestellübersicht & Zusammenfassung kombiniert -->
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#clipboard-list"></use></svg>
-                    Bestellübersicht
-                </h2>
-                <div class="card__actions">
-                    {% if order.status.value == 'BESTELLT' %}
-                        <span class="chip chip--danger">{{ order.status_display }}</span>
-                    {% elif order.status.value == 'WIRD_GELIEFERT' %}
-                        <span class="chip chip--warning">{{ order.status_display }}</span>
-                    {% elif order.status.value == 'GELIEFERT' %}
-                        <span class="chip chip--success">{{ order.status_display }}</span>
-                    {% else %}
-                        <span class="chip">{{ order.status_display }}</span>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="card__body">
-                <div class="card-section card-section--subtle">
-                    <div class="card-section__body">
-                        <div class="info-row">
-                            <span class="info-row__label">Bestellnummer</span>
-                            <span class="info-row__value">#{{ order.order_number }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Member</span>
-                            <span class="info-row__value">{{ order.member.display_spirit_rufname }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Bestellt am</span>
-                            <span class="info-row__value">{{ order.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Letzte Aktualisierung</span>
-                            <span class="info-row__value">{{ order.updated_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                        </div>
-                        {% if order.delivered_at %}
-                        <div class="info-row">
-                            <span class="info-row__label">Geliefert am</span>
-                            <span class="info-row__value">{{ order.delivered_at.strftime('%d.%m.%Y %H:%M') }}</span>
-                        </div>
-                        {% endif %}
-                        <div class="info-row">
-                            <span class="info-row__label">Anzahl Artikel</span>
-                            <span class="info-row__value">{{ order.get_item_count() }} Stück</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gesamtbetrag (Member)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(order.total_member_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gesamtbetrag (Lieferant)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(order.total_supplier_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gesamtgewinn</span>
-                            <span class="info-row__value">{{ "%.2f"|format(order.total_profit_chf) }} CHF</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Bestellpositionen -->
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#package"></use></svg>
-                    Bestellte Artikel
-                </h2>
-            </div>
-            <div class="card__body">
-                {% for item in order.order_items %}
-                <div class="card-section card-section--subtle">
-                    <div class="card-section__header">
-                        <h3 class="card-section__title">{{ item.display_name }}</h3>
-                    </div>
-                    <div class="card-section__body">
-                        <div class="info-row">
-                            <span class="info-row__label">Artikel</span>
-                            <span class="info-row__value">{{ item.display_name }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Variante</span>
-                            <span class="info-row__value">{{ item.variant.color }} {{ item.variant.size }}</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Anzahl</span>
-                            <span class="info-row__value">{{ item.quantity }}x</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Einzelpreis (Member)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(item.unit_member_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Einzelpreis (Lieferant)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(item.unit_supplier_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gesamtpreis (Member)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(item.total_member_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gesamtpreis (Lieferant)</span>
-                            <span class="info-row__value">{{ "%.2f"|format(item.total_supplier_price_chf) }} CHF</span>
-                        </div>
-                        <div class="info-row">
-                            <span class="info-row__label">Gewinn</span>
-                            <span class="info-row__value">{{ "%.2f"|format(item.total_profit_chf) }} CHF</span>
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        
-        <!-- Notizen -->
-        {% if order.notes %}
-        <div class="card">
-            <div class="card__header">
-                <h2 class="card__title">
-                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="{{ url_for('static', filename='icons/lucide-sprite.491ba593.svg') }}#sticky-note"></use></svg>
-                    Notizen
-                </h2>
-            </div>
-            <div class="card__body">
-                <div class="card-section card-section--subtle">
-                    <div class="card-section__body">
-                        <p>{{ order.notes }}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% endif %}
+        <dl class="summary-list">
+            <dt>Bestellnummer</dt><dd>{{ order.order_number }}</dd>
+            <dt>Bestellt am</dt><dd>{{ order.created_at.strftime('%d.%m.%Y') }}</dd>
+            {% if order.delivered_at %}<dt>Geliefert am</dt><dd>{{ order.delivered_at.strftime('%d.%m.%Y') }}</dd>{% endif %}
+            {% if order.notes %}<dt>Notiz</dt><dd>{{ order.notes }}</dd>{% endif %}
+        </dl>
     </div>
 </div>
 {% endblock %}

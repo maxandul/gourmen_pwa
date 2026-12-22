@@ -1,0 +1,89 @@
+{# Gemeinsame Bausteine Merch (UX-6a, Musterseite 30-33). Nur Darstellung: Betraege
+   kommen in Rappen aus MerchRoundService und werden hier nur formatiert. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'accounting/_macros.html' import chf %}
+
+{# Schrittleiste (Musterseite 30). long=True: auf dem Handy nur Punkte und der aktuelle
+   Schritt als Aufklapper mit allen Schritten. #}
+{% macro stepper(labels, current, label, long=False) -%}
+<nav class="stepper{{ ' stepper--long' if long else '' }}" aria-label="{{ label }}">
+    <ol class="stepper__list">
+        {%- for text in labels %}
+        {%- set i = loop.index %}
+        <li class="stepper__step {{ 'stepper__step--done' if i < current else ('stepper__step--current' if i == current else '') }}"{% if i == current %} aria-current="step"{% endif %}>
+            <span class="stepper__marker" aria-hidden="true">{% if i < current %}{{ lucide_icon('check') }}{% else %}{{ i }}{% endif %}</span>
+            <span class="stepper__label">{{ text }}<span class="sr-only">{% if i < current %} (erledigt){% elif i == current %} (aktuell){% else %} (offen){% endif %}</span></span>
+        </li>
+        {%- endfor %}
+    </ol>
+    {%- if long %}
+    <details class="stepper__overview">
+        <summary class="stepper__overview-summary">{{ lucide_icon('chevron-down') }}Schritt {{ current }} von {{ labels|length }}: {{ labels[current - 1] }}</summary>
+        <ol class="stepper__overview-list">
+            {%- for text in labels %}
+            <li class="{{ 'stepper__overview-item--done' if loop.index < current else ('stepper__overview-item--current' if loop.index == current else '') }}">{{ text }}<span class="sr-only">{% if loop.index < current %} (erledigt){% elif loop.index == current %} (aktuell){% else %} (offen){% endif %}</span></li>
+            {%- endfor %}
+        </ol>
+    </details>
+    {%- endif %}
+</nav>
+{%- endmacro %}
+
+{# Warenwert, Zuschuss, Anteil. provisional: «(vorläufig)». data-* fuer merch.js. #}
+{% macro amounts(a, provisional=True, own=True, live=False) -%}
+{% set suffix = ' (vorläufig)' if provisional else '' %}
+<dl class="summary-list"{% if live %} data-merch-amounts{% endif %}>
+    <dt>Warenwert{{ suffix }}</dt><dd{% if live %} data-merch-goods{% endif %}>CHF {{ chf(a.goods) }}</dd>
+    <dt>Zuschuss Verein</dt><dd{% if live %} data-merch-subsidy{% endif %}>− CHF {{ chf(a.subsidy) }}</dd>
+    <dt class="summary-list__total">{{ 'Dein Anteil' if own else 'Eigenanteil' }}{{ suffix }}</dt><dd class="summary-list__total"{% if live %} data-merch-due{% endif %}>CHF {{ chf(a.due) }}</dd>
+</dl>
+{%- endmacro %}
+
+{# Positionen als Tabelle: rows = Liste (Ausfuehrung, Menge, Preis in Rappen, Hinweis) #}
+{% macro positions(rows, caption) -%}
+<div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+    <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="{{ caption }}">
+        <table class="data-table">
+            <caption class="sr-only">{{ caption }}</caption>
+            <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Betrag</th></tr></thead>
+            <tbody>
+                {%- for ri, qty, price, note in rows %}
+                <tr>
+                    <td>{{ ri.article_name }}<span class="data-table__sub">{{ ri.variant_label }}{% if note %} · {{ note }}{% endif %}</span></td>
+                    <td>{{ qty }}</td>
+                    <td>{{ chf(price) }}</td>
+                </tr>
+                {%- endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{%- endmacro %}
+
+{# Eine Ausfuehrung als Zeile mit Mengenfeld, «−» und «+» (Musterseite 31, 1b) #}
+{% macro qty_row(ri, qty, error=None) -%}
+{% set fid = 'qty-' ~ ri.id %}
+<li class="qty-list__item">
+    <label class="qty-list__body" for="{{ fid }}">
+        <span class="qty-list__name">{{ ri.variant_label }}</span>
+        <span class="qty-list__meta">CHF {{ chf(ri.provisional_price_rappen) }} vorläufig</span>
+        <span class="sr-only">Menge {{ ri.article_name }} {{ ri.variant_label }}</span>
+        {% if error %}<span class="form-field__error" id="{{ fid }}-error">{{ error }}</span>{% endif %}
+    </label>
+    <div class="qty-list__stepper" data-qty-stepper>
+        <button type="button" class="btn btn--outline qty-list__step" data-qty-step="-1" aria-label="Eins weniger: {{ ri.article_name }} {{ ri.variant_label }}">−</button>
+        <input id="{{ fid }}" name="{{ fid }}" class="form-field__input qty-list__input qty-list__input--steps" type="number"
+               min="0" max="10" step="1" inputmode="numeric" value="{{ qty }}" data-price="{{ ri.provisional_price_rappen }}"
+               {% if error %}aria-invalid="true" aria-describedby="{{ fid }}-error"{% endif %}>
+        <button type="button" class="btn btn--outline qty-list__step" data-qty-step="1" aria-label="Eins mehr: {{ ri.article_name }} {{ ri.variant_label }}">+</button>
+    </div>
+</li>
+{%- endmacro %}
+
+{# Stand Bezahlt/Uebergeben einer Rundenbestellung als Text #}
+{% macro pay_text(order, paid) -%}
+{%- if order.status.value != 'VERRECHNET' %}Preise folgen
+{%- elif order.due_rappen == 0 %}Kein Betrag
+{%- elif paid %}CHF {{ chf(order.due_rappen) }} · bezahlt
+{%- else %}CHF {{ chf(order.due_rappen) }} offen{% endif -%}
+{%- endmacro %}

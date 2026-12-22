@@ -65,7 +65,7 @@ Registrierung in `backend/app.py`:
 | `billbro` | `/billbro` | Bill-Splitting-Berechnung |
 | `ggl` | `/ggl` | Gourmen Guessing League Ranking |
 | `member` | `/member` | Member-Profile, Settings, Google-Login-Adresse fuer Drive |
-| `admin` | `/admin` | Vereinsverwaltung (UX-4: kein eigener Hub mehr, `/admin/` leitet auf den Verein-Hub `member.index`); Mitgliederliste, Seite eines Mitglieds (`admin.member_detail`, `/admin/members/<id>`; Zugang/Sicherheit/Drive darin nur für Admins) und Merch-Übersicht **lesend** für alle aktiven Mitglieder (`verein_member_required`); die frühere Sicherheitsübersicht leitet auf das Mitglied; Bearbeiten, sensible Daten, Security, Mail-Test und Merch-Mutationen nur `Role.ADMIN` (`admin_required`) |
+| `admin` | `/admin` | Vereinsverwaltung (UX-4: kein eigener Hub mehr, `/admin/` leitet auf den Verein-Hub `member.index`); Mitgliederliste, Seite eines Mitglieds (`admin.member_detail`, `/admin/members/<id>`; Zugang/Sicherheit/Drive darin nur für Admins) und Merch-Verwaltung `/admin/merch` (Runden, Sortiment, frühere Bestellungen) nur mit Bereich `merch_manage` (`merch_manager_required`: Admin, Marketingchef oder Bereichsfreigabe; seit U2, unverändert in UX-6a); die frühere Sicherheitsübersicht leitet auf das Mitglied; Bearbeiten, sensible Daten, Security, Mail-Test nur `Role.ADMIN` (`admin_required`) |
 | `docs` | `/docs` | **Phase 03 + 09:** Vereinsdokumente im Google Shared Drive – Drive-Browser (Ordner-Tiles, Breadcrumb, Dateiliste), Detail, Upload, Rename, Move, Archive, Restore, Hard-Delete, Download, Admin-Re-Sync. Sichtbar nur bei `DRIVE_FEATURE_ENABLED=true`. Spec: `docs/capabilities/drive.md`. |
 | `calendar_feed` | (root) | **Phase 05:** Öffentlicher ICS-Feed pro Mitglied – `GET /calendar/<token>.ics` (ohne Login), Rate-Limit pro Token, `ETag`/`Cache-Control`. Spec: `docs/capabilities/calendar.md`. |
 | `accounting` | `/accounting` | **Phase 04 + 04b:** Buchhaltung – Tab-Index (seit UX-5: Buchen/Journal/Planen/Abschluss; Kontenplan als eigene Seite), ZKB-CSV-Import mit Review-Warteschlange (Dedup, Sammelbuchungs-Splitting, Auto-Vorschläge), Offene Posten (`MemberClaim`), Buchungsworkflow, Beleg-Upload (alle aktiven Mitglieder, Ablage in Drive `Buchhaltung/{Jahr}/`), Revisions-Workflow (submit/approve + Revisorenbericht-PDF), Statistik, CSV/PDF-Export, Kontenplan-Verwaltung (Admin). Zugriff: `SCHATZMEISTER`/`RECHNUNGSPRUEFER`/`ADMIN` (Beleg-Upload: aktives Mitglied). Spec: `docs/capabilities/accounting.md`. |
@@ -83,7 +83,7 @@ Registrierung in `backend/app.py`:
 - **`Participation`** – Teilnahme an Event mit Rolle (sparsam/normal/allin), Schätzbetrag (für GGL), Punkten
 - **`Document`** – schlanker DB-Cache zu einer Drive-Datei (**Phase 09**): `drive_file_id`, `drive_parent_id`, optional `uploader_id`/`event_id`, `last_seen_at`, `created_at`. Metadaten (Name, MIME, Groesse) kommen von der Drive-API; Archiv ist ein Ordner (`DRIVE_ARCHIVE_FOLDER_ID`), kein DB-Status mehr. Spec: `docs/capabilities/drive.md`.
 - **`EventRating`** – Bewertung eines Events (Food/Drinks/Service)
-- **`MerchArticle/Variant/Order/OrderItem`** – Vereins-Merchandise-Shop
+- **`MerchArticle/Variant`** – Sortiment (Artikel, Ausführung); **`MerchRound/RoundItem/RoundOrder/RoundOrderItem`** – Bestellrunden (UX-6a, Migration `u60120261220`; `MemberClaim.merch_round_order_id`, `Receipt.merch_round_id`); **`MerchOrder/OrderItem`** – frühere Bestellungen des alten Shops, nur lesen
 - **`PushSubscription`** – Web-Push-Subscriptions pro Member+Gerät
 - **`AuditEvent`** – Audit-Log sensibler Aktionen
 - **`FiscalYear`/`Account`/`BudgetEntry`/`Booking`/`Receipt`/`RevisionComment`/`RevisionApproval`** – Buchhaltungsmodul (**Phase 04**): E/A-Rechnung mit Status-Lifecycle `open → in_review → closed`, Beträge in Rappen (Integer), Belege als Drive-Referenzen. Spec: `docs/capabilities/accounting.md`.
@@ -122,9 +122,10 @@ Aktuelle Services:
 | `BillBroCorrectionService` | Signierte Vorschau, unveraenderter Ausgangsstand und atomare unbezahlte Rechnungs-/Gesamtbetrag-/Zahlweg-/Ess-Typ-/Anwesenheitskorrektur mit GGL-Vorschau und BillBroCorrection-Historie (U2-17b1/b2). |
 | `BillBroStateService` | Erkennt Abschluss-/Anteils-/Forderungshistorie; gemeinsamer Route-Guard sperrt direkte Mutationen nach Abschluss (U2-17a). |
 | `BillBroShareService` | Exakte gewichtete Restverteilung, gespeicherte Einzelanteile und atomarer Erstabschluss mit Forderungen (U2-12). |
-| `merch_catalogue.catalogue_context` | Gebuendelter lesender Artikel-/Variantenkontext ohne ORM-Relationsmutation (U2-13). |
+| `MerchRoundService` | **UX-6a:** Bestellrunden – Schritte, Beträge (Eigenanteil = Warenwert − Zuschuss, Zuschuss höchstens Warenwert), Bestellen/Ändern/Stornieren, Preise festlegen mit Offenen Posten (idempotent, je Runde einmal), Beleg zuordnen, Übergabe, Abbruch, Sammelliste/CSV, Push beim Öffnen. Jede Verwaltungsaktion prüft `merch_manage`, sperrt die Runde und schreibt ein Audit-Ereignis. |
+| `merch_catalogue.catalogue_context` | Gebuendelter lesender Artikel-/Variantenkontext ohne ORM-Relationsmutation (U2-13). Seit UX-6a ohne Aufrufer (Aufräumen offen). |
 | `MerchOrderStatusService` | Gemeinsame atomare Vorwaertswechsel mit Forderung und stabilem Lieferzeitpunkt, keine implizite Finanzkorrektur (U2-16a). |
-| `MerchOrderEditService` | Gebundene Positionspreise, unveraenderte Wiederholung, Versionsvergleich und atomare Mengenbearbeitung ohne Forderungskorrektur (U2-15). |
+| `MerchOrderEditService` | Gebundene Positionspreise, unveraenderte Wiederholung, Versionsvergleich und atomare Mengenbearbeitung ohne Forderungskorrektur (U2-15). Seit UX-6a ohne Aufrufer: der alte Bestellweg ist abgeschaltet (Aufräumen offen). |
 | `MerchVariantService` | Normalisierte Auswahl, stabile IDs/Preise, Deaktivierung und gesicherte Bestellbezeichnungen bei Artikelpflege (U2-14). |
 | `MerchPriceService` | Exakte nichtnegative Katalogpreise vor Artikel-/Variantenmutation (U2-11). |
 | `MoneyService` | Beträge in Rappen rechnen, Rundung, Trinkgeld-Regeln |

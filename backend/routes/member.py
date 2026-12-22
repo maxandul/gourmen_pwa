@@ -97,15 +97,22 @@ def index():
         from backend.models.drive_access_task import DriveAccessTask
         from backend.services.drive_access import OPEN_STATUSES
         drive_tasks_count = DriveAccessTask.query.filter(DriveAccessTask.status.in_(OPEN_STATUSES)).count()
-    open_orders_count = 0
+    from backend.models.merch_round import MerchRound, MerchRoundStatus as RS
+    from backend.services.merch_rounds import MerchRoundService
+    open_round = MerchRoundService.open_round()
+    own = MerchRoundService.order_of(open_round, current_user) if open_round else None
+    merch_to_order = open_round is not None and (own is None or not own.is_active)
+    # Verwaltung: laufende Runde (geoeffnet bis Verteilung), Anzeige wie Schritt
+    running_round = None
     if can_manage_merch:
-        from backend.models.merch_order import MerchOrder, OrderStatus
-        open_orders_count = MerchOrder.query.filter_by(status=OrderStatus.BESTELLT).count()
+        running = MerchRound.query.filter(MerchRound.status.notin_([RS.ENTWURF, RS.ABGEBROCHEN])).order_by(MerchRound.created_at.desc()).all()
+        running_round = next((r for r in running if not MerchRoundService.is_completed(r)), None)
     return render_template('member/index.html',
                            can_manage_merch=can_manage_merch,
                            can_read_accounting=AreaPermissionService.has_scope(current_user, 'accounting_read'),
                            drive_tasks_count=drive_tasks_count,
-                           open_orders_count=open_orders_count)
+                           open_round=open_round, merch_to_order=merch_to_order, running_round=running_round,
+                           running_round_step=MerchRoundService.step(running_round) if running_round else None)
 
 
 @bp.route('/receipts')
@@ -346,162 +353,166 @@ def technical():
 @bp.route('/merch')
 @login_required
 def merch():
-    """Merch overview page"""
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_variant import MerchVariant
+    """Merch (UX-6a): offene Runde, eigene Rundenbestellungen, fruehere Bestellungen."""
     from backend.models.merch_order import MerchOrder
-    
-    from backend.services.merch_catalogue import catalogue_context
-    catalogue = catalogue_context()
+    from backend.services.merch_rounds import MerchRoundService as S, chf_text
 
-    # Get user's orders
-    user_orders = MerchOrder.query.filter_by(member_id=current_user.id).order_by(MerchOrder.created_at.desc()).all()
-    selected_order_id = request.args.get('order_id', type=int)
-    selected_order = None
-    if user_orders:
-        if selected_order_id:
-            selected_order = next((o for o in user_orders if o.id == selected_order_id), None)
-        if selected_order is None:
-            selected_order = user_orders[0]
-            selected_order_id = selected_order.id
-    
-    return render_template(
-        'member/merch/index.html',
-        **catalogue,
-        orders=user_orders,
-        selected_order=selected_order,
-        selected_order_id=selected_order_id
-    )
+    open_round = S.open_round()
+    open_order = S.order_of(open_round, current_user) if open_round else None
+    if open_order is not None and not open_order.is_active:
+        open_order = None
+    rows = []
+    for order in S.member_orders(current_user):
+        status = S.member_status_text(order)
+        if order.is_active:
+            meta = f'{order.item_count} Artikel · CHF {chf_text(order.due_rappen)}'
+            if order.status.value == 'EINGEREICHT':
+                meta += ' vorläufig'
+        else:
+            meta = 'ohne Betrag'
+        rows.append({'order': order, 'meta': meta, 'status': status,
+                     'open': order.status.value == 'VERRECHNET' and not S.is_paid(order)})
+    legacy_orders = MerchOrder.query.filter_by(member_id=current_user.id).order_by(MerchOrder.created_at.desc()).all()
+    return render_template('member/merch/index.html', open_round=open_round, open_order=open_order,
+                           round_orders=rows, legacy_orders=legacy_orders)
+
+
+def _merch_round_or_404(round_id):
+    from backend.models.merch_round import MerchRound
+    from backend.services.merch_rounds import MerchRoundService as S
+    rnd = db.session.get(MerchRound, round_id)
+    if rnd is None or not S.visible_to_member(rnd):
+        abort(404)
+    return rnd
+
+
+def _render_merch_round(rnd, mode, *, selection=None, field_errors=None, form_error=None, status=200):
+    from backend.services.merch_rounds import MEMBER_STEPS, MerchRoundService as S, amounts_for
+    order = S.order_of(rnd, current_user)
+    selection = S.current_selection(order) if selection is None else selection
+    preview = S.selection_amounts(rnd, selection) if selection else amounts_for(0, rnd.subsidy_rappen)
+    own_rows, order_amounts, paid = [], None, False
+    if order is not None and order.is_active:
+        for item in order.items:
+            ri = item.round_item
+            note = None
+            if item.final_price_rappen is not None and item.final_price_rappen != item.submitted_price_rappen:
+                note = f'CHF {item.final_price_rappen / 100:.2f} statt {item.submitted_price_rappen / 100:.2f}'
+            own_rows.append((ri, item.quantity, item.total_rappen, note))
+        order_amounts = {'goods': order.goods_rappen, 'subsidy': order.subsidy_rappen, 'due': order.due_rappen}
+        paid = S.is_paid(order)
+    check_rows = [(ri, qty, qty * ri.provisional_price_rappen, None) for ri, qty in S.selection_rows(rnd, selection)] if mode == 'check' else []
+    return render_template('member/merch/round.html', rnd=rnd, mode=mode, order=order, selection=selection,
+                           groups=S.items_by_article(rnd), preview_amounts=preview, check_rows=check_rows,
+                           own_rows=own_rows, order_amounts=_Amounts(order_amounts) if order_amounts else None,
+                           paid=paid, member_steps=MEMBER_STEPS, member_step=S.member_step(order),
+                           field_errors=field_errors or {}, form_error=form_error), status
+
+
+class _Amounts(dict):
+    __getattr__ = dict.get
+
+
+@bp.route('/merch/rounds/<int:round_id>')
+@login_required
+def merch_round(round_id):
+    """Runde: bestellen (offen), eigene Bestellung ansehen (UX-6a)."""
+    from backend.services.merch_rounds import MerchRoundService as S
+    rnd = _merch_round_or_404(round_id)
+    order = S.order_of(rnd, current_user)
+    has_order = order is not None and order.is_active
+    if rnd.status.value == 'OFFEN' and current_user.is_active and (not has_order or request.args.get('change')):
+        return _render_merch_round(rnd, 'form')
+    return _render_merch_round(rnd, 'show')
+
+
+@bp.route('/merch/rounds/<int:round_id>/check', methods=['POST'])
+@login_required
+def merch_round_check(round_id):
+    """Pruefen vor dem Einreichen: schreibt nichts."""
+    from backend.services.merch_rounds import MerchRoundError, MerchRoundService as S
+    rnd = _merch_round_or_404(round_id)
+    if rnd.status.value != 'OFFEN':
+        flash('Die Runde ist nicht mehr offen.', 'error')
+        return redirect(url_for('member.merch_round', round_id=rnd.id))
+    try:
+        selection = S.parse_selection(rnd, request.form)
+    except MerchRoundError as exc:
+        raw = {}
+        for ri in rnd.items:
+            value = (request.form.get(f'qty-{ri.id}') or '').strip()
+            if value.isdigit() and int(value) > 0:
+                raw[ri.id] = int(value)
+        return _render_merch_round(rnd, 'form', selection=raw, field_errors=exc.field_errors,
+                                   form_error=str(exc), status=400)
+    if request.form.get('back'):
+        return _render_merch_round(rnd, 'form', selection=selection)
+    return _render_merch_round(rnd, 'check', selection=selection)
+
+
+@bp.route('/merch/rounds/<int:round_id>/submit', methods=['POST'])
+@login_required
+def merch_round_submit(round_id):
+    from backend.services.merch_rounds import MerchRoundError, MerchRoundService as S
+    rnd = _merch_round_or_404(round_id)
+    try:
+        outcome = S.submit(current_user, rnd.id, request.form)
+    except MerchRoundError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('member.merch_round', round_id=rnd.id))
+    flash({'created': 'Bestellung eingereicht.', 'changed': 'Änderung eingereicht.',
+           'unchanged': 'Bestellung unverändert.'}[outcome], 'success')
+    return redirect(url_for('member.merch_round', round_id=rnd.id))
+
+
+@bp.route('/merch/rounds/<int:round_id>/cancel', methods=['POST'])
+@login_required
+def merch_round_cancel(round_id):
+    from backend.services.merch_rounds import MerchRoundError, MerchRoundService as S
+    rnd = _merch_round_or_404(round_id)
+    try:
+        done = S.cancel_order(current_user, rnd.id)
+        flash('Bestellung storniert.' if done else 'Keine Bestellung zum Stornieren.', 'success' if done else 'info')
+    except MerchRoundError as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('member.merch_round', round_id=rnd.id))
+
+
+_MERCH_OLD_PATH = 'Bestellt wird neu in Bestellrunden. Sobald eine Runde offen ist, steht sie hier.'
+
 
 @bp.route('/merch/order', methods=['GET', 'POST'])
 @login_required
 def merch_order():
-    """Merch order page"""
-    from backend.models.merch_article import MerchArticle
-    from backend.models.merch_variant import MerchVariant
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    from backend.models.merch_order_item import MerchOrderItem
-    import uuid
-    from datetime import datetime
-    
-    if request.method == 'POST':
-        try:
-            # Create new order
-            order_number = f"ORD-{datetime.now().strftime('%Y%m%d')}-{str(uuid.uuid4())[:8].upper()}"
-            order = MerchOrder(
-                member_id=current_user.id,
-                order_number=order_number,
-                status=OrderStatus.BESTELLT,
-                total_member_price_rappen=0,
-                total_supplier_price_rappen=0,
-                total_profit_rappen=0
-            )
-            db.session.add(order)
-            db.session.flush()  # Get the order ID
-            
-            total_member_price = 0
-            total_supplier_price = 0
-            total_profit = 0
-            
-            # Process each article (now with multiple variants per article)
-            for article in MerchArticle.query.filter_by(is_active=True).all():
-                # Get arrays of colors, sizes, and quantities for this article
-                colors = request.form.getlist(f'color_{article.id}[]')
-                sizes = request.form.getlist(f'size_{article.id}[]')
-                quantities = request.form.getlist(f'quantity_{article.id}[]')
-                
-                # Process each variant row for this article
-                for color, size, quantity_str in zip(colors, sizes, quantities):
-                    quantity = int(quantity_str or 0)
-                    
-                    if quantity > 0 and color and size:
-                        # Find the variant
-                        from backend.services.merch_variants import MerchVariantService
-                        variant = MerchVariantService.find_active(article.id, color, size)
-                        
-                        if variant:
-                            # Create order item
-                            item = MerchOrderItem(
-                                order_id=order.id,
-                                article_id=article.id,
-                                variant_id=variant.id,
-                                quantity=quantity,
-                                unit_member_price_rappen=variant.member_price_rappen,
-                                unit_supplier_price_rappen=variant.supplier_price_rappen,
-                                total_member_price_rappen=quantity * variant.member_price_rappen,
-                                total_supplier_price_rappen=quantity * variant.supplier_price_rappen,
-                                total_profit_rappen=quantity * (variant.member_price_rappen - variant.supplier_price_rappen)
-                            )
-                            item.article = article
-                            item.variant = variant
-                            item.capture_description()
-                            db.session.add(item)
-                            
-                            total_member_price += item.total_member_price_rappen
-                            total_supplier_price += item.total_supplier_price_rappen
-                            total_profit += item.total_profit_rappen
-            
-            # Update order totals
-            order.total_member_price_rappen = total_member_price
-            order.total_supplier_price_rappen = total_supplier_price
-            order.total_profit_rappen = total_profit
-            
-            db.session.commit()
-            flash('Bestellung erfolgreich aufgegeben!', 'success')
-            return redirect(url_for('member.merch_orders'))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'Fehler beim Aufgeben der Bestellung: {str(e)}', 'error')
-    
-    from backend.services.merch_catalogue import catalogue_context
-    return render_template('member/merch/order.html', **catalogue_context())
+    """Alter Bestellweg, seit UX-6a abgeschaltet (M12): fuehrt zur Merch-Seite."""
+    flash(_MERCH_OLD_PATH, 'info')
+    return redirect(url_for('member.merch'))
+
 
 @bp.route('/merch/orders')
 @login_required
 def merch_orders():
-    """User's merch orders"""
-    from backend.models.merch_order import MerchOrder
-    
-    orders = MerchOrder.query.filter_by(member_id=current_user.id).order_by(MerchOrder.created_at.desc()).all()
-    
-    return render_template('member/merch/orders.html', orders=orders)
+    """Alte Liste: die eigenen Bestellungen stehen auf der Merch-Seite."""
+    return redirect(url_for('member.merch'))
+
 
 @bp.route('/merch/order/<int:order_id>')
 @login_required
 def merch_order_detail(order_id):
-    """Bestellungen werden im Merch-Bereich (Tab «Meine Bestellungen») angezeigt — Deep-Link-Weiterleitung."""
+    """Fruehere Bestellung (alter Shop), nur lesen, nur die eigene."""
     from backend.models.merch_order import MerchOrder
-
     order = MerchOrder.query.filter_by(id=order_id, member_id=current_user.id).first_or_404()
-    return redirect(url_for('member.merch', tab='orders', order_id=order.id))
+    return render_template('member/merch/order_detail.html', order=order)
+
 
 @bp.route('/merch/order/<int:order_id>/edit', methods=['GET', 'POST'])
 @login_required
 def merch_order_edit(order_id):
-    from backend.models.merch_order import MerchOrder, OrderStatus
-    from backend.services.merch_order_edit import MerchOrderEditService, OrderEditError
+    """Bearbeiten im alten Shop, seit UX-6a abgeschaltet (M12)."""
+    from backend.models.merch_order import MerchOrder
     order = MerchOrder.query.filter_by(id=order_id, member_id=current_user.id).first_or_404()
-    if order.status != OrderStatus.BESTELLT:
-        flash('Diese Bestellung kann nicht mehr bearbeitet werden.', 'error')
-        return redirect(url_for('member.merch', tab='orders', order_id=order_id))
-    error = None
-    if request.method == 'POST':
-        try:
-            changed = MerchOrderEditService.save(order_id, current_user, request.form)
-            flash('Bestellung gespeichert. Bestehende Stückpreise bleiben erhalten.' if changed else 'Bestellung unverändert; gespeicherte Preise bleiben erhalten.', 'success')
-            return redirect(url_for('member.merch', tab='orders', order_id=order_id))
-        except OrderEditError as exc:
-            error = str(exc)
-    try:
-        context = MerchOrderEditService.context(order)
-    except OrderEditError as exc:
-        flash(str(exc), 'error')
-        return redirect(url_for('member.merch', tab='orders', order_id=order_id))
-    if error:
-        context['existing_items'] = MerchOrderEditService.posted_items(request.form)
-    return render_template('member/merch/order_edit.html', **context, order=order,
-                           edit_error=error), 400 if error else 200
+    flash('Frühere Bestellungen lassen sich nicht mehr ändern.', 'info')
+    return redirect(url_for('member.merch_order_detail', order_id=order.id))
 
 
 # ---------------------------------------------------------------------------

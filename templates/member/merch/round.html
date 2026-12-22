@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{# Merch-Runde fuer Mitglieder (UX-6a, Steckbrief MERCH_MITGLIED 3, Musterseite 31).
+   mode: form (auswaehlen), check (pruefen vor dem Einreichen), show (eigene Bestellung). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'merch/_macros.html' import stepper, amounts, positions, qty_row %}
+{% from 'accounting/_macros.html' import chf, dialog %}
+
+{% block title %}{{ rnd.title }} - Merch - Gourmen{% endblock %}
+
+{% block content %}
+<div class="container">
+    {% set status_line %}
+        {%- if rnd.status.value == 'OFFEN' %}{% if rnd.deadline %}Bestellen bis {{ rnd.deadline.strftime('%d.%m.%Y') }} · {% endif %}Zuschuss CHF {{ chf(rnd.subsidy_rappen) }}
+        {%- elif rnd.status.value == 'ABGEBROCHEN' %}Runde abgebrochen
+        {%- else %}Bestellungen geschlossen · Zuschuss CHF {{ chf(rnd.subsidy_rappen) }}{% endif -%}
+    {% endset %}
+    {{ page_header(rnd.title, icon='shirt', back_url=url_for('member.merch'), back_label='Zurück zu Merch', status=status_line) }}
+
+    <div class="page-content flow">
+        {% if rnd.status.value != 'ABGEBROCHEN' %}{{ stepper(member_steps, member_step, 'Deine Bestellung') }}{% endif %}
+        {% if rnd.description and mode != 'check' %}<p>{{ rnd.description }}</p>{% endif %}
+
+        {% if rnd.status.value == 'ABGEBROCHEN' %}
+        <div class="alert alert--warning" role="status">
+            {{ lucide_icon('triangle-alert', 'alert__icon') }}
+            <div class="alert__content">
+                <p class="alert__title">Diese Runde wurde abgebrochen</p>
+                <p class="alert__message">{{ rnd.cancel_reason }} Du zahlst nichts.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if mode == 'form' %}
+        {# ------------------------------------------------ Auswaehlen #}
+        <form method="POST" action="{{ url_for('member.merch_round_check', round_id=rnd.id) }}" class="flow" data-merch-order data-subsidy="{{ rnd.subsidy_rappen }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if form_error %}<p class="form-field__error" id="merch-order-error" role="alert">{{ form_error }}</p>{% endif %}
+            <div class="disclosure-group">
+                {% for article_name, items in groups %}
+                {% set chosen = items|selectattr('id', 'in', selection)|list|length %}
+                <details class="disclosure"{% if chosen or groups|length <= 3 or field_errors %} open{% endif %} data-merch-article>
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ article_name }} <span class="disclosure__count" data-merch-chosen data-empty="{{ items|length }} {{ 'Ausführung' if items|length == 1 else 'Ausführungen' }}">{% if chosen %}{{ chosen }} gewählt{% else %}{{ items|length }} {{ 'Ausführung' if items|length == 1 else 'Ausführungen' }}{% endif %}</span></summary>
+                    <div class="disclosure__content">
+                        <ul class="qty-list">
+                            {% for ri in items %}{{ qty_row(ri, selection.get(ri.id, 0), field_errors.get('qty-' ~ ri.id)) }}{% endfor %}
+                        </ul>
+                    </div>
+                </details>
+                {% endfor %}
+            </div>
+            {{ amounts(preview_amounts, live=True) }}
+            <p class="text-secondary">Der definitive Betrag folgt, wenn die Rechnung des Lieferanten da ist. Der Zuschuss gilt einmal pro Runde und wird nicht ausbezahlt.</p>
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('list-checks') }}<span>Weiter zur Prüfung</span></button>
+                {% if order and order.status.value == 'EINGEREICHT' %}<a href="{{ url_for('member.merch_round', round_id=rnd.id) }}" class="btn btn--outline">Ohne Änderung zurück</a>{% endif %}
+            </div>
+        </form>
+
+        {% elif mode == 'check' %}
+        {# ------------------------------------------------ Pruefen #}
+        <h2 class="flow__title">Bestellung prüfen</h2>
+        {{ positions(check_rows, 'Deine Auswahl') }}
+        {{ amounts(preview_amounts) }}
+        <p>Mit dem Einreichen bestellst du verbindlich.{% if rnd.deadline %} Bis zum {{ rnd.deadline.strftime('%d.%m.%Y') }}{% else %} Solange die Runde offen ist,{% endif %} kannst du die Bestellung noch ändern oder stornieren. Den definitiven Betrag siehst du, sobald die Rechnung des Lieferanten da ist.</p>
+        <form method="POST" action="{{ url_for('member.merch_round_submit', round_id=rnd.id) }}" class="form-actions" data-once>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% for item_id, qty in selection.items() %}<input type="hidden" name="qty-{{ item_id }}" value="{{ qty }}">{% endfor %}
+            <button type="submit" class="btn btn--primary">{{ lucide_icon('send') }}<span>{{ 'Änderung einreichen' if order and order.status.value == 'EINGEREICHT' else 'Bestellung verbindlich einreichen' }}</span></button>
+            <button type="submit" class="btn btn--outline" formaction="{{ url_for('member.merch_round_check', round_id=rnd.id) }}" name="back" value="1">{{ lucide_icon('pencil') }}<span>Auswahl ändern</span></button>
+        </form>
+
+        {% else %}
+        {# ------------------------------------------------ Eigene Bestellung #}
+        {% if not order or order.status.value == 'STORNIERT' %}
+            {% if rnd.status.value != 'ABGEBROCHEN' %}<p class="text-secondary">{% if order %}Du hast deine Bestellung storniert.{% else %}Du hast in dieser Runde nicht bestellt.{% endif %}</p>{% endif %}
+        {% else %}
+            {% set final = order.status.value == 'VERRECHNET' %}
+            <section class="next-step{{ ' next-step--quiet' if member_step in (2, 4) and not (member_step == 2 and rnd.status.value == 'OFFEN') else '' }}" aria-label="Jetzt zu tun">
+                {% if member_step == 2 and rnd.status.value == 'OFFEN' %}
+                <p class="next-step__label">Eingereicht</p>
+                <p class="next-step__text">Deine Bestellung ist verbindlich eingereicht.{% if rnd.deadline %} Bis zum {{ rnd.deadline.strftime('%d.%m.%Y') }}{% else %} Solange die Runde offen ist,{% endif %} kannst du sie noch ändern.</p>
+                <div class="next-step__actions"><a href="{{ url_for('member.merch_round', round_id=rnd.id, change=1) }}" class="btn btn--primary">{{ lucide_icon('pencil') }}<span>Bestellung ändern</span></a></div>
+                {% elif member_step == 2 %}
+                <p class="next-step__label">Gerade nichts zu tun</p>
+                <p class="next-step__text">Die Runde ist geschlossen. Sobald die Rechnung des Lieferanten da ist, siehst du hier den definitiven Betrag.</p>
+                {% elif member_step == 3 and not paid %}
+                <p class="next-step__label">Jetzt zu tun</p>
+                <p class="next-step__text">Überweise CHF {{ chf(order.due_rappen) }} aufs Vereinskonto. Der Posten wird nach dem Kontoauszug-Import automatisch beglichen.</p>
+                {% elif member_step == 3 %}
+                <p class="next-step__label">Bezahlt</p>
+                <p class="next-step__text">Danke. Die Merch-Verwaltung übergibt dir die Ware{{ ', sobald sie da ist' if rnd.status.value != 'GELIEFERT' else '' }}.</p>
+                {% else %}
+                <p class="next-step__label">Abgeschlossen</p>
+                <p class="next-step__text">Bezahlt und übergeben.</p>
+                {% endif %}
+            </section>
+            <h2 class="flow__title">Deine Bestellung</h2>
+            {{ positions(own_rows, 'Deine Bestellung') }}
+            {{ amounts(order_amounts, provisional=not final) }}
+            {% if final %}
+            <dl class="summary-list">
+                <dt>Bezahlt</dt><dd>{{ 'ja' if paid else ('kein Betrag' if order.due_rappen == 0 else 'offen') }}</dd>
+                <dt>Übergeben</dt><dd>{{ order.handed_over_at.strftime('%d.%m.%Y') if order.handed_over_at else 'noch nicht' }}</dd>
+            </dl>
+            {% endif %}
+            {% if rnd.status.value == 'OFFEN' and order.status.value == 'EINGEREICHT' %}
+            <div class="disclosure-group">
+                <details class="disclosure">
+                    <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
+                    <div class="disclosure__content">
+                        <ul class="more-actions">
+                            <li class="more-actions__item">
+                                <button type="button" class="btn btn--danger-text" data-dialog-open="merch-cancel-order">{{ lucide_icon('x') }}<span>Bestellung stornieren</span></button>
+                                <p class="more-actions__text">Deine Bestellung verfällt. Solange die Runde offen ist, kannst du neu bestellen.</p>
+                            </li>
+                        </ul>
+                    </div>
+                </details>
+            </div>
+            {{ dialog('merch-cancel-order', 'Bestellung stornieren?', 'Deine Bestellung in «' ~ rnd.title ~ '» verfällt. Solange die Runde offen ist, kannst du neu bestellen.', url_for('member.merch_round_cancel', round_id=rnd.id), 'Stornieren', cancel_label='Behalten', danger=True, icon='x') }}
+            {% endif %}
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/v2/merch.js') }}?v=1.0.0" defer></script>
+{% endblock %}

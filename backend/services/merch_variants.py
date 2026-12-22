@@ -68,7 +68,8 @@ class MerchVariantService:
                         item.capture_description(legacy=True)
             article.name = name
             article.description = form.get('description')
-            article.image_url = form.get('image_url') or None
+            if 'image_url' in form:  # Feld seit UX-6a nicht mehr im Formular (M13): Wert bleibt
+                article.image_url = form.get('image_url') or None
             article.is_active = form.get('is_active') == 'on'
             article.base_supplier_price_rappen = supplier
             article.base_member_price_rappen = member

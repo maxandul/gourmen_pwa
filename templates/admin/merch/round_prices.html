@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{# Effektive Preise (UX-6a, Steckbrief MERCH_VERWALTUNG 5, Musterseite 33). Erst erfassen,
+   dann Folgen pruefen, dann in einem Zug festlegen (Betraege, Offene Posten). #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'accounting/_macros.html' import chf, chf_input, delta %}
+
+{% block title %}Preise erfassen - {{ rnd.title }} - Gourmen{% endblock %}
+
+{% block content %}
+<div class="container">
+    {{ page_header('Preise erfassen' if not preview else 'Preise prüfen', icon='pencil',
+        back_url=url_for('admin.merch_round_detail', round_id=rnd.id), back_label='Zur Runde', status=rnd.title) }}
+
+    <div class="page-content flow">
+        {% if not preview %}
+        <p>Trage die Preise aus der Rechnung des Lieferanten ein. Vorausgefüllt ist der vorläufige Preis.</p>
+        <form method="POST" class="form flow" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if form_error %}<p class="form-field__error" role="alert">{{ form_error }}</p>{% endif %}
+            <ul class="qty-list">
+                {% for ri, qty in items %}
+                {% set fid = 'price-' ~ ri.id %}
+                <li class="qty-list__item">
+                    <label class="qty-list__body" for="{{ fid }}">
+                        <span class="qty-list__name">{{ ri.label }}</span>
+                        <span class="qty-list__meta">{{ qty }} Stück · vorläufig CHF {{ chf(ri.provisional_price_rappen) }}</span>
+                        {% if errors.get(fid) %}<span class="form-field__error" id="{{ fid }}-error">{{ errors[fid] }}</span>{% endif %}
+                    </label>
+                    <input id="{{ fid }}" name="{{ fid }}" class="form-field__input qty-list__input" inputmode="decimal"
+                           value="{{ values.get(fid, chf_input(ri.provisional_price_rappen)) }}"
+                           {% if errors.get(fid) %}aria-invalid="true" aria-describedby="{{ fid }}-error"{% endif %}>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="form-field">
+                <label for="invoice" class="form-field__label">Rechnungsbetrag Lieferant (CHF)</label>
+                <input id="invoice" name="invoice" class="form-field__input" inputmode="decimal" value="{{ values.get('invoice', '') }}"
+                       {% if errors.get('invoice') %}aria-invalid="true" aria-describedby="invoice-error"{% endif %}>
+                {% if errors.get('invoice') %}<span class="form-field__error" id="invoice-error">{{ errors['invoice'] }}</span>{% endif %}
+                <span class="form-field__hint">Mit Porto und Gebühren. Freiwillig; zeigt die Differenz, die der Verein trägt.</span>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn--primary">{{ lucide_icon('list-checks') }}<span>Folgen prüfen</span></button>
+                <a href="{{ url_for('admin.merch_round_detail', round_id=rnd.id) }}" class="btn btn--outline">Abbrechen</a>
+            </div>
+        </form>
+
+        {% else %}
+        <section class="next-step" aria-label="Jetzt zu tun">
+            <p class="next-step__label">Prüfen und festlegen</p>
+            <p class="next-step__text">
+                {%- if preview.claim_count %}{{ preview.claim_count }} {{ 'Mitglied bekommt' if preview.claim_count == 1 else 'Mitglieder bekommen' }} einen Offenen Posten über zusammen CHF {{ chf(preview.claim_total) }}.{% else %}Niemand muss etwas bezahlen; der Zuschuss deckt alle Bestellungen.{% endif %}
+                Danach lassen sich die Preise nicht mehr ändern.
+            </p>
+        </section>
+
+        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+            <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="Anteile vorher und nachher">
+                <table class="data-table data-table--compare">
+                    <caption class="sr-only">Eigenanteile vorläufig und definitiv</caption>
+                    <thead><tr><th scope="col">Mitglied</th><th scope="col">Vorläufig</th><th scope="col">Definitiv</th><th scope="col">Abweichung</th></tr></thead>
+                    <tbody>
+                        {% for order, before, after in preview.rows %}
+                        <tr><td>{{ order.member.display_spirit_rufname }}</td><td>{{ chf(before) }}</td><td>{{ chf(after) }}</td><td>{{ delta(after - before) }}</td></tr>
+                        {% endfor %}
+                        <tr class="data-table__total-row"><td>Total</td><td>{{ chf(preview.totals[0]) }}</td><td>{{ chf(preview.totals[1]) }}</td><td>{{ delta(preview.totals[1] - preview.totals[0]) }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <dl class="summary-list">
+            <dt>Warenwert (effektiv)</dt><dd>CHF {{ chf(goods) }}</dd>
+            <dt>Zuschuss Verein</dt><dd>CHF {{ chf(goods - preview.totals[1]) }}</dd>
+            {% if preview.invoice is not none %}
+            <dt>Rechnung Lieferant</dt><dd>CHF {{ chf(preview.invoice) }}</dd>
+            <dt class="summary-list__total">Differenz, trägt der Verein</dt><dd class="summary-list__total">CHF {{ delta(preview.invoice - goods) }}</dd>
+            {% endif %}
+        </dl>
+
+        <form method="POST" class="form-actions" data-once>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="confirm" value="1">
+            {% for key, value in values.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+            <button type="submit" class="btn btn--primary">{{ lucide_icon('check') }}<span>Preise festlegen</span></button>
+            <button type="submit" class="btn btn--outline" name="edit" value="1">{{ lucide_icon('pencil') }}<span>Preise ändern</span></button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/v2/merch.js') }}?v=1.0.0" defer></script>
+{% endblock %}

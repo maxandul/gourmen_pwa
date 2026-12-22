@@ -26,16 +26,17 @@ def catalogue(app,client,seed):
     return ids
 
 
-@pytest.mark.parametrize('path',['/member/merch','/member/merch/order','/member/merch/order/{order}/edit'])
-def test_get_with_historical_variant_performs_no_dml(app,client,catalogue,path):
+@pytest.mark.parametrize('path,status',[('/member/merch',200),('/member/merch/order',302),('/member/merch/order/{order}',200),('/member/merch/order/{order}/edit',302)])
+def test_get_with_historical_variant_performs_no_dml(app,client,catalogue,path,status):
+    # UX-6a: alter Bestellweg fuehrt zur Merch-Seite; fruehere Bestellung nur lesen.
     statements=[]
     def record(conn,cursor,statement,parameters,context,executemany):statements.append(statement.lstrip().upper())
     with app.app_context():engine=db.engine
     sa_event.listen(engine,'before_cursor_execute',record)
     try:
         response=client.get(path.format(order=catalogue[3]))
-        assert response.status_code==200
-        assert 'ActiveBlue' in response.text
+        assert response.status_code==status
+        if path=='/member/merch/order/{order}':assert 'HistoricalRed' in response.text
         assert not any(sql.startswith(('INSERT','UPDATE','DELETE')) for sql in statements)
     finally:sa_event.remove(engine,'before_cursor_execute',record)
     with app.app_context():
@@ -60,4 +61,5 @@ def test_shop_catalogue_query_scaling(app,client,seed,count):
     finally:sa_event.remove(engine,'before_cursor_execute',record)
     variant_queries=[sql for sql in statements if 'from merch_variants' in sql]
     print(f'articles={count}; total_sql={len(statements)}; variant_queries={len(variant_queries)}')
-    assert len(variant_queries)==1
+    # UX-6a: die Merch-Seite laedt keinen Katalog mehr; bestellt wird in der Runde.
+    assert len(variant_queries)==0
