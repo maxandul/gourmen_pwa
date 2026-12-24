@@ -18,6 +18,7 @@
   padding: var(--btn-padding-y) var(--btn-padding-x);
   border: none;
   border-radius: var(--btn-radius);
+  font-family: inherit; /* <button> nimmt sonst die Browserschrift (Links nicht) */
   font-size: var(--text-base);
   font-weight: var(--font-medium);
   cursor: pointer;

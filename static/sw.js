@@ -13,7 +13,7 @@ const APP_CACHE_NAME = /^gourmen-(?:static-|dynamic-)?v\d+\.\d+\.\d+$/;
 // JavaScript-Dateien NICHT hier, damit Updates sofort ankommen
 const STATIC_ASSETS = [
     '/static/manifest.json',
-    '/static/css/main-v2.249baeb5.css',
+    '/static/css/main-v2.4c61b3b0.css',
     '/static/css/public.604da1b3.css',
     '/static/icons/lucide-sprite.491ba593.svg',
     '/static/favicon.6d319de4.ico',
@@ -31,7 +31,7 @@ const STATIC_ASSETS = [
     '/static/img/pwa/apple-touch-icon-180.8b095258.png',
     '/static/img/pwa/badge-72.d5fcf4dc.png',
     '/static/img/pwa/badge-96.054a5b81.png',
-    '/static/offline.36ff821e.html'
+    '/static/offline.58420b07.html'
 ];
 
 const STATIC_ASSET_SET = new Set(STATIC_ASSETS);
@@ -290,7 +290,7 @@ async function networkOnly(request) {
     } catch (_) {
         // Kein Request/Token oder Netzwerkfehlertext in Logs.
         if (request.mode === 'navigate' || (request.headers.get('Accept') || '').includes('text/html')) {
-            const offline = await cachedStatic('/static/offline.36ff821e.html');
+            const offline = await cachedStatic('/static/offline.58420b07.html');
             if (offline) return offline;
         }
         return offlineFailure(request);

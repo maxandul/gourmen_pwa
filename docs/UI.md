@@ -124,7 +124,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.btn` | `--primary`, `--success`, `--danger`, `--outline`, `--billbro` | Buttons, einzige zugelassene Button-Klasse |
+| `.btn` | `--primary`, `--outline`, `--success`, `--danger`, `--danger-text`, `--billbro`, `--sm` | Buttons, einzige zugelassene Button-Klasse, für `<a>` und `<button>` gleich (Schrift erbt seit 24.12.2026 auch auf `<button>`). Andere Modifikatoren gibt es nicht; `--secondary` heisst `--outline` |
 | `.icon` | `--sm`, `--md`, `--lg` | SVG-Icon (aus Lucide-Sprite) |
 | `.chip` | `--small`, `--accent` | Tag/Label-Pille |
 | `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content); nicht für Flask-Flash (siehe `.flash-message`) |
@@ -503,6 +503,10 @@ ist eine eigene Formularseite (`docs/upload.html`). Entfernt: `.docs-browser*`,
 `.docs-folder-tile*`, `.docs-file-row*` (samt Kebab), `.docs-folder-picker*`,
 `.docs-upload-modal*`, `.docs-action-modal*`, `.docs-detail*` sowie
 `docs-folder-picker.js`, `docs-quick-actions.js`, `docs-upload-modal.js`. PWA 3.23.0.
+
+Mitgenommen: `.btn` erbt die Schrift (`font-family: inherit`). Vorher zeigten alle
+`<button class="btn">` der App die Browserschrift, Links mit `.btn` die App-Schrift.
+Der einzige `btn--secondary` (Buchhaltung, Überschuss bestätigen) ist jetzt `btn--outline`.
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
