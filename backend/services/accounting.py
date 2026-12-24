@@ -808,9 +808,9 @@ class AccountingService:
         """Budget-Vorschlag pro Konto-ID in Rappen (Spec 11.11).
 
         Das neue Jahr wird meist nach der GV im April eröffnet, wenn das
-        laufende Jahr erst wenige Buchungen hat. Darum: aktive Konten
-        übernehmen das Budget des Vorjahres; nur Konten ohne Vorjahresbudget
-        nehmen dessen Ist (gerundet auf CHF 10). Mitgliederbeiträge (3000):
+        laufende Jahr erst wenige Buchungen hat. Darum: Konten übernehmen das
+        Budget des Vorjahres; nur Konten ohne Vorjahresbudget nehmen dessen
+        Ist (gerundet auf CHF 10). Mitgliederbeiträge (3000):
         aktive Mitglieder × Jahresbeitrag des neuen Jahres.
         """
         fy = cls.get_fiscal_year(fiscal_year_id)
@@ -818,11 +818,8 @@ class AccountingService:
 
         proposals: dict[int, int] = {}
         if prev is not None:
-            active_ids = {a.id for a in Account.query.filter_by(is_active=True).all()}
             for row in cls.get_budget_vs_actual(prev.id):
                 account_id = row['account'].id
-                if account_id not in active_ids:
-                    continue
                 if row['budget_rappen'] > 0:
                     proposals[account_id] = row['budget_rappen']
                 else:

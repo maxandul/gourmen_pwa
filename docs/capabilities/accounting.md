@@ -597,7 +597,7 @@ Neuer `EventType.ESSEN_BUCHHALTUNG`:
 Der Schatzmeister eröffnet das kommende Jahr üblicherweise nach der GV im April, die dessen Budget beschliesst («Weitere Aktionen» im Tab Planen). Die App übernimmt dabei den Jahresbeitrag des Vorjahres und schlägt das Budget pro Konto vor:
 
 - **Mitgliederbeiträge**: Anzahl aktive Mitglieder × Jahresbeitrag (`membership_fee_rappen`).
-- **Übrige aktive Konten**: Budget des Vorjahres; nur Konten ohne Vorjahresbudget nehmen dessen Ist (gerundet auf CHF 10). Inaktive Konten bekommen kein Budget.
+- **Übrige Konten** (aktive sowie im Vorjahr bebuchte oder budgetierte inaktive, A-067): Budget des Vorjahres; nur Konten ohne Vorjahresbudget nehmen dessen Ist (gerundet auf CHF 10).
 - Alle Werte bleiben im offenen Jahr unter «Budget bearbeiten» änderbar (auch nach einem ausserordentlichen GV-Beschluss), ebenso der **Jahresbeitrag**. Eine Beitragsänderung ändert weder bereits angelegte Beitrags-Posten noch die Budgetzeile 3000.
 
 **Fehlt ein Jahr** (Stand 24.12.2026): Legt ein Beleg-Upload, ein Kontoauszug oder eine Rückzahlung ein noch nicht eröffnetes Jahr an (`get_or_create_fiscal_year`), erhält es dieselben Startwerte wie beim Eröffnen (Budgetzeilen ohne `created_by`). Ein bestehendes Jahr wird dabei nie ergänzt oder überschrieben; das Vorjahr wird nur gelesen, auch wenn es in Revision oder abgeschlossen ist.

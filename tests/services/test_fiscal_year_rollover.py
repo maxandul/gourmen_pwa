@@ -69,7 +69,8 @@ EXPECTED = lambda ids, by: {  # noqa: E731
     ids['fee']: (2 * 84000, by),   # zwei aktive Mitglieder x Jahresbeitrag
     ids['trip']: (500000, by),     # Budget des Vorjahres, nicht dessen Ist
     ids['food']: (123000, by),     # ohne Vorjahresbudget: Ist auf CHF 10
-}                                  # 6940 ohne Budget und Ist, 6999 inaktiv: nichts
+    ids['old']: (10000, by),       # inaktiv, aber im Vorjahr budgetiert (A-067)
+}                                  # 6940 ohne Budget und Ist: nichts
 
 
 @pytest.mark.parametrize('commit', [True, False])
