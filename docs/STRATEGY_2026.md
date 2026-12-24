@@ -12,7 +12,7 @@
 |---|---|---|
 | Domain & DNS | **Infomaniak** | Registrar bleibt; DNS-Records (MX, SPF, DKIM, DMARC, CNAMEs) werden dort gepflegt. |
 | Mail-Postfächer (Personen) | **Google Workspace Starter** | Eine bezahlte Mailbox `kontakt@gourmen.ch`, weitere Adressen als Alias auf dieselbe Lizenz. |
-| Vereinsdokumente (editierbar) | **Google Shared Drive** | Protokolle, Verträge, Vorstandsdokumente. «Alle sehen alles». Bearbeitung in Google Docs/Sheets. **App ist reiner Drive-Browser** (Entscheid 2026-05-15): listet die Drive-Ordnerstruktur rekursiv ab dem Shared-Drive-Root, keine fixen App-Kategorien. Ordner-Struktur wird in Drive selbst gepflegt; App liest, lädt Dateien hoch und bewegt sie innerhalb bestehender Ordner. |
+| Vereinsdokumente (editierbar) | **Google Shared Drive** | Protokolle, Verträge, Vorstandsdokumente. «Alle sehen alles». Bearbeitung in Google Docs/Sheets. **App ist reiner Drive-Browser** (Entscheid 2026-05-15): listet die Drive-Ordnerstruktur rekursiv ab dem Shared-Drive-Root, keine fixen App-Kategorien. Ordner-Struktur wird in Drive selbst gepflegt; App liest, sucht und lädt Dateien hoch. Verschieben, Umbenennen, Archivieren und Löschen nur im Drive (UX-7, 24.12.2026). Shared Drive «Gourmen Drive». |
 | Strukturierte App-Daten | **Postgres auf Railway** | Members, Events, Participations, Bookings, Audit-Log. Migrationen via Alembic. |
 | App-Code & Hosting | **Railway Hobby** (Web + Cron + Postgres + Redis) | Kein Plattform-Wechsel geplant. |
 | Transaktionsmails (System) | **Resend (free)** | Forgot-Password, 2FA-Reset, Onboarding, Admin-Mailtest. HTTPS-API, Railway Hobby blockiert SMTP. |

@@ -41,17 +41,15 @@ def document_case(app,visibility_data,monkeypatch):
     return members,docs
 
 
-def test_lists_search_picker_and_direct_urls(app,client,document_case,monkeypatch):
+def test_lists_search_and_direct_urls(app,client,document_case,monkeypatch):
     members,docs=document_case;login(client,members[1])
-    for path in ['/docs/','/docs/?q=marker','/docs/folder/folder','/docs/folder/folder?q=marker','/docs/api/folder/root/children']:
+    for path in ['/docs/','/docs/?q=marker','/docs/folder/folder','/docs/folder/folder?q=marker']:
         response=client.get(path);assert response.status_code==200
         # Asset-Pfade entfernen: Fingerprint-Hashes (z.B. app.5997f75f.js) koennen die Zaehler-Ziffern enthalten.
         body=re.sub(r'/static/[^"\'\s]+','',response.get_data(as_text=True))
         for secret in ['SECRET-FOLDER','SECRET-PATH','board-MARKER','event-MARKER','997','998']:
             assert secret not in body
         assert response.headers['Cache-Control']=='private, no-store'
-    assert client.get('/docs/api/root').json['can_select'] is False
-    assert client.get('/docs/api/folder/root/children').json['folders'][0]['can_select'] is False
     monkeypatch.setattr(Drive,'download_document',lambda *a,**k:(b'synthetic','application/pdf','test.pdf'))
     # Zugeordnet als Verein und nicht zugeordnet: beide fuer Mitglieder offen.
     for did in (docs[0], docs[2]):
@@ -61,27 +59,39 @@ def test_lists_search_picker_and_direct_urls(app,client,document_case,monkeypatc
         assert client.get(f'/docs/file/{did}').status_code==403
         assert client.get(f'/docs/file/{did}/download').status_code==403
     assert client.get('/docs/folder/secret-folder').status_code==403
-    assert client.get('/docs/api/folder/secret-folder/children').status_code==403
-    assert 'data-drive-quick-rename data-doc-id' not in client.get(f'/docs/file/{docs[0]}').get_data(as_text=True)
+    # Ohne Pflegerecht kein Hochladen, auch nicht ueber die Formularseite.
+    assert 'Hochladen' not in client.get('/docs/folder/folder').get_data(as_text=True)
+    assert client.get('/docs/upload?folder=folder').status_code==403
+
+
+@pytest.mark.parametrize('action',['rename','move','archive','restore','delete'])
+def test_file_actions_are_gone_from_the_app(app,client,document_case,monkeypatch,action):
+    """UX-7 D2: gepflegt wird im Drive; die Aktionsadressen gibt es nicht mehr."""
+    members,docs=document_case;login(client,members[3])
+    monkeypatch.setattr('backend.routes.docs._validate_csrf_or_403',lambda:None)
+    name='permanently_delete_document' if action=='delete' else action+'_document'
+    fake=Mock();monkeypatch.setattr(Drive,name,fake)
+    assert client.post(f'/docs/file/{docs[0]}/{action}',data={'title':'x','new_parent_id':'folder'}).status_code==404
+    fake.assert_not_called()
+    for path in ['/docs/api/root','/docs/api/folder/root/children']:
+        assert client.get(path).status_code==404
 
 
 @pytest.mark.parametrize('grant',[False,True])
-def test_mutations_and_target_guards(app,client,document_case,monkeypatch,grant):
+def test_upload_needs_folder_write_and_targets_open_folder(app,client,document_case,monkeypatch,grant):
     members,docs=document_case;login(client,members[1])
     if grant:
         with app.app_context():
             db.session.add(MemberAreaGrant(member_id=members[1],scope='documents_manage',granted_by=members[3]));db.session.commit()
     monkeypatch.setattr('backend.routes.docs._validate_csrf_or_403',lambda:None)
-    for action in ['rename','move','archive','restore']:
-        fake=Mock();monkeypatch.setattr(Drive,action+'_document',fake)
-        data={'title':'new','new_parent_id':'folder','target_folder_id':'folder'}
-        assert client.post(f'/docs/file/{docs[0]}/{action}',data=data).status_code==(302 if grant else 403)
-        assert fake.call_count==int(grant)
-        fake.reset_mock()
-        assert client.post(f'/docs/file/{docs[1]}/{action}',data=data).status_code==403
-        fake.assert_not_called()
-    assert client.post(f'/docs/file/{docs[0]}/move',data={'new_parent_id':'secret-folder'}).status_code==403
-    fake=Mock();monkeypatch.setattr(Drive,'upload_document',fake)
+    fake=Mock(return_value=Mock(drive_file_id='new'));monkeypatch.setattr(Drive,'upload_document',fake)
+    response=client.post('/docs/upload',data={'file':(BytesIO(b'x'),'test.pdf'),'drive_folder_id':'folder','event_id':'1'})
+    assert response.status_code==(302 if grant else 403)
+    assert fake.call_count==int(grant)
+    if grant:
+        assert response.headers['Location'].endswith('/docs/folder/folder')
+        assert 'event_id' not in fake.call_args.kwargs  # D4: keine Eventzuordnung mehr
+    fake.reset_mock()
     assert client.post('/docs/upload',data={'file':(BytesIO(b'x'),'test.pdf'),'drive_folder_id':'secret-folder'}).status_code==403
     fake.assert_not_called()
 
@@ -102,19 +112,17 @@ def test_services_reject_before_drive_and_archiving_keeps_classification(app,doc
         assert not Policy.can_read_document(actor,doc,root_id='root')
 
 
-def test_admin_classification_csrf_history_and_stale_form(app,client,document_case,monkeypatch):
+def test_classification_pages_lead_to_documents(app,client,document_case,monkeypatch):
+    """UX-7 D1: Zuordnung und Loeschauftraege haben keine Oberflaeche mehr."""
     members,docs=document_case
-    monkeypatch.setattr(Drive,'_build_drive',lambda:object())
-    monkeypatch.setattr(Drive,'_drive_file_meta',lambda *args:{'name':'Synthetic','mimeType':'application/pdf','parents':['folder']})
-    monkeypatch.setattr(Drive,'_folder_reachable_from_root',lambda *args:True)
-    login(client,members[1]);assert client.get('/docs/classify/unknown').status_code==403
-    login(client,members[3]);assert client.get('/docs/classify/unknown').status_code==200
-    data={'access_level':'club','maintenance_scope':'documents_manage','reason':'Synthetic review','expected_before':'null'}
-    assert client.post('/docs/classify/unknown',data=data).status_code==403
-    monkeypatch.setattr('backend.routes.docs._validate_csrf_or_403',lambda:None)
-    assert client.post('/docs/classify/unknown',data=data).status_code==302
-    assert client.post('/docs/classify/unknown',data=data).status_code==200
-    with app.app_context():assert DocumentPolicyChange.query.count()==1
+    monkeypatch.setattr(Drive,'_build_drive',lambda:pytest.fail('Kein Drive-Zugriff'))
+    for actor in (members[1],members[3]):
+        login(client,actor)
+        for path in ['/docs/classify/unknown','/docs/admin/deletions']:
+            response=client.get(path)
+            assert response.status_code==302 and response.headers['Location'].endswith('/docs/')
+        assert client.post('/docs/classify/unknown',data={'access_level':'board'}).status_code==405
+    with app.app_context():assert DocumentPolicyChange.query.count()==0
     login(client,members[1]);assert client.get(f'/docs/file/{docs[2]}').status_code==200
 
 

@@ -1,4 +1,7 @@
-"""A-035: remaining documented Merch/Drive return paths; no live services."""
+"""A-035: remaining documented Merch return paths; no live services.
+
+Die Dokument-Rueckwege sind mit UX-7 entfallen (Aktionen nur noch im Drive).
+"""
 
 from datetime import datetime
 from unittest.mock import Mock
@@ -12,7 +15,6 @@ from backend.extensions import db
 from backend.models.member import Member, Role
 from backend.models.document import Document
 from backend.models.merch_order import MerchOrder, OrderStatus
-from backend.services.drive_storage import DriveStorageService, DriveError, DriveValidationError
 
 
 @pytest.fixture
@@ -41,40 +43,8 @@ def records(app, client):
     return (*ids, token)
 
 
-@pytest.mark.parametrize('action', ['rename', 'move', 'archive', 'restore'])
-@pytest.mark.parametrize('outcome', ['success', 'validation', 'service_error', 'missing_folder'])
-@pytest.mark.parametrize('target', ['https://example.invalid', '//example.invalid',
-                                  '/docs/folder/local?view=list#files'])
-def test_document_return_paths(app, client, records, monkeypatch, action, outcome, target):
-    _, doc_id, _, token = records
-    service = Mock()
-    if outcome == 'validation':
-        service.side_effect = DriveValidationError('Synthetic validation failure')
-    elif outcome == 'service_error':
-        service.side_effect = DriveError('Synthetic service failure')
-    monkeypatch.setattr(DriveStorageService, action + '_document', service)
-    app.config['DRIVE_ARCHIVE_FOLDER_ID'] = 'synthetic-archive'
-    data = {'csrf_token': token, 'next': target, 'title': 'Synthetic title',
-            'new_parent_id': 'synthetic-target', 'target_folder_id': 'synthetic-target'}
-    if outcome == 'missing_folder':
-        data.pop('new_parent_id')
-        data.pop('target_folder_id')
-    response = client.post(f'/docs/file/{doc_id}/{action}', data=data)
-    assert response.status_code == 302
-    success = outcome in ('success', 'missing_folder')
-    if action == 'archive' and success:
-        expected = '/docs/folder/synthetic-archive'
-    elif action == 'restore' and outcome == 'success':
-        expected = '/docs/folder/synthetic-target'
-    elif target.startswith('/docs/'):
-        expected = target
-    else:
-        expected = f'/docs/file/{doc_id}' if action == 'restore' else '/docs/folder/synthetic-parent'
-    assert response.location == expected
-    if outcome == 'missing_folder' and action in ('move', 'restore'):
-        service.assert_not_called()
-    else:
-        service.assert_called_once()
+# Die Dokument-Rueckwege (rename, move, archive, restore) entfallen mit UX-7:
+# diese Aktionen gibt es in der App nicht mehr (tests/routes/test_document_access.py).
 
 
 @pytest.mark.parametrize('outcome', ['success', 'invalid', 'service_error'])
@@ -110,15 +80,6 @@ def test_merch_return_paths(app, client, records, monkeypatch, outcome, target):
         assert claim.call_args.kwargs == {'commit': False}
     else:
         claim.assert_not_called()
-
-
-@pytest.mark.parametrize('action', ['rename', 'move', 'archive', 'restore'])
-def test_docs_require_csrf(client, records, monkeypatch, action):
-    service = Mock()
-    monkeypatch.setattr(DriveStorageService, action + '_document', service)
-    response = client.post(f'/docs/file/{records[1]}/{action}', data={'next': '//example.invalid'})
-    assert response.status_code == 403
-    service.assert_not_called()
 
 
 def test_merch_requires_admin(app, client, records):

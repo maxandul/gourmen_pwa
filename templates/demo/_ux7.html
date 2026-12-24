@@ -1,0 +1,175 @@
+{# Musterseite Abschnitt 36 (UX-7 Dokumente, Steckbrief bestaetigt 24.12.2026, D5 A).
+   Neu ist nur die Listenzeile mit Nebenknopf (.item-list__item--split + .item-list__aside).
+   Entschieden 24.12.2026: Variante B, nur Symbol (.item-list__aside--icon); Text (A) entfaellt. Alles andere sind entschiedene Bausteine
+   (Seitenkopf, filter-bar nur mit Suche, item-list, empty-state, alert, summary-list,
+   disclosure-group, Formular mit Fehlern). Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% macro search_bar(prefix, label, query='') -%}
+<form class="filter-bar tool-surface" method="get" action="#dokumente" role="search" aria-label="{{ label }}" onsubmit="return false;">
+    <div class="form-field filter-bar__search">
+        <label class="form-field__label" for="{{ prefix }}-q">{{ label }}</label>
+        <div class="filter-bar__query">
+            <input type="search" id="{{ prefix }}-q" name="q" value="{{ query }}" class="form-field__input" placeholder="Dateiname oder Inhalt">
+            <button type="submit" class="btn btn--outline filter-bar__submit" aria-label="Suchen">{{ lucide_icon('search') }}</button>
+        </div>
+    </div>
+</form>
+{%- endmacro %}
+
+{% macro folder_list(variant) -%}
+{%- set rows = [
+    ('folder', 'folder', 'GV 2026', '3 Dateien', none),
+    ('file', 'file-text', 'Protokoll Vorstandssitzung März.pdf', 'Otter Reto · vor 3 Tagen', 'Details'),
+    ('file', 'image', 'Grillabend_2026_IMG_4711.jpg', 'Biber Sandro · 14.06.2026', 'Details'),
+    ('file', 'file-text', 'Statuten 2019.pdf', 'im Drive abgelegt · 12.03.2025', none),
+] %}
+<ul class="item-list">
+    {%- for kind, icon, title, meta, aside in rows %}
+    <li class="item-list__item{{ ' item-list__item--split' if aside else '' }}">
+        <a class="item-list__link" href="#dokumente"{% if kind == 'file' %} target="_blank" rel="noopener noreferrer"{% endif %}>
+            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(icon) }}</span>
+            <span class="item-list__body">
+                <span class="item-list__title">{{ title }}{% if kind == 'file' %}<span class="sr-only"> (öffnet im Drive)</span>{% endif %}</span>
+                <span class="item-list__meta">{{ meta }}</span>
+            </span>
+            <span class="item-list__chev" aria-hidden="true">{% if kind == 'file' %}{{ lucide_icon('external-link') }}{% else %}{{ lucide_icon('chevron-right') }}{% endif %}</span>
+        </a>
+        {%- if aside %}
+        {%- if variant == 'B' %}
+        <a class="item-list__aside item-list__aside--icon" href="#dokumente" aria-label="Details zu {{ title }}">{{ lucide_icon('info') }}</a>
+        {%- else %}
+        <a class="item-list__aside" href="#dokumente">{{ aside }}<span class="sr-only"> zu {{ title }}</span></a>
+        {%- endif %}
+        {%- endif %}
+    </li>
+    {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro docs_section() -%}
+<section class="design-demo__section" id="dokumente" aria-labelledby="demo-h-dokumente">
+    <h2 class="design-demo__heading" id="demo-h-dokumente">36. Dokumente: Listenzeile mit Nebenknopf</h2>
+    <p class="design-demo__lead">
+        Die App zeigt, sucht und öffnet; gepflegt wird im Drive. Ordner und Dateien stehen in
+        einer Liste. Antippen einer Datei öffnet sie im Drive (Symbol rechts). Kennt die App
+        die Datei (in der App hochgeladen oder übernommen), steht rechts ein eigener kleiner
+        Knopf «Details» mit Herunterladen, Angaben und Verlauf. Ohne zweites Ziel bleibt es eine
+        normale Zeile. Bei Suchtreffern führt der Knopf zum Ordner. Neu ist nur dieser
+        Nebenknopf, entschieden am 24.12.2026 als Symbol ohne Text (Info bzw. Ordner).
+    </p>
+
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">Ordner mit Nebenknopf «Details» (Symbol)</p>
+            <div class="design-demo__frame design-demo__frame--page flow">
+                {% call page_header('Protokolle', icon='folder', back_url='#dokumente', back_label='Zurück zu Dokumente', status='Dokumente › Protokolle', heading_id='demo-docs-a') %}
+                    <a class="btn btn--primary" href="#dokumente">{{ lucide_icon('upload') }}<span>Hochladen</span></a>
+                    <a class="btn btn--outline" href="#dokumente">{{ lucide_icon('external-link') }}<span>Im Drive öffnen</span></a>
+                {% endcall %}
+                {{ search_bar('docs-a', 'In diesem Ordner suchen') }}
+                {{ folder_list('B') }}
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Suchtreffer: Pfad darunter, Knopf zum Ordner</p>
+            <div class="design-demo__frame flow">
+                {{ search_bar('docs-s', 'Suche in allen Dokumenten', 'Protokoll') }}
+                <p class="text-muted">2 Treffer für «Protokoll»</p>
+                <ul class="item-list">
+                    {%- for title, path in [('Protokoll Vorstandssitzung März.pdf', 'Dokumente › Protokolle'), ('Protokoll GV 2025.pdf', 'Dokumente › Protokolle › GV 2025')] %}
+                    <li class="item-list__item item-list__item--split">
+                        <a class="item-list__link" href="#dokumente" target="_blank" rel="noopener noreferrer">
+                            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon('file-text') }}</span>
+                            <span class="item-list__body">
+                                <span class="item-list__title">{{ title }}<span class="sr-only"> (öffnet im Drive)</span></span>
+                                <span class="item-list__meta">{{ path }}</span>
+                            </span>
+                            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('external-link') }}</span>
+                        </a>
+                        <a class="item-list__aside item-list__aside--icon" href="#dokumente" aria-label="Ordner von {{ title }}">{{ lucide_icon('folder') }}</a>
+                    </li>
+                    {%- endfor %}
+                </ul>
+                <p class="text-muted">Es gibt mehr Treffer. Fasse die Suche genauer.</p>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Zustände: zu kurz, Fehler, keine Treffer, leer</p>
+            <div class="design-demo__frame flow">
+                {{ search_bar('docs-k', 'Suche in allen Dokumenten', 'P') }}
+                <p class="form-field__help">Gib mindestens 2 Zeichen ein.</p>
+                <div class="alert alert--warning" role="status">
+                    {{ lucide_icon('triangle-alert', 'alert__icon') }}
+                    <div class="alert__content">
+                        <p class="alert__message">Die Suche hat gerade nicht geklappt. <a href="#dokumente">Erneut versuchen</a></p>
+                    </div>
+                </div>
+                <div class="empty-state empty-state--filtered">
+                    <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('search-x') }}</div>
+                    <p class="empty-state__message">Keine Treffer für «Sushi».</p>
+                </div>
+                <div class="empty-state">
+                    <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('folder-open') }}</div>
+                    <p class="empty-state__message">Dieser Ordner ist leer.</p>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Details einer Datei</p>
+            <div class="design-demo__frame design-demo__frame--page flow">
+                {% call page_header('Protokoll Vorstandssitzung März.pdf', icon='file', back_url='#dokumente', back_label='Zurück zu Protokolle', status='Dokumente › Protokolle', heading_id='demo-docs-detail') %}
+                    <a class="btn btn--primary" href="#dokumente">{{ lucide_icon('external-link') }}<span>Im Drive öffnen</span></a>
+                    <a class="btn btn--outline" href="#dokumente">{{ lucide_icon('download') }}<span>Herunterladen</span></a>
+                {% endcall %}
+                <div class="card">
+                    <div class="card__header"><h3 class="card__title">{{ lucide_icon('info') }}Angaben</h3></div>
+                    <div class="card__body">
+                        <dl class="summary-list">
+                            <dt>Ordner</dt><dd>Protokolle</dd>
+                            <dt>Hochgeladen von</dt><dd>Otter Reto</dd>
+                            <dt>Hochgeladen am</dt><dd>21.12.2026 18:42</dd>
+                            <dt>Event</dt><dd><a href="#dokumente">Monatsessen 08.01.2027</a></dd>
+                        </dl>
+                    </div>
+                </div>
+                <div class="disclosure-group">
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Verlauf <span class="disclosure__count">2</span></summary>
+                        <div class="disclosure__content">
+                            <ul class="note-list">
+                                <li class="note-list__item"><p class="note-list__text">Hochgeladen</p><p class="note-list__meta">21.12.2026 18:42 · Otter Reto</p></li>
+                                <li class="note-list__item"><p class="note-list__text">Heruntergeladen</p><p class="note-list__meta">22.12.2026 09:10 · Biber Sandro</p></li>
+                            </ul>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">Hochladen als eigene Seite (mit Fehler)</p>
+            <div class="design-demo__frame design-demo__frame--page flow">
+                {{ page_header('Hochladen', icon='upload', back_url='#dokumente', back_label='Zurück zu Protokolle', status='Ordner: Dokumente › Protokolle', heading_id='demo-docs-upload') }}
+                <form class="form" action="#dokumente" onsubmit="return false;" novalidate>
+                    <div class="form-field">
+                        <label class="form-field__label" for="demo-docs-file">Datei <span class="form-field__required" aria-hidden="true">*</span></label>
+                        <input type="file" id="demo-docs-file" class="form-field__input" aria-describedby="demo-docs-file-help demo-docs-file-error">
+                        <span class="form-field__help" id="demo-docs-file-help">Bis 100 MB. PDF, Office-Dateien und Bilder.</span>
+                        <span class="form-field__error" id="demo-docs-file-error">Bitte wähle eine Datei.</span>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-field__label" for="demo-docs-title">Dateiname (optional)</label>
+                        <input type="text" id="demo-docs-title" class="form-field__input" value="Protokoll Vorstandssitzung April" aria-describedby="demo-docs-title-help">
+                        <span class="form-field__help" id="demo-docs-title-help">Leer lassen = Name der Datei. Die Endung bleibt.</span>
+                    </div>
+                    <div class="form-actions">
+                        <a class="btn btn--outline" href="#dokumente">Abbrechen</a>
+                        <button type="submit" class="btn btn--primary">{{ lucide_icon('upload') }}<span>Hochladen</span></button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}

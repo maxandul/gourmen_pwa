@@ -124,7 +124,7 @@ Diese sind in `:root` für Light-Default gesetzt; `[data-theme="dark"]` übersch
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.btn` | `--primary`, `--success`, `--danger`, `--outline`, `--billbro` | Buttons, einzige zugelassene Button-Klasse |
+| `.btn` | `--primary`, `--outline`, `--success`, `--danger`, `--danger-text`, `--billbro`, `--sm` | Buttons, einzige zugelassene Button-Klasse, für `<a>` und `<button>` gleich (Schrift erbt seit 24.12.2026 auch auf `<button>`). Andere Modifikatoren gibt es nicht; `--secondary` heisst `--outline` |
 | `.icon` | `--sm`, `--md`, `--lg` | SVG-Icon (aus Lucide-Sprite) |
 | `.chip` | `--small`, `--accent` | Tag/Label-Pille |
 | `.alert` | `--success`, `--warning`, `--error`, `--info` | Inline-Hinweis (im Content); nicht für Flask-Flash (siehe `.flash-message`) |
@@ -307,19 +307,16 @@ Seit UX-2 (13.12.2026) nutzen die Event-Seiten die gemeinsamen Bausteine (Abschn
 | `.error-page` | HTTP-Fehlerseite mit `__code`, `__actions` |
 | `.offline-shell` | PWA-Offline-Shell mit `__inner`, `__lead` |
 
-#### Dokumente / Drive (Phase 03 / Phase 09 Browser)
+#### Dokumente / Drive
+
+Seit UX-7 (24.12.2026) keine eigenen `.docs-*`-Klassen mehr: Dokumente nutzen
+Seitenkopf, `.filter-bar`, `.item-list` mit Nebenknopf (Abschnitt 5.19),
+`.summary-list`, `.disclosure-group`, `.note-list` und `.more-actions`.
+
+#### Kalender-Abo
 
 | Klasse | Modifikatoren | Zweck |
 |---|---|---|
-| `.docs-browser` | mit `__toolbar-card`, `__toolbar-layout`, `__search-form`, `__query-row`, `__upload-slot`, `__section`, `__tile-grid`, `__search-list`, `__breadcrumb` | Drive-Browser-Shell (`docs/index.html`, `docs/folder.html`): Suche, Hochladen, Unterordner-Kacheln, Dateiliste, Suchtreffer. |
-| `.docs-folder-head` | mit `__actions` | Ordner-Kopfzeile mit «In Drive öffnen» und Hochladen (`folder.html`). |
-| `.docs-folder-tile` | `docs-folder-tile--archive` | Kachel-Link fuer Unterordner im Tile-Grid. |
-| `.docs-file-row` | mit `__main`, `__title`, `__icon`, `__meta`, `__kebab`, `__kebab-panel`, `__kebab-link`, `__kebab-btn` | Dateizeile mit Kebab-Aktionen (Öffnen, Download, Rename, Move, Archiv/Restore, Details). |
-| `.docs-folder-picker` | mit `__shell`, `__tree`, `__row`, `__row--selected`, `__toggle`, `__choose`, `__children` (DOM via JS) | Modal «Ordner wählen» fuer Upload/Verschieben/Wiederherstellen (`_folder_picker_modal.html` + `docs-folder-picker.js`). |
-| `.docs-upload-modal__folder-row` | mit `__folder-label` | Zielordner-Zeile im Upload-Modal (Picker-Trigger). |
-| `.docs-detail` | mit `__meta`, `__meta-grid`, `__actions`, `__history` | Dokument-Detail (`docs/detail.html`): Metadaten, sekundaere Aktionen/Audit-Historie. |
-| `.docs-upload-modal` | mit `__dropzone`, `__dropzone--active`, `__hint`; `dialog` viewport-zentriert (`inset:0`, `margin:auto`) | Upload-Modal mit Drag-and-Drop-Zone und Datei-Picker. |
-| `.docs-action-modal` | –; `dialog` wie Upload-Modal zentriert | Sekundaere Modals fuer Rename/Move/Hard-Delete (eigenstaendige `<dialog>` pro Aktion). |
 | `.calendar-subscribe-card` | – | iCal-Abo; nutzt äussere `.card` |
 | `.calendar-subscribe__url-row` | mit `__url-input`, `__copy-btn` | HTTPS-Feed-URL + Kopieren |
 | `.calendar-subscribe__howto` | wie andere `disclosure` auf der Seite: Summary mit `chevron-down`, Inhalt in `disclosure__content` | Aufklapper «Wie binde ich den Kalender ein?», seit UX-4 als `.disclosure-group` unter der Card |
@@ -490,6 +487,26 @@ mit Dialog, Verlauf als `.note-list`, Hinweise in `.person-list__meta`, gestrich
 Positionen mit `<del>`. Neue Makros in `templates/merch/_macros.html`:
 `change_compare(preview)` und `change_history(history, E)`; `positions()` nimmt
 gestrichene Zeilen über `struck=`. PWA 3.22.0.
+
+### 5.19 UX-7 Dokumente (Musterseite Abschnitt 36)
+
+**Entschieden am 24.12.2026** (Steckbrief «Alle wie empfohlen», Nebenknopf «B: nur Symbol»).
+Neu ist nur die Listenzeile mit Nebenknopf; alles andere sind entschiedene Bausteine.
+
+| Klasse | Modifikatoren | Zweck |
+|---|---|---|
+| `.item-list__item--split` | mit `.item-list__aside`, `.item-list__aside--icon` | Listenzeile mit zwei Zielen: der Name (`.item-list__link`) öffnet das Hauptziel (Datei im Drive, neuer Tab, `external-link` als Chevron), rechts ein schmaler Nebenknopf (44 px, Trennlinie links) für das zweite Ziel. Nur als Symbol (`--icon`) mit `aria-label`: `info` für «Details zu <Datei>», `folder` für «Ordner von <Datei>» bei Suchtreffern. Ohne zweites Ziel ist die Zeile eine normale `.item-list__item`. Text in `.item-list__aside` ohne `--icon` ist vorbereitet, aber nicht im Einsatz. |
+
+**Umgesetzt 24.12.2026 (UX-7).** Gemeinsame Makros in `templates/docs/_macros.html`
+(`search_bar`, `load_error`, `file_row`, `entry_list`, `search_results`). Hochladen
+ist eine eigene Formularseite (`docs/upload.html`). Entfernt: `.docs-browser*`,
+`.docs-folder-tile*`, `.docs-file-row*` (samt Kebab), `.docs-folder-picker*`,
+`.docs-upload-modal*`, `.docs-action-modal*`, `.docs-detail*` sowie
+`docs-folder-picker.js`, `docs-quick-actions.js`, `docs-upload-modal.js`. PWA 3.23.0.
+
+Mitgenommen: `.btn` erbt die Schrift (`font-family: inherit`). Vorher zeigten alle
+`<button class="btn">` der App die Browserschrift, Links mit `.btn` die App-Schrift.
+Der einzige `btn--secondary` (Buchhaltung, Überschuss bestätigen) ist jetzt `btn--outline`.
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
@@ -625,6 +642,7 @@ Wenn von Grundsatz-Entscheidungen abgewichen wird, hier dokumentieren.
 | 2026-12-18 | UX-3: Dashboard als Startseite (Hero am Eventtag als gemeinsames Makro mit Events, «Zu erledigen» als Liste, «Zur Info» ohne Platzhalter), GGL mit sichtbarer Saisonwahl, Kacheln und Geschichte, Rangliste nach Musterseite 17, Verlauf ohne Card und Vollbild (Linie «Punkte im Verlauf», Balken «Ø daneben je Schätzung») | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 22–24 («wie empfohlen») | `dashboard/index.html`, `ggl/index.html`, `events/_today_hero.html`, `ggl-season.js`, `table-sort.js`, `accordion.js`, `components.css` (Altklassen entfernt) |
 | 2026-12-18 | UX-4: ein Verein-Hub (Admin-Bereich entfällt, `/admin/` leitet weiter), Mitgliederliste ohne Knöpfe pro Zeile, neue Seite Mitglied (Detail) bündelt Angaben, Zugang und Sicherheit, Drive und Weitere Aktionen; Kontoseiten als Statusgruppen, Google-Adresse als Tab im Profil, Meldungen sichtbar beim Knopf (A-119). Neu `.settings-nav__status` | Nutzerentscheid 18.12.2026 auf Steckbriefe und Musterseite 25–26 («wie empfohlen», V12 A) | `member/index.html`, `admin/members.html`, `admin/member_detail.html`, `member/profile.html`, `member/security.html`, `member/technical.html`, `docs/index.html`, `partials/_settings_nav.html`, `pwa.js`, `app.js`, `components.css` (Altklassen entfernt) |
 | 2026-12-18 | UX-5: Buchhaltung mit vier Tabs (Buchen, Journal, Planen, Abschluss) statt neun, Kennzahlen und «Jetzt zu tun» im Tab Buchen, Budget als Vergleichstabelle mit Bearbeitungsmodus (behebt den Spaltenfehler auf dem Handy), Auswertung ohne Kuchen (Linie, Balken), Abschluss mit Schrittleiste und einer Hauptaktion je Rolle, Kontoauszug als Warteschlange, Kontenplan als eigene Seite, Formulare ohne Schritte, Beträge mit Tausendertrennzeichen. Neu `.data-table--compare`, `.flow__head`, `.note-list` | Nutzerentscheid 18.12.2026 auf Steckbriefe B1–B18 und Musterseite 27–29 («wie empfohlen», «so umsetzen») | `accounting/*.html`, `member/receipts.html`, `backend/routes/accounting.py` (nur Darstellung und Adressen), `accounting.js`, `components.css` (Altklassen entfernt) |
+| 2026-12-24 | UX-7: Dokumente zeigen, suchen und öffnen; gepflegt wird im Drive. Zuordnung (`/docs/classify`) und Löschaufträge ohne Oberfläche, Umbenennen/Verschieben/Archivieren/Wiederherstellen/Löschen entfallen in der App, Hochladen als eigene Seite in den offenen Ordner (ohne Event), Ordner und Dateien in einer Liste, sichtbare Suche mit klaren Zuständen, Rückweg eine Ebene hoch. Neu `.item-list__item--split` mit Nebenknopf nur als Symbol | Nutzerentscheid 24.12.2026 auf Steckbrief D1–D11 («Alle wie empfohlen») und Musterseite 36 («B: nur Symbol»); der Verein arbeitet direkt im Drive, die App-Werkzeuge wurden kaum genutzt | `docs/*.html`, `backend/routes/docs.py`, `document_browser.py`, `drive_storage.search_files`, `components.css` (Altklassen entfernt) |
 | _aktuell_ | _zukünftige Einträge hier_ | | |
 
 ## 9. Workflow für UI-Änderungen

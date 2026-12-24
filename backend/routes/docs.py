@@ -1,17 +1,20 @@
-"""Routes fuer Vereinsdokumente – Drive-Browser (Phase 9).
+"""Routes fuer Vereinsdokumente (Drive-Browser, Stand UX-7).
 
-Pfade:
-- /docs/                          Root-Tiles + globale Suche
-- /docs/folder/<drive_folder_id>  Ordner-Detail
-- /docs/file/<doc_id>             Detail / Audit
-- /docs/upload, /docs/file/<id>/* Aktionen
-- /docs/api/*                     Folder-Picker (JSON)
+Die App zeigt, sucht und oeffnet; gepflegt wird im Drive (Nutzerentscheid
+24.12.2026, Steckbrief DOKUMENTE.md D1-D11). Pfade:
+- /docs/                          Wurzel: Ordnerliste + Suche
+- /docs/folder/<drive_folder_id>  Ordner: Unterordner, Dateien, Suche darin
+- /docs/file/<doc_id>             Details einer Datei, die die App kennt
+- /docs/file/<doc_id>/download    Herunterladen ueber das Dienstkonto
+- /docs/upload?folder=<id>        Hochladen in den offenen Ordner (Formularseite)
+- /docs/admin/resync              Drive abgleichen (Admin)
+Umbenennen, Verschieben, Archivieren, Wiederherstellen, Loeschen, Zuordnung und
+Ordnerwaehler gibt es seit UX-7 nicht mehr in der App.
 """
 
 from __future__ import annotations
 
 import io
-import json
 
 from flask import (
     Blueprint,
@@ -33,20 +36,15 @@ from backend.extensions import db
 from backend.models.audit_event import AuditEvent
 from backend.models.document import Document
 from backend.models.event import Event
-from backend.services.security import SecurityService
 from backend.services.drive_storage import (
-    ALLOWED_MIME_TYPES,
     DriveError,
-    DriveNotConfiguredError,
     DriveQuotaExceededError,
     DriveStorageService,
     DriveValidationError,
     MAX_FILE_SIZE_BYTES,
 )
 
-from backend.services.document_permissions import DocumentPermissionService as Policy
-from backend.services.document_browser import DocumentBrowserService as Browser
-from backend.models.document_policy import DocumentPolicyChange
+from backend.services.document_browser import DocumentBrowserService as Browser, drive_errors
 
 bp = Blueprint("docs", __name__)
 
@@ -90,45 +88,48 @@ def _validate_csrf_or_403() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Listing / Folder / Search
+# Liste / Ordner / Suche
 # ---------------------------------------------------------------------------
+
+
+def _folder_link(folder_id: str) -> str | None:
+    try:
+        with drive_errors():
+            return DriveStorageService.get_web_view_link_for_folder_id(folder_id) or None
+    except DriveError:
+        return None
+
+
+def _back_target(path, parent_index=-2):
+    """Rueckweg eine Ebene hoch: Elternordner aus dem Pfad, sonst Dokumente."""
+    if len(path) >= -parent_index:
+        parent = path[parent_index]
+        return url_for("docs.folder_view", drive_folder_id=parent.id), f"Zurück zu {parent.name}"
+    return url_for("docs.index"), "Zurück zu Dokumente"
 
 
 @bp.route("/")
 @login_required
 def index():
     _require_feature()
-    q = (request.args.get("q") or "").strip()
     root_id = DriveStorageService.get_root_id()
+    search = Browser.search(current_user, request.args.get("q"))
 
-    search_hits = []
-    if len(q) >= 2:
+    folders, load_failed = [], False
+    if not search.active:
         try:
-            search_hits = Browser.search(current_user, q)
+            folders = Browser.listing(current_user, root_id).subfolders
         except DriveError as exc:
-            current_app.logger.warning("Drive-Suche fehlgeschlagen: %s", exc)
-            flash("Suche konnte gerade nicht ausgeführt werden.", "warning")
-
-    top_level = []
-    if not search_hits and not q:
-        try:
-            listing = Browser.listing(current_user, root_id)
-            top_level = listing.subfolders
-        except DriveError as exc:
-            current_app.logger.error("Drive-Ordnerliste Root fehlgeschlagen: %s", exc)
-            flash("Ordner konnten nicht geladen werden.", "error")
+            current_app.logger.error("Drive-Ordnerliste Wurzel fehlgeschlagen: %s", exc)
+            load_failed = True
 
     return render_template(
         "docs/index.html",
-        root_folder_id=root_id,
-        top_level_folders=top_level,
-        can_upload=Policy.can_manage_item(current_user, root_id, is_folder=True),
-        search_query=q,
-        search_hits=search_hits,
+        folders=folders,
+        load_failed=load_failed,
+        search=search,
+        drive_link=_folder_link(root_id),
         archive_folder_id=(current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip(),
-        max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
-        allowed_mime_types=sorted(ALLOWED_MIME_TYPES),
-        events=Event.apply_audience_filter(Event.query, current_user).order_by(Event.datum.desc()).limit(50).all(),
     )
 
 
@@ -137,59 +138,39 @@ def index():
 def folder_view(drive_folder_id: str):
     _require_feature()
     Browser.require_folder(current_user, drive_folder_id)
-    q = (request.args.get("q") or "").strip()
-    scope_hits = []
-    if len(q) >= 2:
-        try:
-            scope_hits = Browser.search(current_user, q, scope_folder_id=drive_folder_id)
-        except DriveError as exc:
-            current_app.logger.warning("Drive-Suche Ordner fehlgeschlagen: %s", exc)
-            flash("Suche konnte gerade nicht ausgeführt werden.", "warning")
+    root_id = DriveStorageService.get_root_id()
+    if drive_folder_id == root_id:
+        return redirect(url_for("docs.index"))
+    search = Browser.search(current_user, request.args.get("q"), scope_folder_id=drive_folder_id)
 
     try:
-        listing = Browser.listing(current_user, drive_folder_id)
-        crumbs = Browser.breadcrumbs(current_user, DriveStorageService.get_folder_breadcrumb(drive_folder_id))
+        path = Browser.folder_path(current_user, drive_folder_id)
+        listing = None if search.active else Browser.listing(current_user, drive_folder_id)
     except DriveValidationError:
         abort(404)
     except DriveError as exc:
         current_app.logger.error("Drive-Ordner fehlgeschlagen: %s", exc)
-        flash("Ordner konnte nicht geladen werden.", "error")
+        flash("Der Ordner liess sich gerade nicht laden. Bitte versuche es später noch einmal.", "error")
         return redirect(url_for("docs.index"))
 
-    archive_cfg = (current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip()
-    folder_drive_link = DriveStorageService.get_web_view_link_for_folder_id(drive_folder_id)
-
-    root_id = DriveStorageService.get_root_id()
-    if crumbs:
-        folder_display_name = crumbs[-1].name or "Ordner"
-    elif drive_folder_id == root_id:
-        folder_display_name = "Dokumente"
-    else:
-        folder_display_name = "Ordner"
-
+    back_url, back_label = _back_target(path)
     return render_template(
         "docs/folder.html",
-        root_folder_id=root_id,
         drive_folder_id=drive_folder_id,
-        folder_display_name=folder_display_name,
+        folder_name=path[-1].name if path else "Ordner",
+        path=path,
+        back_url=back_url,
+        back_label=back_label,
         listing=listing,
-        can_upload=Policy.can_manage_item(current_user, drive_folder_id, is_folder=True),
-        breadcrumbs=crumbs,
-        search_query=q,
-        search_hits=scope_hits,
-        archive_folder_id=archive_cfg,
-        folder_drive_link=folder_drive_link,
-        max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
-        allowed_mime_types=sorted(ALLOWED_MIME_TYPES),
-        events=Event.apply_audience_filter(Event.query, current_user).order_by(Event.datum.desc()).limit(50).all(),
-        docs_actions_next=url_for(
-            "docs.folder_view", drive_folder_id=drive_folder_id
-        ),
+        search=search,
+        can_upload=Browser.can_upload(current_user, drive_folder_id),
+        drive_link=_folder_link(drive_folder_id),
+        archive_folder_id=(current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip(),
     )
 
 
 # ---------------------------------------------------------------------------
-# Detail
+# Details
 # ---------------------------------------------------------------------------
 
 
@@ -197,327 +178,70 @@ def folder_view(drive_folder_id: str):
 @login_required
 def detail(doc_id: int):
     _require_feature()
-    document = Document.query.get_or_404(doc_id)
+    document = db.get_or_404(Document, doc_id)
     Browser.require_document(current_user, document, write=False)
 
     sync_failed = False
     try:
-        DriveStorageService.auto_sync_document(
-            document, acting_member=current_user
-        )
-    except Exception as exc:  # noqa: BLE001
-        current_app.logger.warning(
-            "auto_sync_document fehlgeschlagen fuer doc %s: %s", doc_id, exc
-        )
+        with drive_errors():
+            DriveStorageService.auto_sync_document(document, acting_member=current_user)
+    except Exception as exc:  # noqa: BLE001 - Anzeige mit letztem bekanntem Stand
+        db.session.rollback()
+        current_app.logger.warning("auto_sync_document fehlgeschlagen fuer doc %s: %s", doc_id, exc)
         sync_failed = True
 
-    fresh = Document.query.get(doc_id)
+    fresh = db.session.get(Document, doc_id)
     if fresh is None:
-        flash(
-            "Das Dokument wurde direkt im Drive entfernt und ist nicht mehr verfügbar.",
-            "warning",
-        )
+        flash("Die Datei wurde im Drive entfernt und ist nicht mehr da.", "warning")
         return redirect(url_for("docs.index"))
-
     Browser.require_document(current_user, fresh)
-    drive_filename = DriveStorageService.fetch_drive_filename(fresh)
-    crumbs = Browser.breadcrumbs(current_user, DriveStorageService.get_folder_breadcrumb(fresh.drive_parent_id))
-    drive_web_link = DriveStorageService.get_web_view_link(fresh)
 
+    filename, drive_link, path = "Datei", "", []
+    try:
+        with drive_errors():
+            filename = DriveStorageService.fetch_drive_filename(fresh)
+            drive_link = DriveStorageService.get_web_view_link(fresh)
+        path = Browser.folder_path(current_user, fresh.drive_parent_id)
+    except DriveError as exc:
+        current_app.logger.warning("Drive-Angaben fuer doc %s fehlgeschlagen: %s", doc_id, exc)
+        sync_failed = True
+
+    back_url, back_label = _back_target(path, parent_index=-1)
+    event = db.session.get(Event, fresh.event_id) if fresh.event_id else None
     history = (
         AuditEvent.query.filter_by(entity="document", entity_id=fresh.id)
         .order_by(AuditEvent.at.desc())
         .limit(10)
         .all()
     )
-
-    in_archive = DriveStorageService.document_is_under_archive(fresh)
-
     return render_template(
         "docs/detail.html",
         document=fresh,
-        can_manage_document=Policy.can_manage_document(current_user, fresh, root_id=DriveStorageService.get_root_id()),
-        drive_filename=drive_filename,
-        drive_web_link=drive_web_link,
-        breadcrumbs=crumbs,
+        filename=filename,
+        drive_link=drive_link,
+        path=path,
+        back_url=back_url,
+        back_label=back_label,
+        event=event if event and event.is_visible_to(current_user) else None,
         history=history,
         sync_failed=sync_failed,
-        in_archive=in_archive,
-        events=Event.apply_audience_filter(Event.query, current_user).order_by(Event.datum.desc()).limit(50).all(),
-        docs_actions_next=url_for(
-            "docs.folder_view", drive_folder_id=fresh.drive_parent_id
-        ),
     )
-# ---------------------------------------------------------------------------
-
-
-@bp.route("/api/root", methods=["GET"])
-@login_required
-def api_root():
-    _require_feature()
-    rid = DriveStorageService.get_root_id()
-    return jsonify({"id": rid, "name": "Dokumente", "can_select": Policy.can_manage_item(current_user, rid, is_folder=True)})
-
-
-@bp.route("/api/folder/<drive_folder_id>/children", methods=["GET"])
-@login_required
-def api_folder_children(drive_folder_id: str):
-    _require_feature()
-    Browser.require_folder(current_user, drive_folder_id)
-    try:
-        subs = Browser.folders(current_user, DriveStorageService.list_subfolders_only(drive_folder_id))
-    except DriveError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify(
-        {
-            "folders": [{"id": f.id, "name": f.name, "can_select": Policy.can_manage_item(current_user, f.id, is_folder=True)} for f in subs],
-        }
-    )
-
-
-# ---------------------------------------------------------------------------
-# Upload
-# ---------------------------------------------------------------------------
-
-
-@bp.route("/upload", methods=["POST"])
-@login_required
-def upload():
-    _require_feature()
-    _validate_csrf_or_403()
-
-    upload_file = request.files.get("file")
-    if upload_file is None or not upload_file.filename:
-        flash("Bitte wähle eine Datei aus.", "error")
-        return redirect(_redirect_docs_fallback())
-
-    folder_raw = (request.form.get("drive_folder_id") or "").strip()
-    if not folder_raw:
-        flash("Kein Zielordner gewählt.", "error")
-        return redirect(_redirect_docs_fallback())
-
-    Browser.require_folder(current_user, folder_raw, write=True)
-
-    title = (request.form.get("title") or "").strip()
-    if not title:
-        title = upload_file.filename.rsplit(".", 1)[0]
-
-    event_raw = (request.form.get("event_id") or "").strip()
-    if event_raw and not event_raw.isdigit():
-        abort(400)
-    event_id = int(event_raw) if event_raw else None
-    if event_id is not None:
-        event = db.session.get(Event, event_id)
-        if event is None or not event.is_visible_to(current_user):
-            abort(403)
-
-    raw_bytes = upload_file.read()
-    mime_type = upload_file.mimetype or "application/octet-stream"
-
-    try:
-        document = DriveStorageService.upload_document(
-            file_stream=io.BytesIO(raw_bytes),
-            filename_stem=title,
-            drive_folder_id=folder_raw,
-            uploader=current_user,
-            event_id=event_id,
-            original_filename=upload_file.filename,
-            mime_type=mime_type,
-        )
-    except DriveValidationError as exc:
-        flash(str(exc), "error")
-        return redirect(_redirect_docs_upload(folder_raw))
-    except DriveQuotaExceededError as exc:
-        flash(str(exc), "error")
-        return redirect(_redirect_docs_upload(folder_raw))
-    except DriveError as exc:
-        current_app.logger.error("Drive-Upload fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Drive-Upload fehlgeschlagen. Bitte später erneut versuchen.", "error")
-        return redirect(_redirect_docs_upload(folder_raw))
-
-    flash(f"«{DriveStorageService.fetch_drive_filename(document)}» wurde hochgeladen.", "success")
-    return redirect(url_for("docs.folder_view", drive_folder_id=folder_raw))
-
-
-def _redirect_docs_fallback():
-    return url_for("docs.index")
-
-
-def _redirect_docs_upload(folder_id: str | None) -> str:
-    if folder_id:
-        return url_for("docs.folder_view", drive_folder_id=folder_id)
-    return url_for("docs.index")
-
-
-# ---------------------------------------------------------------------------
-# Aktionen
-# ---------------------------------------------------------------------------
-
-
-@bp.route("/file/<int:doc_id>/rename", methods=["POST"])
-@login_required
-def rename(doc_id: int):
-    _require_feature()
-    _validate_csrf_or_403()
-    document = Document.query.get_or_404(doc_id)
-    Browser.require_document(current_user, document, write=True)
-    next_url = SecurityService.local_return_target(request.form.get("next")) or url_for(
-        "docs.folder_view", drive_folder_id=document.drive_parent_id
-    )
-    new_title = (request.form.get("title") or "").strip()
-    try:
-        DriveStorageService.rename_document(document, new_title, current_user)
-    except DriveValidationError as exc:
-        flash(str(exc), "error")
-        return redirect(next_url)
-    except DriveError as exc:
-        current_app.logger.error("Drive-Rename fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Umbenennen fehlgeschlagen. Bitte später erneut versuchen.", "error")
-        return redirect(next_url)
-
-    flash("Datei wurde umbenannt.", "success")
-    return redirect(next_url)
-
-
-@bp.route("/file/<int:doc_id>/move", methods=["POST"])
-@login_required
-def move(doc_id: int):
-    _require_feature()
-    _validate_csrf_or_403()
-    document = Document.query.get_or_404(doc_id)
-    Browser.require_document(current_user, document, write=True)
-    next_url = SecurityService.local_return_target(request.form.get("next")) or url_for(
-        "docs.folder_view", drive_folder_id=document.drive_parent_id
-    )
-    parent_raw = (request.form.get("new_parent_id") or "").strip()
-    if not parent_raw:
-        flash("Kein Zielordner gewählt.", "error")
-        return redirect(next_url)
-    Browser.require_folder(current_user, parent_raw, write=True)
-    try:
-        DriveStorageService.move_document(document, parent_raw, current_user)
-    except DriveValidationError as exc:
-        flash(str(exc), "error")
-        return redirect(next_url)
-    except DriveError as exc:
-        current_app.logger.error("Drive-Move fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Verschieben fehlgeschlagen. Bitte später erneut versuchen.", "error")
-        return redirect(next_url)
-
-    flash("Datei wurde verschoben.", "success")
-    return redirect(next_url)
-
-
-@bp.route("/file/<int:doc_id>/archive", methods=["POST"])
-@login_required
-def archive(doc_id: int):
-    _require_feature()
-    _validate_csrf_or_403()
-    document = Document.query.get_or_404(doc_id)
-    Browser.require_document(current_user, document, write=True)
-    next_url = SecurityService.local_return_target(request.form.get("next")) or url_for(
-        "docs.folder_view", drive_folder_id=document.drive_parent_id
-    )
-    archive_target = (current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip()
-    if archive_target:
-        Browser.require_folder(current_user, archive_target)
-    try:
-        DriveStorageService.archive_document(document, current_user)
-    except DriveNotConfiguredError as exc:
-        flash(str(exc), "error")
-        return redirect(next_url)
-    except DriveError as exc:
-        current_app.logger.error("Drive-Archive fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Archivieren fehlgeschlagen. Bitte später erneut versuchen.", "error")
-        return redirect(next_url)
-
-    flash("Datei wurde ins Archiv verschoben.", "success")
-    aid = (current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip()
-    if aid:
-        return redirect(url_for("docs.folder_view", drive_folder_id=aid))
-    return redirect(url_for("docs.index"))
-
-
-@bp.route("/file/<int:doc_id>/restore", methods=["POST"])
-@login_required
-def restore(doc_id: int):
-    _require_feature()
-    _validate_csrf_or_403()
-    document = Document.query.get_or_404(doc_id)
-    Browser.require_document(current_user, document, write=True)
-    next_url = SecurityService.local_return_target(request.form.get("next")) or url_for("docs.detail", doc_id=doc_id)
-    target = (request.form.get("target_folder_id") or "").strip()
-    if not target:
-        flash("Kein Zielordner gewählt.", "error")
-        return redirect(next_url)
-    Browser.require_folder(current_user, target, write=True)
-    try:
-        DriveStorageService.restore_document(document, target, current_user)
-    except DriveError as exc:
-        current_app.logger.error(
-            "Drive-Restore fehlgeschlagen: %s", exc, exc_info=True
-        )
-        flash(str(exc), "error")
-        return redirect(next_url)
-
-    flash("Datei wurde wiederhergestellt.", "success")
-    return redirect(url_for("docs.folder_view", drive_folder_id=target))
-
-
-@bp.route("/file/<int:doc_id>/delete", methods=["POST"])
-@login_required
-def hard_delete(doc_id: int):
-    _require_feature()
-    _require_admin()
-    _validate_csrf_or_403()
-    document = Document.query.get_or_404(doc_id)
-    Browser.require_document(current_user, document, write=True)
-
-    if not DriveStorageService.document_is_under_archive(document):
-        flash("Endgültig löschen ist nur im Archiv möglich.", "error")
-        return redirect(url_for("docs.detail", doc_id=doc_id))
-
-    drive_filename = DriveStorageService.fetch_drive_filename(document)
-    confirm = (request.form.get("confirm_filename") or "").strip()
-    if confirm != drive_filename:
-        flash("Bestätigung stimmt nicht mit dem Dateinamen überein.", "error")
-        return redirect(url_for("docs.detail", doc_id=doc_id))
-
-    try:
-        DriveStorageService.permanently_delete_document(document, current_user,
-            confirm_filename=confirm,
-            retention_confirmed=request.form.get('retention_confirmed') == 'on',
-            retention_reason=request.form.get('retention_reason', ''))
-    except DriveError as exc:
-        current_app.logger.error(
-            "Drive-Hard-Delete fehlgeschlagen: %s", exc, exc_info=True
-        )
-        flash(str(exc), "error")
-        return redirect(url_for("docs.detail", doc_id=doc_id))
-
-    flash(
-        f"«{drive_filename}» wurde in den Drive-Papierkorb verschoben (30 Tage Aufbewahrung).",
-        "success",
-    )
-    aid = (current_app.config.get("DRIVE_ARCHIVE_FOLDER_ID") or "").strip()
-    if aid:
-        return redirect(url_for("docs.folder_view", drive_folder_id=aid))
-    return redirect(url_for("docs.index"))
 
 
 @bp.route("/file/<int:doc_id>/download")
 @login_required
 def download(doc_id: int):
     _require_feature()
-    document = Document.query.get_or_404(doc_id)
+    document = db.get_or_404(Document, doc_id)
     Browser.require_document(current_user, document, write=False)
     try:
-        payload, mime, fname = DriveStorageService.download_document(document, reader=current_user)
+        with drive_errors():
+            payload, mime, fname = DriveStorageService.download_document(document, reader=current_user)
+    except DriveValidationError:
+        abort(403)
     except DriveError as exc:
-        current_app.logger.error(
-            "Drive-Download fehlgeschlagen: %s", exc, exc_info=True
-        )
-        flash("Download fehlgeschlagen. Bitte später erneut versuchen.", "error")
+        current_app.logger.error("Drive-Download fehlgeschlagen: %s", exc, exc_info=True)
+        flash("Herunterladen hat gerade nicht geklappt. Bitte versuche es später noch einmal.", "error")
         return redirect(url_for("docs.detail", doc_id=doc_id))
 
     return send_file(
@@ -526,6 +250,84 @@ def download(doc_id: int):
         as_attachment=True,
         download_name=fname,
     )
+
+
+# ---------------------------------------------------------------------------
+# Hochladen (Formularseite, UX-7 D3/D4)
+# ---------------------------------------------------------------------------
+
+
+@bp.route("/upload", methods=["GET", "POST"])
+@login_required
+def upload():
+    _require_feature()
+    folder_id = ((request.form.get("drive_folder_id") if request.method == "POST" else None)
+                 or request.args.get("folder") or "").strip()
+    root_id = DriveStorageService.get_root_id()
+    if not folder_id or folder_id == root_id:
+        if request.method == "POST":
+            abort(400)
+        return redirect(url_for("docs.index"))
+    Browser.require_folder(current_user, folder_id, write=True)
+
+    try:
+        path = Browser.folder_path(current_user, folder_id)
+    except DriveValidationError:
+        abort(404)
+    except DriveError as exc:
+        current_app.logger.error("Drive-Ordner fuer Upload fehlgeschlagen: %s", exc)
+        flash("Der Ordner liess sich gerade nicht laden. Bitte versuche es später noch einmal.", "error")
+        return redirect(url_for("docs.index"))
+
+    values, errors, form_error = {"title": ""}, {}, None
+    if request.method == "POST":
+        _validate_csrf_or_403()
+        values["title"] = (request.form.get("title") or "").strip()
+        upload_file = request.files.get("file")
+        if upload_file is None or not upload_file.filename:
+            errors["file"] = "Bitte wähle eine Datei."
+        else:
+            title = values["title"] or upload_file.filename.rsplit(".", 1)[0]
+            try:
+                with drive_errors():
+                    document = DriveStorageService.upload_document(
+                        file_stream=io.BytesIO(upload_file.read()),
+                        filename_stem=title,
+                        drive_folder_id=folder_id,
+                        uploader=current_user,
+                        original_filename=upload_file.filename,
+                        mime_type=upload_file.mimetype or "application/octet-stream",
+                    )
+            except DriveValidationError as exc:
+                errors["file"] = str(exc)
+            except DriveQuotaExceededError as exc:
+                form_error = str(exc)
+            except DriveError as exc:
+                # Rechte, Netz: Meldung oben, Eingaben bleiben stehen (A-127).
+                current_app.logger.error("Drive-Upload fehlgeschlagen: %s", exc, exc_info=True)
+                form_error = "Hochladen hat gerade nicht geklappt. Bitte versuche es später noch einmal."
+            else:
+                try:
+                    with drive_errors():
+                        name = DriveStorageService.fetch_drive_filename(document)
+                except DriveError:
+                    name = title
+                flash(f"«{name}» ist hochgeladen.", "success")
+                return redirect(url_for("docs.folder_view", drive_folder_id=folder_id))
+
+    back_url, back_label = _back_target(path, parent_index=-1)
+    status = 400 if (errors or form_error) else 200
+    return render_template(
+        "docs/upload.html",
+        folder_id=folder_id,
+        path=path,
+        back_url=back_url,
+        back_label=back_label,
+        values=values,
+        errors=errors,
+        form_error=form_error,
+        max_file_size_mb=MAX_FILE_SIZE_BYTES // (1024 * 1024),
+    ), status
 
 
 # ---------------------------------------------------------------------------
@@ -541,72 +343,42 @@ def admin_resync():
     _validate_csrf_or_403()
 
     try:
-        report = DriveStorageService.admin_full_resync(actor=current_user)
+        with drive_errors():
+            report = DriveStorageService.admin_full_resync(actor=current_user)
     except DriveError as exc:
+        # Seiten werden einzeln gespeichert: Was schon uebernommen ist, bleibt (A-091).
+        db.session.rollback()
         current_app.logger.error("Drive-Resync fehlgeschlagen: %s", exc, exc_info=True)
-        flash("Drive-Re-Sync fehlgeschlagen. Bitte Logs prüfen.", "error")
+        flash("Drive abgleichen hat nicht ganz geklappt. Was schon übernommen ist, bleibt; "
+              "starte den Abgleich später noch einmal.", "error")
         return redirect(url_for("docs.index"))
 
     if report.total_changes == 0:
-        flash("Drive-Re-Sync fertig: alles war bereits konsistent.", "success")
+        flash("Drive abgeglichen: Die App war schon auf dem neusten Stand.", "success")
     else:
         flash(
-            "Drive-Re-Sync fertig: "
-            f"{report.imported} neu importiert, "
-            f"{report.parent_updates} Ordner-Zuordnungen aktualisiert, "
-            f"{report.orphans_removed} verwaiste Einträge bereinigt.",
+            "Drive abgeglichen: "
+            f"{report.imported} Dateien übernommen, "
+            f"{report.parent_updates} Ordner nachgeführt, "
+            f"{report.orphans_removed} entfernte Dateien ausgetragen.",
             "success",
         )
     return redirect(url_for("docs.index"))
 
 
-@bp.route('/classify/<drive_id>', methods=['GET', 'POST'])
+# Zuordnung und Loeschauftraege entfallen mit UX-7 (D1): die Adressen fuehren
+# auf Dokumente. Tabellen und Rechtepruefung bleiben ohne Oberflaeche bestehen.
+
+
+@bp.route('/classify/<drive_id>')
 @login_required
 def classify(drive_id):
     _require_feature()
-    _require_admin()
-    if request.method == 'POST':
-        _validate_csrf_or_403()
-    from sqlalchemy.exc import SQLAlchemyError
-    try:
-        meta = DriveStorageService.classification_metadata(drive_id)
-    except DriveValidationError:
-        abort(404)
-    except DriveError:
-        flash('Drive-Zuordnung derzeit nicht verfuegbar.', 'error')
-        return redirect(url_for('docs.index'))
-    is_folder = meta['is_folder']
-    policy = Policy.policy(drive_id)
-    before = policy.snapshot() if policy else None
-    if request.method == 'POST':
-        try:
-            expected = json.loads(request.form.get('expected_before', 'null'))
-            Policy.classify(current_user, drive_id, is_folder=is_folder,
-                access_level=request.form.get('access_level'), maintenance_scope=request.form.get('maintenance_scope'),
-                reason=request.form.get('reason'), expected_before=expected)
-            if not is_folder and not Document.query.filter_by(drive_file_id=drive_id).first():
-                parent = (meta.get('parents') or [None])[0]
-                if not parent:
-                    raise ValueError('Datei ohne zugeordneten Ordner.')
-                db.session.add(Document(drive_file_id=drive_id, drive_parent_id=parent))
-            db.session.commit()
-            flash('Dokumentzuordnung gespeichert.', 'success')
-            return redirect(url_for('docs.classify', drive_id=drive_id))
-        except (ValueError, SQLAlchemyError):
-            db.session.rollback()
-            flash('Zuordnung nicht gespeichert. Eingaben pruefen und Seite neu laden.', 'error')
-    from backend.services.area_permissions import AreaPermissionService
-    changes = DocumentPolicyChange.query.filter_by(drive_id=drive_id).order_by(DocumentPolicyChange.id.desc()).limit(20).all()
-    return render_template('docs/classify.html', drive_id=drive_id, item_name=meta.get('name') or 'Dokument',
-        is_folder=is_folder, policy=policy, expected_before=json.dumps(before), changes=changes,
-        levels=Policy.ACCESS_LEVELS, scopes={scope:AreaPermissionService.SCOPES[scope] for scope in Policy.MAINTENANCE_SCOPES})
+    return redirect(url_for('docs.index'))
 
 
 @bp.route('/admin/deletions')
 @login_required
 def deletion_requests():
     _require_feature()
-    _require_admin()
-    from backend.models.document_deletion import DocumentDeletionRequest
-    records = DocumentDeletionRequest.query.order_by(DocumentDeletionRequest.requested_at.desc()).all()
-    return render_template('docs/deletions.html', records=records)
+    return redirect(url_for('docs.index'))

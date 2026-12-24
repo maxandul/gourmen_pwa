@@ -1,0 +1,132 @@
+{# Gemeinsame Teile der Dokumentseiten (UX-7, Musterseite 36, entschieden 24.12.2026).
+   Zeile: Name oeffnet im Drive; rechts Nebenknopf nur mit Symbol (Variante B):
+   «Details» fuer Dateien, die die App kennt, «Ordner» bei Suchtreffern. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+
+{% macro search_bar(action, label, search, field_id='docs-q') -%}
+<form class="filter-bar tool-surface" method="get" action="{{ action }}" role="search" aria-label="{{ label }}">
+    <div class="form-field filter-bar__search">
+        <label class="form-field__label" for="{{ field_id }}">{{ label }}</label>
+        <div class="filter-bar__query">
+            <input type="search" id="{{ field_id }}" name="q" value="{{ search.query }}" class="form-field__input"
+                   placeholder="Dateiname oder Inhalt" autocomplete="off"
+                   {% if search.state == 'too_short' %}aria-describedby="{{ field_id }}-hint"{% endif %}>
+            <button type="submit" class="btn btn--outline filter-bar__submit" aria-label="Suchen">{{ lucide_icon('search') }}</button>
+        </div>
+        {%- if search.state == 'too_short' %}
+        <p class="form-field__help" id="{{ field_id }}-hint">Gib mindestens 2 Zeichen ein.</p>
+        {%- endif %}
+    </div>
+    {%- if search.active %}
+    <a class="btn btn--outline btn--sm filter-bar__reset" href="{{ action }}">Suche zurücksetzen</a>
+    {%- endif %}
+</form>
+{%- endmacro %}
+
+{% macro load_error(text, retry_url) -%}
+<div class="alert alert--warning" role="status">
+    {{ lucide_icon('triangle-alert', 'alert__icon') }}
+    <div class="alert__content">
+        <p class="alert__message">{{ text }} <a href="{{ retry_url }}">Erneut versuchen</a></p>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro file_row(row, meta, detail_url) -%}
+{%- set name = row.name %}{% set web_link = row.web_view_link %}
+<li class="item-list__item{{ ' item-list__item--split' if detail_url and web_link else '' }}">
+    {%- if web_link %}
+    <a class="item-list__link" href="{{ web_link }}" target="_blank" rel="noopener noreferrer">
+        <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(row.icon_name) }}</span>
+        <span class="item-list__body">
+            <span class="item-list__title">{{ name }}<span class="sr-only"> (öffnet im Drive)</span></span>
+            <span class="item-list__meta">{{ meta }}</span>
+        </span>
+        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('external-link') }}</span>
+    </a>
+    {%- if detail_url %}
+    <a class="item-list__aside item-list__aside--icon" href="{{ detail_url }}" aria-label="Details zu {{ name }}">{{ lucide_icon('info') }}</a>
+    {%- endif %}
+    {%- elif detail_url %}
+    <a class="item-list__link" href="{{ detail_url }}">
+        <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(row.icon_name) }}</span>
+        <span class="item-list__body">
+            <span class="item-list__title">{{ name }}</span>
+            <span class="item-list__meta">{{ meta }}</span>
+        </span>
+        <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+    </a>
+    {%- else %}
+    <div class="item-list__link">
+        <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(row.icon_name) }}</span>
+        <span class="item-list__body">
+            <span class="item-list__title">{{ name }}</span>
+            <span class="item-list__meta">{{ meta }}</span>
+        </span>
+    </div>
+    {%- endif %}
+</li>
+{%- endmacro %}
+
+{% macro entry_list(folders, files=[], archive_folder_id='') -%}
+<ul class="item-list">
+    {%- for folder in folders %}
+    <li class="item-list__item">
+        <a class="item-list__link" href="{{ url_for('docs.folder_view', drive_folder_id=folder.id) }}">
+            <span class="item-list__icon" aria-hidden="true">{% if archive_folder_id and folder.id == archive_folder_id %}{{ lucide_icon('archive') }}{% else %}{{ lucide_icon('folder') }}{% endif %}</span>
+            <span class="item-list__body">
+                <span class="item-list__title">{{ folder.name }}</span>
+            </span>
+            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('chevron-right') }}</span>
+        </a>
+    </li>
+    {%- endfor %}
+    {%- for row in files %}
+    {%- set when = row.modified_time.strftime('%d.%m.%Y') if row.relative_label == '–' and row.modified_time else row.relative_label %}
+    {{ file_row(row, row.uploader_display ~ ' · ' ~ when,
+                url_for('docs.detail', doc_id=row.document_id) if row.document_id else None) }}
+    {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro search_results(search, retry_url) -%}
+{%- if search.state == 'error' %}
+{{ load_error('Die Suche hat gerade nicht geklappt.', retry_url) }}
+{%- elif search.state == 'empty' %}
+<div class="empty-state empty-state--filtered">
+    <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('search-x', 'icon icon--lg') }}</div>
+    <p class="empty-state__message">Keine Treffer für «{{ search.query }}».</p>
+</div>
+{%- elif search.state == 'hits' %}
+<p class="text-muted" role="status">{{ search.hits|length }} {{ 'Treffer' }} für «{{ search.query }}»</p>
+<ul class="item-list">
+    {%- for hit in search.hits %}
+    <li class="item-list__item{{ ' item-list__item--split' if hit.parent_id else '' }}">
+        {%- set path = 'Dokumente' ~ (' › ' if hit.breadcrumb else '') ~ (hit.breadcrumb|map(attribute='name')|join(' › ')) %}
+        {%- if hit.web_view_link %}
+        <a class="item-list__link" href="{{ hit.web_view_link }}" target="_blank" rel="noopener noreferrer">
+        {%- else %}
+        <div class="item-list__link">
+        {%- endif %}
+            <span class="item-list__icon" aria-hidden="true">{{ lucide_icon(hit.icon_name) }}</span>
+            <span class="item-list__body">
+                <span class="item-list__title">{{ hit.name }}{% if hit.web_view_link %}<span class="sr-only"> (öffnet im Drive)</span>{% endif %}</span>
+                <span class="item-list__meta">{{ path }}</span>
+            </span>
+        {%- if hit.web_view_link %}
+            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('external-link') }}</span>
+        </a>
+        {%- else %}
+        </div>
+        {%- endif %}
+        {%- if hit.parent_id %}
+        <a class="item-list__aside item-list__aside--icon" href="{{ url_for('docs.folder_view', drive_folder_id=hit.parent_id) }}" aria-label="Ordner von {{ hit.name }}">{{ lucide_icon('folder') }}</a>
+        {%- endif %}
+    </li>
+    {%- endfor %}
+</ul>
+{%- if search.incomplete %}
+<p class="text-muted">Es gibt mehr Treffer. Fasse die Suche genauer.</p>
+{%- endif %}
+{%- endif %}
+{%- endmacro %}

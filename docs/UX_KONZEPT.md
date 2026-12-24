@@ -106,9 +106,10 @@ markierter Bereich und Aufbau.
 | Merch-Verwaltung | `/admin/merch` | 2 | Arbeitsbereich | Gruppierung verändert Statusfilter |
 | Artikel, Bestellung (Verwaltung) | `/admin/merch/articles/<id>`, `/orders/<id>` | 3 | Detail | – |
 | Artikel erfassen/bearbeiten | `/admin/merch/articles/…` | 4 | Formular | – |
-| Dokumente, Ordner | `/docs/`, `/docs/folder/<id>` | 2 | Liste (Baum) | tiefe Priorität (Verein nutzt Google Drive direkt) |
-| Dokument | `/docs/file/<id>` | 3 | Detail | – |
-| Klassifizieren, Löschungen | `/docs/classify/…`, `/docs/admin/deletions` | – | Altlast | Klassifizierung entfällt (Dokumente für alle offen) |
+| Dokumente, Ordner | `/docs/`, `/docs/folder/<id>` | 2 | Liste (Baum) | UX-7: zeigen, suchen, öffnen; gepflegt wird im Drive |
+| Dokument | `/docs/file/<id>` | 3 | Detail | nur für Dateien, die die App kennt |
+| Hochladen | `/docs/upload?folder=<id>` | 4 | Formular | UX-7: in den offenen Ordner, Pflege und Admin |
+| ~~Klassifizieren, Löschungen~~ | `/docs/classify/…`, `/docs/admin/deletions` | – | entfernt UX-7 | leiten auf Dokumente (Dokumente für alle offen) |
 
 **Konto (Kontomenü)**
 
@@ -390,7 +391,7 @@ Entscheidungslog (Abschnitt 9).
 | **Verein, Mitglieder, Konto** | erledigt mit UX-4 (18.12.2026): ein Hub, Mitglied-Detailseite, Kontoseiten als Statusgruppen, Technik-Status sichtbar | U4: A-002, A-119. U3: A-084/A-085 (in U1l–U1n behandelt, beim Umbau nachprüfen), A-139 (U1x/U1y) |
 | **Buchhaltung** | ~~9 Tabs statt 3 Arbeitsbereiche; Beleg-Upload endet gesperrt; Importtabelle verdeckt auf dem Handy; alte Parallelseiten~~ **erledigt UX-5** (A-072 war schon behoben) | U3: A-072. U4: A-123. Altlast: `accounts.html`, `stats.html` (U6) |
 | **Merch** | Zielversion v2 auf separatem Branch; Gruppierung verändert Filter; leere/doppelte Bestellung | U4: A-056. U3: A-048, A-052 (A-051/A-054 in U2-13/14). Abhängig von F7 und v2-Entscheid |
-| **Dokumente** | kein Bereich markiert; Suche vermischt Fehler und Leerzustand; Ordnerwahl | U3: A-091, A-092, A-127–A-132, A-134–A-136 (A-093 in U1-R04c). U4: A-126. Tiefe Priorität |
+| **Dokumente** | ~~kein Bereich markiert; Suche vermischt Fehler und Leerzustand; Ordnerwahl~~ **erledigt UX-7** (24.12.2026): Suche mit klaren Zuständen, Hochladen in den offenen Ordner, Pflegewerkzeuge nur noch im Drive | U3: A-091, A-127, A-131, A-132 umgesetzt; A-092, A-128–A-130, A-134–A-136 mit den entfernten Werkzeugen erledigt (A-093 in U1-R04c). U4: A-126 entfällt |
 | **Öffentliche Seiten** | eigenes Muster; Datenfehler als leere Ergebnisse | U3: A-094, A-095, A-096 |
 
 Die Zuordnung beruht auf den Titeln in `PAKETREGISTER.csv`; vor jedem Paket die
@@ -511,3 +512,4 @@ wichtigsten Seiten. Muster: [Eventdetail](initiatives/ux-pakete/steckbriefe/EVEN
 | 20.12.2026 | UX-6 Merch: Weg C, der Rundenablauf von v2 wird auf dem heutigen Stand neu aufgebaut (Etappen 6a Kernablauf, 6b Lieferausnahmen); v1-Bestellungen bleiben unverändert lesbar; Fragen M1–M15 wie empfohlen ([Übersicht](initiatives/ux-pakete/steckbriefe/UX6_UEBERSICHT.md)) | Nutzer |
 | 20.12.2026 | UX-6a Steckbriefe Merch bestätigt (N1–N12 wie empfohlen): Bestellung als Formular mit Prüfseite, eine Bestellung je Runde und Mitglied, acht Verwaltungsschritte, Abschluss berechnet, Forderung bei Preisfestlegung als Offener Posten, kein Mitgliederpreis/Gewinn im Sortiment, Push beim Öffnen einer Runde | Nutzer |
 | 20.12.2026 | UX-6a Musterseite 30–33 «so umsetzen»; Menge fürs Handy mit «−» und «+» um die eintippbare Zahl (Variante 1b, auf Rückfrage zur Handy-Tauglichkeit ergänzt und gewählt) | Nutzer (1b: Agent, zur Bestätigung im Staging-Test) |
+| 24.12.2026 | UX-7 Dokumente: Steckbrief D1–D11 wie empfohlen («Alle wie empfohlen»). Zuordnung und Löschaufträge ohne Oberfläche, Umbenennen/Verschieben/Archivieren/Wiederherstellen/Löschen nur noch im Drive, Hochladen als eigene Seite in den offenen Ordner ohne Event, sichtbare Suche mit klaren Zuständen, Rückweg eine Ebene hoch. Musterseite 36: Nebenknopf nur als Symbol («B: nur Symbol»). Lesen und Hochladen je Rolle unverändert (Test `test_ux7_access_matrix.py`); Tabellen bleiben, keine Migration | Nutzer |

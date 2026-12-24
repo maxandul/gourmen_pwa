@@ -31,7 +31,7 @@
 <form method="POST" action="{{ url_for('accounting.refund_confirm', tx_id=tx.id, allocation_id=row.id) }}" class="form">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ tx.allocation_version }}">
 <p>CHF {{ chf(row.amount_rappen) }} für {{ row.member.display_spirit_rufname }} als Überschuss auf 3620 buchen. Die Rückzahlung bleibt offen; es wird keine Überweisung ausgelöst.</p>
-<button class="btn btn--secondary" type="submit">Überschuss auf 3620 bestätigen</button>
+<button class="btn btn--outline" type="submit">Überschuss auf 3620 bestätigen</button>
 </form>
 {% endif %}
 {% endfor %}

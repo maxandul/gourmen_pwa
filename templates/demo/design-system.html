@@ -8,6 +8,7 @@
 {% import 'demo/_ux5.html' as ux5 %}
 {% import 'demo/_ux6.html' as ux6 %}
 {% import 'demo/_ux6b.html' as ux6b %}
+{% import 'demo/_ux7.html' as ux7 %}
 
 {% block title %}Musterseite Bausteine - Gourmen{% endblock %}
 
@@ -1253,6 +1254,9 @@
         {# ================= 34-35. Merch-Lieferausnahmen (UX-6b, zur Entscheidung) ================= #}
         {{ ux6b.admin_section() }}
         {{ ux6b.member_section() }}
+
+        {# ================= 36. Dokumente (UX-7, zur Entscheidung) ================= #}
+        {{ ux7.docs_section() }}
 
         {# ================= 19-21. Grundsaetze (entschieden 15.12.2026, Nachbesserung UX-2) ================= #}
         {{ grundsaetze.cards_section() }}
