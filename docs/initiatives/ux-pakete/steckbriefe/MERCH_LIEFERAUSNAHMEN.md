@@ -1,6 +1,6 @@
 # Steckbrief UX-6b: Lieferausnahmen bei Merch-Bestellrunden
 
-Stand: 22.12.2026, **Entwurf zur Bestätigung**. Gehört zu
+Stand: 24.12.2026, **bestätigt** (alle Empfehlungen L1–L12 angenommen, L7 = R1). Gehört zu
 [UX-6 Übersicht](UX6_UEBERSICHT.md) (M4, M9) und baut auf
 [Datenmodell UX-6a](MERCH_DATENMODELL.md) auf. Fachregeln bestätigt 10/2026
 ([Verwaltungsentwurf, Abschnitt «Bestätigter Abschluss und Lieferausnahmen»](../../app-audit/MERCH_VERWALTUNG_ENTWURF.md)).

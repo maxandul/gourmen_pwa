@@ -1,0 +1,268 @@
+{# Musterseite Abschnitte 34-35 (UX-6b Lieferausnahmen, Steckbrief bestaetigt 24.12.2026).
+   34: Verwaltung, Bestellung korrigieren (Personenzeile mit Ausnahme, Vorher/Nachher mit
+   Zahlungsfolge, Verlauf, Ausfall einer Ausfuehrung). 35: Mitglied (Ersatzangebot,
+   Bestellung mit gestrichener und fehlender Position, Aenderungen). Keine neue Klasse:
+   alles sind entschiedene Bausteine (person-list, data-table--compare, summary-list,
+   next-step, note-list, confirm-dialog); gestrichen ist <del>. Beispieldaten erfunden. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+
+{% macro compare_table(label, rows) -%}
+<div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="{{ label }}">
+        <table class="data-table data-table--compare">
+            <caption class="sr-only">{{ label }} (Beispiel)</caption>
+            <thead><tr><th scope="col">Betrag</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead>
+            <tbody>
+                {%- for name, before, after, total in rows %}
+                <tr{% if total %} class="data-table__total-row"{% endif %}><td>{{ name }}</td><td>{{ before }}</td><td>{{ after }}</td></tr>
+                {%- endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro admin_section() -%}
+<section class="design-demo__section" id="merch-ausnahmen" aria-labelledby="demo-h-merch-ausnahmen">
+    <h2 class="design-demo__heading" id="demo-h-merch-ausnahmen">34. Merch-Verwaltung: Bestellung korrigieren (zur Entscheidung)</h2>
+    <p class="design-demo__lead">
+        Ab «Beim Lieferanten bestellt» ändert die Verwaltung nicht mehr die Runde, sondern
+        einzelne Bestellungen. Die Personenzeile nennt die Ausnahme als Text unter dem Namen.
+        «Bestellung korrigieren» führt auf eine eigene Seite mit den Positionen, dem
+        Zahlungsstand und den Werkzeugen. Jede Änderung zeigt zuerst Vorher und Nachher mit
+        der Folge fürs Geld; erst der Knopf speichert. Der Verlauf steht unten. Fällt eine
+        Ausführung ganz aus, zeigt die Vorschau jede betroffene Person.
+    </p>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">1. Runde, Schritt 7: Personen mit Ausnahme</p>
+            <div class="design-demo__frame flow">
+                <section class="next-step" aria-label="Jetzt zu tun">
+                    <p class="next-step__label">Jetzt zu tun</p>
+                    <p class="next-step__text">3 von 6 übergeben, 4 von 6 bezahlt, 1 Ersatz wartet auf Zustimmung, CHF 60.00 Rückzahlung offen. Die Runde ist abgeschlossen, wenn alles erledigt ist.</p>
+                </section>
+                <dl class="metric-tiles">
+                    <div class="metric-tile"><dt class="metric-tile__label">Übergeben</dt><dd class="metric-tile__value">3 <span class="metric-tile__unit">von 6</span></dd></div>
+                    <div class="metric-tile"><dt class="metric-tile__label">Bezahlt</dt><dd class="metric-tile__value">4 <span class="metric-tile__unit">von 6</span></dd></div>
+                    <div class="metric-tile"><dt class="metric-tile__label">Ausnahmen offen</dt><dd class="metric-tile__value">3</dd></div>
+                </dl>
+                <h3 class="flow__title">Bestellungen</h3>
+                <ul class="person-list">
+                    {%- for name, meta, missing, ctrl in [
+                        ('Luchs Reto', 'CHF 72.00 · bezahlt · übergeben 06.02.', False, 'undo'),
+                        ('Biber Sandro', 'CHF 12.00 · CHF 60.00 zurückzahlen', True, 'hand'),
+                        ('Adler Marco', 'CHF 72.00 bezahlt · Ersatz angefragt', True, 'hand'),
+                        ('Otter Nico', 'CHF 12.00 · bezahlt · teilweise übergeben · 1 fehlt', True, 'none'),
+                        ('Wolf Pascal', 'Nachzahlung CHF 5.00 offen · übergeben 06.02.', True, 'undo'),
+                        ('Dachs Luca', 'CHF 126.00 · bezahlt · übergeben 06.02.', False, 'undo')] %}
+                    <li class="person-list__item">
+                        <div class="person-list__body">
+                            <span class="person-list__name">{{ name }}</span>
+                            <span class="person-list__meta{{ ' person-list__meta--missing' if missing else '' }}">{{ meta }}</span>
+                        </div>
+                        <div class="person-list__control">
+                            {%- if ctrl == 'undo' %}
+                            <button type="button" class="btn btn--outline btn--sm">{{ lucide_icon('undo-2') }}<span>Rückgängig</span></button>
+                            {%- elif ctrl == 'hand' %}
+                            <button type="button" class="btn btn--outline btn--sm">{{ lucide_icon('check') }}<span>Übergeben</span></button>
+                            {%- else %}
+                            <a href="#merch-ausnahmen" class="btn btn--outline btn--sm">{{ lucide_icon('package') }}<span>Nachlieferung</span></a>
+                            {%- endif %}
+                        </div>
+                    </li>
+                    {%- endfor %}
+                </ul>
+                <p class="text-secondary">Aufgeklappt (wie heute) steht bei jeder Person der Link «Bestellung korrigieren».</p>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">2. Bestellung korrigieren</p>
+            <div class="design-demo__frame flow">
+                {% call page_header('Biber Sandro', icon='shirt', back_url='#merch-ausnahmen', back_label='Zurück zur Runde', status='Winter 2027 · Schritt 6 von 8 · Wareneingang', heading_tag='h3') %}{% endcall %}
+                <h3 class="flow__title">Positionen</h3>
+                <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+                    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Positionen">
+                        <table class="data-table data-table--compare">
+                            <caption class="sr-only">Positionen der Bestellung (Beispiel)</caption>
+                            <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Fehlt</th><th scope="col">Preis</th></tr></thead>
+                            <tbody>
+                                <tr><td>Vereins-Shirt<span class="data-table__sub">Navy · M</span></td><td>1</td><td>–</td><td>32.00</td></tr>
+                                <tr><td>Hoodie<span class="data-table__sub">Navy · L</span></td><td>1</td><td>–</td><td>60.00</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <dl class="summary-list">
+                    <dt>Warenwert</dt><dd>CHF 92.00</dd>
+                    <dt>Zuschuss Verein</dt><dd>− CHF 20.00</dd>
+                    <dt>Eigenanteil (Soll)</dt><dd>CHF 72.00</dd>
+                    <dt class="summary-list__total">Bezahlt</dt><dd class="summary-list__total">CHF 72.00</dd>
+                </dl>
+                <h3 class="flow__title">Position stornieren</h3>
+                <form class="flow" action="#merch-ausnahmen" onsubmit="return false;">
+                    <div class="form-field">
+                        <label class="form-field__label" for="demo-x-pos">Position</label>
+                        <select id="demo-x-pos" class="form-field__input"><option>Hoodie Navy · L (1)</option><option>Vereins-Shirt Navy · M (1)</option></select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-field__label" for="demo-x-qty">Menge stornieren</label>
+                        <input id="demo-x-qty" class="form-field__input qty-list__input" type="number" min="1" max="1" value="1" inputmode="numeric">
+                    </div>
+                    <fieldset class="choice-list">
+                        <legend class="choice-list__legend">Grund</legend>
+                        <label class="choice-list__option"><input type="radio" name="demo-x-why" checked> Nicht lieferbar</label>
+                        <label class="choice-list__option"><input type="radio" name="demo-x-why"> Auf Wunsch, mit Lieferant geklärt</label>
+                    </fieldset>
+                    <div class="form-field">
+                        <label class="form-field__label" for="demo-x-note">Text für das Mitglied</label>
+                        <input id="demo-x-note" class="form-field__input" value="Hoodie Navy L ist beim Lieferanten ausverkauft.">
+                    </div>
+                    <div class="form-actions"><button type="submit" class="btn btn--outline">{{ lucide_icon('list-checks') }}<span>Weiter zur Vorschau</span></button></div>
+                </form>
+                <div class="disclosure-group">
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Ersatz anbieten</summary>
+                        <div class="disclosure__content"><p>Position, Ersatz-Ausführung aus dem Sortiment, Preis, Nachricht → Vorschau → «Angebot senden».</p></div>
+                    </details>
+                    <details class="disclosure">
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Fehlt noch (Teillieferung)</summary>
+                        <div class="disclosure__content"><p>Fehlende Menge je Position. Später «Nachlieferung übergeben» oder fehlende Menge stornieren.</p></div>
+                    </details>
+                    <details class="disclosure" open>
+                        <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Verlauf <span class="disclosure__count">1</span></summary>
+                        <div class="disclosure__content">
+                            <ul class="note-list">
+                                <li class="note-list__item">
+                                    <div class="note-list__head">
+                                        <span class="note-list__kind">Ersatz angeboten</span>
+                                        <span class="note-list__status">abgelehnt</span>
+                                    </div>
+                                    <p class="note-list__text">Hoodie Navy · L → Hoodie Grau · L, CHF 65.00. «Lieber nicht grau.»</p>
+                                    <p class="note-list__meta">Eigenanteil bliebe CHF 72.00 → 77.00 · Murmeltier Fabio · 30.01.2027</p>
+                                </li>
+                            </ul>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">3. Vorschau: Storno mit Rückzahlung</p>
+            <div class="design-demo__frame flow">
+                <h3 class="flow__title">Vorschau: Hoodie Navy · L stornieren</h3>
+                {{ compare_table('Vorher und Nachher', [
+                    ('Warenwert', '92.00', '32.00', False),
+                    ('Zuschuss Verein', '20.00', '20.00', False),
+                    ('Eigenanteil (Soll)', '72.00', '12.00', False),
+                    ('Bezahlt', '72.00', '72.00', False),
+                    ('Zurückzuzahlen', '0.00', '60.00', True)]) }}
+                <div class="alert alert--info">
+                    <p>CHF 60.00 Rückzahlungsbedarf. Die App überweist nichts: Der Schatzmeister zahlt zurück und ordnet den Ausgang im Kontoauszug dieser Forderung zu. Grund für Biber Sandro: «Nicht lieferbar. Hoodie Navy L ist beim Lieferanten ausverkauft.»</p>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn--primary">{{ lucide_icon('check') }}<span>Storno bestätigen</span></button>
+                    <a href="#merch-ausnahmen" class="btn btn--outline">{{ lucide_icon('pencil') }}<span>Ändern</span></a>
+                </div>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">4. Ausführung fällt aus (Vorschau für alle)</p>
+            <div class="design-demo__frame flow">
+                {% call page_header('Ausführung fällt aus', icon='circle-x', back_url='#merch-ausnahmen', back_label='Zurück zur Runde', status='Winter 2027 · Hoodie Navy · L · 3 Bestellungen', heading_tag='h3') %}{% endcall %}
+                <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+                    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Folgen je Person">
+                        <table class="data-table data-table--compare">
+                            <caption class="sr-only">Eigenanteil vorher und nachher je Person (Beispiel)</caption>
+                            <thead><tr><th scope="col">Person</th><th scope="col">Vorher</th><th scope="col">Nachher</th><th scope="col">Zurück</th></tr></thead>
+                            <tbody>
+                                <tr><td>Biber Sandro</td><td>72.00</td><td>12.00</td><td>60.00</td></tr>
+                                <tr><td>Adler Marco</td><td>72.00</td><td>12.00</td><td>60.00</td></tr>
+                                <tr><td>Dachs Luca</td><td>126.00</td><td>66.00</td><td>–</td></tr>
+                                <tr class="data-table__total-row"><td>Total</td><td>270.00</td><td>90.00</td><td>120.00</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <p class="text-secondary">Dachs Luca hat noch nicht bezahlt: Sein offener Betrag sinkt auf CHF 66.00. Der Grund steht bei allen dreien in der Bestellung.</p>
+                <div class="form-actions"><button type="button" class="btn btn--primary" data-demo-dialog="demo-dialog">{{ lucide_icon('check') }}<span>Für alle 3 stornieren</span></button></div>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
+
+{% macro member_section() -%}
+<section class="design-demo__section" id="merch-ausnahmen-mitglied" aria-labelledby="demo-h-merch-ausnahmen-mitglied">
+    <h2 class="design-demo__heading" id="demo-h-merch-ausnahmen-mitglied">35. Merch: Änderungen an deiner Bestellung (zur Entscheidung)</h2>
+    <p class="design-demo__lead">
+        Ein Ersatzangebot steht oben als «Jetzt zu tun»: was nicht lieferbar ist, was
+        angeboten wird, was es fürs Geld heisst, und zwei Knöpfe. «Ablehnen» fragt nach.
+        Die Zustimmung wirkt sofort. In «Deine Bestellung» sind gestrichene Positionen
+        durchgestrichen mit Grund, fehlende Mengen stehen dabei. Darunter die Änderungen mit
+        Eigenanteil vorher und nachher, und was du zurückbekommst oder nachzahlst.
+    </p>
+    <div class="design-demo__variant">
+        <div>
+            <p class="design-demo__state-label">1. Ersatzangebot</p>
+            <div class="design-demo__frame flow">
+                <section class="next-step" aria-label="Jetzt zu tun">
+                    <p class="next-step__label">Jetzt zu tun: Ersatz bestätigen</p>
+                    <p class="next-step__text">Hoodie Navy · L ist nicht lieferbar. Angebot: Hoodie Grau · L, CHF 65.00 statt 60.00. Dein Eigenanteil steigt von CHF 72.00 auf 77.00; bezahlt sind 72.00, du zahlst CHF 5.00 nach.</p>
+                    <p class="next-step__text text-secondary">Nachricht der Verwaltung: «Grau ist gleich geschnitten.»</p>
+                    <div class="next-step__actions">
+                        <button type="button" class="btn btn--primary">{{ lucide_icon('check') }}<span>Ersatz annehmen</span></button>
+                        <button type="button" class="btn btn--outline" data-demo-dialog="demo-dialog">{{ lucide_icon('x') }}<span>Ablehnen</span></button>
+                    </div>
+                </section>
+                <p class="text-secondary">Ablehnen fragt: «Den Ersatz ablehnen? Die Verwaltung meldet sich, meist wird der Hoodie dann storniert und du bekommst CHF 60.00 zurück.»</p>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">2. Deine Bestellung nach Storno und Teillieferung</p>
+            <div class="design-demo__frame flow">
+                <h3 class="flow__title">Deine Bestellung</h3>
+                <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+                    <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="Deine Bestellung">
+                        <table class="data-table">
+                            <caption class="sr-only">Deine Bestellung (Beispiel)</caption>
+                            <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Preis</th></tr></thead>
+                            <tbody>
+                                <tr><td>Vereins-Shirt<span class="data-table__sub">Navy · M · 1 fehlt noch</span></td><td>2</td><td>32.00</td></tr>
+                                <tr><td><del>Hoodie</del><span class="data-table__sub">Navy · L · storniert: nicht lieferbar</span></td><td><del>1</del></td><td><del>60.00</del></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <dl class="summary-list">
+                    <dt>Warenwert</dt><dd>CHF 64.00</dd>
+                    <dt>Zuschuss Verein</dt><dd>− CHF 20.00</dd>
+                    <dt>Dein Anteil</dt><dd>CHF 44.00</dd>
+                    <dt>Bezahlt</dt><dd>CHF 104.00</dd>
+                    <dt class="summary-list__total">Bekommst du zurück</dt><dd class="summary-list__total">CHF 60.00</dd>
+                </dl>
+                <p class="text-secondary">Der Schatzmeister überweist dir den Betrag; hier steht «zurückgezahlt», sobald der Ausgang in der Buchhaltung zugeordnet ist.</p>
+            </div>
+        </div>
+        <div>
+            <p class="design-demo__state-label">3. Änderungen an deiner Bestellung</p>
+            <div class="design-demo__frame flow">
+                <h3 class="flow__title">Änderungen an deiner Bestellung</h3>
+                <ul class="note-list">
+                    <li class="note-list__item">
+                        <div class="note-list__head"><span class="note-list__kind">Storniert</span><span class="note-list__status">03.02.2027</span></div>
+                        <p class="note-list__text">Hoodie Navy · L: nicht lieferbar. «Beim Lieferanten ausverkauft.»</p>
+                        <p class="note-list__meta">Dein Anteil CHF 104.00 → 44.00</p>
+                    </li>
+                    <li class="note-list__item">
+                        <div class="note-list__head"><span class="note-list__kind">Fehlt noch</span><span class="note-list__status">06.02.2027</span></div>
+                        <p class="note-list__text">Vereins-Shirt Navy · M: 1 von 2 kommt später.</p>
+                        <p class="note-list__meta">Betrag unverändert</p>
+                    </li>
+                </ul>
+                <p class="text-secondary">Merch-Liste und Dashboard zeigen dazu kurz «Rückzahlung folgt» bzw. «1 Artikel fehlt noch»; ein offenes Ersatzangebot steht unter «Zu erledigen».</p>
+            </div>
+        </div>
+    </div>
+</section>
+{%- endmacro %}
