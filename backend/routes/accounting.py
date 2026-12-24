@@ -91,7 +91,7 @@ def _require_funktion(*funktionen) -> None:
                        'accounting.bank_import_upload', 'accounting.bank_import_review',
                        'accounting.bank_review_all', 'accounting.bank_tx_book', 'accounting.bank_tx_ignore',
                        'accounting.bank_import_delete', 'accounting.year_claims_create',
-                       'accounting.claim_settle', 'accounting.year_budget'}
+                       'accounting.claim_settle', 'accounting.year_budget', 'accounting.year_fee'}
     scope = ('accounting_read' if request.endpoint in read_endpoints else
              'accounting_write' if request.endpoint in write_endpoints else None)
     if scope is None or not AreaPermissionService.has_scope(current_user, scope):
@@ -275,12 +275,11 @@ def index():
 
     # Offene-Posten-Tab: Übersicht pro Mitglied
     claims_overview = AccountingService.get_claims_overview()
+    membership_claims_exist = MemberClaim.query.filter_by(
+        fiscal_year_id=fy.id, claim_type=ClaimType.MITGLIEDERBEITRAG,
+    ).first() is not None
     membership_claims_missing = bool(
-        is_treasurer
-        and fy.membership_fee_rappen
-        and not MemberClaim.query.filter_by(
-            fiscal_year_id=fy.id, claim_type=ClaimType.MITGLIEDERBEITRAG,
-        ).first()
+        is_treasurer and fy.membership_fee_rappen and not membership_claims_exist
     )
 
     next_fiscal_year = None
@@ -306,6 +305,7 @@ def index():
         comment_form=comment_form,
         accounts=accounts,
         next_fiscal_year=next_fiscal_year,
+        membership_claims_exist=membership_claims_exist,
         filter_account_id=filter_account_id,
         filter_account=filter_account,
         filter_direction=filter_direction,
@@ -872,8 +872,8 @@ def year_create():
     try:
         fy = AccountingService.create_fiscal_year(year, current_user)
         flash(
-            f'Geschäftsjahr {fy.year} eröffnet. Der Budget-Vorschlag basiert auf den '
-            'Vorjahres-Zahlen und kann im Budget-Tab angepasst werden.',
+            f'Geschäftsjahr {fy.year} eröffnet. Jahresbeitrag und Budget sind vom '
+            'Vorjahr übernommen und lassen sich unter «Budget bearbeiten» anpassen.',
             'success',
         )
         return redirect(url_for('accounting.index', year=fy.id, tab='planen'))
@@ -1238,6 +1238,30 @@ def year_budget(fiscal_year_id: int):
     try:
         AccountingService.set_budget(fy.id, account_id, amount_rappen, current_user)
         flash('Budget gespeichert.', 'success')
+    except AccountingError as exc:
+        flash(str(exc), 'error')
+    return redirect(back)
+
+
+@bp.route('/year/<int:fiscal_year_id>/fee', methods=['POST'])
+@login_required
+def year_fee(fiscal_year_id: int):
+    """Jahresbeitrag eines offenen Jahres setzen (Tab Planen, Bearbeitungsmodus)."""
+    _require_funktion('SCHATZMEISTER')
+    _validate_csrf_or_403()
+    fy = FiscalYear.query.get_or_404(fiscal_year_id)
+    back = url_for('accounting.index', year=fy.id, tab='planen', budget='bearbeiten',
+                   _anchor='jahresbeitrag')
+    amount_raw = (request.form.get('amount_chf') or '').strip().replace(',', '.')
+    try:
+        from backend.forms.accounting import chf_to_rappen
+        amount_rappen = chf_to_rappen(amount_raw)
+    except ValueError:
+        flash('Ungültiger Jahresbeitrag. Bitte einen Betrag grösser als 0 angeben.', 'error')
+        return redirect(back)
+    try:
+        AccountingService.set_membership_fee(fy.id, amount_rappen, current_user)
+        flash('Jahresbeitrag gespeichert. Bereits angelegte Beitrags-Posten bleiben unverändert.', 'success')
     except AccountingError as exc:
         flash(str(exc), 'error')
     return redirect(back)
