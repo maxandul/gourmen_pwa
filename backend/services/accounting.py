@@ -179,21 +179,46 @@ class AccountingService:
     def lock_fiscal_year(cls, year_id):
         return cls.lock_fiscal_years(year_id)[year_id]
 
-    @staticmethod
-    def get_or_create_fiscal_year(year: int, *, commit=True) -> FiscalYear:
+    @classmethod
+    def get_or_create_fiscal_year(cls, year: int, *, commit=True) -> FiscalYear:
+        """Jahr holen oder, falls es fehlt, vollstaendig anlegen.
+
+        Ein automatisch angelegtes Jahr (Beleg, Kontoauszug, Rueckzahlung)
+        bekommt dieselben Startwerte wie ueber «Jahr eröffnen»: Jahresbeitrag
+        des Vorjahres und Budget-Vorschlag. So bleibt es kein nacktes Jahr,
+        wenn der Schatzmeister es nicht vorher eröffnet hat.
+        """
         fy = FiscalYear.query.filter_by(year=year).first()
         if fy is None:
-            fy = FiscalYear(
-                year=year,
-                start_date=date(year, 1, 1),
-                end_date=date(year, 12, 31),
-                status=FiscalYearStatus.OPEN,
-            )
-            db.session.add(fy)
+            fy = cls._new_fiscal_year(year, created_by_id=None)
             if commit:
                 db.session.commit()
-            else:
-                db.session.flush()
+            logger.info("Geschäftsjahr %s automatisch angelegt", year)
+        return fy
+
+    @classmethod
+    def _new_fiscal_year(cls, year: int, *, created_by_id: int | None) -> FiscalYear:
+        """Neues offenes Jahr mit Vorjahresbeitrag und Budget-Vorschlag (ohne Commit)."""
+        prev = FiscalYear.query.filter_by(year=year - 1).first()
+        fy = FiscalYear(
+            year=year,
+            start_date=date(year, 1, 1),
+            end_date=date(year, 12, 31),
+            status=FiscalYearStatus.OPEN,
+            membership_fee_rappen=prev.membership_fee_rappen if prev else None,
+        )
+        db.session.add(fy)
+        db.session.flush()
+        for account_id, amount_rappen in cls.propose_budget(fy.id).items():
+            if amount_rappen <= 0:
+                continue
+            db.session.add(BudgetEntry(
+                fiscal_year_id=fy.id,
+                account_id=account_id,
+                amount_rappen=amount_rappen,
+                created_by=created_by_id,
+            ))
+        db.session.flush()
         return fy
 
     @staticmethod
@@ -219,39 +244,33 @@ class AccountingService:
     def create_fiscal_year(cls, year: int, by_member: Member) -> FiscalYear:
         """Neues Geschäftsjahr mit Budget-Vorschlag eröffnen (Spec 11.11).
 
-        Vorschlag: Vorjahres-Ist pro Konto (auf CHF 10 gerundet);
-        Mitgliederbeiträge aus aktiven Mitgliedern × Jahresbeitrag. Konten
-        ohne Vorjahres-Buchungen erben das Vorjahres-Budget. Alles bleibt
-        im Budget-Tab editierbar.
+        Üblich nach der GV im April für das kommende Jahr. Vorschlag siehe
+        ``propose_budget``; alles bleibt im Tab Planen editierbar.
         """
         if FiscalYear.query.filter_by(year=year).first():
             raise AccountingValidationError(f"Geschäftsjahr {year} existiert bereits.")
-        prev = FiscalYear.query.filter_by(year=year - 1).first()
-        fy = FiscalYear(
-            year=year,
-            start_date=date(year, 1, 1),
-            end_date=date(year, 12, 31),
-            status=FiscalYearStatus.OPEN,
-            membership_fee_rappen=prev.membership_fee_rappen if prev else None,
-        )
-        db.session.add(fy)
-        db.session.flush()
-
-        proposals = cls.propose_budget(fy.id)
-        if prev is not None:
-            for entry in prev.budget_entries:
-                proposals.setdefault(entry.account_id, entry.amount_rappen)
-        for account_id, amount_rappen in proposals.items():
-            if amount_rappen <= 0:
-                continue
-            db.session.add(BudgetEntry(
-                fiscal_year_id=fy.id,
-                account_id=account_id,
-                amount_rappen=amount_rappen,
-                created_by=by_member.id,
-            ))
+        fy = cls._new_fiscal_year(year, created_by_id=by_member.id)
         db.session.commit()
         logger.info("Geschäftsjahr %s angelegt von Member %s", year, by_member.id)
+        return fy
+
+    @classmethod
+    def set_membership_fee(cls, fiscal_year_id: int, amount_rappen: int,
+                           by_member: Member) -> FiscalYear:
+        """Jahresbeitrag eines offenen Jahres setzen (z. B. nach GV-Beschluss).
+
+        Ändert weder bestehende Beitrags-Posten noch Budgetzeilen.
+        """
+        fy = cls.lock_fiscal_year(fiscal_year_id)
+        if fy.status != FiscalYearStatus.OPEN:
+            raise AccountingValidationError(
+                f"Jahr {fy.year} ist nicht offen, Jahresbeitrag nicht änderbar."
+            )
+        if type(amount_rappen) is not int or not 0 < amount_rappen <= 2_147_483_647:
+            raise AccountingValidationError("Jahresbeitrag benötigt ganze positive Rappen.")
+        fy.membership_fee_rappen = amount_rappen
+        db.session.commit()
+        logger.info("Jahresbeitrag %s gesetzt von Member %s", fy.year, by_member.id)
         return fy
 
     @classmethod
@@ -786,10 +805,13 @@ class AccountingService:
 
     @classmethod
     def propose_budget(cls, fiscal_year_id: int) -> dict[int, int]:
-        """Budget-Vorschlag pro Konto-ID in Rappen.
+        """Budget-Vorschlag pro Konto-ID in Rappen (Spec 11.11).
 
-        Mitgliederbeiträge: aktive Mitglieder × Jahresbeitrag.
-        Übrige Konten: Vorjahres-Ist, gerundet auf CHF 10.
+        Das neue Jahr wird meist nach der GV im April eröffnet, wenn das
+        laufende Jahr erst wenige Buchungen hat. Darum: Konten übernehmen das
+        Budget des Vorjahres; nur Konten ohne Vorjahresbudget nehmen dessen
+        Ist (gerundet auf CHF 10). Mitgliederbeiträge (3000):
+        aktive Mitglieder × Jahresbeitrag des neuen Jahres.
         """
         fy = cls.get_fiscal_year(fiscal_year_id)
         prev = FiscalYear.query.filter_by(year=fy.year - 1).first()
@@ -797,7 +819,11 @@ class AccountingService:
         proposals: dict[int, int] = {}
         if prev is not None:
             for row in cls.get_budget_vs_actual(prev.id):
-                proposals[row['account'].id] = round(row['actual_rappen'] / 1000) * 1000
+                account_id = row['account'].id
+                if row['budget_rappen'] > 0:
+                    proposals[account_id] = row['budget_rappen']
+                else:
+                    proposals[account_id] = round(row['actual_rappen'] / 1000) * 1000
 
         contribution_account = Account.query.filter_by(code='3000').first()
         if contribution_account is not None and fy.membership_fee_rappen:
