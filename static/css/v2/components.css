@@ -4374,6 +4374,57 @@ a.docs-file-row__title:hover {
   height: 1.125rem;
 }
 
+/* Zeile mit Nebenknopf (UX-7, Musterseite 36): der Hauptlink oeffnet das Ziel
+   (z. B. die Datei im Drive), rechts ein eigener kleiner Knopf fuer ein zweites
+   Ziel («Details», «Ordner»). Ohne zweites Ziel bleibt es eine normale Zeile. */
+.item-list__item--split {
+  display: flex;
+  align-items: stretch;
+}
+
+.item-list__item--split > .item-list__link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.item-list__aside {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--color-border-subtle);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--color-text-link-hover); /* kleine Schrift: Hover-Linkfarbe wegen Kontrast */
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.item-list__aside:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.item-list__aside:focus-visible {
+  outline: 2px solid var(--color-interactive-primary);
+  outline-offset: -2px;
+}
+
+.item-list__aside .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Variante B der Musterseite: nur Symbol, Name fuer Screenreader im aria-label. */
+.item-list__aside--icon {
+  padding: 0 var(--space-3);
+}
+
 /* --- Kennzahl-Kacheln (Auswertungen, 2 bis 4 Stück) --- */
 .metric-tiles {
   display: grid;
