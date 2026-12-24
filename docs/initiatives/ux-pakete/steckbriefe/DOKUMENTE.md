@@ -1,6 +1,8 @@
 # UX-7 Dokumente: Seitensteckbrief
 
 Stand: 24.12.2026. **Bestätigt 24.12.2026: D1–D11 wie empfohlen («Alle wie empfohlen»).**
+**Musterseite 36 entschieden 24.12.2026: Nebenknopf nur als Symbol («B: nur Symbol»).
+Umgesetzt 24.12.2026** (PWA 3.23.0, ohne Migration), Staging-Test offen.
 Branch `claude/ux7-dokumente` (von master `2987893`, PWA 3.22.0). Form wie
 [UX-4](UX4_UEBERSICHT.md): Kernaussagen, Rechte vorher/nachher, Seiten, Fragen
 D1–D11 mit Empfehlung. Du antwortest nur dort, wo du anders entscheiden willst.
@@ -168,16 +170,17 @@ Wörter («Root», «Shared Drive», «App-Datenbank») in Alltagssprache.
 | Seitenkopf mit Statuszeile und Hauptaktion | entschieden 13.12. | alle Seiten |
 | Filterleiste `.filter-bar` (hier nur das Suchfeld) | entschieden 13.12. | Dokumente, Ordner |
 | Listenzeile `.item-list` | entschieden 13.12. | Ordner, Dateien, Suchtreffer |
-| **Listenzeile mit Nebenknopf** (Hauptlink + kleiner Knopf rechts) | **neu, Musterseite 36** (nur bei D5 A) | Dateien («Details»), Suchtreffer («Ordner») |
+| **Listenzeile mit Nebenknopf** (Hauptlink + kleiner Knopf rechts) | **entschieden 24.12., Musterseite 36, nur Symbol** | Dateien (Info-Symbol «Details zu …»), Suchtreffer (Ordner-Symbol «Ordner von …») |
 | Leerzustand `.empty-state`, Meldung `.alert` | im Einsatz | Leer und Fehler getrennt |
 | Werteliste `.summary-list`, Aufklapper `.disclosure-group`, «Weitere Aktionen» | entschieden | Detail, Dokumente |
 | Formularseite mit Fehlerzusammenfassung | entschieden 13.12. | Hochladen |
 
-Wegfallende Klassen (nach dem Umbau aus CSS und `docs/UI.md`): Kacheln
-`.docs-folder-tile`, Menü `.docs-file-row__kebab*`, `.docs-folder-picker*`,
-`.docs-upload-modal*`, `.docs-action-modal*`, `.docs-browser__toolbar-*`,
+Entfernt (CSS und `docs/UI.md`): alle `.docs-*`-Klassen, also Kacheln
+`.docs-folder-tile`, Menü `.docs-file-row*`, `.docs-folder-picker*`,
+`.docs-upload-modal*`, `.docs-action-modal*`, `.docs-browser*`, `.docs-detail*`,
 samt den drei Skripten `docs-folder-picker.js`, `docs-quick-actions.js`,
-`docs-upload-modal.js`.
+`docs-upload-modal.js` und den Vorlagen `classify.html`, `deletions.html`,
+`_upload_modal.html`, `_folder_picker_modal.html`, `_drive_quick_modals.html`.
 
 ## Was bleibt unangetastet
 
@@ -192,6 +195,23 @@ samt den drei Skripten `docs-folder-picker.js`, `docs-quick-actions.js`,
 ## Nächste Schritte
 
 1. ~~Durchsicht durch den Nutzer (D1–D11).~~ Erledigt 24.12.2026, alle wie empfohlen.
-2. Bei D5 A: Musterseite Abschnitt 36 «Listenzeile mit Nebenknopf», Entscheid.
-3. Umsetzung, Rechte-Test vorher/nachher, Handy und Computer, hell und dunkel.
+2. ~~Musterseite Abschnitt 36 «Listenzeile mit Nebenknopf», Entscheid.~~ Erledigt 24.12.2026, B: nur Symbol.
+3. ~~Umsetzung, Rechte-Test vorher/nachher, Handy und Computer, hell und dunkel.~~ Erledigt 24.12.2026.
 4. Übergabe an die Leitstelle (Staging, Release).
+
+## Umsetzung (24.12.2026)
+
+- Suche (A-131, A-133): `DriveStorageService.search_files` filtert pro API-Seite
+  auf den Ordner, zählt nur passende Treffer (höchstens 50, höchstens 10 Seiten)
+  und fragt jeden Ordnerpfad je Suche nur einmal ab. Reicht das nicht, zeigt die
+  Seite «Es gibt mehr Treffer. Fasse die Suche genauer.»
+- Zustände (A-132): `DocumentBrowserService.search` liefert `idle`, `too_short`,
+  `error`, `empty` oder `hits`; Fehler werden geloggt und als Meldung mit
+  «Erneut versuchen» gezeigt, nie als leere Liste.
+- Fehlervertrag (A-091): `drive_errors()` übersetzt Fehler der Google-API und
+  des Netzes in `DriveError`; jede Dokumentseite zeigt dann eine Meldung statt
+  eines Absturzes (Liste, Ordner, Datei, Herunterladen, Hochladen, Abgleich).
+- Hochladen (A-127): bei Fehlern bleibt der Dateiname stehen und der Fehler
+  steht am Feld oder oben; die Datei muss neu gewählt werden (Browser).
+- Ohne App-Eintrag steht in der Liste «im Drive abgelegt» statt «extern via Drive».
+- Rechte: `tests/routes/test_ux7_access_matrix.py`, Vorher und Nachher.

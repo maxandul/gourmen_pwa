@@ -979,6 +979,19 @@ Adminzuordnung ist CSRF-geschuetzt, validiert Drive-Zugehoerigkeit und Vorzustan
 Alle Dokumentantworten private,no-store; keine neue UI-Klasse. Die externe
 Drive-Berechtigung ist eine separate, noch offene Abnahme.
 
+## Dokumentseiten nach UX-7 (24.12.2026)
+
+Die App zeigt, sucht und oeffnet Dokumente; gepflegt wird im Drive. Routen fuer
+Umbenennen, Verschieben, Archivieren, Wiederherstellen, Loeschen, Ordnerpicker und
+Zuordnung sind entfernt (404 bzw. Weiterleitung auf `/docs/`); Dienstfunktionen,
+Tabellen und DocumentPermissionService bleiben ohne Oberflaeche, bis eine spaetere
+Migration ueber die Tabellen entscheidet. Hochladen nur ueber die Formularseite in
+den offenen Ordner, ohne Eventzuordnung. Jeder Drive-Aufruf einer Dokumentseite
+laeuft in `document_browser.drive_errors()`: Google-API- und Netzfehler werden
+`DriveError` und als Meldung gezeigt (A-091). Suche liefert einen Zustand
+(`SearchOutcome.state`: idle, too_short, error, empty, hits); ein Fehler ist nie ein
+leeres Ergebnis (A-132). Die Abschnitte unten beschreiben die Grundlage vor UX-7.
+
 ## Dokument-Loeschjournal (U1-R04c3)
 
 permanently_delete_document prueft aktiven Admin, explizite Klassifikation,
