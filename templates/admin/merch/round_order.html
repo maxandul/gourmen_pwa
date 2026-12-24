@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{# Bestellung korrigieren (UX-6b, Steckbrief MERCH_LIEFERAUSNAHMEN 5.2, Musterseite 34).
+   Positionen und Zahlungsstand, Werkzeuge, Verlauf. Jede Aenderung mit Geldfolge zeigt
+   zuerst die Vorschau Vorher/Nachher; erst «confirm» speichert. #}
+{% from 'partials/_lucide_icon.html' import lucide_icon %}
+{% from 'partials/_page_header.html' import page_header %}
+{% from 'merch/_macros.html' import change_compare, change_history %}
+{% from 'accounting/_macros.html' import chf %}
+
+{% block title %}{{ order.member.display_spirit_rufname }} - {{ rnd.title }} - Merch-Verwaltung - Gourmen{% endblock %}
+
+{% macro field_error(name) -%}
+{% if errors.get(name) %}<span class="form-field__error">{{ errors[name] }}</span>{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<div class="container">
+    {% set status_line %}{{ rnd.title }} · {% if step %}Schritt {{ step }} von 8 · {{ step_label }}{% else %}Abgebrochen{% endif %}{% endset %}
+    {{ page_header(order.member.display_spirit_rufname, icon='shirt', back_url=url_for('admin.merch_round_detail', round_id=rnd.id), back_label='Zurück zur Runde', status=status_line) }}
+
+    <div class="page-content flow">
+        {% if form_error and not errors %}<p class="form-field__error" role="alert">{{ form_error }}</p>{% endif %}
+
+        {% if preview %}
+        {# ---------------------------------------------- Vorschau #}
+        {% if preview_kind == 'cancel' %}
+        <h2 class="flow__title">Vorschau: {{ data.quantity }} × {{ data.item.round_item.label }} stornieren</h2>
+        {% else %}
+        <h2 class="flow__title">Vorschau: Ersatz für {{ data.item.round_item.label }}</h2>
+        <p>Angebot: {{ data.variant.article.name }} {{ data.variant.color }} · {{ data.variant.size }}, CHF {{ chf(data.price) }}{% if data.item.quantity > 1 %} je Stück, {{ data.item.quantity }} Stück{% endif %}{% if not preview.priced %} (Einkaufspreis, vorläufig){% endif %}. Es wirkt erst, wenn {{ order.member.display_spirit_rufname }} zustimmt.</p>
+        {% endif %}
+        {{ change_compare(preview) }}
+        {% if preview.blocked %}
+        <div class="alert alert--warning" role="alert">
+            {{ lucide_icon('triangle-alert', 'alert__icon') }}
+            <div class="alert__content"><p class="alert__message">{{ preview.blocked }}</p></div>
+        </div>
+        {% else %}
+        <div class="alert alert--info">
+            {{ lucide_icon('info', 'alert__icon') }}
+            <div class="alert__content">
+                <p class="alert__message">{{ preview.consequence }}{% if preview_kind == 'cancel' %} Grund für {{ order.member.display_spirit_rufname }}: «{{ reasons[data.reason_kind] }}{% if data.reason %}. {{ data.reason }}{% endif %}»{% elif data.message %} Nachricht: «{{ data.message }}»{% endif %}</p>
+            </div>
+        </div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin.merch_round_order_tool', round_id=rnd.id, order_id=order.id, tool=preview_kind) }}" class="form-actions" data-once>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% for key in ('item_id', 'quantity', 'reason_kind', 'reason', 'variant_id', 'price', 'message') %}{% if values.get(key) is not none %}<input type="hidden" name="{{ key }}" value="{{ values.get(key) }}">{% endif %}{% endfor %}
+            {% if not preview.blocked %}
+            <button type="submit" name="confirm" value="1" class="btn btn--primary">{{ lucide_icon('check') }}<span>{{ 'Storno bestätigen' if preview_kind == 'cancel' else 'Angebot senden' }}</span></button>
+            {% endif %}
+            <button type="submit" name="edit" value="1" class="btn btn--outline">{{ lucide_icon('pencil') }}<span>Ändern</span></button>
+        </form>
+
+        {% else %}
+        {# ---------------------------------------------- Stand #}
+        {% if offer %}
+        <section class="next-step next-step--quiet" aria-label="Wartet">
+            <p class="next-step__label">Ersatz angeboten, wartet auf Zustimmung</p>
+            <p class="next-step__text">{{ E.change_text(offer) }}. Eigenanteil CHF {{ chf(offer.due_before_rappen) }} → {{ chf(offer.due_after_rappen) }}, falls angenommen.</p>
+            {% if tools.change %}
+            <div class="next-step__actions">
+                <form method="POST" action="{{ url_for('admin.merch_round_order_withdraw', round_id=rnd.id, order_id=order.id) }}" class="form" data-once>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn--outline">{{ lucide_icon('undo-2') }}<span>Angebot zurückziehen</span></button>
+                </form>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        <h2 class="flow__title">Positionen</h2>
+        <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+            <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="Positionen">
+                <table class="data-table data-table--compare">
+                    <caption class="sr-only">Positionen der Bestellung</caption>
+                    <thead><tr><th scope="col">Artikel</th><th scope="col">Menge</th><th scope="col">Fehlt</th><th scope="col">Preis</th></tr></thead>
+                    <tbody>
+                        {% for item in order.items %}
+                        <tr>
+                            <td>{% if item.quantity %}{{ item.round_item.article_name }}{% else %}<del>{{ item.round_item.article_name }}</del>{% endif %}<span class="data-table__sub">{{ item.round_item.variant_label }}{% if not item.quantity %} · storniert{% endif %}</span></td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.missing_quantity or '–' }}</td>
+                            <td>{{ chf(item.price_rappen) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <dl class="summary-list">
+            <dt>Warenwert{{ '' if E.is_priced(order) else ' (vorläufig)' }}</dt><dd>CHF {{ chf(order.goods_rappen) }}</dd>
+            <dt>Zuschuss Verein</dt><dd>− CHF {{ chf(order.subsidy_rappen) }}</dd>
+            <dt>Eigenanteil (Soll)</dt><dd>CHF {{ chf(order.due_rappen) }}</dd>
+            {% if claim %}
+            <dt class="summary-list__total">Bezahlt</dt><dd class="summary-list__total">CHF {{ chf(paid) }}</dd>
+            {% if refund %}<dt>Zurückzuzahlen</dt><dd>CHF {{ chf(refund) }}</dd>
+            {% elif claim.open_rappen %}<dt>Offen</dt><dd>CHF {{ chf(claim.open_rappen) }}</dd>{% endif %}
+            {% if claim.status.value == 'ERLASSEN' %}<dt>Posten</dt><dd>erlassen</dd>{% endif %}
+            {% elif E.is_priced(order) %}
+            <dt class="summary-list__total">Offener Posten</dt><dd class="summary-list__total">keiner (kein Betrag)</dd>
+            {% endif %}
+        </dl>
+        {% if refund %}<p class="text-secondary">Die App überweist nichts. Der Schatzmeister zahlt zurück und ordnet den Ausgang im Kontoauszug dieser Forderung zu.</p>{% endif %}
+
+        {% if tools.change and items %}
+        {# ---------------------------------------------- Position stornieren #}
+        <h2 class="flow__title">Position stornieren</h2>
+        <form method="POST" action="{{ url_for('admin.merch_round_order_tool', round_id=rnd.id, order_id=order.id, tool='cancel') }}" class="flow" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-field">
+                <label class="form-field__label" for="cancel-item">Position</label>
+                <select id="cancel-item" name="item_id" class="form-field__select">
+                    {% for item in items %}<option value="{{ item.id }}"{% if values.get('item_id') == item.id|string %} selected{% endif %}>{{ item.round_item.label }} ({{ item.quantity }})</option>{% endfor %}
+                </select>
+                {{ field_error('item_id') }}
+            </div>
+            <div class="form-field">
+                <label class="form-field__label" for="cancel-qty">Menge stornieren</label>
+                <input id="cancel-qty" name="quantity" class="form-field__input qty-list__input" type="number" min="1" max="10" inputmode="numeric" value="{{ values.get('quantity') or 1 }}">
+                {{ field_error('quantity') }}
+            </div>
+            <fieldset class="choice-list">
+                <legend class="choice-list__legend">Grund</legend>
+                {% for key, text in reasons.items() %}
+                <label class="choice-list__option"><input type="radio" name="reason_kind" value="{{ key }}"{% if values.get('reason_kind', 'NICHT_LIEFERBAR') == key %} checked{% endif %}> {{ text }}</label>
+                {% endfor %}
+                {% if errors.get('reason_kind') %}<span class="form-field__error">{{ errors.reason_kind }}</span>{% endif %}
+            </fieldset>
+            <div class="form-field">
+                <label class="form-field__label" for="cancel-reason">Text für das Mitglied (optional)</label>
+                <input id="cancel-reason" name="reason" class="form-field__input" maxlength="500" value="{{ values.get('reason', '') }}">
+                {{ field_error('reason') }}
+            </div>
+            <div class="form-actions"><button type="submit" class="btn btn--outline">{{ lucide_icon('list-checks') }}<span>Weiter zur Vorschau</span></button></div>
+        </form>
+        {% endif %}
+
+        <div class="disclosure-group">
+            {% if tools.change and items and not offer %}
+            {# ---------------------------------------------- Ersatz anbieten #}
+            <details class="disclosure"{% if errors and values.get('variant_id') is not none %} open{% endif %}>
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Ersatz anbieten</summary>
+                <div class="disclosure__content">
+                    <form method="POST" action="{{ url_for('admin.merch_round_order_tool', round_id=rnd.id, order_id=order.id, tool='offer') }}" class="flow" novalidate>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-field">
+                            <label class="form-field__label" for="offer-item">Position</label>
+                            <select id="offer-item" name="item_id" class="form-field__select">
+                                {% for item in items %}<option value="{{ item.id }}"{% if values.get('item_id') == item.id|string %} selected{% endif %}>{{ item.round_item.label }} ({{ item.quantity }})</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label class="form-field__label" for="offer-variant">Ersatz aus dem Sortiment</label>
+                            <select id="offer-variant" name="variant_id" class="form-field__select">
+                                <option value="">– wählen –</option>
+                                {% for article, variants in choices %}
+                                <optgroup label="{{ article.name }}">
+                                    {% for v in variants %}<option value="{{ v.id }}"{% if values.get('variant_id') == v.id|string %} selected{% endif %}>{{ v.color }} · {{ v.size }} (CHF {{ chf(v.supplier_price_rappen) }})</option>{% endfor %}
+                                </optgroup>
+                                {% endfor %}
+                            </select>
+                            {{ field_error('variant_id') }}
+                        </div>
+                        {% if E.is_priced(order) %}
+                        <div class="form-field">
+                            <label class="form-field__label" for="offer-price">Effektiver Preis je Stück (CHF)</label>
+                            <input id="offer-price" name="price" class="form-field__input" inputmode="decimal" value="{{ values.get('price', '') }}">
+                            {{ field_error('price') }}
+                        </div>
+                        {% else %}
+                        <p class="text-secondary">Preis: vorläufig der Einkaufspreis aus dem Sortiment; definitiv mit «Preise festlegen».</p>
+                        {% endif %}
+                        <div class="form-field">
+                            <label class="form-field__label" for="offer-message">Nachricht an das Mitglied (optional)</label>
+                            <input id="offer-message" name="message" class="form-field__input" maxlength="500" value="{{ values.get('message', '') }}">
+                            {{ field_error('message') }}
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn--outline">{{ lucide_icon('list-checks') }}<span>Weiter zur Vorschau</span></button></div>
+                    </form>
+                </div>
+            </details>
+            {% endif %}
+
+            {% if tools.missing and items %}
+            {# ---------------------------------------------- Fehlt noch #}
+            <details class="disclosure"{% if E.missing_count(order) %} open{% endif %}>
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Fehlt noch (Teillieferung){% if E.missing_count(order) %} <span class="disclosure__count">{{ E.missing_count(order) }}</span>{% endif %}</summary>
+                <div class="disclosure__content flow">
+                    <p class="text-secondary">Fehlende Menge je Position. Kein Betrag ändert sich. Kommt der Rest nicht mehr, storniere die fehlende Menge oben.</p>
+                    {% for item in items %}
+                    <form method="POST" action="{{ url_for('admin.merch_round_order_missing', round_id=rnd.id, order_id=order.id) }}" class="form" data-once>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="item_id" value="{{ item.id }}">
+                        <div class="form-row form-row--inline-submit">
+                            <div class="form-field">
+                                <label class="form-field__label" for="missing-{{ item.id }}">{{ item.round_item.label }} (von {{ item.quantity }})</label>
+                                <input id="missing-{{ item.id }}" name="missing" class="form-field__input qty-list__input" type="number" min="0" max="{{ item.quantity }}" inputmode="numeric" value="{{ item.missing_quantity }}">
+                            </div>
+                            <button type="submit" class="btn btn--outline">Speichern</button>
+                        </div>
+                    </form>
+                    {% if item.missing_quantity %}
+                    <form method="POST" action="{{ url_for('admin.merch_round_order_missing', round_id=rnd.id, order_id=order.id) }}" class="form" data-once>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="item_id" value="{{ item.id }}">
+                        <input type="hidden" name="missing" value="0">
+                        <button type="submit" class="btn btn--outline btn--sm">{{ lucide_icon('package') }}<span>Nachlieferung übergeben</span></button>
+                    </form>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
+
+            {# ---------------------------------------------- Verlauf #}
+            <details class="disclosure"{% if history %} open{% endif %}>
+                <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Verlauf <span class="disclosure__count">{{ history|length }}</span></summary>
+                <div class="disclosure__content">
+                    {% if history %}{{ change_history(history, E) }}{% else %}<p class="text-secondary">Noch keine Änderung.</p>{% endif %}
+                </div>
+            </details>
+        </div>
+        {% if not tools.change %}<p class="text-secondary">{% if step == 8 %}Die Runde ist abgeschlossen. Änderungen gehen nicht mehr.{% else %}Korrekturen gehen ab Rundenschluss (Schritt 3).{% endif %}</p>{% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -3,7 +3,7 @@
    mode: form (auswaehlen), check (pruefen vor dem Einreichen), show (eigene Bestellung). #}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'partials/_page_header.html' import page_header %}
-{% from 'merch/_macros.html' import stepper, amounts, positions, qty_row %}
+{% from 'merch/_macros.html' import stepper, amounts, positions, qty_row, change_history %}
 {% from 'accounting/_macros.html' import chf, dialog %}
 
 {% block title %}{{ rnd.title }} - Merch - Gourmen{% endblock %}
@@ -76,6 +76,25 @@
             {% if rnd.status.value != 'ABGEBROCHEN' %}<p class="text-secondary">{% if order %}Du hast deine Bestellung storniert.{% else %}Du hast in dieser Runde nicht bestellt.{% endif %}</p>{% endif %}
         {% else %}
             {% set final = order.status.value == 'VERRECHNET' %}
+            {% set refund = claim.refund_due_rappen if claim else 0 %}
+            {% if offer %}
+            {# Ersatzangebot (UX-6b, Musterseite 35): wirkt sofort mit der Zustimmung #}
+            <section class="next-step" aria-label="Jetzt zu tun" id="ersatz">
+                <p class="next-step__label">Jetzt zu tun: Ersatz bestätigen</p>
+                <p class="next-step__text">{{ offer.item_label }} ist nicht lieferbar. Angebot: {{ offer.replacement_label }}, CHF {{ chf(offer.replacement_price_rappen) }}{% if offer.quantity > 1 %} je Stück{% endif %}.
+                    {%- if offer_preview %} Dein {{ 'Anteil' if offer_preview.priced else 'Anteil (vorläufig)' }} {{ 'steigt' if offer_preview.after.due > offer_preview.before.due else ('sinkt' if offer_preview.after.due < offer_preview.before.due else 'bleibt') }} von CHF {{ chf(offer_preview.before.due) }} auf {{ chf(offer_preview.after.due) }}
+                        {%- if offer_preview.priced and offer_preview.paid %}; bezahlt sind {{ chf(offer_preview.paid) }}{% if offer_preview.refund_after %}, du bekommst CHF {{ chf(offer_preview.refund_after) }} zurück{% elif offer_preview.open_after %}, du zahlst CHF {{ chf(offer_preview.open_after) }} nach{% endif %}{% endif %}.{% endif %}</p>
+                {% if offer.message %}<p class="next-step__text text-secondary">Nachricht der Merch-Verwaltung: «{{ offer.message }}»</p>{% endif %}
+                <div class="next-step__actions">
+                    <form method="POST" action="{{ url_for('member.merch_round_offer', round_id=rnd.id, change_id=offer.id, answer='accept') }}" class="form" data-once>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn--primary">{{ lucide_icon('check') }}<span>Ersatz annehmen</span></button>
+                    </form>
+                    <button type="button" class="btn btn--outline" data-dialog-open="merch-decline-offer">{{ lucide_icon('x') }}<span>Ablehnen</span></button>
+                </div>
+            </section>
+            {{ dialog('merch-decline-offer', 'Ersatz ablehnen?', 'Deine Bestellung bleibt, wie sie ist. Die Merch-Verwaltung meldet sich; meist wird der Artikel dann storniert und du bekommst zurück, was du dafür bezahlt hast.', url_for('member.merch_round_offer', round_id=rnd.id, change_id=offer.id, answer='decline'), 'Ablehnen', cancel_label='Zurück', icon='x') }}
+            {% else %}
             <section class="next-step{{ ' next-step--quiet' if member_step in (2, 4) and not (member_step == 2 and rnd.status.value == 'OFFEN') else '' }}" aria-label="Jetzt zu tun">
                 {% if member_step == 2 and rnd.status.value == 'OFFEN' %}
                 <p class="next-step__label">Eingereicht</p>
@@ -84,6 +103,12 @@
                 {% elif member_step == 2 %}
                 <p class="next-step__label">Gerade nichts zu tun</p>
                 <p class="next-step__text">Die Runde ist geschlossen. Sobald die Rechnung des Lieferanten da ist, siehst du hier den definitiven Betrag.</p>
+                {% elif member_step == 3 and refund %}
+                <p class="next-step__label">Rückzahlung folgt</p>
+                <p class="next-step__text">Du bekommst CHF {{ chf(refund) }} zurück. Der Schatzmeister überweist dir den Betrag; hier steht «zurückgezahlt», sobald der Ausgang in der Buchhaltung zugeordnet ist.</p>
+                {% elif member_step == 3 and final and claim and claim.open_rappen and not paid %}
+                <p class="next-step__label">Jetzt zu tun</p>
+                <p class="next-step__text">Überweise CHF {{ chf(claim.open_rappen) }} aufs Vereinskonto{% if claim.paid_rappen %} (Nachzahlung){% endif %}. Der Posten wird nach dem Kontoauszug-Import automatisch beglichen.</p>
                 {% elif member_step == 3 and not paid %}
                 <p class="next-step__label">Jetzt zu tun</p>
                 <p class="next-step__text">Überweise CHF {{ chf(order.due_rappen) }} aufs Vereinskonto. Der Posten wird nach dem Kontoauszug-Import automatisch beglichen.</p>
@@ -95,14 +120,26 @@
                 <p class="next-step__text">Bezahlt und übergeben.</p>
                 {% endif %}
             </section>
+            {% endif %}
             <h2 class="flow__title">Deine Bestellung</h2>
-            {{ positions(own_rows, 'Deine Bestellung') }}
+            {{ positions(own_rows, 'Deine Bestellung', struck=struck_rows) }}
             {{ amounts(order_amounts, provisional=not final) }}
             {% if final %}
             <dl class="summary-list">
+                {% if claim and (claim.paid_rappen or refund) %}
+                <dt>Bezahlt</dt><dd>CHF {{ chf(claim.net_paid_rappen) }}</dd>
+                {% if refund %}<dt>Bekommst du zurück</dt><dd>CHF {{ chf(refund) }}</dd>
+                {% elif claim.refunded_rappen %}<dt>Zurückgezahlt</dt><dd>CHF {{ chf(claim.refunded_rappen) }}</dd>
+                {% elif claim.open_rappen %}<dt>Offen</dt><dd>CHF {{ chf(claim.open_rappen) }}</dd>{% endif %}
+                {% else %}
                 <dt>Bezahlt</dt><dd>{{ 'ja' if paid else ('kein Betrag' if order.due_rappen == 0 else 'offen') }}</dd>
+                {% endif %}
                 <dt>Übergeben</dt><dd>{{ order.handed_over_at.strftime('%d.%m.%Y') if order.handed_over_at else 'noch nicht' }}</dd>
             </dl>
+            {% endif %}
+            {% if history %}
+            <h2 class="flow__title">Änderungen an deiner Bestellung</h2>
+            {{ change_history(history, E, own=True) }}
             {% endif %}
             {% if rnd.status.value == 'OFFEN' and order.status.value == 'EINGEREICHT' %}
             <div class="disclosure-group">

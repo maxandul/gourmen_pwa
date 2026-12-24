@@ -993,10 +993,12 @@ def merch_round_detail(round_id):
     step = S.step(rnd)
     orders = sorted(S.active_orders(rnd), key=lambda o: o.member.display_spirit_rufname.lower())
     orders_all = sorted(rnd.orders, key=lambda o: (not o.is_active, o.member.display_spirit_rufname.lower()))
+    from backend.services.merch_exceptions import MerchExceptionService as E
     paid = {o.id: S.is_paid(o) for o in orders}
     return render_template(
         'admin/merch/round_detail.html', rnd=rnd, step=step, step_label=S.step_label(rnd), round_steps=ROUND_STEPS,
-        orders=orders, orders_all=orders_all, paid=paid,
+        orders=orders, orders_all=orders_all, paid=paid, E=E, tools=E.tools(rnd), exceptions=E.round_summary(rnd),
+        open_exceptions=E.round_open_count(rnd), flags={o.id: E.flags(o) for o in orders},
         paid_count=sum(1 for o in orders if paid[o.id]), handed=sum(1 for o in orders if o.handed_over_at),
         totals=S.totals(rnd), split=S.split(rnd), collect=S.collect_list(rnd),
         missing=S.members_without_order(rnd) if step == 2 else [], member_count=S.active_member_count(),
@@ -1071,7 +1073,7 @@ def merch_round_prices(round_id):
             errors, form_error, status = exc.field_errors, str(exc), 400
     goods = 0
     if preview is not None:
-        goods = sum(i.quantity * preview.prices[i.round_item_id] for o in S.active_orders(rnd) for i in o.items)
+        goods = sum(i.quantity * preview.prices.get(i.round_item_id, 0) for o in S.active_orders(rnd) for i in o.items)
     return render_template('admin/merch/round_prices.html', rnd=rnd, items=items, values=values, errors=errors,
                            form_error=form_error, preview=preview, goods=goods), status
 
@@ -1085,9 +1087,12 @@ def merch_round_receipt(round_id):
     from backend.models.accounting import Account
     from backend.services.accounting import AccountingError, AccountingService
     from backend.services.drive_storage import DriveError, DriveValidationError
-    from backend.services.merch_rounds import MerchRoundService as S
+    from backend.services.merch_rounds import MerchRoundError, MerchRoundService as S
     rnd = _merch_round_or_404(round_id)
     target = url_for('admin.merch_round_detail', round_id=rnd.id) + '#beleg'
+    if not S.can_attach_receipt(rnd):  # vor dem Upload: sonst laege der Beleg schon in Drive
+        flash('Belege gehören zu einer Runde ab «Beim Lieferanten bestellt» bis zum Abschluss.', 'error')
+        return redirect(target)
     file = request.files.get('file')
     if file is None or not (file.filename or '').strip():
         flash('Bitte eine Datei wählen.', 'error')
@@ -1101,7 +1106,7 @@ def merch_round_receipt(round_id):
             comment=f'Merch {rnd.title}'[:200], display_name=f'Merch {rnd.title}'[:120])
         S.attach_receipt(current_user, rnd.id, receipt)
         flash('Beleg hochgeladen. Er liegt in der Buchhaltung.', 'success')
-    except (AccountingError, DriveValidationError) as exc:
+    except (AccountingError, DriveValidationError, MerchRoundError) as exc:
         flash(str(exc), 'error')
     except DriveError:
         current_app.logger.error('Merch-Beleg-Upload fehlgeschlagen', exc_info=True)
@@ -1121,6 +1126,140 @@ def merch_round_handover(round_id, order_id):
     except MerchRoundError as exc:
         flash(str(exc), 'error')
     return redirect(url_for('admin.merch_round_detail', round_id=rnd.id))
+
+
+def _merch_round_order_or_404(rnd, order_id):
+    from backend.models.merch_round import MerchRoundOrder
+    order = MerchRoundOrder.query.filter_by(id=order_id, round_id=rnd.id).first()
+    if order is None or not order.is_active:
+        abort(404)
+    return order
+
+
+def _render_merch_order(rnd, order, *, preview=None, preview_kind=None, data=None, errors=None,
+                        form_error=None, status=200):
+    from backend.services.merch_exceptions import REASONS, MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundService as S
+    return render_template(
+        'admin/merch/round_order.html', rnd=rnd, order=order, step=S.step(rnd), step_label=S.step_label(rnd),
+        tools=E.tools(rnd), claim=S.claim_for(order), paid=E.paid(order), refund=E.refund_due(order),
+        offer=E.open_offer(order), history=E.history(order), reasons=REASONS, E=E,
+        items=[i for i in order.items if i.quantity], choices=E.replacement_choices(order),
+        preview=preview, preview_kind=preview_kind, data=data or {}, values=request.form if request.method == 'POST' else {},
+        errors=errors or {}, form_error=form_error), status
+
+
+@bp.route('/merch/rounds/<int:round_id>/orders/<int:order_id>')
+@login_required
+@merch_manager_required
+def merch_round_order(round_id, order_id):
+    """Bestellung korrigieren (UX-6b): Positionen, Zahlungsstand, Werkzeuge, Verlauf."""
+    rnd = _merch_round_or_404(round_id)
+    return _render_merch_order(rnd, _merch_round_order_or_404(rnd, order_id))
+
+
+@bp.route('/merch/rounds/<int:round_id>/orders/<int:order_id>/<any(cancel, offer):tool>', methods=['POST'])
+@login_required
+@merch_manager_required
+def merch_round_order_tool(round_id, order_id, tool):
+    """Storno oder Ersatzangebot: zuerst Vorschau Vorher/Nachher, erst «confirm» speichert."""
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundError
+    rnd = _merch_round_or_404(round_id)
+    order = _merch_round_order_or_404(rnd, order_id)
+    target = url_for('admin.merch_round_order', round_id=rnd.id, order_id=order.id)
+    if request.form.get('edit'):
+        return _render_merch_order(rnd, order)
+    try:
+        if request.form.get('confirm'):
+            if tool == 'cancel':
+                E.cancel_item(current_user, rnd.id, order.id, request.form)
+                flash('Storniert. Beträge und Offener Posten sind nachgeführt.', 'success')
+            else:
+                E.offer_replacement(current_user, rnd.id, order.id, request.form)
+                flash('Angebot gesendet. Es wirkt, sobald das Mitglied zustimmt.', 'success')
+            return redirect(target)
+        if tool == 'cancel':
+            preview, data = E.preview_cancel(order, request.form)
+        else:
+            preview, data = E.preview_offer(order, request.form)
+    except MerchRoundError as exc:
+        return _render_merch_order(rnd, order, errors=exc.field_errors, form_error=str(exc), status=400)
+    return _render_merch_order(rnd, order, preview=preview, preview_kind=tool, data=data)
+
+
+@bp.route('/merch/rounds/<int:round_id>/orders/<int:order_id>/withdraw', methods=['POST'])
+@login_required
+@merch_manager_required
+def merch_round_order_withdraw(round_id, order_id):
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundError
+    rnd = _merch_round_or_404(round_id)
+    order = _merch_round_order_or_404(rnd, order_id)
+    try:
+        done = E.withdraw_offer(current_user, rnd.id, order.id)
+        flash('Angebot zurückgezogen.' if done else 'Kein offenes Angebot.', 'success' if done else 'info')
+    except MerchRoundError as exc:
+        flash(str(exc), 'error')
+    return redirect(url_for('admin.merch_round_order', round_id=rnd.id, order_id=order.id))
+
+
+@bp.route('/merch/rounds/<int:round_id>/orders/<int:order_id>/missing', methods=['POST'])
+@login_required
+@merch_manager_required
+def merch_round_order_missing(round_id, order_id):
+    """Fehlende Menge je Position (Teillieferung) oder Nachlieferung (Menge 0). Kein Geld."""
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundError
+    rnd = _merch_round_or_404(round_id)
+    order = _merch_round_order_or_404(rnd, order_id)
+    try:
+        change = E.set_missing(current_user, rnd.id, order.id, request.form.get('item_id', type=int) or 0,
+                               request.form.get('missing'))
+        if change is None:
+            flash('Unverändert.', 'info')
+        else:
+            flash('Nachlieferung vermerkt.' if change.kind.value == 'NACHLIEFERUNG' else 'Fehlende Menge vermerkt.', 'success')
+    except MerchRoundError as exc:
+        flash(str(exc), 'error')
+    back = request.form.get('back')
+    if back == 'round':
+        return redirect(url_for('admin.merch_round_detail', round_id=rnd.id))
+    return redirect(url_for('admin.merch_round_order', round_id=rnd.id, order_id=order.id))
+
+
+@bp.route('/merch/rounds/<int:round_id>/outage', methods=['GET', 'POST'])
+@login_required
+@merch_manager_required
+def merch_round_outage(round_id):
+    """Ausfuehrung faellt aus: waehlen, Grund, Vorschau je Person, fuer alle stornieren."""
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundError, MerchRoundService as S
+    rnd = _merch_round_or_404(round_id)
+    if not E.tools(rnd)['outage']:
+        flash('«Ausführung fällt aus» geht ab der Lieferantenbestellung bis zur Verteilung.', 'info')
+        return redirect(url_for('admin.merch_round_detail', round_id=rnd.id))
+    collect = S.collect_list(rnd)
+    values = request.form if request.method == 'POST' else {}
+    errors, form_error, rows, chosen, status = {}, None, None, None, 200
+    if request.method == 'POST' and not request.form.get('edit'):
+        chosen = next((ri for ri, _q in collect if str(ri.id) == request.form.get('round_item_id')), None)
+        reason = (request.form.get('reason') or '').strip()
+        try:
+            if chosen is None:
+                raise MerchRoundError('Ausführung wählen.', {'round_item_id': 'Ausführung wählen.'})
+            if request.form.get('confirm'):
+                changes = E.outage(current_user, rnd.id, chosen.id, reason)
+                flash(f'{chosen.label} für {len(changes)} {"Bestellung" if len(changes) == 1 else "Bestellungen"} storniert.', 'success')
+                return redirect(url_for('admin.merch_round_detail', round_id=rnd.id))
+            if len(reason) < 3:
+                raise MerchRoundError('Grund eingeben (die Mitglieder sehen ihn).', {'reason': 'Grund eingeben.'})
+            rows = E.preview_outage(rnd, chosen.id)
+        except MerchRoundError as exc:
+            errors, form_error, rows, status = exc.field_errors, str(exc), None, 400
+    return render_template('admin/merch/round_outage.html', rnd=rnd, step=S.step(rnd), step_label=S.step_label(rnd),
+                           collect=collect, values=values, errors=errors, form_error=form_error, rows=rows,
+                           chosen=chosen), status
 
 
 @bp.route('/merch/rounds/<int:round_id>/collect.csv')

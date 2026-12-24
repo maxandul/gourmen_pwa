@@ -98,6 +98,9 @@ def index():
     merch_orders = MerchRoundService.member_orders(current_user)
     merch_last_order = merch_orders[0] if merch_orders else None
     merch_last_status = MerchRoundService.member_status_text(merch_last_order) if merch_last_order else None
+    # UX-6b: offenes Ersatzangebot steht unter «Zu erledigen» (L9)
+    from backend.services.merch_exceptions import MerchExceptionService
+    merch_offers = MerchExceptionService.offers_for_member(current_user)
 
     # Zu-/Absage fuer ein heutiges Event steht schon im Hero.
     rsvp_prompt_event = RetroCleanupService.get_upcoming_rsvp_prompt_event(current_user.id)
@@ -120,6 +123,7 @@ def index():
         merch_last_order=merch_last_order,
         merch_last_status=merch_last_status,
         merch_hero=merch_hero,
+        merch_offers=merch_offers,
         open_claims=open_claims,
         open_claims_total_rappen=sum(c.open_rappen for c in open_claims),
         open_claims_recipient=_claims_recipient(open_claims) if open_claims else None,

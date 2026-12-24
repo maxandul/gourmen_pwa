@@ -40,7 +40,8 @@
 {%- endmacro %}
 
 {# Positionen als Tabelle: rows = Liste (Ausfuehrung, Menge, Preis in Rappen, Hinweis) #}
-{% macro positions(rows, caption) -%}
+{# struck: gestrichene Positionen (UX-6b) als Liste (Ausfuehrung, Menge, Preis, Grund), durchgestrichen #}
+{% macro positions(rows, caption, struck=[]) -%}
 <div class="data-table-scroll-outer data-table-scroll-outer--bleed">
     <div class="data-table-wrap data-table-scroll-inner" tabindex="0" role="region" aria-label="{{ caption }}">
         <table class="data-table">
@@ -52,6 +53,13 @@
                     <td>{{ ri.article_name }}<span class="data-table__sub">{{ ri.variant_label }}{% if note %} · {{ note }}{% endif %}</span></td>
                     <td>{{ qty }}</td>
                     <td>{{ chf(price) }}</td>
+                </tr>
+                {%- endfor %}
+                {%- for ri, qty, price, note in struck %}
+                <tr>
+                    <td><del>{{ ri.article_name }}</del><span class="data-table__sub">{{ ri.variant_label }} · {{ note }}</span></td>
+                    <td><del>{{ qty }}</del></td>
+                    <td><del>{{ chf(price) }}</del></td>
                 </tr>
                 {%- endfor %}
             </tbody>
@@ -86,4 +94,49 @@
 {%- elif order.due_rappen == 0 %}Kein Betrag
 {%- elif paid %}CHF {{ chf(order.due_rappen) }} · bezahlt
 {%- else %}CHF {{ chf(order.due_rappen) }} offen{% endif -%}
+{%- endmacro %}
+
+{# Vorher/Nachher einer Bestellung mit Folge fuers Geld (UX-6b, Musterseite 34/35).
+   p = ChangePreview aus MerchExceptionService. #}
+{% macro change_compare(p, label='Vorher und Nachher', own=False) -%}
+<div class="data-table-scroll-outer data-table-scroll-outer--bleed">
+    <div class="data-table-wrap data-table-scroll-inner data-table-wrap--scroll" tabindex="0" role="region" aria-label="{{ label }}">
+        <table class="data-table data-table--compare">
+            <caption class="sr-only">{{ label }}</caption>
+            <thead><tr><th scope="col">Betrag</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead>
+            <tbody>
+                <tr><td>Warenwert{{ '' if p.priced else ' (vorläufig)' }}</td><td>{{ chf(p.before.goods) }}</td><td>{{ chf(p.after.goods) }}</td></tr>
+                <tr><td>Zuschuss Verein</td><td>{{ chf(p.before.subsidy) }}</td><td>{{ chf(p.after.subsidy) }}</td></tr>
+                <tr{% if not p.priced %} class="data-table__total-row"{% endif %}><td>{{ 'Dein Anteil' if own else 'Eigenanteil (Soll)' }}</td><td>{{ chf(p.before.due) }}</td><td>{{ chf(p.after.due) }}</td></tr>
+                {% if p.priced %}
+                <tr><td>Bezahlt</td><td>{{ chf(p.paid) }}</td><td>{{ chf(p.paid) }}</td></tr>
+                {% if p.refund_after %}
+                <tr class="data-table__total-row"><td>{{ 'Bekommst du zurück' if own else 'Zurückzuzahlen' }}</td><td>{{ chf([p.paid - p.before.due, 0]|max) }}</td><td>{{ chf(p.refund_after) }}</td></tr>
+                {% else %}
+                <tr class="data-table__total-row"><td>Offen</td><td>{{ chf([p.before.due - p.paid, 0]|max) }}</td><td>{{ chf(p.open_after) }}</td></tr>
+                {% endif %}
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{%- endmacro %}
+
+{# Verlauf der Aenderungen einer Bestellung (UX-6b). own: Sicht des Mitglieds. #}
+{% macro change_history(history, E, own=False) -%}
+<ul class="note-list">
+    {% for c in history %}
+    <li class="note-list__item">
+        <div class="note-list__head">
+            <span class="note-list__kind">{{ E.kind_text(c) }}{% if E.state_text(c) %} · {{ E.state_text(c) }}{% endif %}</span>
+            <span class="note-list__status{{ ' note-list__status--open' if c.is_open_offer else '' }}">{{ c.created_at.strftime('%d.%m.%Y') }}</span>
+        </div>
+        <p class="note-list__text">{{ E.change_text(c) }}{% if c.reason %}. «{{ c.reason }}»{% endif %}{% if c.message %} «{{ c.message }}»{% endif %}</p>
+        <p class="note-list__meta">
+            {%- if c.changes_money %}{{ 'Dein Anteil' if own else 'Eigenanteil' }} CHF {{ chf(c.due_before_rappen) }} → {{ chf(c.due_after_rappen) }}{% if c.is_open_offer %} (falls angenommen){% endif %}{% else %}Betrag unverändert{% endif -%}
+            {%- if not own and c.created_by %} · {{ c.created_by.display_spirit_rufname }}{% endif -%}
+        </p>
+    </li>
+    {% endfor %}
+</ul>
 {%- endmacro %}

@@ -391,21 +391,38 @@ def _render_merch_round(rnd, mode, *, selection=None, field_errors=None, form_er
     order = S.order_of(rnd, current_user)
     selection = S.current_selection(order) if selection is None else selection
     preview = S.selection_amounts(rnd, selection) if selection else amounts_for(0, rnd.subsidy_rappen)
-    own_rows, order_amounts, paid = [], None, False
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    own_rows, struck_rows, order_amounts, paid = [], [], None, False
+    offer = offer_preview = claim = None
     if order is not None and order.is_active:
         for item in order.items:
+            if not item.quantity:
+                continue
             ri = item.round_item
-            note = None
+            notes = []
             if item.final_price_rappen is not None and item.final_price_rappen != item.submitted_price_rappen:
-                note = f'CHF {item.final_price_rappen / 100:.2f} statt {item.submitted_price_rappen / 100:.2f}'
-            own_rows.append((ri, item.quantity, item.total_rappen, note))
+                notes.append(f'CHF {item.final_price_rappen / 100:.2f} statt {item.submitted_price_rappen / 100:.2f}')
+            if item.missing_quantity:
+                notes.append(f'{item.missing_quantity} fehlt noch' if item.missing_quantity == 1
+                             else f'{item.missing_quantity} fehlen noch')
+            own_rows.append((ri, item.quantity, item.total_rappen, ' · '.join(notes) or None))
+        # gestrichene Positionen (UX-6b): Menge aus dem Verlauf, Grund als Text
+        for item, why in E.cancelled_rows(order):
+            qty = sum(c.quantity for c in order.changes if c.round_item_id == item.round_item_id
+                      and c.kind.value in ('STORNO', 'AUSFALL', 'ERSATZ') and c.state.value in ('ERLEDIGT', 'ANGENOMMEN'))
+            struck_rows.append((item.round_item, qty, qty * item.price_rappen, why))
         order_amounts = {'goods': order.goods_rappen, 'subsidy': order.subsidy_rappen, 'due': order.due_rappen}
         paid = S.is_paid(order)
+        claim = S.claim_for(order)
+        offer = E.open_offer(order)
+        offer_preview = E.offer_preview(offer) if offer else None
     check_rows = [(ri, qty, qty * ri.provisional_price_rappen, None) for ri, qty in S.selection_rows(rnd, selection)] if mode == 'check' else []
     return render_template('member/merch/round.html', rnd=rnd, mode=mode, order=order, selection=selection,
                            groups=S.items_by_article(rnd), preview_amounts=preview, check_rows=check_rows,
                            own_rows=own_rows, order_amounts=_Amounts(order_amounts) if order_amounts else None,
                            paid=paid, member_steps=MEMBER_STEPS, member_step=S.member_step(order),
+                           struck_rows=struck_rows, claim=claim, offer=offer, offer_preview=offer_preview, E=E,
+                           history=E.history(order) if order is not None and order.is_active else [],
                            field_errors=field_errors or {}, form_error=form_error), status
 
 
@@ -462,6 +479,27 @@ def merch_round_submit(round_id):
         return redirect(url_for('member.merch_round', round_id=rnd.id))
     flash({'created': 'Bestellung eingereicht.', 'changed': 'Änderung eingereicht.',
            'unchanged': 'Bestellung unverändert.'}[outcome], 'success')
+    return redirect(url_for('member.merch_round', round_id=rnd.id))
+
+
+@bp.route('/merch/rounds/<int:round_id>/offers/<int:change_id>/<any(accept, decline):answer>', methods=['POST'])
+@login_required
+def merch_round_offer(round_id, change_id, answer):
+    """Ersatzangebot annehmen (wirkt sofort, L3) oder ablehnen. Nur das Mitglied der Bestellung."""
+    from backend.services.merch_exceptions import MerchExceptionService as E
+    from backend.services.merch_rounds import MerchRoundError
+    rnd = _merch_round_or_404(round_id)
+    try:
+        if answer == 'accept':
+            E.accept_offer(current_user, rnd.id, change_id)
+            flash('Ersatz angenommen. Deine Bestellung und dein Betrag sind nachgeführt.', 'success')
+        else:
+            E.decline_offer(current_user, rnd.id, change_id)
+            flash('Ersatz abgelehnt. Die Merch-Verwaltung meldet sich.', 'success')
+    except MerchRoundError as exc:
+        if str(exc) == 'Angebot nicht gefunden.':
+            abort(404)
+        flash(str(exc), 'error')
     return redirect(url_for('member.merch_round', round_id=rnd.id))
 
 

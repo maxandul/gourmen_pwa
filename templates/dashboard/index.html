@@ -80,8 +80,12 @@
         <section class="dashboard-intent" aria-labelledby="dashboard-todo-heading">
             <h2 id="dashboard-todo-heading" class="dashboard-intent__heading">Zu erledigen</h2>
             {% set cleanup_pending = retro_cleanup_progress.pending %}
-            {% if open_claims or rsvp_prompt_event or restaurant_due_event or cleanup_pending > 0 or rating_prompt_event %}
+            {% if merch_offers or open_claims or rsvp_prompt_event or restaurant_due_event or cleanup_pending > 0 or rating_prompt_event %}
             <ul class="item-list">
+                {% for offer in merch_offers %}
+                {{ todo_row(url_for('member.merch_round', round_id=offer.order.round_id) ~ '#ersatz', 'shirt', 'Merch: Ersatz bestätigen',
+                    offer.order.round.title ~ ' · ' ~ offer.item_label, 'Antwort offen') }}
+                {% endfor %}
                 {% if open_claims %}
                 {{ todo_row('#offene-posten', 'hand-coins', 'Offener Betrag',
                     open_claims_recipient ~ ' · ' ~ ('1 Posten' if open_claims|length == 1 else open_claims|length ~ ' Posten'),
