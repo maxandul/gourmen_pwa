@@ -31,7 +31,7 @@ class ClaimPaymentEvidence:
                     row.transaction.direction != BookingDirection.OUT or booking.direction != BookingDirection.OUT or
                     booking.account.code != '6710' or booking.amount_rappen != row.amount_rappen or
                     row.member_id != claim.member_id or booking.member_id != claim.member_id or
-                    booking.event_id != claim.event_id or link.correction.event_id != claim.event_id or
+                    booking.event_id != claim.event_id or not link.matches_claim(claim) or
                     booking.payment_ref != row.transaction.line_key or booking.booking_date != row.transaction.booked_date):
                 raise AccountingValidationError('Rueckflussnachweis passt nicht zur Forderung. Zuerst klaeren.')
         if claim.net_paid_rappen < 0:

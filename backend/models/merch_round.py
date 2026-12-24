@@ -29,6 +29,23 @@ class MerchRoundOrderStatus(Enum):
     VERRECHNET = 'VERRECHNET'
 
 
+class MerchOrderChangeKind(Enum):
+    """Lieferausnahme an einer Rundenbestellung (UX-6b)."""
+    STORNO = 'STORNO'
+    ERSATZ = 'ERSATZ'
+    FEHLT = 'FEHLT'
+    NACHLIEFERUNG = 'NACHLIEFERUNG'
+    AUSFALL = 'AUSFALL'
+
+
+class MerchOrderChangeState(Enum):
+    ERLEDIGT = 'ERLEDIGT'
+    ANGEBOTEN = 'ANGEBOTEN'
+    ANGENOMMEN = 'ANGENOMMEN'
+    ABGELEHNT = 'ABGELEHNT'
+    ZURUECKGEZOGEN = 'ZURUECKGEZOGEN'
+
+
 class MerchRound(db.Model):
     __tablename__ = 'merch_rounds'
 
@@ -117,6 +134,7 @@ class MerchRoundOrder(db.Model):
     handed_over_by = db.relationship('Member', foreign_keys=[handed_over_by_id])
     items = db.relationship('MerchRoundOrderItem', backref='order', cascade='all, delete-orphan',
                             order_by='MerchRoundOrderItem.id')
+    changes = db.relationship('MerchRoundOrderChange', backref='order', order_by='MerchRoundOrderChange.id')
 
     @property
     def is_active(self):
@@ -137,6 +155,7 @@ class MerchRoundOrderItem(db.Model):
     quantity = db.Column(db.Integer, nullable=False)
     submitted_price_rappen = db.Column(db.Integer, nullable=False)
     final_price_rappen = db.Column(db.Integer)
+    missing_quantity = db.Column(db.Integer, nullable=False, default=0, server_default='0')
 
     round_item = db.relationship('MerchRoundItem')
 
@@ -147,3 +166,47 @@ class MerchRoundOrderItem(db.Model):
     @property
     def total_rappen(self):
         return self.quantity * self.price_rappen
+
+
+class MerchRoundOrderChange(db.Model):
+    """Verlauf einer Rundenbestellung nach Rundenschluss (UX-6b): Storno, Ersatz, Fehlt,
+    Nachlieferung, Ausfall. Ein Ersatz ist zuerst angeboten und wird vom Mitglied
+    angenommen oder abgelehnt. Betraege vorher/nachher als Kopie (nachvollziehbar,
+    auch wenn sich spaeter etwas aendert)."""
+    __tablename__ = 'merch_round_order_changes'
+
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey('merch_round_orders.id', ondelete='RESTRICT'), nullable=False, index=True)
+    kind = db.Column(db.Enum(MerchOrderChangeKind, name='merchorderchangekind'), nullable=False)
+    state = db.Column(db.Enum(MerchOrderChangeState, name='merchorderchangestate'), nullable=False, index=True)
+    reason_kind = db.Column(db.String(30))
+    reason = db.Column(db.String(500))
+    message = db.Column(db.String(500))
+    round_item_id = db.Column(db.Integer, db.ForeignKey('merch_round_items.id', ondelete='RESTRICT'), nullable=False)
+    item_label = db.Column(db.String(300), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False)
+    replacement_variant_id = db.Column(db.Integer, db.ForeignKey('merch_variants.id', ondelete='RESTRICT'))
+    replacement_label = db.Column(db.String(300))
+    replacement_price_rappen = db.Column(db.Integer)
+    goods_before_rappen = db.Column(db.Integer, nullable=False)
+    goods_after_rappen = db.Column(db.Integer, nullable=False)
+    due_before_rappen = db.Column(db.Integer, nullable=False)
+    due_after_rappen = db.Column(db.Integer, nullable=False)
+    paid_rappen = db.Column(db.Integer, nullable=False, default=0)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('members.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    decided_by_id = db.Column(db.Integer, db.ForeignKey('members.id', ondelete='SET NULL'), nullable=True)
+    decided_at = db.Column(db.DateTime)
+
+    round_item = db.relationship('MerchRoundItem')
+    replacement_variant = db.relationship('MerchVariant')
+    created_by = db.relationship('Member', foreign_keys=[created_by_id])
+    decided_by = db.relationship('Member', foreign_keys=[decided_by_id])
+
+    @property
+    def is_open_offer(self):
+        return self.kind == MerchOrderChangeKind.ERSATZ and self.state == MerchOrderChangeState.ANGEBOTEN
+
+    @property
+    def changes_money(self):
+        return self.due_before_rappen != self.due_after_rappen

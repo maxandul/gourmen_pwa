@@ -20,8 +20,8 @@ from backend.models.member_area_grant import MemberAreaGrant
 from backend.models.merch_article import MerchArticle
 from backend.models.merch_order import MerchOrder, OrderStatus
 from backend.models.merch_order_item import MerchOrderItem
-from backend.models.merch_round import (MerchRound, MerchRoundItem, MerchRoundOrder, MerchRoundOrderItem,
-                                        MerchRoundStatus)
+from backend.models.merch_round import (MerchOrderChangeKind, MerchOrderChangeState, MerchRound, MerchRoundItem,
+                                        MerchRoundOrder, MerchRoundOrderChange, MerchRoundOrderItem, MerchRoundStatus)
 from backend.models.merch_variant import MerchVariant
 from tests.conftest import auth_id
 
@@ -83,9 +83,18 @@ def data(app):
         db.session.flush()
         db.session.add(MerchRoundOrderItem(order_id=ro.id, round_item_id=ri.id, quantity=1,
                                            submitted_price_rappen=3000))
+        # UX-6b: ein offenes Ersatzangebot an den Besitzer
+        offer = MerchRoundOrderChange(order_id=ro.id, kind=MerchOrderChangeKind.ERSATZ,
+                                      state=MerchOrderChangeState.ANGEBOTEN, round_item_id=ri.id,
+                                      item_label='Synthetic Shirt Navy · M', quantity=1, replacement_variant_id=variant.id,
+                                      replacement_label='Synthetic Shirt Navy · M', replacement_price_rappen=3000,
+                                      goods_before_rappen=3000, goods_after_rappen=3000, due_before_rappen=2000,
+                                      due_after_rappen=2000, paid_rappen=0)
+        db.session.add(offer)
         db.session.commit()
         ids = {key: m.id for key, m in people.items()}
-        ids.update(article=article.id, variant=variant.id, order=order.id, round=rnd.id, round_order=ro.id)
+        ids.update(article=article.id, variant=variant.id, order=order.id, round=rnd.id, round_order=ro.id,
+                   offer=offer.id)
         return ids
 
 
@@ -129,6 +138,9 @@ def get_urls(ids):
         'admin_round_edit': f'/admin/merch/rounds/{r}/edit',
         'admin_round_prices': f'/admin/merch/rounds/{r}/prices',
         'admin_round_csv': f'/admin/merch/rounds/{r}/collect.csv',
+        # neu mit UX-6b
+        'admin_round_order': f'/admin/merch/rounds/{r}/orders/{ids["round_order"]}',
+        'admin_round_outage': f'/admin/merch/rounds/{r}/outage',
     }
 
 
@@ -153,6 +165,14 @@ def post_urls(ids):
         'admin_round_prices': f'/admin/merch/rounds/{r}/prices',
         'admin_round_receipt': f'/admin/merch/rounds/{r}/receipt',
         'admin_round_handover': f'/admin/merch/rounds/{r}/handover/{ro}',
+        # neu mit UX-6b
+        'round_offer_accept': f'/member/merch/rounds/{r}/offers/{ids["offer"]}/accept',
+        'round_offer_decline': f'/member/merch/rounds/{r}/offers/{ids["offer"]}/decline',
+        'admin_round_order_cancel': f'/admin/merch/rounds/{r}/orders/{ro}/cancel',
+        'admin_round_order_offer': f'/admin/merch/rounds/{r}/orders/{ro}/offer',
+        'admin_round_order_withdraw': f'/admin/merch/rounds/{r}/orders/{ro}/withdraw',
+        'admin_round_order_missing': f'/admin/merch/rounds/{r}/orders/{ro}/missing',
+        'admin_round_outage': f'/admin/merch/rounds/{r}/outage',
     }
 
 
@@ -283,6 +303,27 @@ AFTER_POST = {
 }
 AFTER_HUB = dict(BEFORE_HUB)
 
+# Stand nach UX-6a (master f0e4cc5) fuer UX-6b festgehalten: diese Adressen bleiben unveraendert.
+UX6A_GET = dict(AFTER_GET)
+UX6A_POST = dict(AFTER_POST)
+
+# Neu mit UX-6b: Verwaltung wie die Runde (merch_manage); Ersatz annehmen/ablehnen nur das
+# Mitglied der Bestellung (andere: 404).
+AFTER_GET.update({
+    'admin_round_order': _MANAGE,
+    'admin_round_outage': _manage_redirect('/admin/merch/rounds/{round}'),
+})
+AFTER_POST.update({
+    'round_offer_accept': {'owner'},
+    'round_offer_decline': {'owner'},
+    'admin_round_order_cancel': _P_MANAGE,
+    'admin_round_order_offer': _P_MANAGE,
+    'admin_round_order_withdraw': _P_MANAGE,
+    'admin_round_order_missing': _P_MANAGE,
+    'admin_round_outage': _P_MANAGE,
+})
+OWNER_ONLY_POST = {'round_offer_accept', 'round_offer_decline'}
+
 
 def test_get_matrix_matches_after(app, data):
     assert get_matrix(app, data) == AFTER_GET
@@ -312,6 +353,11 @@ def test_same_roles_have_access_as_before():
     assert AFTER_HUB == BEFORE_HUB
 
 
+def test_ux6a_addresses_unchanged_by_ux6b():
+    assert {k: AFTER_GET[k] for k in UX6A_GET} == UX6A_GET
+    assert {k: AFTER_POST[k] for k in UX6A_POST} == UX6A_POST
+
+
 def test_new_round_pages_follow_existing_guards():
     """Neue Adressen: Mitgliederseiten wie der Shop, Verwaltung wie /admin/merch."""
     shop = {r for r in ROLES if has_access(BEFORE_GET['shop'][r])}
@@ -322,5 +368,8 @@ def test_new_round_pages_follow_existing_guards():
         assert {r for r in ROLES if has_access(result[r])} == (shop if key == 'round' else manage), key
     for key, allowed in AFTER_POST.items():
         if key in BEFORE_POST:
+            continue
+        if key in OWNER_ONLY_POST:
+            assert allowed == BEFORE_POST['order_edit'], key
             continue
         assert allowed == (BEFORE_POST['order_create'] if key.startswith('round_') else BEFORE_POST['admin_article_edit']), key

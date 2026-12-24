@@ -54,7 +54,10 @@
                 {%- elif step == 4 %}Erfasse die effektiven Preise aus der Rechnung. Erst dann stehen die Beträge der Mitglieder fest.
                 {%- elif step == 5 %}Lade die Rechnung des Lieferanten hoch. Sie landet als Beleg in der Buchhaltung.
                 {%- elif step == 6 %}Prüfe, ob alles geliefert wurde.
-                {%- elif step == 7 %}{{ handed }} von {{ orders|length }} übergeben, {{ paid_count }} von {{ orders|length }} bezahlt. Die Runde ist abgeschlossen, wenn alles bezahlt und übergeben ist.
+                {%- elif step == 7 %}{{ handed }} von {{ orders|length }} übergeben, {{ paid_count }} von {{ orders|length }} bezahlt
+                    {%- if exceptions.offers %}, {{ exceptions.offers }} {{ 'Ersatz wartet' if exceptions.offers == 1 else 'Ersatzangebote warten' }} auf Zustimmung{% endif %}
+                    {%- if exceptions.missing %}, {{ exceptions.missing }} Artikel {{ 'fehlt' if exceptions.missing == 1 else 'fehlen' }}{% endif %}
+                    {%- if exceptions.refund %}, CHF {{ chf(exceptions.refund) }} Rückzahlung offen{% endif %}. Die Runde ist abgeschlossen, wenn alles {{ 'erledigt' if open_exceptions else 'bezahlt und übergeben' }} ist.
                 {%- else %}Alles bezahlt und übergeben.{% endif -%}
             </p>
         </section>
@@ -66,6 +69,7 @@
             <div class="metric-tile"><dt class="metric-tile__label">Warenwert</dt><dd class="metric-tile__value">{{ chf(totals.goods) }}{% if step <= 4 %} <span class="metric-tile__unit">vorläufig</span>{% endif %}</dd></div>
             <div class="metric-tile"><dt class="metric-tile__label">Zuschuss</dt><dd class="metric-tile__value">{{ chf(totals.subsidy) }}</dd></div>
             <div class="metric-tile"><dt class="metric-tile__label">Eigenanteile</dt><dd class="metric-tile__value">{{ chf(totals.due) }}{% if step <= 4 %} <span class="metric-tile__unit">vorläufig</span>{% endif %}</dd></div>
+            {% if step >= 3 and open_exceptions %}<div class="metric-tile"><dt class="metric-tile__label">Ausnahmen offen</dt><dd class="metric-tile__value">{{ open_exceptions }}</dd></div>{% endif %}
         </dl>
         {% endif %}
 
@@ -78,9 +82,10 @@
             <li class="person-list__item">
                 <div class="person-list__body">
                     <span class="person-list__name">{{ order.member.display_spirit_rufname }}</span>
-                    <span class="person-list__meta{{ ' person-list__meta--missing' if order.due_rappen and not paid[order.id] else '' }}">{{ pay_text(order, paid[order.id]) }}{% if order.handed_over_at %} · übergeben {{ order.handed_over_at.strftime('%d.%m.') }}{% endif %}</span>
+                    <span class="person-list__meta{{ ' person-list__meta--missing' if (order.due_rappen and not paid[order.id]) or flags[order.id] else '' }}">{{ pay_text(order, paid[order.id]) }}{% if order.handed_over_at %} · {{ 'teilweise übergeben' if E.missing_count(order) else 'übergeben' }} {{ order.handed_over_at.strftime('%d.%m.') }}{% endif %}{% for flag in flags[order.id] %} · {{ flag }}{% endfor %}</span>
+                    <span class="person-list__meta"><a href="{{ url_for('admin.merch_round_order', round_id=rnd.id, order_id=order.id) }}">{{ 'Bestellung korrigieren' if tools.change else 'Bestellung ansehen' }}<span class="sr-only">: {{ order.member.display_spirit_rufname }}</span></a></span>
                 </div>
-                {% if step == 7 %}
+                {% if step == 7 and order.item_count %}
                 <div class="person-list__control">
                     <form method="POST" action="{{ url_for('admin.merch_round_handover', round_id=rnd.id, order_id=order.id) }}" class="form" data-once>
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -103,9 +108,11 @@
                 <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}{{ order.member.display_spirit_rufname }}{% if not order.is_active %} (storniert){% endif %} <span class="disclosure__count">CHF {{ chf(order.due_rappen) }}</span></summary>
                 <div class="disclosure__content">
                     <dl class="summary-list">
-                        {% for item in order.items %}<dt>{{ item.round_item.label }}</dt><dd>{{ item.quantity }} × {{ chf(item.price_rappen) }}</dd>{% endfor %}
+                        {% for item in order.items %}<dt>{% if item.quantity %}{{ item.round_item.label }}{% else %}<del>{{ item.round_item.label }}</del>{% endif %}</dt><dd>{{ item.quantity }} × {{ chf(item.price_rappen) }}{% if item.missing_quantity %} · {{ item.missing_quantity }} fehlt{% endif %}</dd>{% endfor %}
                         <dt class="summary-list__total">{{ 'Storniert' if not order.is_active else 'Eingereicht' }}</dt><dd class="summary-list__total">{{ ((order.cancelled_at if not order.is_active else order.submitted_at) or order.created_at).strftime('%d.%m.%Y') }}</dd>
                     </dl>
+                    {% if order.is_active and flags.get(order.id) %}<p class="text-secondary">{{ flags[order.id]|join(' · ') }}</p>{% endif %}
+                    {% if order.is_active and step and step >= 3 %}<p><a href="{{ url_for('admin.merch_round_order', round_id=rnd.id, order_id=order.id) }}">{{ 'Bestellung korrigieren' if tools.change else 'Bestellung ansehen' }}</a></p>{% endif %}
                 </div>
             </details>
             {% endfor %}
@@ -212,7 +219,7 @@
 
             {# ---------------- Weitere Aktionen ---------------- #}
             {% set can_edit = step in (1, 2, 3, 4) %}
-            {% set more = [can_edit, step == 3, step in (2, 3), step == 1]|select|list|length %}
+            {% set more = [can_edit, step == 3, step in (2, 3), step == 1, tools.outage]|select|list|length %}
             {% if more %}
             <details class="disclosure">
                 <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">{{ more }}</span></summary>
@@ -234,6 +241,12 @@
                         <li class="more-actions__item">
                             <button type="button" class="btn btn--danger-text" data-dialog-open="merch-cancel">{{ lucide_icon('x') }}<span>Runde abbrechen</span></button>
                             <p class="more-actions__text">Alle {{ orders|length }} Bestellungen verfallen, niemand zahlt etwas. Ein Grund ist nötig; die Mitglieder sehen ihn.</p>
+                        </li>
+                        {% endif %}
+                        {% if tools.outage %}
+                        <li class="more-actions__item">
+                            <a href="{{ url_for('admin.merch_round_outage', round_id=rnd.id) }}" class="btn btn--outline">{{ lucide_icon('circle-x') }}<span>Ausführung fällt aus</span></a>
+                            <p class="more-actions__text">Eine Ausführung für alle Bestellungen stornieren, mit Vorschau je Person. Fällt die ganze Runde aus, für jede Ausführung.</p>
                         </li>
                         {% endif %}
                         {% if step == 1 %}

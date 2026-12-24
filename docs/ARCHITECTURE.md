@@ -83,7 +83,7 @@ Registrierung in `backend/app.py`:
 - **`Participation`** – Teilnahme an Event mit Rolle (sparsam/normal/allin), Schätzbetrag (für GGL), Punkten
 - **`Document`** – schlanker DB-Cache zu einer Drive-Datei (**Phase 09**): `drive_file_id`, `drive_parent_id`, optional `uploader_id`/`event_id`, `last_seen_at`, `created_at`. Metadaten (Name, MIME, Groesse) kommen von der Drive-API; Archiv ist ein Ordner (`DRIVE_ARCHIVE_FOLDER_ID`), kein DB-Status mehr. Spec: `docs/capabilities/drive.md`.
 - **`EventRating`** – Bewertung eines Events (Food/Drinks/Service)
-- **`MerchArticle/Variant`** – Sortiment (Artikel, Ausführung); **`MerchRound/RoundItem/RoundOrder/RoundOrderItem`** – Bestellrunden (UX-6a, Migration `u60120261220`; `MemberClaim.merch_round_order_id`, `Receipt.merch_round_id`); **`MerchOrder/OrderItem`** – frühere Bestellungen des alten Shops, nur lesen
+- **`MerchArticle/Variant`** – Sortiment (Artikel, Ausführung); **`MerchRound/RoundItem/RoundOrder/RoundOrderItem`** – Bestellrunden (UX-6a, Migration `u60120261220`; `MemberClaim.merch_round_order_id`, `Receipt.merch_round_id`); **`MerchRoundOrderChange`** – Lieferausnahmen je Bestellung (UX-6b, Migration `u60220261224`: Storno, Ersatz, Fehlt, Nachlieferung, Ausfall, mit Beträgen vorher/nachher; `MerchRoundOrderItem.missing_quantity`); **`MerchOrder/OrderItem`** – frühere Bestellungen des alten Shops, nur lesen
 - **`PushSubscription`** – Web-Push-Subscriptions pro Member+Gerät
 - **`AuditEvent`** – Audit-Log sensibler Aktionen
 - **`FiscalYear`/`Account`/`BudgetEntry`/`Booking`/`Receipt`/`RevisionComment`/`RevisionApproval`** – Buchhaltungsmodul (**Phase 04**): E/A-Rechnung mit Status-Lifecycle `open → in_review → closed`, Beträge in Rappen (Integer), Belege als Drive-Referenzen. Spec: `docs/capabilities/accounting.md`.
@@ -123,9 +123,8 @@ Aktuelle Services:
 | `BillBroStateService` | Erkennt Abschluss-/Anteils-/Forderungshistorie; gemeinsamer Route-Guard sperrt direkte Mutationen nach Abschluss (U2-17a). |
 | `BillBroShareService` | Exakte gewichtete Restverteilung, gespeicherte Einzelanteile und atomarer Erstabschluss mit Forderungen (U2-12). |
 | `MerchRoundService` | **UX-6a:** Bestellrunden – Schritte, Beträge (Eigenanteil = Warenwert − Zuschuss, Zuschuss höchstens Warenwert), Bestellen/Ändern/Stornieren, Preise festlegen mit Offenen Posten (idempotent, je Runde einmal), Beleg zuordnen, Übergabe, Abbruch, Sammelliste/CSV, Push beim Öffnen. Jede Verwaltungsaktion prüft `merch_manage`, sperrt die Runde und schreibt ein Audit-Ereignis. |
-| `merch_catalogue.catalogue_context` | Gebuendelter lesender Artikel-/Variantenkontext ohne ORM-Relationsmutation (U2-13). Seit UX-6a ohne Aufrufer (Aufräumen offen). |
+| `MerchExceptionService` | **UX-6b:** Lieferausnahmen je Bestellung – Position stornieren, Ersatz anbieten (wirkt mit Zustimmung des Mitglieds), fehlende Menge und Nachlieferung, Ausfall einer Ausführung für alle. Vorschau Vorher/Nachher, Sperre der Runde, Audit `MERCH_ROUND_ORDER_CHANGE`; der Offene Posten folgt dem neuen Eigenanteil, Zuviel wird Rückzahlungsbedarf (über `ClaimRefundService`). |
 | `MerchOrderStatusService` | Gemeinsame atomare Vorwaertswechsel mit Forderung und stabilem Lieferzeitpunkt, keine implizite Finanzkorrektur (U2-16a). |
-| `MerchOrderEditService` | Gebundene Positionspreise, unveraenderte Wiederholung, Versionsvergleich und atomare Mengenbearbeitung ohne Forderungskorrektur (U2-15). Seit UX-6a ohne Aufrufer: der alte Bestellweg ist abgeschaltet (Aufräumen offen). |
 | `MerchVariantService` | Normalisierte Auswahl, stabile IDs/Preise, Deaktivierung und gesicherte Bestellbezeichnungen bei Artikelpflege (U2-14). |
 | `MerchPriceService` | Exakte nichtnegative Katalogpreise vor Artikel-/Variantenmutation (U2-11). |
 | `MoneyService` | Beträge in Rappen rechnen, Rundung, Trinkgeld-Regeln |
@@ -438,6 +437,9 @@ ClaimRefundPayment (U2-17c1b1) verknuepft eine echte Ausgangszuordnung mit
 erhaltener MemberClaim und BillBroCorrection. Bruttoeingang bleibt im Claim;
 aktive Rueckfluesse werden separat summiert. Keine neue Bankbewegung durch
 das Modell. Finanzfreigabe und neuer Bankabgleich folgen in c1b2.
+Seit UX-6b (Migration `u60220261224`) hat eine Rückzahlung genau eine Quelle:
+`correction_id` (BillBro-Korrektur) oder `merch_change_id` (Merch-Ausnahme mit
+Geldfolge); `matches_claim()` prüft die Zugehörigkeit für Nachweis und Storno.
 
 U3-01/B02: `PrivateReminderService` verwaltet ausschliesslich eigene private
 Anzeige-Praeferenzen auf MemberClaim. Dashboard, Eventdetail und eigene Liste
