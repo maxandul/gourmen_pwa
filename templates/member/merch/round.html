@@ -82,7 +82,7 @@
             <section class="next-step" aria-label="Jetzt zu tun" id="ersatz">
                 <p class="next-step__label">Jetzt zu tun: Ersatz bestätigen</p>
                 <p class="next-step__text">{{ offer.item_label }} ist nicht lieferbar. Angebot: {{ offer.replacement_label }}, CHF {{ chf(offer.replacement_price_rappen) }}{% if offer.quantity > 1 %} je Stück{% endif %}.
-                    {%- if offer_preview %} Dein {{ 'Anteil' if offer_preview.priced else 'Anteil (vorläufig)' }} {{ 'steigt' if offer_preview.after.due > offer_preview.before.due else ('sinkt' if offer_preview.after.due < offer_preview.before.due else 'bleibt') }} von CHF {{ chf(offer_preview.before.due) }} auf {{ chf(offer_preview.after.due) }}
+                    {%- if offer_preview %} Dein {{ 'Anteil' if offer_preview.priced else 'Anteil (vorläufig)' }} {% if offer_preview.after.due == offer_preview.before.due %}bleibt CHF {{ chf(offer_preview.before.due) }}{% else %}{{ 'steigt' if offer_preview.after.due > offer_preview.before.due else 'sinkt' }} von CHF {{ chf(offer_preview.before.due) }} auf {{ chf(offer_preview.after.due) }}{% endif %}
                         {%- if offer_preview.priced and offer_preview.paid %}; bezahlt sind {{ chf(offer_preview.paid) }}{% if offer_preview.refund_after %}, du bekommst CHF {{ chf(offer_preview.refund_after) }} zurück{% elif offer_preview.open_after %}, du zahlst CHF {{ chf(offer_preview.open_after) }} nach{% endif %}{% endif %}.{% endif %}</p>
                 {% if offer.message %}<p class="next-step__text text-secondary">Nachricht der Merch-Verwaltung: «{{ offer.message }}»</p>{% endif %}
                 <div class="next-step__actions">
