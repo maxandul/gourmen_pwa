@@ -594,11 +594,13 @@ Neuer `EventType.ESSEN_BUCHHALTUNG`:
 
 ### 11.11 Budget-Vorschlag bei Jahreseröffnung
 
-Wenn ein neues Geschäftsjahr eröffnet wird, schlägt die App das Budget pro Konto vor:
+Der Schatzmeister eröffnet das kommende Jahr üblicherweise nach der GV im April, die dessen Budget beschliesst («Weitere Aktionen» im Tab Planen). Die App übernimmt dabei den Jahresbeitrag des Vorjahres und schlägt das Budget pro Konto vor:
 
 - **Mitgliederbeiträge**: Anzahl aktive Mitglieder × Jahresbeitrag (`membership_fee_rappen`).
-- **Übrige Konten**: Ist-Werte des Vorjahres (gerundet auf CHF 10).
-- Alle Vorschläge sind editierbar, bevor sie gespeichert werden (Budget-Tab).
+- **Übrige aktive Konten**: Budget des Vorjahres; nur Konten ohne Vorjahresbudget nehmen dessen Ist (gerundet auf CHF 10). Inaktive Konten bekommen kein Budget.
+- Alle Werte bleiben im offenen Jahr unter «Budget bearbeiten» änderbar (auch nach einem ausserordentlichen GV-Beschluss), ebenso der **Jahresbeitrag**. Eine Beitragsänderung ändert weder bereits angelegte Beitrags-Posten noch die Budgetzeile 3000.
+
+**Fehlt ein Jahr** (Stand 24.12.2026): Legt ein Beleg-Upload, ein Kontoauszug oder eine Rückzahlung ein noch nicht eröffnetes Jahr an (`get_or_create_fiscal_year`), erhält es dieselben Startwerte wie beim Eröffnen (Budgetzeilen ohne `created_by`). Ein bestehendes Jahr wird dabei nie ergänzt oder überschrieben; das Vorjahr wird nur gelesen, auch wenn es in Revision oder abgeschlossen ist.
 
 ## 12. Export
 
@@ -716,6 +718,7 @@ GET  /member/claims (bzw. Dashboard)     → Eigene offene Posten mit Status
 | 2026-07-13 | Beitrags-Splittung frei | 6-Monatsraten-Regel existierte nur wegen manuellem Verbuchungsaufwand; mit App-Verbuchung sind beliebige Teilzahlungen möglich |
 | 2026-07-13 | Neuer EventType `ESSEN_BUCHHALTUNG` | Ad-hoc-Essen mit Vereinskarte (z.B. auf Reisen) ohne GGL, offen für alle — für saubere ZKB-Zuordnung |
 | 2026-07-13 | Budget-Vorschlag bei Jahreseröffnung | Mitgliederbeiträge = aktive Mitglieder × Jahresbeitrag; übrige Konten = Vorjahres-Ist; alles editierbar |
+| 2026-12-24 | Jahreswechsel ohne Falle | Eröffnung nach der GV im April: Vorschlag = Vorjahresbudget (Ist nur ohne Budget); automatisch angelegte Jahre erhalten dieselben Startwerte; Jahresbeitrag offener Jahre im Tab Planen änderbar |
 
 ## 18. Offene Punkte
 

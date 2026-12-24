@@ -18,7 +18,7 @@ Jahr ein?
 | Zustand | Anzeige |
 |---|---|
 | Schatzmeister, Jahr offen | «Budget bearbeiten» über der Budgettabelle (B8) |
-| Bearbeitungsmodus | Feld + «Speichern» je Zeile, oben «Fertig» |
+| Bearbeitungsmodus | Feld + «Speichern» je Zeile, oben «Fertig»; darüber Feld «Jahresbeitrag» (seit 24.12.2026) |
 | Jahr abgeschlossen, Revisor | keine Aktion |
 
 ## 3. Aufbau (Ziel)
