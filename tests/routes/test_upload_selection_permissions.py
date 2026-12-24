@@ -96,15 +96,18 @@ def test_document_options_and_forged_event(app,client,selection_data,monkeypatch
     monkeypatch.setattr(DriveStorageService,'list_folder',lambda *args:FolderListing(folder_id='synthetic-root',subfolders=[],files=[]))
     monkeypatch.setattr(DriveStorageService,'get_folder_breadcrumb',lambda *args:[])
     monkeypatch.setattr(DriveStorageService,'get_web_view_link_for_folder_id',lambda *args:'')
+    # UX-7 D4: keine Eventauswahl mehr beim Hochladen, also keine Eventnamen auf den Seiten.
+    # Die Wurzel als Ordner fuehrt auf Dokumente (UX-7).
     for path in ['/docs/','/docs/folder/synthetic-root']:
-        response=client.get(path);assert response.status_code==200
-        assert 'all-past-private-marker' in response.get_data(as_text=True)
-        assert 'board-past-private-marker' not in response.get_data(as_text=True)
+        response=client.get(path,follow_redirects=True);assert response.status_code==200
+        body=response.get_data(as_text=True)
+        assert 'all-past-private-marker' not in body and 'board-past-private-marker' not in body
     # CSRF remains separate; bypass only its validator to exercise permission branch.
     monkeypatch.setattr('backend.routes.docs._validate_csrf_or_403',lambda:None)
     monkeypatch.setattr(DriveStorageService,'upload_document',lambda **kw:pytest.fail('Forbidden document upload'))
+    # UX-7 D3: nicht in die Wurzel; eine mitgeschickte Event-ID aendert daran nichts.
     for eid in [events[2],99999]:
-        assert client.post('/docs/upload',data={'file':(BytesIO(b'x'),'test.pdf'),'drive_folder_id':'synthetic-root','event_id':str(eid)}).status_code==403
+        assert client.post('/docs/upload',data={'file':(BytesIO(b'x'),'test.pdf'),'drive_folder_id':'synthetic-root','event_id':str(eid)}).status_code==400
 
 
 def test_document_service_checks_before_drive(app,selection_data,monkeypatch):

@@ -90,21 +90,19 @@ def test_uncertain_outcome_blocks_repeat(app,deletion_case,monkeypatch,failure):
             assert drive.files.return_value.update.call_count==1
 
 
-def test_journal_is_admin_only(app,client,deletion_case):
+def test_journal_and_delete_route_are_gone_from_the_app(app,client,deletion_case,monkeypatch):
+    """UX-7 D1/D2: Loeschen nur im Drive; Journal und Loeschadresse ohne Oberflaeche.
+
+    Der Dienst samt Tabellen bleibt bestehen (oben getestet), bis eine spaetere
+    Migration ueber die Tabellen entscheidet.
+    """
     members,did,drive=deletion_case
-    with app.app_context():execute(members[3],did)
-    login(client,members[1]);assert client.get('/docs/admin/deletions').status_code==403
-    login(client,members[3]);response=client.get('/docs/admin/deletions')
-    assert response.status_code==200 and 'Synthetic retention review' in response.get_data(as_text=True)
-
-
-def test_delete_route_requires_review_and_keeps_csrf(app,client,deletion_case,monkeypatch):
-    members,did,drive=deletion_case;login(client,members[3])
-    monkeypatch.setattr(Drive,'fetch_drive_filename',lambda doc:'test.pdf')
-    data={'confirm_filename':'test.pdf','retention_confirmed':'on','retention_reason':'Synthetic checked'}
-    assert client.post(f'/docs/file/{did}/delete',data=data).status_code==403
     monkeypatch.setattr('backend.routes.docs._validate_csrf_or_403',lambda:None)
-    assert client.post(f'/docs/file/{did}/delete',data={'confirm_filename':'test.pdf'}).status_code==302
+    for actor in (members[1],members[3]):
+        login(client,actor)
+        response=client.get('/docs/admin/deletions')
+        assert response.status_code==302 and response.headers['Location'].endswith('/docs/')
+        data={'confirm_filename':'test.pdf','retention_confirmed':'on','retention_reason':'Synthetic checked'}
+        assert client.post(f'/docs/file/{did}/delete',data=data).status_code==404
     drive.files.return_value.update.assert_not_called()
-    assert client.post(f'/docs/file/{did}/delete',data=data).status_code==302
-    with app.app_context():assert db.session.get(DocumentDeletionRequest,'club').status=='completed'
+    drive.files.return_value.delete.assert_not_called()

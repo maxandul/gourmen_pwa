@@ -2,122 +2,38 @@
 {% from 'partials/_page_header.html' import page_header %}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
 {% from 'events/_event_macros.html' import confirm_dialog %}
-{% set _sprite = url_for('static', filename='icons/lucide-sprite.491ba593.svg') %}
+{% import 'docs/_macros.html' as docs %}
 
 {% block title %}Dokumente – Gourmen{% endblock %}
 
 {% block content %}
 <div class="container">
-  {% call page_header('Dokumente', icon='folder', back_url=url_for('member.index'), back_label='Zurück zu Verein') %}
-    {% if can_upload %}
-    <button type="button" class="btn btn--primary" data-docs-upload-trigger>
-      {{ lucide_icon('upload') }}
-      <span>Hochladen</span>
-    </button>
+  {% call page_header('Dokumente', icon='folder', back_url=url_for('member.index'), back_label='Zurück zu Verein', status='Vereins-Drive') %}
+    {% if drive_link %}
+    <a href="{{ drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+      {{ lucide_icon('external-link') }}<span>Im Drive öffnen</span>
+    </a>
     {% endif %}
   {% endcall %}
 
-  <div class="page-content docs-browser">
-    {% if current_user.is_admin() %}<a class="btn btn--outline" href="{{ url_for('docs.classify', drive_id=root_folder_id) }}">Root-Zuordnung</a> <a class="btn btn--outline" href="{{ url_for('docs.deletion_requests') }}">Loeschauftraege</a>{% endif %}
-    <div class="card card--filter tool-surface docs-browser__toolbar-card">
-      <div class="card__body">
-        <details id="docs-browser-toolbar" class="disclosure" {% if search_query %}open{% endif %}>
-          <summary class="disclosure__summary">
-            {{ lucide_icon('chevron-down') }}
-            <span>Suchen</span>
-            {% if search_query %}
-              <span class="chip chip--info">{{ search_query|truncate(32, True, '…') }}</span>
-            {% endif %}
-          </summary>
-          <div class="disclosure__content">
-            <div class="docs-browser__toolbar-layout">
-              <form method="get" action="{{ url_for('docs.index') }}" class="form docs-browser__search-form" role="search">
-                <div class="form-field docs-browser__search-field">
-                  <label class="form-field__label" for="docs-search">Volltextsuche (Drive)</label>
-                  <div class="docs-browser__query-row">
-                    <input
-                      id="docs-search"
-                      type="search"
-                      name="q"
-                      value="{{ search_query or '' }}"
-                      placeholder="Mind. 2 Zeichen …"
-                      class="form-field__input docs-browser__query-input"
-                      autocomplete="off"
-                      minlength="2"
-                    >
-                    <div class="docs-browser__query-buttons">
-                      <button type="submit" class="btn btn--primary">
-                        {{ lucide_icon('search') }}
-                        <span>Suchen</span>
-                      </button>
-                      {% if search_query %}
-                        <a href="{{ url_for('docs.index') }}" class="btn btn--outline">{{ lucide_icon('rotate-ccw') }}<span>Zurücksetzen</span></a>
-                      {% endif %}
-                    </div>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>
-        </details>
-      </div>
-    </div>
+  <div class="page-content flow">
+    {{ docs.search_bar(url_for('docs.index'), 'Suche in allen Dokumenten', search) }}
 
-    {% if search_query and search_query|length >= 2 %}
-      <section class="docs-browser__section" aria-label="Suchtreffer">
-        {% if search_hits %}
-          <ul class="docs-browser__search-list">
-            {% for hit in search_hits %}
-              <li class="docs-browser__search-item">
-                <div class="docs-browser__search-main">
-                  {% if hit.web_view_link %}
-                    <a href="{{ hit.web_view_link }}" target="_blank" rel="noopener noreferrer" class="docs-browser__search-title">{{ lucide_icon(hit.icon_name) }} {{ hit.name }}</a>
-                  {% else %}
-                    <span class="docs-browser__search-title">{{ lucide_icon(hit.icon_name) }} {{ hit.name }}</span>
-                  {% endif %}
-                  {% if hit.parent_id %}
-                    <a href="{{ url_for('docs.folder_view', drive_folder_id=hit.parent_id) }}" class="docs-browser__search-folder-link">
-                      Ordner öffnen
-                    </a>
-                  {% endif %}
-                </div>
-                <p class="docs-browser__search-crumb text-muted">
-                  Dokumente{% for seg in hit.breadcrumb %} › {{ seg.name }}{% endfor %}
-                </p>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <div class="empty-state empty-state--filtered">
-            <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('search-x', 'icon icon--lg') }}</div>
-            <p class="empty-state__message">Keine Treffer für «{{ search_query }}».</p>
-          </div>
-        {% endif %}
-      </section>
-    {% else %}
-      <section class="docs-browser__section" aria-label="Ordner">
-        {% if top_level_folders %}
-          <div class="docs-browser__tile-grid">
-            {% for folder in top_level_folders %}
-              <a href="{{ url_for('docs.folder_view', drive_folder_id=folder.id) }}"
-                 class="docs-folder-tile {% if archive_folder_id and folder.id == archive_folder_id %}docs-folder-tile--archive{% endif %}">
-                <span class="docs-folder-tile__icon" aria-hidden="true">{{ lucide_icon('folder') }}</span>
-                <span class="docs-folder-tile__name">{{ folder.name }}</span>
-                <span class="docs-folder-tile__meta">{% if folder.direct_child_count is not none %}{{ folder.direct_child_count }} Einträge{% endif %}</span>
-              </a>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="empty-state">
-            <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('folder-open', 'icon icon--lg') }}</div>
-            <p class="empty-state__message">Keine Ordner unter der Drive-Wurzel.</p>
-          </div>
-        {% endif %}
-      </section>
+    {% if search.state in ('error', 'empty', 'hits') %}
+      {{ docs.search_results(search, url_for('docs.index', q=search.query)) }}
+    {% elif load_failed %}
+      {{ docs.load_error('Die Ordner liessen sich gerade nicht laden.', url_for('docs.index')) }}
+    {% elif folders %}
+      {{ docs.entry_list(folders, archive_folder_id=archive_folder_id) }}
+    {% elif not search.active %}
+      <div class="empty-state">
+        <div class="empty-state__icon" aria-hidden="true">{{ lucide_icon('folder-open', 'icon icon--lg') }}</div>
+        <p class="empty-state__message">Im Vereins-Drive gibt es noch keine Ordner.</p>
+      </div>
     {% endif %}
 
     {% if current_user.is_admin() %}
-    {# Drive abgleichen (UX-4, frueher im Admin-Bereich): nur Admins, Bestaetigungsdialog statt confirm(). #}
+    {# Drive abgleichen (UX-4, D11 in UX-7): nur Admins, mit Bestaetigungsdialog. #}
     <div class="disclosure-group">
       <details class="disclosure">
         <summary class="disclosure__summary">{{ lucide_icon('chevron-down') }}Weitere Aktionen <span class="disclosure__count">1</span></summary>
@@ -125,7 +41,7 @@
           <ul class="more-actions">
             <li class="more-actions__item">
               <button type="button" class="btn btn--outline btn--sm" data-dialog-open="dialog-drive-resync">{{ lucide_icon('refresh-cw') }}<span>Drive abgleichen</span></button>
-              <p class="more-actions__text">Gleicht das Vereins-Drive mit der App ab: übernimmt Dateien, die direkt im Drive abgelegt wurden, und räumt verschobene oder gelöschte Einträge auf. Nur nötig, wenn jemand ausserhalb der App im Drive gearbeitet hat.</p>
+              <p class="more-actions__text">Übernimmt Dateien, die direkt im Drive abgelegt wurden, damit sie «Details» und «Herunterladen» bekommen, und trägt verschobene oder gelöschte Dateien nach. Im Drive selbst ändert sich nichts.</p>
             </li>
           </ul>
         </div>
@@ -137,17 +53,9 @@
     {% endif %}
   </div>
 </div>
-
-{% set upload_folder_id = root_folder_id %}
-{% if can_upload %}{% include 'docs/_upload_modal.html' %}{% endif %}
-
-{% include 'docs/_folder_picker_modal.html' %}
-
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/v2/docs-folder-picker.js') }}?v=3.16.15" defer></script>
-<script src="{{ url_for('static', filename='js/v2/docs-upload-modal.js') }}?v=3.12.0" defer></script>
 {# Oeffnet den Bestaetigungsdialog (data-dialog-open), wie auf dem Eventdetail. #}
 {% if current_user.is_admin() %}<script src="{{ url_for('static', filename='js/v2/event-detail.js') }}?v=1.0.0" defer></script>{% endif %}
 {% endblock %}

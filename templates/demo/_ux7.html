@@ -1,6 +1,6 @@
 {# Musterseite Abschnitt 36 (UX-7 Dokumente, Steckbrief bestaetigt 24.12.2026, D5 A).
-   Neu ist nur die Listenzeile mit Nebenknopf (.item-list__item--split + .item-list__aside),
-   Variante A mit Text, Variante B nur Symbol. Alles andere sind entschiedene Bausteine
+   Neu ist nur die Listenzeile mit Nebenknopf (.item-list__item--split + .item-list__aside).
+   Entschieden 24.12.2026: Variante B, nur Symbol (.item-list__aside--icon); Text (A) entfaellt. Alles andere sind entschiedene Bausteine
    (Seitenkopf, filter-bar nur mit Suche, item-list, empty-state, alert, summary-list,
    disclosure-group, Formular mit Fehlern). Beispieldaten erfunden. #}
 {% from 'partials/_lucide_icon.html' import lucide_icon %}
@@ -34,7 +34,7 @@
                 <span class="item-list__title">{{ title }}{% if kind == 'file' %}<span class="sr-only"> (öffnet im Drive)</span>{% endif %}</span>
                 <span class="item-list__meta">{{ meta }}</span>
             </span>
-            <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('external-link' if kind == 'file' else 'chevron-right') }}</span>
+            <span class="item-list__chev" aria-hidden="true">{% if kind == 'file' %}{{ lucide_icon('external-link') }}{% else %}{{ lucide_icon('chevron-right') }}{% endif %}</span>
         </a>
         {%- if aside %}
         {%- if variant == 'B' %}
@@ -50,31 +50,25 @@
 
 {% macro docs_section() -%}
 <section class="design-demo__section" id="dokumente" aria-labelledby="demo-h-dokumente">
-    <h2 class="design-demo__heading" id="demo-h-dokumente">36. Dokumente: Listenzeile mit Nebenknopf (zur Entscheidung)</h2>
+    <h2 class="design-demo__heading" id="demo-h-dokumente">36. Dokumente: Listenzeile mit Nebenknopf</h2>
     <p class="design-demo__lead">
         Die App zeigt, sucht und öffnet; gepflegt wird im Drive. Ordner und Dateien stehen in
         einer Liste. Antippen einer Datei öffnet sie im Drive (Symbol rechts). Kennt die App
         die Datei (in der App hochgeladen oder übernommen), steht rechts ein eigener kleiner
         Knopf «Details» mit Herunterladen, Angaben und Verlauf. Ohne zweites Ziel bleibt es eine
         normale Zeile. Bei Suchtreffern führt der Knopf zum Ordner. Neu ist nur dieser
-        Nebenknopf; zur Wahl stehen Text (A) und nur Symbol (B).
+        Nebenknopf, entschieden am 24.12.2026 als Symbol ohne Text (Info bzw. Ordner).
     </p>
 
     <div class="design-demo__variant">
         <div>
-            <p class="design-demo__state-label">A (Empfehlung): Ordner mit Knopf «Details»</p>
+            <p class="design-demo__state-label">Ordner mit Nebenknopf «Details» (Symbol)</p>
             <div class="design-demo__frame design-demo__frame--page flow">
                 {% call page_header('Protokolle', icon='folder', back_url='#dokumente', back_label='Zurück zu Dokumente', status='Dokumente › Protokolle', heading_id='demo-docs-a') %}
                     <a class="btn btn--primary" href="#dokumente">{{ lucide_icon('upload') }}<span>Hochladen</span></a>
                     <a class="btn btn--outline" href="#dokumente">{{ lucide_icon('external-link') }}<span>Im Drive öffnen</span></a>
                 {% endcall %}
                 {{ search_bar('docs-a', 'In diesem Ordner suchen') }}
-                {{ folder_list('A') }}
-            </div>
-        </div>
-        <div>
-            <p class="design-demo__state-label">B: nur Symbol</p>
-            <div class="design-demo__frame flow">
                 {{ folder_list('B') }}
             </div>
         </div>
@@ -94,7 +88,7 @@
                             </span>
                             <span class="item-list__chev" aria-hidden="true">{{ lucide_icon('external-link') }}</span>
                         </a>
-                        <a class="item-list__aside" href="#dokumente">Ordner<span class="sr-only"> von {{ title }}</span></a>
+                        <a class="item-list__aside item-list__aside--icon" href="#dokumente" aria-label="Ordner von {{ title }}">{{ lucide_icon('folder') }}</a>
                     </li>
                     {%- endfor %}
                 </ul>

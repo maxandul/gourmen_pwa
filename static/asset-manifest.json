@@ -1,9 +1,9 @@
 {
-  "static/css/main-v2.css": "static/css/main-v2.921cb8b6.css",
+  "static/css/main-v2.css": "static/css/main-v2.249baeb5.css",
   "static/css/public.css": "static/css/public.604da1b3.css",
-  "static/css/v2/components.css": "static/css/v2/components.853a2b47.css",
+  "static/css/v2/components.css": "static/css/v2/components.caeef679.css",
   "static/js/app.js": "static/js/app.c45a3a74.js",
-  "static/js/pwa.js": "static/js/pwa.5ace4379.js",
+  "static/js/pwa.js": "static/js/pwa.4a2af5ee.js",
   "static/icons/lucide-sprite.svg": "static/icons/lucide-sprite.491ba593.svg",
   "static/favicon.ico": "static/favicon.6d319de4.ico",
   "static/favicon.svg": "static/favicon.0c03bb1d.svg",
@@ -35,7 +35,7 @@
   "static/img/pwa/splash/splash-1640x2360.png": "static/img/pwa/splash/splash-1640x2360.84e744a1.png",
   "static/img/pwa/splash/splash-1668x2388.png": "static/img/pwa/splash/splash-1668x2388.ac2cc977.png",
   "static/img/pwa/splash/splash-2048x2732.png": "static/img/pwa/splash/splash-2048x2732.88abdf66.png",
-  "static/offline.html": "static/offline.8a93df01.html",
+  "static/offline.html": "static/offline.36ff821e.html",
   "static/img/brand/logo-round-256.webp": "static/img/brand/logo-round-256.fcebdffa.webp",
   "static/img/brand/logo-round-512.webp": "static/img/brand/logo-round-512.a0d83b7d.webp",
   "static/img/pwa/splash/splash-828x1792.png": "static/img/pwa/splash/splash-828x1792.48346ca1.png"

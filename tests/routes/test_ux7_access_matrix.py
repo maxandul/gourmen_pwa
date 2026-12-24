@@ -158,16 +158,61 @@ BEFORE = {
     'resync': {'guest': LOGIN, 'member': '403', 'pflege': '403', 'admin': '302>/docs/'},
 }
 
-AFTER = BEFORE
+# Nach UX-7 (Steckbrief DOKUMENTE.md, bestaetigt 24.12.2026):
+# - Lesen (Liste, Suche, Ordner, Details, Herunterladen) unveraendert.
+# - Hochladen: dieselben Rollen; neu als eigene Formularseite (D3).
+# - Umbenennen, Verschieben, Archivieren, Wiederherstellen, Loeschen und
+#   Ordnerwaehler gibt es nicht mehr (D2): 404 fuer alle.
+# - Zuordnung und Loeschauftraege ohne Oberflaeche (D1): die Adressen fuehren
+#   auf Dokumente, das Absenden der Zuordnung ist nicht mehr moeglich.
+# - Drive abgleichen bleibt nur Admin (D11).
+GONE = {'guest': '404', 'member': '404', 'pflege': '404', 'admin': '404'}
+DOCS = '302>/docs/'
+AFTER = {
+    **{key: BEFORE[key] for key in ('index', 'index_search', 'folder', 'folder_search', 'detail', 'download', 'resync')},
+    'upload_page': {'guest': LOGIN, 'member': '403', 'pflege': '200', 'admin': '200'},
+    'upload': {'guest': LOGIN, 'member': '403', 'pflege': FOLDER, 'admin': FOLDER},
+    **{key: GONE for key in ('rename', 'move', 'archive', 'restore', 'delete', 'picker_root', 'picker_children')},
+    'classify': {'guest': LOGIN, 'member': DOCS, 'pflege': DOCS, 'admin': DOCS},
+    'classify_post': {'guest': '405', 'member': '405', 'pflege': '405', 'admin': '405'},
+    'deletions': {'guest': LOGIN, 'member': DOCS, 'pflege': DOCS, 'admin': DOCS},
+}
 
 
-def has_access(result):
+REPLACED = ('classify', 'deletions')  # Umleitung auf Dokumente ersetzt die Seite
+
+
+def has_access(result, key=''):
+    if key in REPLACED and result == DOCS:
+        return False
     return not (result in ('403', '404', '405') or result == LOGIN)
 
 
 def access_roles(table, key):
-    return {role for role in ROLES if has_access(table[key][role])}
+    return {role for role in ROLES if has_access(table[key][role], key)}
 
 
 def test_matrix_matches_after(app, people):
     assert matrix(app, people) == AFTER
+
+
+READ_KEYS = ('index', 'index_search', 'folder', 'folder_search', 'detail', 'download')
+
+
+def test_reading_is_unchanged():
+    for key in READ_KEYS:
+        assert AFTER[key] == BEFORE[key], key
+
+
+def test_upload_roles_are_unchanged():
+    assert access_roles(AFTER, 'upload') == access_roles(BEFORE, 'upload') == {'pflege', 'admin'}
+    assert access_roles(AFTER, 'upload_page') == {'pflege', 'admin'}
+
+
+def test_nobody_gains_write_access():
+    for key in AFTER:
+        assert access_roles(AFTER, key) <= access_roles(BEFORE, key) or key == 'upload_page', key
+
+
+def test_resync_stays_admin_only():
+    assert access_roles(AFTER, 'resync') == {'admin'}

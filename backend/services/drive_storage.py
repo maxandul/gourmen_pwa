@@ -72,6 +72,8 @@ class DriveSanitizationError(DriveError):
 
 
 MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024  # 100 MB Hard-Limit pro Datei
+SEARCH_RESULT_LIMIT = 50  # passende Treffer je Suche (UX-7, A-131)
+SEARCH_PAGE_BUDGET = 10  # API-Seiten zu je 50 Dateien je Suche
 MAX_FILENAME_STEM_LENGTH = 200
 
 ALLOWED_MIME_TYPES: frozenset[str] = frozenset(
@@ -137,7 +139,7 @@ class FileRow:
     document_id: int | None
     uploader_id: int | None
     size_bytes: int | None
-    uploader_display: str = "extern via Drive"
+    uploader_display: str = "im Drive abgelegt"
     icon_name: str = "file"
     relative_label: str = "–"
     document_under_archive: bool = False
@@ -150,6 +152,12 @@ class FolderListing:
     folder_id: str
     subfolders: list[FolderMeta]
     files: list[FileRow]
+
+
+class SearchResults(list):
+    """Liste von Suchtreffern; ``incomplete`` sagt, dass es mehr geben kann."""
+
+    incomplete = False
 
 
 @dataclass
@@ -589,7 +597,7 @@ class DriveStorageService:
                 )
             else:
                 doc = docs_by_drive_id.get(item["id"])
-                u_disp = "extern via Drive"
+                u_disp = "im Drive abgelegt"
                 uid = None
                 did = None
                 if doc:
@@ -600,7 +608,7 @@ class DriveStorageService:
                     elif doc.uploader_id:
                         u_disp = "Mitglied"
                     else:
-                        u_disp = "extern via Drive"
+                        u_disp = "im Drive abgelegt"
                 under_arch = bool(doc and cls.document_is_under_archive(doc))
                 files.append(
                     FileRow(
@@ -664,12 +672,24 @@ class DriveStorageService:
 
     @classmethod
     def search_files(
-        cls, query: str, scope_folder_id: str | None = None
-    ) -> list[SearchHit]:
-        """Drive-Volltextsuche; optional auf Unterbaeume gefiltert."""
+        cls,
+        query: str,
+        scope_folder_id: str | None = None,
+        *,
+        limit: int = SEARCH_RESULT_LIMIT,
+        max_pages: int = SEARCH_PAGE_BUDGET,
+    ) -> "SearchResults":
+        """Drive-Volltextsuche; optional auf einen Unterbaum gefiltert.
+
+        UX-7 (A-131, A-133): Der Ordnerfilter laeuft pro API-Seite, die Grenze
+        ``limit`` zaehlt nur passende Treffer. Ordnerpfade werden je Suche nur
+        einmal abgefragt. Reichen ``limit`` oder ``max_pages`` nicht, ist das
+        Ergebnis als ``incomplete`` markiert (die Seite sagt «mehr Treffer»).
+        """
+        results = SearchResults()
         q = (query or "").strip()
         if len(q) < 2:
-            return []
+            return results
 
         drive = cls._build_drive()
         drive_id = cls._get_drive_id()
@@ -678,10 +698,19 @@ class DriveStorageService:
             f"fullText contains '{escaped}' and trashed = false "
             f"and mimeType != '{GOOGLE_FOLDER_MIME}'"
         )
+        crumb_cache: dict[str, list[FolderRef]] = {}
 
-        hits_raw: list[dict] = []
+        def crumbs_for(parent_id: str | None) -> list[FolderRef]:
+            if not parent_id:
+                return []
+            if parent_id not in crumb_cache:
+                crumb_cache[parent_id] = cls.get_folder_breadcrumb(parent_id)
+            return crumb_cache[parent_id]
+
         page_token: str | None = None
+        pages = 0
         while True:
+            pages += 1
             response = (
                 drive.files()
                 .list(
@@ -698,35 +727,37 @@ class DriveStorageService:
                 )
                 .execute()
             )
-            hits_raw.extend(response.get("files", []))
+            items = response.get("files", [])
             page_token = response.get("nextPageToken")
-            if not page_token or len(hits_raw) >= 50:
-                break
-
-        results: list[SearchHit] = []
-        for item in hits_raw[:50]:
-            parents = item.get("parents") or []
-            parent_id = parents[0] if parents else None
-            crumbs = cls.get_folder_breadcrumb(parent_id) if parent_id else []
-            if scope_folder_id:
-                if parent_id != scope_folder_id and not cls._path_contains_folder(
+            for item in items:
+                parents = item.get("parents") or []
+                parent_id = parents[0] if parents else None
+                crumbs = crumbs_for(parent_id)
+                if scope_folder_id and parent_id != scope_folder_id and not cls._path_contains_folder(
                     crumbs, scope_folder_id
                 ):
                     continue
-            results.append(
-                SearchHit(
-                    drive_file_id=item["id"],
-                    name=item.get("name") or "Unbenannt",
-                    mime_type=item.get("mimeType"),
-                    parent_id=parent_id,
-                    breadcrumb=crumbs,
-                    web_view_link=item.get("webViewLink"),
-                    icon_name=mime_to_lucide_icon(
-                        item.get("mimeType"), item.get("name") or ""
-                    ),
+                if len(results) >= limit:
+                    results.incomplete = True
+                    return results
+                results.append(
+                    SearchHit(
+                        drive_file_id=item["id"],
+                        name=item.get("name") or "Unbenannt",
+                        mime_type=item.get("mimeType"),
+                        parent_id=parent_id,
+                        breadcrumb=crumbs,
+                        web_view_link=item.get("webViewLink"),
+                        icon_name=mime_to_lucide_icon(
+                            item.get("mimeType"), item.get("name") or ""
+                        ),
+                    )
                 )
-            )
-        return results
+            if not page_token:
+                return results
+            if pages >= max_pages:
+                results.incomplete = True
+                return results
 
     @staticmethod
     def _path_contains_folder(crumbs: list[FolderRef], folder_id: str) -> bool:
