@@ -325,6 +325,17 @@ Seit UX-6a (20.12.2026) wird in **Bestellrunden** bestellt. Regeln und Daten:
 - **Buchhaltung**: Anteile der Mitglieder 6650, Zuschuss 6660; die Differenz zur
   Rechnung des Lieferanten trägt der Verein (N6). Die Rechnung wird als Beleg in
   die Buchhaltung geladen (`Receipt.merch_round_id`).
+- **Lieferausnahmen** (UX-6b, [Steckbrief](initiatives/ux-pakete/steckbriefe/MERCH_LIEFERAUSNAHMEN.md)):
+  ab Rundenschluss korrigiert die Merch-Verwaltung **je Bestellung** statt die
+  Runde zurückzusetzen: **Position stornieren** (Grund «Nicht lieferbar» oder
+  «Auf Wunsch, mit Lieferant geklärt»), **Ersatz anbieten** (andere Ausführung aus
+  dem Sortiment; wirkt erst, wenn das Mitglied annimmt), **Fehlt noch**
+  (Teillieferung, kein Geld) und **Nachlieferung**, ab der Lieferantenbestellung
+  **Ausführung fällt aus** für alle Bestellungen. Jede Änderung steht im Verlauf
+  der Bestellung (`MerchRoundOrderChange`). Der Offene Posten folgt dem neuen
+  Eigenanteil; was schon zu viel bezahlt ist, wird **Rückzahlungsbedarf**: der
+  Schatzmeister überweist und ordnet den Ausgang (6710) im Kontoauszug zu. Die
+  Runde ist erst abgeschlossen, wenn auch alle Ausnahmen erledigt sind.
 - **Frühere Bestellungen**: `MerchOrder`/`MerchOrderItem` aus dem alten Shop,
   nur noch lesbar.
 
@@ -340,7 +351,14 @@ Statusformular in der Oberfläche.
 
 Runde: `ENTWURF` → `OFFEN` ⇄ `GESCHLOSSEN` → `BESTELLT` → `PREISE_FEST` →
 `BELEG_ERLEDIGT` → `GELIEFERT`; daneben `ABGEBROCHEN`. Bestellung:
-`EINGEREICHT` → `VERRECHNET` (bei «Preise festlegen») oder `STORNIERT`.
+`EINGEREICHT` → `VERRECHNET` (bei «Preise festlegen») oder `STORNIERT`. Eine
+Bestellung, deren Positionen alle storniert sind, bleibt aktiv mit Eigenanteil 0.
+
+### `MerchRoundOrderChange` (UX-6b)
+
+Art: `STORNO`, `ERSATZ`, `FEHLT`, `NACHLIEFERUNG`, `AUSFALL`. Zustand: `ERLEDIGT`
+(sofort wirksam) oder beim Ersatz `ANGEBOTEN` → `ANGENOMMEN` / `ABGELEHNT` /
+`ZURUECKGEZOGEN`. Höchstens ein offenes Angebot je Bestellung.
 
 ### `Event.published`, `Event.allow_ratings`, `Event.billbro_closed`
 

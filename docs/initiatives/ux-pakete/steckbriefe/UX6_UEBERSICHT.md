@@ -4,8 +4,9 @@ Stand: 20.12.2026. **Entschieden 20.12.2026: Weg C, M1–M13 und M15 wie
 empfohlen; M14: Umbau jetzt (Weg C). Steckbriefe UX-6a und N1–N12 bestätigt
 20.12.2026 («Passt, wie empfohlen»). Musterseite 30–33 entschieden («so
 umsetzen», Menge mit «−»/«+»). UX-6a umgesetzt 20.12.2026** auf Branch
-`claude/ux6-merch` (von master `412265d`), PWA 3.21.0. Staging-Test und Release
-macht die Leitstelle. Form wie [UX-5](UX5_UEBERSICHT.md).
+`claude/ux6-merch` (von master `412265d`), PWA 3.21.0; **live 22.12.2026, PR #41.**
+UX-6b Lieferausnahmen umgesetzt 24.12.2026 ([Steckbrief](MERCH_LIEFERAUSNAHMEN.md),
+PWA 3.22.0, Migration `u60220261224`). Staging-Test und Release macht die Leitstelle. Form wie [UX-5](UX5_UEBERSICHT.md).
 
 So liest man ihn: Die Kurzfassung sagt, worum es geht. Danach der Vergleich
 (heute v1 gegen Branch v2), dann drei Wege mit Empfehlung und die offenen

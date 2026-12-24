@@ -1,6 +1,8 @@
 # Steckbrief UX-6b: Lieferausnahmen bei Merch-Bestellrunden
 
-Stand: 24.12.2026, **bestätigt** (alle Empfehlungen L1–L12 angenommen, L7 = R1). Gehört zu
+Stand: 24.12.2026, **bestätigt** (alle Empfehlungen L1–L12 angenommen, L7 = R1) und
+**umgesetzt** auf `claude/vigorous-meninsky-d799c0` (PWA 3.22.0, Migration
+`u60220261224`). Musterseite Abschnitte 34–35. Gehört zu
 [UX-6 Übersicht](UX6_UEBERSICHT.md) (M4, M9) und baut auf
 [Datenmodell UX-6a](MERCH_DATENMODELL.md) auf. Fachregeln bestätigt 10/2026
 ([Verwaltungsentwurf, Abschnitt «Bestätigter Abschluss und Lieferausnahmen»](../../app-audit/MERCH_VERWALTUNG_ENTWURF.md)).
@@ -183,3 +185,25 @@ Unverändert: alle neuen Verwaltungsseiten mit `merch_manage`; Annehmen und
 Ablehnen eines Ersatzes nur durch das Mitglied der Bestellung (andere: 404);
 Rückzahlung zuordnen nur mit den heutigen Buchhaltungsrechten (Schatzmeister).
 Vor dem Ändern der Routen wird der heutige Stand im Test festgehalten.
+
+**Umgesetzt:** `tests/routes/test_ux6_access_matrix.py` hält die UX-6a-Adressen als
+`UX6A_GET`/`UX6A_POST` fest und prüft sie unverändert; die neuen Adressen stehen in
+derselben Matrix.
+
+## 11. Umsetzung (24.12.2026)
+
+- Dienst `MerchExceptionService` (`backend/services/merch_exceptions.py`): Vorschau und
+  Ausführung je Werkzeug, Sperre der Runde, Audit `MERCH_ROUND_ORDER_CHANGE`, Offener
+  Posten auf den neuen Eigenanteil (`expected`, dann Zahlstatus neu). Bezahlt und keine
+  gültigen Banknachweise oder erlassen: blockiert mit «Zuerst in der Buchhaltung klären».
+- Seiten Verwaltung: `/admin/merch/rounds/<id>/orders/<order_id>` (Bestellung korrigieren),
+  `/admin/merch/rounds/<id>/outage` (Ausführung fällt aus); Runde zeigt Hinweise je Person,
+  «Ausnahmen offen» und «Jetzt zu tun» mit Ersatz, fehlenden Artikeln und Rückzahlung.
+- Seiten Mitglied: Ersatz annehmen/ablehnen auf der Runde
+  (`/member/merch/rounds/<id>/offers/<change_id>/accept|decline`), gestrichene Positionen,
+  Rückzahlung, «Änderungen an deiner Bestellung»; Dashboard «Merch: Ersatz bestätigen».
+- Rückzahlung (R1): `ClaimRefundPayment.merch_change_id`; im Kontoauszug wählt der
+  Schatzmeister «Merch <Runde>» und ordnet den 6710-Ausgang zu.
+- Befunde aus UX-6a erledigt: Beleg erst ab «Beim Lieferanten bestellt»;
+  Wiedereröffnen sperrt die anderen Runden beim Prüfen. Alter Bearbeitungscode
+  (`MerchOrderEditService`, `merch_catalogue`, `merch-order-edit.js`) entfernt.

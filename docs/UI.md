@@ -483,6 +483,13 @@ nicht weiter). Verhalten in `static/js/v2/merch.js` (Minus/Plus, Betrag rechnet 
 eine Regel: `.page-header__actions > form { display: contents; }`, damit eine
 Hauptaktion per POST (z. B. «Beleg erledigt») im Seitenkopf wie ein Link-Knopf sitzt.
 Hero «Merch-Runde» auf dem Dashboard nutzt die bestehenden `.hero`-Klassen.
+
+**UX-6b Lieferausnahmen (Musterseite Abschnitte 34–35, 24.12.2026).** Keine neue
+Klasse: Vorher/Nachher als `.data-table--compare`, Ersatzangebot als `.next-step`
+mit Dialog, Verlauf als `.note-list`, Hinweise in `.person-list__meta`, gestrichene
+Positionen mit `<del>`. Neue Makros in `templates/merch/_macros.html`:
+`change_compare(preview)` und `change_history(history, E)`; `positions()` nimmt
+gestrichene Zeilen über `struck=`. PWA 3.22.0.
 ### 5.10 Deprecated / Legacy
 
 Die früher hier geführten Altklassen (`.dashboard-next-event*`, `card--dash-tile*`, `.dashboard-card-link`, `.dashboard-hygiene-rows`, `.dashboard-row-link`, `.context-actions`) sind mit UX-1b-2 (13.12.2026) entfernt, ebenso weitere ungenutzte Bausteine: `.hub-grid`/`.hub-card`, `.stat-tile(s)`, `.search-field`, `.accordion`, `.breadcrumbs`, `.badge--*`, `.chip--active`/`__count`/`__remove`, `.rating-chip--1…5` (ersetzt durch `--dynamic`), `.btn--lg`, `.btn--icon-only`, `.docs-index__*` (Kopie von `.docs-browser__*`), `.flash-message-*`/`.flash-danger`, `.user-info`/`.user-name` sowie einzelne Utilities (`.mt-4`, `.mt-8`, `.max-320`, `.stack-horizontal`). Damit sind auch die letzten undefinierten Designwerte aus A-099 weg.
