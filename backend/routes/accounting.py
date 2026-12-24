@@ -1338,9 +1338,11 @@ def claim_refund_payment(tx_id):
         raw=request.form.get('source','').split(':')
         if len(raw)!=2:
             raise ValueError('Korrigierte Forderung auswaehlen.')
-        claim_id,correction_id=map(int,raw)
-        ClaimRefundService.allocate(tx_id,claim_id,correction_id,current_user,
-            expected_version=request.form.get('version',type=int),amount_rappen=chf_to_rappen(request.form.get('amount_chf','')))
+        merch=raw[1].startswith('m')  # UX-6b: Merch-Aenderung statt BillBro-Korrektur
+        claim_id,source_id=int(raw[0]),int(raw[1][1:] if merch else raw[1])
+        ClaimRefundService.allocate(tx_id,claim_id,None if merch else source_id,current_user,
+            expected_version=request.form.get('version',type=int),amount_rappen=chf_to_rappen(request.form.get('amount_chf','')),
+            merch_change_id=source_id if merch else None)
     except (AccountingError,ValueError) as exc:
         flash(str(exc),'error')
         tx=BankImportService.get_transaction(tx_id)

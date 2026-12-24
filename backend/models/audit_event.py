@@ -69,6 +69,8 @@ class AuditAction(Enum):
     MERCH_ROUND_CANCEL = 'MERCH_ROUND_CANCEL'
     MERCH_ROUND_DELETE = 'MERCH_ROUND_DELETE'
     MERCH_ROUND_HANDOVER = 'MERCH_ROUND_HANDOVER'
+    # Merch-Lieferausnahmen (UX-6b): Art im Detail (extra_json.kind)
+    MERCH_ROUND_ORDER_CHANGE = 'MERCH_ROUND_ORDER_CHANGE'
 
 class AuditEvent(db.Model):
     """Audit event model for security logging"""
@@ -160,6 +162,7 @@ class AuditEvent(db.Model):
             AuditAction.MERCH_ROUND_CANCEL: 'Merch-Runde abgebrochen',
             AuditAction.MERCH_ROUND_DELETE: 'Merch-Runde gelöscht',
             AuditAction.MERCH_ROUND_HANDOVER: 'Merch-Runde: Übergabe',
+            AuditAction.MERCH_ROUND_ORDER_CHANGE: 'Merch-Runde: Bestellung korrigiert',
         }
         action_value = self.action.value if hasattr(self.action, 'value') else str(self.action)
         return action_names.get(self.action, action_value)

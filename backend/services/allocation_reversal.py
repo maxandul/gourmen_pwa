@@ -73,7 +73,7 @@ class AllocationReversalService:
                              row.member_id != claims[link.claim_id].member_id or
                              row.booking.event_id != claims[link.claim_id].event_id or
                              row.booking.account.code != '6710' or
-                             link.correction.event_id != claims[link.claim_id].event_id):
+                             not link.matches_claim(claims[link.claim_id])):
                     raise BankImportError('Rueckzahlungsnachweis passt nicht zur Forderung. Zuerst klaeren.')
             reversal = BankAllocationReversal(bank_transaction_id=tx.id, version=tx.allocation_version+1,
                                                reason=reason, created_by=actor.id)

@@ -112,20 +112,32 @@ class MerchRoundService:
 
     @staticmethod
     def is_paid(order):
-        """Bezahlt: Posten beglichen oder erlassen, oder kein Posten noetig (Eigenanteil 0)."""
+        """Bezahlt: Posten beglichen oder erlassen, oder kein Posten noetig (Eigenanteil 0).
+        Mit Rueckzahlungsbedarf (UX-6b) erst, wenn der Bankausgang zugeordnet ist."""
         if order.status != OS.VERRECHNET:
             return False
         claim = MerchRoundService.claim_for(order)
         if claim is None:
             return order.due_rappen == 0
-        return claim.status in PAID_STATUSES
+        return claim.status in PAID_STATUSES and claim.refund_due_rappen == 0
+
+    @staticmethod
+    def has_open_offer(order):
+        return any(c.is_open_offer for c in order.changes)
+
+    @staticmethod
+    def is_order_done(order):
+        """Bestellung erledigt: uebergeben (oder nichts mehr zu uebergeben), bezahlt, nichts fehlt,
+        kein Ersatzangebot offen (L8)."""
+        handed = order.handed_over_at is not None or order.item_count == 0
+        return (handed and MerchRoundService.is_paid(order) and not any(i.missing_quantity for i in order.items)
+                and not MerchRoundService.has_open_offer(order))
 
     @staticmethod
     def is_completed(rnd):
         if rnd.status != RS.GELIEFERT:
             return False
-        orders = MerchRoundService.active_orders(rnd)
-        return all(o.handed_over_at is not None and MerchRoundService.is_paid(o) for o in orders)
+        return all(MerchRoundService.is_order_done(o) for o in MerchRoundService.active_orders(rnd))
 
     @staticmethod
     def open_round():
@@ -191,7 +203,7 @@ class MerchRoundService:
             return 1
         if order.status == OS.EINGEREICHT:
             return 2
-        if order.handed_over_at is not None and MerchRoundService.is_paid(order):
+        if order.round.status == RS.GELIEFERT and MerchRoundService.is_order_done(order):
             return 4
         return 3
 
@@ -391,7 +403,7 @@ class MerchRoundService:
         def work():
             rnd = MerchRoundService._lock(round_id)
             MerchRoundService._expect(rnd, RS.GESCHLOSSEN, message='Wieder öffnen geht nur, solange beim Lieferanten nicht bestellt ist.')
-            other = MerchRound.query.filter(MerchRound.status == RS.OFFEN, MerchRound.id != rnd.id).first()
+            other = MerchRound.query.filter(MerchRound.status == RS.OFFEN, MerchRound.id != rnd.id).with_for_update().first()
             if other is not None:
                 raise MerchRoundError(f'Die Runde «{other.title}» ist offen. Es kann nur eine Runde offen sein.')
             rnd.status, rnd.closed_at = RS.OFFEN, None
@@ -438,7 +450,7 @@ class MerchRoundService:
         preview = PricePreview(prices=prices, invoice=invoice)
         pre_total = fin_total = 0
         for order in sorted(MerchRoundService.active_orders(rnd), key=lambda o: o.member.display_spirit_rufname.lower()):
-            goods = sum(i.quantity * prices[i.round_item_id] for i in order.items)
+            goods = sum(i.quantity * prices.get(i.round_item_id, 0) for i in order.items)
             final = amounts_for(goods, rnd.subsidy_rappen)
             preview.rows.append((order, order.due_rappen, final.due))
             pre_total += order.due_rappen
@@ -464,7 +476,8 @@ class MerchRoundService:
             created = 0
             for order in MerchRoundService.active_orders(rnd):
                 for item in order.items:
-                    item.final_price_rappen = preview.prices[item.round_item_id]
+                    # stornierte Positionen (Menge 0, UX-6b) behalten ihren Preis
+                    item.final_price_rappen = preview.prices.get(item.round_item_id, item.submitted_price_rappen)
                 MerchRoundService._recompute(order, rnd.subsidy_rappen, final=True)
                 order.status = OS.VERRECHNET
                 if order.due_rappen > 0 and not MemberClaim.query.filter_by(merch_round_order_id=order.id).first():
@@ -479,6 +492,13 @@ class MerchRoundService:
             return created
         return MerchRoundService._run(work)
 
+    RECEIPT_STATUSES = (RS.BESTELLT, RS.PREISE_FEST, RS.BELEG_ERLEDIGT, RS.GELIEFERT)
+
+    @staticmethod
+    def can_attach_receipt(rnd):
+        """Beleg hochladen ab der Lieferantenbestellung, solange die Runde nicht abgeschlossen ist."""
+        return rnd.status in MerchRoundService.RECEIPT_STATUSES and not MerchRoundService.is_completed(rnd)
+
     @staticmethod
     def attach_receipt(actor, round_id, receipt):
         """Hochgeladenen Beleg der Runde zuordnen (Beleg liegt schon in der Buchhaltung)."""
@@ -486,6 +506,8 @@ class MerchRoundService:
 
         def work():
             rnd = MerchRoundService._lock(round_id)
+            if not MerchRoundService.can_attach_receipt(rnd):
+                raise MerchRoundError('Belege gehören zu einer Runde ab «Beim Lieferanten bestellt» bis zum Abschluss.')
             receipt.merch_round_id = rnd.id
             return receipt
         return MerchRoundService._run(work)
@@ -620,7 +642,7 @@ class MerchRoundService:
     def current_selection(order):
         if order is None or order.status == OS.STORNIERT:
             return {}
-        return {i.round_item_id: i.quantity for i in order.items}
+        return {i.round_item_id: i.quantity for i in order.items if i.quantity}
 
     @staticmethod
     def submit(member, round_id, form):
@@ -677,13 +699,22 @@ class MerchRoundService:
         """Kurzer Stand der eigenen Bestellung (Liste, Dashboard)."""
         if order.status == OS.STORNIERT:
             return 'Runde abgebrochen' if order.round.status == RS.ABGEBROCHEN else 'Storniert'
+        if MerchRoundService.has_open_offer(order):
+            return 'Ersatz bestätigen'
         if order.status == OS.EINGEREICHT:
             return 'Eingereicht, Preise folgen'
-        paid = MerchRoundService.is_paid(order)
-        handed = order.handed_over_at is not None
-        if paid and handed:
+        if order.round.status == RS.GELIEFERT and MerchRoundService.is_order_done(order):
             return 'Abgeschlossen'
-        parts = ['Bezahlt' if paid else 'Zahlung offen', 'übergeben' if handed else 'Abholung offen']
+        claim = MerchRoundService.claim_for(order)
+        if claim is not None and claim.refund_due_rappen:
+            parts = ['Rückzahlung folgt']
+        else:
+            parts = ['Bezahlt' if MerchRoundService.is_paid(order) else 'Zahlung offen']
+        if order.item_count:
+            parts.append('übergeben' if order.handed_over_at is not None else 'Abholung offen')
+        missing = sum(i.missing_quantity for i in order.items)
+        if missing:
+            parts.append(f'{missing} Artikel fehlt noch' if missing == 1 else f'{missing} Artikel fehlen noch')
         return ' · '.join(parts)
 
     @staticmethod
