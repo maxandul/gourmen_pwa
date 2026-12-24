@@ -204,21 +204,30 @@ Bis dahin:
 
 ## Mini-Checkliste für deine manuellen Schritte
 
-Phase A (jetzt):
+**Stand 24.12.2026** (lesend geprüft in Production über das Dienstkonto der App):
+Das Shared Drive heisst «Gourmen Drive» (nicht «Gourmen Verein»), `GOOGLE_DRIVE_ID`
+zeigt darauf, die App liest es. Oberste Ebene: 01_Statuten, Archiv (=
+`DRIVE_ARCHIVE_FOLDER_ID`), Finanzen, Medien, Reisen-und-Events, Sonstiges,
+Vereinsführung, Verträge; insgesamt 9 Ordner und **0 Dateien**. Freigaben: 3
+Konten (1 Verwalter, 2 Mitbearbeiter mit Ablegen/Verschieben, eines davon das
+Dienstkonto). Noch keine Einladung über die App (`drive_access_tasks` leer).
+Hinweis: Shared-Drive-Inhalte stehen in Google Drive unter «Geteilte Ablagen»,
+nie unter «Meine Ablage».
 
-- [ ] A.1 Workspace-Admin-Sharing-Settings prüfen
-- [ ] A.2 Shared Drive «Gourmen Verein» anlegen, `drive_id` notieren
-- [ ] A.3 GCP-Projekt «Gourmen PWA» anlegen, `project_id` notieren
-- [ ] A.4 `gcloud auth login` im Cursor-Terminal
-- [ ] A.4 `drive_id` und `project_id` an Cursor übergeben
+Phase A:
 
-Phase C (nach Cursor-Implementation, in der Reihenfolge):
+- [ ] A.1 Workspace-Admin-Sharing-Settings prüfen (nicht nachgeprüft)
+- [x] A.2 Shared Drive anlegen (als «Gourmen Drive»), `drive_id` in Railway
+- [x] A.3 GCP-Projekt anlegen (ID `gourmen-pwa-prod`)
+- [x] A.4 Dienstkonto-Schlüssel und `drive_id` in Railway (`web`, `cron-reminders`)
 
-- [ ] C.1 Service Account zum Shared Drive einladen (Cursor fragt dich)
-- [ ] C.2 Acht Folders im Drive validieren
+Phase C (in der Reihenfolge):
+
+- [x] C.1 Service Account zum Shared Drive einladen
+- [x] C.2 Ordner im Drive angelegt (8 statt der ursprünglichen Kategorien, Ordner pflegt der Verein im Drive)
 - [ ] C.3 Datenschutzerklärung als Google Doc anlegen (vor Cutover)
-- [ ] C.4 Inhalte vom alten Drive rüberziehen (parallel)
-- [ ] C.5 Cutover (später, gebündelt mit MVP-Update-Mail)
+- [ ] C.4 Inhalte vom alten geteilten Drive in die neuen Ordner ziehen (offen, Drive leer)
+- [ ] C.5 Cutover: Mitglieder tragen im Profil ihre Google-Adresse ein, die App lädt sie ein; dann Info an alle
 
 ---
 
