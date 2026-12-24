@@ -1,6 +1,6 @@
 # UX-7 Dokumente: Seitensteckbrief
 
-Stand: 24.12.2026. **Entwurf, wartet auf die Durchsicht durch den Nutzer.**
+Stand: 24.12.2026. **Bestätigt 24.12.2026: D1–D11 wie empfohlen («Alle wie empfohlen»).**
 Branch `claude/ux7-dokumente` (von master `2987893`, PWA 3.22.0). Form wie
 [UX-4](UX4_UEBERSICHT.md): Kernaussagen, Rechte vorher/nachher, Seiten, Fragen
 D1–D11 mit Empfehlung. Du antwortest nur dort, wo du anders entscheiden willst.
@@ -191,7 +191,7 @@ samt den drei Skripten `docs-folder-picker.js`, `docs-quick-actions.js`,
 
 ## Nächste Schritte
 
-1. Durchsicht durch den Nutzer (D1–D11).
+1. ~~Durchsicht durch den Nutzer (D1–D11).~~ Erledigt 24.12.2026, alle wie empfohlen.
 2. Bei D5 A: Musterseite Abschnitt 36 «Listenzeile mit Nebenknopf», Entscheid.
 3. Umsetzung, Rechte-Test vorher/nachher, Handy und Computer, hell und dunkel.
 4. Übergabe an die Leitstelle (Staging, Release).
